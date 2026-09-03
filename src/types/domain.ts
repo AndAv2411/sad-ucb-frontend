@@ -1,0 +1,151 @@
+/**
+ * Enums y tipos del dominio SAD-UCB.
+ *
+ * Fuente de verdad: el backend (Spring Boot) en
+ * C:\Users\andre\OneDrive\Documentos\GitHub\sad-ucb-backend
+ * Confirmar cualquier cambio contra http://localhost:8080/v3/api-docs
+ * y contra HANDOFF.md / FaseCatalogo.java.
+ */
+
+// --- Roles ------------------------------------------------------------------
+
+/** Nivel sistema: usuario.rol_sistema */
+export type RolSistema = 'SUPERADMIN' | 'USUARIO'
+
+/** Nivel proyecto: proyecto_miembro.rol */
+export type RolProyecto = 'GERENTE' | 'SUPERVISOR' | 'SENIOR' | 'JUNIOR'
+
+export const ROLES_REVISOR: RolProyecto[] = ['GERENTE', 'SUPERVISOR']
+export const ROLES_OPERATIVO: RolProyecto[] = ['SENIOR', 'JUNIOR']
+
+export function esRevisor(rol: RolProyecto | null | undefined): boolean {
+  return !!rol && ROLES_REVISOR.includes(rol)
+}
+
+export function esOperativo(rol: RolProyecto | null | undefined): boolean {
+  return !!rol && ROLES_OPERATIVO.includes(rol)
+}
+
+// --- Estados --------------------------------------------------------------
+
+/**
+ * Estado de una sub-fase. `null` = "Por iniciar" (ausencia de estado, no un
+ * cuarto valor). APROBADO es terminal: no hay transicion de salida.
+ */
+export type EstadoFase = 'PREPARADO' | 'APROBADO' | 'OBSERVADO' | null
+
+export const ETIQUETA_ESTADO_FASE: Record<string, string> = {
+  NULL: 'Por iniciar',
+  PREPARADO: 'En revisión',
+  APROBADO: 'Aprobado',
+  OBSERVADO: 'Observado',
+}
+
+export function etiquetaEstadoFase(estado: EstadoFase): string {
+  return ETIQUETA_ESTADO_FASE[estado ?? 'NULL'] ?? 'Por iniciar'
+}
+
+/** Estado agregado del proyecto (proyecto.estado). */
+export type EstadoProyecto = 'POR_INICIAR' | 'EN_PROCESO' | 'EN_REVISION' | 'TERMINADO'
+
+export const ETIQUETA_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
+  POR_INICIAR: 'Por iniciar',
+  EN_PROCESO: 'En proceso',
+  EN_REVISION: 'En revisión',
+  TERMINADO: 'Terminado',
+}
+
+// --- Evidencias ----------------------------------------------------------
+
+/**
+ * evidencia.contexto. La API (DTOs) usa MAYÚSCULAS aunque el CHECK de la BD
+ * esté en minúsculas — un AttributeConverter del backend traduce. Ver GUIA_FRONTEND.md §5.
+ */
+export type ContextoEvidencia =
+  | 'CUESTIONARIO_CI'
+  | 'FLUJOGRAMA'
+  | 'ANALISIS_RIESGO'
+  | 'ESTADOS_FINANCIEROS'
+  | 'POBLACION_MUESTREO'
+  | 'MATERIALIDAD'
+  | 'MPA_BORRADOR'
+  | 'MPA_FINAL'
+  | 'PROGRAMA_AUDITORIA'
+  | 'OTRO'
+
+/** MIME aceptados al subir una evidencia (whitelist del backend, 25 MB máx). */
+export const MIME_EVIDENCIA = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const
+
+export const MAX_EVIDENCIA_BYTES = 25 * 1024 * 1024
+
+// --- Enums varios del dominio (ver GUIA_FRONTEND.md) ---------------------
+
+export type Moneda = 'BOB' | 'USD'
+export const ETIQUETA_MONEDA: Record<Moneda, string> = { BOB: 'Bs.', USD: 'US$' }
+
+/** tiempo_recurso.entregables — enum fijo de 3 valores (checkboxes en la UI). */
+export type TipoEntregable = 'DICTAMEN' | 'CARTA_CONTROL_INTERNO' | 'INFORME_FISCAL'
+export const ETIQUETA_ENTREGABLE: Record<TipoEntregable, string> = {
+  DICTAMEN: 'Dictamen',
+  CARTA_CONTROL_INTERNO: 'Carta de control interno',
+  INFORME_FISCAL: 'Informe fiscal',
+}
+
+/** riesgo.manejoRiesgo */
+export type ManejoRiesgo = 'MITIGAR' | 'ACEPTAR' | 'TRANSFERIR' | 'EVITAR'
+
+/** muestreo.riesgoIncorreccionMaterial */
+export type NivelRiesgo = 'ALTO' | 'MODERADO' | 'BAJO'
+
+/** muestreo_elemento.tipo */
+export type TipoElementoMuestra = 'PARTIDA_ESPECIFICA' | 'ALEATORIO'
+
+/** diccionario_documento.categoria — tipo de render, no clasificación de contenido. */
+export type CategoriaDiccionario = 'DOCUMENTO' | 'VIDEO'
+
+/** invitacion.estado */
+export type EstadoInvitacion = 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA'
+
+// --- Catalogo de fases -------------------------------------------------
+
+/**
+ * Las 11 sub-fases fijas, agrupadas en 5 fases padre.
+ * Espejo de FaseCatalogo.java. El backend siembra estas filas al crear
+ * un proyecto; `orden` es solo para presentacion (no hay desbloqueo secuencial).
+ */
+export interface SubFaseCatalogo {
+  codigo: string
+  nombre: string
+  fasePadre: number
+  orden: number
+}
+
+export const FASES_PADRE: Record<number, string> = {
+  1: 'Conocimiento y comprensión de la entidad',
+  2: 'Alcance y objetivos',
+  3: 'Análisis de control interno',
+  4: 'Análisis de riesgos y materialidad',
+  5: 'Elaboración del MPA',
+}
+
+export const CATALOGO_SUBFASES: SubFaseCatalogo[] = [
+  { codigo: '1.1', nombre: 'Entorno externo', fasePadre: 1, orden: 1 },
+  { codigo: '1.2', nombre: 'Naturaleza de la entidad', fasePadre: 1, orden: 2 },
+  { codigo: '2.1', nombre: 'Alcance y objetivos', fasePadre: 2, orden: 3 },
+  { codigo: '2.2', nombre: 'Tiempo y recursos', fasePadre: 2, orden: 4 },
+  { codigo: '3.1', nombre: 'Cuestionarios de control interno', fasePadre: 3, orden: 5 },
+  { codigo: '3.2', nombre: 'Flujogramas', fasePadre: 3, orden: 6 },
+  { codigo: '4.1', nombre: 'Cálculo de materialidad', fasePadre: 4, orden: 7 },
+  { codigo: '4.2', nombre: 'Muestreo de auditoría', fasePadre: 4, orden: 8 },
+  { codigo: '4.3', nombre: 'Evaluación de riesgos', fasePadre: 4, orden: 9 },
+  { codigo: '5.1', nombre: 'Programas de auditoría', fasePadre: 5, orden: 10 },
+  { codigo: '5.2', nombre: 'Elaboración del MPA', fasePadre: 5, orden: 11 },
+]

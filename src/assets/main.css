@@ -1,0 +1,29 @@
+@import 'tailwindcss';
+@import 'primeicons/primeicons.css';
+
+/* Utilidades Tailwind alineadas con el tema de PrimeVue. */
+@plugin 'tailwindcss-primeui';
+
+/* La capa de PrimeVue se declara despues de las utilidades de Tailwind
+   para que `!` de Tailwind pueda sobreescribir estilos de componente. */
+@layer tailwind-base, primevue, tailwind-utilities;
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
