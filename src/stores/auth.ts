@@ -55,6 +55,20 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Vuelve a pedir el perfil aunque ya haya uno cargado — lo que `restaurar()`
+   * no hace, porque sale temprano si la sesión ya está hidratada.
+   *
+   * Hace falta cuando el propio usuario se edita desde la gestión de usuarios:
+   * sin esto, la barra superior seguiría mostrando el nombre viejo hasta
+   * recargar la página. Si falla, se deja el perfil que había: un refresco
+   * fallido no es motivo para cerrar la sesión.
+   */
+  async function refrescarPerfil() {
+    if (!haySesion()) return
+    usuario.value = await authApi.me().catch(() => usuario.value)
+  }
+
   async function logout() {
     const rt = getRefreshToken()
     if (rt) await authApi.logout(rt).catch(() => undefined)
@@ -89,6 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     register,
     restaurar,
+    refrescarPerfil,
     logout,
     limpiar,
     reconocerExpiracion,

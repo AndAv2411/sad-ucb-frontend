@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -7,8 +7,13 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
+import InputText from 'primevue/inputtext'
+import IconField from 'primevue/iconfield'
+import InputIcon from 'primevue/inputicon'
+import Select from 'primevue/select'
 import PageHeader from '@/components/PageHeader.vue'
 import { useProyectos } from '@/composables/useProyectos'
+import { useDebounce } from '@/composables/useDebounce'
 import { mensajeError } from '@/lib/errores'
 import {
   ETIQUETA_ESTADO_PROYECTO,
@@ -26,11 +31,46 @@ const router = useRouter()
 
 const TAMANO = 10
 const pagina = ref(0)
-const query = useProyectos(pagina, TAMANO)
+
+// --- Búsqueda y filtro ------------------------------------------------------
+
+/** Lo que se ve en el input (inmediato) vs. lo que dispara la petición (demorado). */
+const busqueda = ref('')
+const busquedaDemorada = useDebounce(busqueda, 300)
+const estado = ref<EstadoProyecto | null>(null)
+
+const ESTADOS: { valor: EstadoProyecto | null; etiqueta: string }[] = [
+  { valor: null, etiqueta: 'Todos los estados' },
+  ...(Object.keys(ETIQUETA_ESTADO_PROYECTO) as EstadoProyecto[]).map((valor) => ({
+    valor,
+    etiqueta: ETIQUETA_ESTADO_PROYECTO[valor],
+  })),
+]
+
+const filtros = computed(() => ({ q: busquedaDemorada.value, estado: estado.value }))
+const hayFiltros = computed(() => busqueda.value.trim() !== '' || estado.value !== null)
+
+// Filtrar estando en la página 3 dejaría la tabla vacía: el resultado filtrado
+// tiene menos páginas y el paginador apuntaría a una que ya no existe.
+watch(filtros, () => {
+  pagina.value = 0
+})
+
+function limpiarFiltros() {
+  busqueda.value = ''
+  estado.value = null
+}
+
+const query = useProyectos(pagina, filtros, TAMANO)
 
 const filas = computed(() => query.data.value?.content ?? [])
 const total = computed(() => query.data.value?.page.totalElements ?? 0)
 const primeraFila = computed(() => pagina.value * TAMANO)
+
+/** Sin proyectos y sin filtros aplicados: la lista está vacía de verdad. */
+const vacioDeVerdad = computed(
+  () => !query.isPending.value && !hayFiltros.value && total.value === 0,
+)
 
 function onPagina(evento: DataTablePageEvent) {
   pagina.value = evento.page
@@ -52,6 +92,43 @@ function abrir(proyecto: ProyectoListItem) {
     </template>
   </PageHeader>
 
+  <!-- Se oculta cuando no hay ningún proyecto que buscar: un buscador sobre una
+       lista vacía es solo ruido. -->
+  <div v-if="!vacioDeVerdad" class="@container mb-4">
+    <div class="flex flex-col @md:flex-row gap-3 @md:items-center">
+      <IconField class="flex-1 min-w-0">
+        <InputIcon class="pi pi-search" />
+        <InputText
+          v-model="busqueda"
+          placeholder="Buscar por nombre o entidad auditada"
+          fluid
+          aria-label="Buscar proyectos"
+        />
+      </IconField>
+
+      <Select
+        v-model="estado"
+        :options="ESTADOS"
+        option-label="etiqueta"
+        option-value="valor"
+        class="@md:w-52"
+        aria-label="Filtrar por estado"
+      />
+
+      <Button
+        v-if="hayFiltros"
+        label="Limpiar"
+        icon="pi pi-times"
+        severity="secondary"
+        text
+        @click="limpiarFiltros"
+      />
+    </div>
+    <p v-if="busqueda.trim()" class="text-xs text-surface-500 mt-2">
+      La búsqueda distingue acentos: prueba escribiéndolos tal como estén guardados.
+    </p>
+  </div>
+
   <div v-if="query.isPending.value" class="flex justify-center py-12">
     <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
   </div>
@@ -60,6 +137,21 @@ function abrir(proyecto: ProyectoListItem) {
     <span>{{ mensajeError(query.error.value) }}</span>
     <Button size="small" text label="Reintentar" @click="query.refetch()" />
   </Message>
+
+  <!--
+    Vacío por el filtro y vacío de verdad piden acciones opuestas: en el primer
+    caso lo útil es deshacer el filtro, no crear un proyecto nuevo.
+  -->
+  <div
+    v-else-if="!total && hayFiltros"
+    class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
+  >
+    <i class="pi pi-search text-3xl text-surface-400" />
+    <p class="mt-3 text-surface-600 dark:text-surface-300">
+      Ningún proyecto coincide con la búsqueda.
+    </p>
+    <Button label="Limpiar filtros" text class="mt-3" @click="limpiarFiltros" />
+  </div>
 
   <div
     v-else-if="!total"

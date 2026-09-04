@@ -20,11 +20,11 @@
 
 ## Estado actual
 
-**Última actualización:** 4 de septiembre de 2026
-**Sprint activo:** **FV (vertical slice) completo** — el recorrido crear proyecto → invitar → aceptar
-→ índice de fases → formulario 1.1 → subir evidencia → preparar/observar/aprobar funciona de punta a
-punta contra el backend real. F0, F1, F1b y F1c commiteados (`0b83f74`). **Próximo: F2 o F3** (ver
-tabla de sprints; F3 es la continuación natural de FV).
+**Última actualización:** 4 de septiembre de 2026 (noche)
+**Sprint activo:** **F2 (usuarios) completo.** Antes: FV (vertical slice) de punta a punta contra el
+backend real. Commiteado hasta `27ae740` (F0/F1/F1b/F1c/FV + adopción del filtro `faseId` y de la
+política de contraseña del backend); **F2 todavía sin commitear**. **Próximo: F3** (proyectos
+completo), o F5–F8 para las 8 sub-fases que aún no tienen contenido propio.
 **Backend:** Sprints 0–7B completos + Sprint 8 parcial (Docker/CI/CORS) + **módulo de invitaciones**
 (nuevo, ver `GUIA_FRONTEND.md` §3.2). Sin IA, sin deploy real. Corre en local con
 `docker compose up -d` + `mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
@@ -273,7 +273,7 @@ Referencia: `GUIA_FRONTEND.md` (Figuras 16, 17, 21, 25) + `docs/mockups-canvas.m
 
 ---
 
-### Sprint F2 — Usuarios (solo SUPERADMIN)
+### Sprint F2 — Usuarios (solo SUPERADMIN) ✅ COMPLETO (2026-09-04)
 
 **Objetivo:** módulo autocontenido y simple para consolidar el patrón CRUD (tabla paginada +
 formulario en diálogo + confirmación de borrado) que se repite en casi todos los sprints siguientes.
@@ -297,8 +297,10 @@ formulario en diálogo + confirmación de borrado) que se repite en casi todos l
 - [ ] `api/proyectos.ts` completo: `PUT /{id}`, `DELETE /{id}`,
       `PUT/DELETE /proyectos/{id}/miembros/{usuarioId}`
 - [ ] `api/invitaciones.ts` completo: `GET /proyectos/{id}/invitaciones` (todas, con estado)
-- [ ] **Lista de proyectos** con todo: razón social, estado (`Tag` con color por `EstadoProyecto`),
-      búsqueda/filtro. Autoscoped al usuario (el backend filtra por membresía; SUPERADMIN ve todos)
+- [x] ~~**Lista de proyectos** con todo: razón social, estado (`Tag` con color por `EstadoProyecto`),
+      búsqueda/filtro~~ — **hecho el 2026-09-04**, adelantado a F3 porque desde SUPERADMIN la lista ya
+      era inmanejable. Autoscoped al usuario (verificado: los filtros no relajan el recorte por
+      membresía)
 - [ ] **Alta de proyecto** pulida (Figura 16): wizard datos generales + tabla de invitaciones a
       enviar. El **creador elige su propio rol** (`rolCreador`); al invitar se elige Gerente/Supervisor/
       Senior/Junior (la UI puede agrupar "Revisores" visualmente, ver `HANDOFF.md` §5)
@@ -525,6 +527,11 @@ de F2).
 | 2026-09-04 | **Bloque "Documentos de respaldo" (`contexto=OTRO`) en las 11 sub-fases**, además del entregable característico de cada una | Requisito del usuario: buena parte del trabajo de auditoría se hace fuera del sistema y tiene que quedar adjunto al workflow. Ya estaba contemplado en el backend (`HANDOFF.md` §8: `evidencia` es la tabla centralizada de TODOS los archivos; `otro` existe para esto). Verificado: las 11 sub-fases aceptan subida |
 | 2026-09-04 | Las notificaciones muestran **el nombre del proyecto**, resuelto en el frontend desde `notificacion.proyectoId` (`useNombresDeProyecto` con `useQueries`) | El backend arma el texto sin el proyecto ("La fase 1.1 — Entorno externo fue preparada…"), lo cual es ambiguo para quien participa en varios. Se resolvió sin tocar el backend: la notificación ya trae `proyectoId`, y la query comparte `queryKey` con `useProyecto`, así que sale de caché si el proyecto ya se abrió. Si algún día el backend suma el nombre al mensaje, esto se puede quitar |
 | 2026-09-04 | ~~El listado de evidencias se **recorta por `faseId` en el cliente** (`soloDeLaFase`)~~ → **el recorte lo hace el servidor** | Se pidió el filtro `faseId` al backend y llegó ese mismo día, así que `soloDeLaFase` se eliminó (con sus tests) y `listarEvidencias` manda el parámetro. Cada sub-fase baja solo sus archivos en vez de la lista entera del proyecto — importa por `contexto=OTRO`, que vive en las 11. El test "manda faseId para no mezclar los archivos de otras sub-fases" es la red: si alguien lo quita, la pantalla vuelve a mezclar sin que nada falle a la vista |
+| 2026-09-04 | El buscador de usuarios **filtra en el servidor** (`q` + `activo`), con debounce de 300 ms y reseteo a la página 0 al cambiar el filtro | Filtrar en el cliente solo afectaría a la página descargada y el paginador seguiría mostrando el total sin filtrar: un buscador que aparenta funcionar y esconde resultados. El reseteo de página evita el otro fallo silencioso — filtrar estando en la página 4 deja la tabla vacía porque el resultado filtrado tiene menos páginas. Verificado en navegador: teclear "estudiante" (10 teclas) genera **1 sola petición**, y `activo=false` viaja como filtro y no como ausencia |
+| 2026-09-04 | **Buscador de proyectos** (`q` sobre nombre/razón social + filtro por `estado`), con el mismo patrón que el de usuarios: filtrado en el servidor, debounce de 300 ms, reseteo a la página 0 y estado vacío propio | Con 32 proyectos ya eran 4 páginas, y desde SUPERADMIN —que los ve todos— crece cada semestre con los equipos de cada cohorte. **Se verificó que los filtros no relajan el autoscoping**, que era el riesgo real: el backend mantiene dos consultas separadas y el recorte por membresía es incondicional. Comprobado desde la UI con un usuario miembro de un solo proyecto — al buscar el nombre exacto de un proyecto ajeno obtiene "ningún proyecto coincide", mientras el SUPERADMIN sí lo encuentra. El buscador se oculta cuando la lista está vacía de verdad (sin filtros): un buscador sobre una lista vacía es solo ruido |
+| 2026-09-04 | La UI **avisa que la búsqueda distingue acentos** cuando hay texto escrito | El backend decidió no usar `unaccent` (desproporcionado para una tabla administrativa) y lo documentó. Callarlo en la UI haría que un resultado incompleto pareciera un bug; decirlo convierte la limitación en algo que el usuario puede sortear escribiendo el acento |
+| 2026-09-04 | **Un solo SUPERADMIN por ahora**, apoyándose en el guard de auto-bloqueo en vez de en un segundo administrador | Decisión del usuario. El sistema **sí** permite varios (`POST /usuarios` con `rolSistema: SUPERADMIN` es la única forma de crearlos), pero mientras todo sea local el riesgo es bajo: `AdminBootstrapRunner` vuelve a sembrar el admin si no queda ninguno — siempre que se aplique el arreglo de que compruebe `activo`. **Reconsiderar en el despliegue**, donde el runner no corre (`@Profile("dev")`). Lo que un segundo admin NO resolvería igual: **no existe recuperación de contraseña en todo el sistema** (sin endpoint de cambio ni reseteo, y `UsuarioUpdateRequest` no lleva `password`), así que un admin único que olvide su contraseña deja el sistema sin administrar y el guard no lo evita — la contraseña guardada en un gestor **es** el plan de recuperación. Si algún día se suman más admins, tener en cuenta que SUPERADMIN tiene bypass total sobre todos los proyectos y que **las acciones de gestión de usuarios no se auditan**: `@Auditable` solo cubre preparar/aprobar/observar fases |
+| 2026-09-04 | **La UI impide que un SUPERADMIN se quite el acceso a sí mismo** (`lib/usuarios.ts`): en la fila propia, "Desactivar" queda deshabilitado con el motivo en el tooltip, y en el diálogo de edición se bloquean el rol y el interruptor de activo | El backend **no protege** contra esto: `DELETE /usuarios/{miId}` devuelve 204, el token muere en el acto y el login siguiente da 401 (verificado con un SUPERADMIN descartable, no con la cuenta real). Y el sembrado de arranque no rescata, porque `existsByRolSistema` no mira `activo`: ve la fila desactivada y no crea a nadie → el último SUPERADMIN puede dejar el sistema sin administrador de forma permanente. Basta con bloquear el auto-bloqueo: si solo se puede desactivar o degradar a **otros**, siempre queda al menos un SUPERADMIN activo, el que hace el cambio. Es comodidad, no seguridad — por la API directa sigue siendo posible |
 | 2026-09-04 | La política de contraseña del frontend baja de **100 a 72** caracteres y suma un límite de **72 bytes UTF-8** | El backend implementó `@PasswordSegura` con máximo 72 (límite duro de bcrypt), no 100: mantener 100 en el frontend habría dejado pasar contraseñas que la API rechaza. El límite extra en bytes cubre un bug del backend, que cuenta caracteres donde bcrypt cuenta bytes y devuelve 500 con contraseñas acentuadas largas — ver deuda técnica |
 
 ---
@@ -576,6 +583,15 @@ de F2).
       medir `password.getBytes(StandardCharsets.UTF_8).length` en vez de `password.length()`.
       Mitigado en el frontend con un `refine` sobre bytes en `src/schemas/auth.ts`, pero eso es un
       parche de comodidad: la API sigue devolviendo 500 si le pegan directo
+- [ ] **Bug del backend: un SUPERADMIN puede dejar el sistema sin administrador.** `DELETE /usuarios/{id}`
+      no comprueba que el id no sea el propio, ni que quede otro SUPERADMIN activo. Peor: el rescate
+      automático no sirve, porque `AdminBootstrapRunner` sale temprano con
+      `existsByRolSistema(SUPERADMIN)`, que **no filtra por `activo`** — encuentra la fila
+      desactivada y no crea a nadie (y en prod ni siquiera corre: es `@Profile("dev")`). Verificado
+      el 2026-09-04 con un SUPERADMIN descartable: 204 al desactivarse, 401 con el token y 401 al
+      reloguear. Arreglo sugerido: rechazar con 409 si `id` es el del autenticado, y si sería el
+      último SUPERADMIN activo; y que el bootstrap compruebe `existsByRolSistemaAndActivoTrue`.
+      Mitigado en la UI (`lib/usuarios.ts`), pero por la API directa sigue abierto
 - [ ] **El Javadoc de `PasswordSegura` quedó desactualizado**: dice "8 a 100 caracteres" cuando el
       validador y el `message` usan 72. Menor, pero induce a error a quien lo lea
 - [ ] Endpoint de cambio de contraseña en el perfil — probablemente no existe (`GUIA_FRONTEND.md` §2
@@ -748,3 +764,33 @@ la invariante estructural (un único hijo). Se comprobó que el test **falla** a
   CRUD antes.
 - Probar una **descarga real** de evidencia por la UI (lo único del flujo de archivos que no se
   ejercitó).
+
+**Sesión 4 de septiembre (noche) — adopción de dos cambios del backend + Sprint F2.**
+
+El backend implementó las dos cosas que se le habían pedido, y el frontend las adoptó:
+
+1. **Filtro `faseId` en `GET /proyectos/{id}/evidencias`** → se eliminó el recorte en cliente
+   (`soloDeLaFase`). Verificado con 11 respaldos, uno por sub-fase: cada pantalla baja solo el suyo.
+2. **Política de contraseña (`@PasswordSegura`)** → el máximo real resultó ser **72, no 100** (límite
+   de bcrypt), así que el esquema del frontend se bajó para no aceptar lo que la API rechaza.
+
+Dos hallazgos del backend, ninguno bloqueante pero los dos anotados en deuda técnica: el validador de
+contraseña cuenta **caracteres** donde bcrypt cuenta **bytes** (500 con acentos), y **un SUPERADMIN
+puede dejar el sistema sin administrador** desactivándose a sí mismo, sin rescate posible por el
+sembrado automático.
+
+Después se hizo **F2 (usuarios)** completo. Lo que más condicionó el diseño fue justamente ese
+segundo hallazgo: la UI bloquea que uno se quite el acceso a sí mismo —en la fila propia y en el
+diálogo de edición—, que es suficiente para garantizar que siempre quede un SUPERADMIN activo. El
+test de ese bloqueo se comprobó **rojo sin el guard** antes de darlo por bueno, igual que se hizo con
+el de la transición de rutas.
+
+Verificado en navegador de punta a punta: alta (toast + usuario real en el backend), edición (sin
+campo de contraseña, porque el backend no permite cambiarla), desactivación con confirmación, fila
+atenuada con `Tag` "Inactivo", reactivación, y el bloqueo de la cuenta propia con su motivo visible
+en el tooltip y en el diálogo. Sin errores ni warnings en consola. 164 tests.
+
+**Nota de higiene:** las pruebas contra el backend real dejaron varias cuentas basura en la base de
+dev (`pw.*`, `hash.*`, `f2.alta.*`, `superadmin.prueba.*`, `revisor.notif.*`). No molestan, pero
+ensucian la tabla de usuarios; si estorban, se limpian con un `DELETE` directo en Postgres (la API
+solo hace borrado lógico).

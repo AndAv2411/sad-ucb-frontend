@@ -15,16 +15,41 @@ import {
   type ProyectoCreate,
 } from '@/api/proyectos'
 import { useAuthStore } from '@/stores/auth'
-import type { RolProyecto } from '@/types/domain'
+import type { EstadoProyecto, RolProyecto } from '@/types/domain'
 
 export const CLAVE_PROYECTOS = ['proyectos'] as const
 
-/** Listado paginado. `GET /proyectos` es autoscoped: SUPERADMIN ve todos. */
-export function useProyectos(pagina: MaybeRefOrGetter<number>, size = 10) {
+/** Filtros del buscador de proyectos, tal como los maneja la pantalla. */
+export interface FiltrosProyectosUI {
+  /** Texto libre (nombre o razón social). Cadena vacía = sin filtro. */
+  q: string
+  /** `null` = todos los estados. */
+  estado: EstadoProyecto | null
+}
+
+const SIN_FILTROS: FiltrosProyectosUI = { q: '', estado: null }
+
+/**
+ * Listado paginado. `GET /proyectos` es autoscoped: SUPERADMIN ve todos.
+ *
+ * El filtrado lo hace el servidor. Recortar en el cliente afectaría solo a la
+ * página descargada y el paginador seguiría contando el total sin filtrar.
+ */
+export function useProyectos(
+  pagina: MaybeRefOrGetter<number>,
+  filtros: MaybeRefOrGetter<FiltrosProyectosUI> = SIN_FILTROS,
+  size = 10,
+) {
   return useQuery({
-    queryKey: computed(() => [...CLAVE_PROYECTOS, 'lista', toValue(pagina), size]),
-    queryFn: () => listarProyectos({ page: toValue(pagina), size }),
-    // Evita el parpadeo a spinner al cambiar de página.
+    queryKey: computed(() => {
+      const f = toValue(filtros)
+      return [...CLAVE_PROYECTOS, 'lista', toValue(pagina), size, f.q.trim(), f.estado]
+    }),
+    queryFn: () => {
+      const f = toValue(filtros)
+      return listarProyectos({ page: toValue(pagina), size, q: f.q, estado: f.estado })
+    },
+    // Evita el parpadeo a spinner al cambiar de página o al teclear en el buscador.
     placeholderData: keepPreviousData,
   })
 }

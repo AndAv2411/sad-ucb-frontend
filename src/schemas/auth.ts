@@ -12,8 +12,13 @@ import { z } from 'zod'
  * priorizar longitud y no imponer reglas de composición rígidas.
  */
 
-/** Regla de contraseña para el REGISTRO (no para el login). */
-const passwordNueva = z
+/**
+ * Regla para una contraseña NUEVA (registro y alta de usuario por SUPERADMIN),
+ * no para el login. Se exporta para que el alta de usuarios reuse exactamente
+ * esta regla: son el mismo `@PasswordSegura` del lado del backend, y dos copias
+ * acabarían divergiendo.
+ */
+export const passwordNueva = z
   .string()
   .min(8, 'Mínimo 8 caracteres')
   // 72 y no 100: es el límite duro de bcrypt, que el backend hereda.

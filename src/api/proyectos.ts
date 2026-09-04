@@ -55,10 +55,36 @@ export interface Miembro {
   rol: RolProyecto
 }
 
-export function listarProyectos(query: PageQuery = {}) {
+export interface FiltrosProyectos extends PageQuery {
+  /**
+   * Texto libre: matchea **nombre o razón social**, parcial y sin distinguir
+   * mayúsculas. **No ignora acentos**, igual que la búsqueda de usuarios — es
+   * la misma decisión asumida del backend, a propósito, para que las dos
+   * búsquedas del sistema se comporten igual.
+   */
+  q?: string
+  /** `null`/ausente = todos los estados. */
+  estado?: EstadoProyecto | null
+}
+
+/**
+ * `GET /proyectos` es **autoscoped**: un usuario ve solo donde es miembro y un
+ * SUPERADMIN ve todos. Los filtros no cambian eso — el backend usa dos
+ * consultas distintas y el recorte por membresía es incondicional, verificado
+ * el 2026-09-04 (un no-miembro que busca un proyecto ajeno por su nombre exacto
+ * recibe `[]`).
+ */
+export function listarProyectos(query: FiltrosProyectos = {}) {
+  const texto = query.q?.trim()
   return http
     .get<Page<ProyectoListItem>>('/proyectos', {
-      params: { page: query.page ?? 0, size: query.size ?? 10, sort: query.sort },
+      params: {
+        page: query.page ?? 0,
+        size: query.size ?? 10,
+        sort: query.sort,
+        ...(texto ? { q: texto } : {}),
+        ...(query.estado ? { estado: query.estado } : {}),
+      },
     })
     .then((r) => r.data)
 }

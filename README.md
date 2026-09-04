@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **134 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **177 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -106,9 +106,10 @@ src/
 ```
 
 Conectados de verdad: auth, panel, perfil, notificaciones, **proyectos** (listar, crear, detalle con
-el índice de las 11 sub-fases y el equipo) y **fases** (máquina de estados para las 11; contenido
-propio en 1.1, subida de archivos en 3.1/3.2/5.1). Las vistas de `usuarios` y `diccionario` siguen
-siendo **placeholders** (`ViewPendiente`) con una nota de qué endpoints cubren.
+el índice de las 11 sub-fases y el equipo), **fases** (máquina de estados para las 11; contenido
+propio en 1.1, subida de archivos en 3.1/3.2/5.1) y **usuarios** (CRUD completo, solo SUPERADMIN;
+la UI impide que uno se quite el acceso a sí mismo — ver `lib/usuarios.ts`). La vista de
+`diccionario` sigue siendo un **placeholder** (`ViewPendiente`) con una nota de qué endpoints cubre.
 
 Las sub-fases sin pantalla propia todavía muestran el encabezado de aprobación —que sí funciona— y un
 aviso; qué contenido corresponde a cada `codigo` se decide en `lib/fases.ts`.

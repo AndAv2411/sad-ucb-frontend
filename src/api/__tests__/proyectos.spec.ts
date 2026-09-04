@@ -71,6 +71,46 @@ describe('api/proyectos', () => {
   })
 
   /**
+   * Búsqueda y filtro por estado (agregados al backend el 2026-09-04).
+   *
+   * Los filtros **no** relajan el autoscoping: el backend usa dos consultas
+   * distintas —una para SUPERADMIN, otra recortada por membresía— y el recorte
+   * es incondicional. Verificado contra el backend real: un usuario que no es
+   * miembro y busca un proyecto ajeno por su nombre exacto recibe `[]`. Este
+   * test solo fija que el cliente manda los parámetros; la garantía es del
+   * servidor y no puede vivir acá.
+   */
+  describe('filtros de búsqueda', () => {
+    const params = () => (get.mock.calls[0]![1] as { params: Record<string, unknown> }).params
+
+    it('manda q y estado junto con la paginación', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ page: 0, q: 'banco', estado: 'EN_REVISION' })
+      expect(params()).toMatchObject({ page: 0, q: 'banco', estado: 'EN_REVISION' })
+    })
+
+    /** Buscador vacío —o que el usuario borró— no debe filtrar nada. */
+    it('omite q cuando está vacío o es solo espacios', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ q: '   ' })
+      expect(params()).not.toHaveProperty('q')
+    })
+
+    it('recorta los espacios de q', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ q: '  banco  ' })
+      expect(params()).toHaveProperty('q', 'banco')
+    })
+
+    /** `null` es "todos los estados": no debe viajar como filtro. */
+    it('omite estado cuando es null', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ estado: null })
+      expect(params()).not.toHaveProperty('estado')
+    })
+  })
+
+  /**
    * No hay un endpoint de "salir": salir es sacarse a uno mismo. La UI lo llama
    * con el propio `usuarioId`. El backend igual protege el caso extremo —
    * responde 409 si la salida dejaría el proyecto sin miembros, o sin ningún
