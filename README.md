@@ -14,7 +14,9 @@ Frontend del **Sistema de Auditoría Digital UCB**. SPA que consume el backend S
 | UI | PrimeVue 4 (tema Aura) + PrimeIcons |
 | Utilidades CSS | Tailwind CSS 4 (`@tailwindcss/vite` + `tailwindcss-primeui`) |
 | HTTP | axios (instancia con interceptores en `src/api/http.ts`) |
-| Tests | Vitest |
+| Estado de servidor | TanStack Query (`@tanstack/vue-query`) |
+| Formularios | `@primevue/forms` (4.5.x) + Zod |
+| Tests | Vitest + `@vue/test-utils` + `@vitest/coverage-v8` |
 | Lint/format | oxlint + ESLint + Prettier |
 
 ## Puesta en marcha
@@ -36,10 +38,22 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 | `npm run dev` | Servidor de desarrollo (puerto fijo 5173) |
 | `npm run build` | `type-check` + build de producción a `dist/` |
 | `npm run preview` | Sirve el build |
-| `npm run test:unit` | Tests con Vitest |
+| `npm run test:unit` | Tests con Vitest (`-- --run` para una sola pasada, sin watch) |
+| `npm run test:coverage` | Tests + reporte de cobertura (texto en consola + HTML en `coverage/`) |
 | `npm run type-check` | `vue-tsc` |
 | `npm run lint` | oxlint + ESLint con `--fix` |
 | `npm run format` | Prettier sobre `src/` |
+
+## Tests
+
+Unit + component con Vitest (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c). Cada módulo de
+lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/session.ts`) tiene su
+`__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
+sprint a sprint; van sumándose junto con FV y los siguientes.
+
+`src/test/setup.ts` mockea lo que jsdom no trae (`matchMedia`, `URL.createObjectURL`) y limpia
+`localStorage`/clases del `<html>` antes de cada test. `vitest.config.ts` tiene `clearMocks: true`
+— indispensable al usar `vi.mock`, si no las llamadas se acumulan entre tests del mismo archivo.
 
 ## Estructura
 
@@ -50,24 +64,40 @@ src/
 │   │                 (el refresh es rotativo), normaliza errores ProblemDetail
 │   ├── session.ts    Almacenamiento de tokens (localStorage), sin dependencias
 │   ├── descargas.ts  Descarga de archivos con header Authorization (fetch → Blob)
-│   ├── auth.ts        /auth/login|register|refresh|logout|me
-│   └── dashboard.ts   /dashboard
-├── components/     Componentes reutilizables (PageHeader, ViewPendiente…)
+│   ├── auth.ts / dashboard.ts / notificaciones.ts   Endpoints ya conectados
+├── assets/
+│   ├── theme.ts      Preset de PrimeVue (definePreset sobre Aura): color, superficies, radios
+│   └── main.css       Integración Tailwind v4 + PrimeVue (capas), fuente, transiciones
+├── components/     Reutilizables: PageHeader, QueryState, NotificacionesBell, TopProgressBar…
 ├── composables/
-│   └── usePermisos.ts  Helper de RBAC dinámico (el rol depende del proyecto)
+│   ├── usePermisos.ts     RBAC dinámico (el rol depende del proyecto)
+│   ├── useTema.ts         Modo claro/oscuro (clase `.app-dark`, persistido)
+│   ├── useDashboard.ts    Query de /dashboard
+│   └── useNotificaciones.ts
+├── lib/            Helpers transversales sin dependencia del framework
+│   ├── errores.ts    mensajeError / mostrarError (toast) / erroresPorCampo
+│   ├── toast.ts      Toast accesible fuera de componentes (interceptores, stores)
+│   ├── fecha.ts       Formateo con Intl + America/La_Paz
+│   ├── query.ts       queryClient de TanStack Query
+│   └── progreso.ts    Estado de "navegando" para la barra de progreso
 ├── layouts/        AppLayout (con sesión) y BlankLayout (auth)
 ├── router/         Rutas + guard (sesión, soloSuperadmin)
+├── schemas/        Esquemas Zod de formularios (espejo de los *Request del backend)
 ├── stores/
 │   └── auth.ts      Store Pinia de sesión y perfil
+├── test/
+│   └── setup.ts      setupFiles de Vitest: mocks de jsdom, limpieza entre tests
 ├── types/
 │   ├── api.ts        ProblemDetail, Page<T>
 │   └── domain.ts     Enums del dominio: roles, estados de fase, catálogo de 11 sub-fases
-└── views/          Una carpeta por área (auth, dashboard, proyectos, usuarios, diccionario)
+└── views/          Una carpeta por área (auth, dashboard, perfil, notificaciones,
+                    proyectos, usuarios, diccionario)
 ```
 
-Las vistas de `proyectos`, `usuarios` y `diccionario` son **placeholders**
-(`ViewPendiente`) con una nota de qué endpoints del backend cubren. Auth y dashboard
-sí están conectados.
+Las vistas de `proyectos`, `usuarios` y `diccionario` son **placeholders** (`ViewPendiente`) con una
+nota de qué endpoints del backend cubren. Auth, dashboard, perfil y notificaciones sí están
+conectados. Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`) tiene sus tests en
+un `__tests__/` al lado — ver la sección "Tests" más abajo.
 
 ## Convenciones
 

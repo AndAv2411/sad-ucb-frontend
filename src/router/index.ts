@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { haySesion } from '@/api/session'
+import { navegando } from '@/lib/progreso'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -68,6 +69,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/diccionario/DiccionarioView.vue'),
         meta: { titulo: 'Diccionario' },
       },
+      {
+        path: 'notificaciones',
+        name: 'notificaciones',
+        component: () => import('@/views/notificaciones/NotificacionesView.vue'),
+        meta: { titulo: 'Notificaciones' },
+      },
+      {
+        path: 'perfil',
+        name: 'perfil',
+        component: () => import('@/views/perfil/PerfilView.vue'),
+        meta: { titulo: 'Perfil' },
+      },
     ],
   },
   {
@@ -84,6 +97,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  navegando.value = true
   const auth = useAuthStore()
 
   // Rehidrata el perfil una sola vez si hay tokens pero aun no hay usuario.
@@ -110,8 +124,13 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
+  navegando.value = false
   const base = 'SAD-UCB'
   document.title = to.meta.titulo ? `${to.meta.titulo} · ${base}` : base
+})
+
+router.onError(() => {
+  navegando.value = false
 })
 
 export default router

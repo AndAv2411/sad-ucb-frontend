@@ -9,12 +9,17 @@ import {
   registrarOnSesionExpirada,
   setTokens,
 } from '@/api/session'
+import { toastAdvertencia } from '@/lib/toast'
 
 export const useAuthStore = defineStore('auth', () => {
   const usuario = ref<UsuarioActual | null>(null)
   const cargandoPerfil = ref(false)
 
-  const autenticado = computed(() => haySesion() && usuario.value !== null)
+  // `usuario.value` primero: es la única dependencia reactiva (haySesion() lee
+  // localStorage, que no lo es). Si evaluara haySesion() primero y diera false,
+  // el `&&` cortaría antes de leer `usuario.value` y el computed nunca se
+  // recalcularía al iniciar sesión.
+  const autenticado = computed(() => usuario.value !== null && haySesion())
   const esSuperadmin = computed(() => usuario.value?.rolSistema === 'SUPERADMIN')
 
   /** Guarda el par de tokens y carga el perfil (/auth/login no devuelve el usuario). */
@@ -61,14 +66,24 @@ export const useAuthStore = defineStore('auth', () => {
     clearTokens()
   }
 
+  const sesionExpiro = ref(false)
+
   // Cuando el refresh falla de forma irrecuperable (interceptor de http.ts).
+  // La redirección a /login la hace App.vue observando `autenticado`.
   registrarOnSesionExpirada(() => {
     usuario.value = null
+    sesionExpiro.value = true
+    toastAdvertencia('Tu sesión expiró. Inicia sesión de nuevo.', 'Sesión')
   })
+
+  function reconocerExpiracion() {
+    sesionExpiro.value = false
+  }
 
   return {
     usuario,
     cargandoPerfil,
+    sesionExpiro,
     autenticado,
     esSuperadmin,
     login,
@@ -76,5 +91,6 @@ export const useAuthStore = defineStore('auth', () => {
     restaurar,
     logout,
     limpiar,
+    reconocerExpiracion,
   }
 })

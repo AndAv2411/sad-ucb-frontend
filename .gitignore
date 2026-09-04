@@ -8,7 +8,6 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
-.DS_Store
 dist
 dist-ssr
 coverage
@@ -19,23 +18,37 @@ coverage
 .env.*
 !.env.example
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# Editor / IDE
+.vscode/
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*~
 
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code (configuración y credenciales locales)
+.claude/settings.local.json
+.claude/*.local.json
+
+# Build / caché
 *.tsbuildinfo
-
 .eslintcache
+.vite/
+.turbo/
+*.tgz
 
-# Cypress
+# Cypress / Playwright
 /cypress/videos/
 /cypress/screenshots/
+/playwright-report/
+/test-results/
 
 # Vitest
 __screenshots__/

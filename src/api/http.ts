@@ -95,23 +95,68 @@ export interface ErrorApi {
 /** Normaliza cualquier error de axios a una forma unica para la UI. */
 export function normalizarError(error: unknown): ErrorApi {
   if (error instanceof AxiosError) {
-    const problem = error.response?.data as ProblemDetail | undefined
-    const errores: Record<string, string> | undefined = problem?.errors
-      ? Object.fromEntries(
-          Object.entries(problem.errors).map(([k, v]) => [k, Array.isArray(v) ? v.join(' ') : v]),
-        )
-      : undefined
+    const status = error.response?.status ?? 0
+    // Con responseType 'blob' el body de error no viene parseado.
+    const raw = error.response?.data
+    const problem = raw && typeof raw === 'object' ? (raw as ProblemDetail) : undefined
+
+    // El backend concatena los errores de validacion en `detail`
+    // ("campo: mensaje; campo2: mensaje2"), no en un mapa `errors`.
+    const errores =
+      status === 400 && typeof problem?.detail === 'string'
+        ? erroresDesdeDetail(problem.detail)
+        : problem?.errors
+          ? Object.fromEntries(
+              Object.entries(problem.errors).map(([k, v]) => [
+                k,
+                Array.isArray(v) ? v.join(' ') : v,
+              ]),
+            )
+          : undefined
+
+    let detail = problem?.detail
+    if (!detail) {
+      if (error.code === 'ERR_NETWORK')
+        detail = 'No se pudo conectar con el servidor. ¿El backend está corriendo en :8080?'
+      else if (status === 401) detail = 'Tu sesión expiró o no estás autenticado.'
+      else if (status === 403) detail = 'No tienes permiso para esta acción.'
+      else detail = error.message
+    }
+
     return {
-      status: error.response?.status ?? 0,
-      title: problem?.title ?? error.message ?? 'Error',
-      detail:
-        problem?.detail ??
-        (error.code === 'ERR_NETWORK'
-          ? 'No se pudo conectar con el servidor. ¿El backend está corriendo en :8080?'
-          : error.message),
+      status,
+      title: problem?.title ?? tituloPorStatus(status) ?? 'Error',
+      detail,
       errores,
       problem,
     }
   }
-  return { status: 0, title: 'Error', detail: String(error) }
+  return {
+    status: 0,
+    title: 'Error',
+    detail: error instanceof Error ? error.message : String(error),
+  }
+}
+
+function tituloPorStatus(status: number): string | undefined {
+  const map: Record<number, string> = {
+    400: 'Datos inválidos',
+    401: 'Sesión inválida',
+    403: 'Sin permiso',
+    404: 'No encontrado',
+    409: 'Conflicto',
+    500: 'Error del servidor',
+  }
+  return map[status]
+}
+
+/** "password: el tamaño...; email: debe ser..." → { password: "...", email: "..." } */
+function erroresDesdeDetail(detail: string): Record<string, string> | undefined {
+  const partes = detail.split(';').map((p) => p.trim())
+  const out: Record<string, string> = {}
+  for (const parte of partes) {
+    const m = /^([a-zA-Z][\w.]*)\s*:\s*(.+)$/.exec(parte)
+    if (m?.[1] && m[2]) out[m[1]] = m[2]
+  }
+  return Object.keys(out).length ? out : undefined
 }

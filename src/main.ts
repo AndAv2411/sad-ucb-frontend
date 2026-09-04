@@ -1,23 +1,30 @@
+import '@fontsource-variable/inter'
 import './assets/main.css'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { VueQueryPlugin } from '@tanstack/vue-query'
 import PrimeVue from 'primevue/config'
-import Aura from '@primeuix/themes/aura'
 import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import Tooltip from 'primevue/tooltip'
 
 import App from './App.vue'
 import router from './router'
+import { SadUcbPreset } from '@/assets/theme'
+import { vueQueryOptions } from '@/lib/query'
+import { aplicarTemaGuardado } from '@/composables/useTema'
+
+aplicarTemaGuardado()
 
 const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
+app.use(VueQueryPlugin, vueQueryOptions)
 app.use(PrimeVue, {
   theme: {
-    preset: Aura,
+    preset: SadUcbPreset,
     options: {
       darkModeSelector: '.app-dark',
       cssLayer: {

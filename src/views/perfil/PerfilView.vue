@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import Card from 'primevue/card'
+import Tag from 'primevue/tag'
+import PageHeader from '@/components/PageHeader.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
+</script>
+
+<template>
+  <PageHeader titulo="Perfil" />
+
+  <Card v-if="auth.usuario" class="max-w-lg">
+    <template #content>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+        <dt class="text-surface-500">Nombre</dt>
+        <dd class="font-medium">{{ auth.usuario.nombre }}</dd>
+
+        <dt class="text-surface-500">Correo</dt>
+        <dd class="font-medium">{{ auth.usuario.email }}</dd>
+
+        <dt class="text-surface-500">Rol de sistema</dt>
+        <dd>
+          <Tag
+            :value="auth.usuario.rolSistema"
+            :severity="auth.esSuperadmin ? 'warn' : 'secondary'"
+          />
+        </dd>
+
+        <dt class="text-surface-500">Estado</dt>
+        <dd>
+          <Tag
+            :value="auth.usuario.activo ? 'Activo' : 'Inactivo'"
+            :severity="auth.usuario.activo ? 'success' : 'danger'"
+          />
+        </dd>
+      </dl>
+
+      <p class="mt-6 text-xs text-surface-400">
+        El backend no ofrece cambio de contraseña ni recuperación por ahora.
+      </p>
+    </template>
+  </Card>
+</template>

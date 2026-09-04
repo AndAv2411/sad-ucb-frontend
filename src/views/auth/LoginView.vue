@@ -1,32 +1,35 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Form, type FormSubmitEvent } from '@primevue/forms'
+import { zodResolver } from '@primevue/forms/resolvers/zod'
 import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { useAuthStore } from '@/stores/auth'
-import { normalizarError } from '@/api/http'
+import { normalizarError } from '@/lib/errores'
+import { loginSchema, type LoginForm } from '@/schemas/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const email = ref('')
-const password = ref('')
+const resolver = zodResolver(loginSchema)
 const cargando = ref(false)
-const error = ref('')
+const errorServidor = ref('')
 
-async function enviar() {
-  error.value = ''
+async function onSubmit({ valid, values }: FormSubmitEvent) {
+  if (!valid) return
+  const { email, password } = values as LoginForm
+  errorServidor.value = ''
   cargando.value = true
   try {
-    await auth.login(email.value, password.value)
-    const redirect = (route.query.redirect as string) || '/'
-    router.push(redirect)
+    await auth.login(email, password)
+    router.push((route.query.redirect as string) || '/')
   } catch (e) {
-    error.value = normalizarError(e).detail
+    errorServidor.value = normalizarError(e).detail
   } finally {
     cargando.value = false
   }
@@ -36,34 +39,58 @@ async function enviar() {
 <template>
   <Card>
     <template #title>Iniciar sesión</template>
+    <template #subtitle>Ingresa con tu cuenta institucional</template>
     <template #content>
-      <form class="flex flex-col gap-4 mt-2" @submit.prevent="enviar">
-        <div class="flex flex-col gap-1">
-          <label for="email" class="text-sm font-medium">Correo</label>
-          <InputText id="email" v-model="email" type="email" autocomplete="email" required fluid />
+      <Form
+        v-slot="$form"
+        :resolver="resolver"
+        :initial-values="{ email: '', password: '' }"
+        :validate-on-blur="true"
+        :validate-on-value-update="false"
+        class="flex flex-col gap-4 mt-3"
+        @submit="onSubmit"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="email" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+            Correo
+          </label>
+          <InputText id="email" name="email" type="email" autocomplete="email" size="large" fluid />
+          <Message v-if="$form.email?.invalid" severity="error" size="small" variant="simple">
+            {{ $form.email.error?.message }}
+          </Message>
         </div>
-        <div class="flex flex-col gap-1">
-          <label for="password" class="text-sm font-medium">Contraseña</label>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="password" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+            Contraseña
+          </label>
           <Password
             input-id="password"
-            v-model="password"
+            name="password"
             :feedback="false"
             toggle-mask
             autocomplete="current-password"
-            required
+            size="large"
             fluid
           />
+          <Message v-if="$form.password?.invalid" severity="error" size="small" variant="simple">
+            {{ $form.password.error?.message }}
+          </Message>
         </div>
 
-        <Message v-if="error" severity="error" size="small" variant="simple">{{ error }}</Message>
+        <Message v-if="errorServidor" severity="error" size="small" variant="simple">
+          {{ errorServidor }}
+        </Message>
 
-        <Button type="submit" label="Entrar" :loading="cargando" fluid />
+        <Button type="submit" label="Entrar" :loading="cargando" size="large" fluid class="mt-1" />
 
         <p class="text-sm text-center text-surface-500">
-          ¿No tenés cuenta?
-          <RouterLink :to="{ name: 'registro' }" class="text-primary-600">Registrate</RouterLink>
+          ¿No tienes cuenta?
+          <RouterLink :to="{ name: 'registro' }" class="text-primary-600 font-medium">
+            Regístrate
+          </RouterLink>
         </p>
-      </form>
+      </Form>
     </template>
   </Card>
 </template>

@@ -1,12 +1,31 @@
-@import 'tailwindcss';
+/*
+ * Integración PrimeVue + Tailwind v4.
+ * El orden de capas es obligatorio: Tailwind entra en `tailwind-base` /
+ * `tailwind-utilities` para que la capa `primevue` (que inyecta PrimeVue en
+ * runtime, ver `cssLayer` en main.ts) quede EN EL MEDIO — así las utilidades
+ * de Tailwind ganan a los estilos de componente, pero el preflight no pisa a
+ * PrimeVue.
+ */
+@layer tailwind-base, primevue, tailwind-utilities;
+
+@import 'tailwindcss/theme.css' layer(tailwind-base);
+@import 'tailwindcss/preflight.css' layer(tailwind-base);
+@import 'tailwindcss/utilities.css' layer(tailwind-utilities);
+
 @import 'primeicons/primeicons.css';
 
-/* Utilidades Tailwind alineadas con el tema de PrimeVue. */
 @plugin 'tailwindcss-primeui';
 
-/* La capa de PrimeVue se declara despues de las utilidades de Tailwind
-   para que `!` de Tailwind pueda sobreescribir estilos de componente. */
-@layer tailwind-base, primevue, tailwind-utilities;
+/*
+ * El modo oscuro se controla con la clase `.app-dark` (ver `useTema`), no con
+ * `prefers-color-scheme`. Sin esto, las utilidades `dark:*` responderían a la
+ * preferencia del SO y no al toggle de la app.
+ */
+@custom-variant dark (&:where(.app-dark, .app-dark *));
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
 
 :root {
   color-scheme: light dark;
@@ -20,10 +39,50 @@ body,
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--font-sans);
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--p-surface-50);
+  color: var(--p-text-color);
+}
+
+:root.app-dark body {
+  background: var(--p-surface-950);
+}
+
+/* Transición entre vistas (la aplican los layouts con <Transition name="ruta">). */
+.ruta-enter-active,
+.ruta-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+.ruta-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.ruta-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ruta-enter-active,
+  .ruta-leave-active {
+    transition: none;
+  }
+  .ruta-enter-from,
+  .ruta-leave-to {
+    transform: none;
+  }
+}
+
+/* Scrollbar discreta y acorde al tema. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--p-surface-300) transparent;
+}
+:root.app-dark * {
+  scrollbar-color: var(--p-surface-700) transparent;
 }

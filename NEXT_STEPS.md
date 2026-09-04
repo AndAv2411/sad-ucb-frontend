@@ -21,7 +21,8 @@
 ## Estado actual
 
 **Última actualización:** 3 de septiembre de 2026
-**Sprint activo:** F1 — Autenticación, shell y fundaciones (por empezar)
+**Sprint activo:** F1 casi terminado (falta la verificación manual del usuario en el navegador).
+Próximo: Sprint FV.
 **Backend:** Sprints 0–7B completos + Sprint 8 parcial (Docker/CI/CORS) + **módulo de invitaciones**
 (nuevo, ver `GUIA_FRONTEND.md` §3.2). Sin IA, sin deploy real. Corre en local con
 `docker compose up -d` + `mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
@@ -141,29 +142,77 @@ módulo. Después de FV hay algo demostrable de punta a punta para el Dr. Mendoz
 **Objetivo:** dejar la sesión sólida de punta a punta y los patrones transversales listos para que
 los sprints siguientes solo consuman endpoints. **Primero levantar el backend** y confirmar shapes.
 
-- [ ] Instalar y configurar **`@tanstack/vue-query`** (`queryClient` en `main.ts`, `VueQueryPlugin`,
-      devtools opcional). Refactorizar `DashboardView` para usar `useQuery`
-- [ ] Instalar **`@primevue/forms`** + **`zod`**. Carpeta `src/schemas/`. Refactorizar login/registro
-      con `<Form>` + resolver Zod
-- [ ] Helper de errores: `mostrarErrorApi(e)` → `Toast` con `detail`; `erroresDeFormulario(e)` →
-      `Record<campo, mensaje>` desde `ProblemDetail.errors`, inyectado al estado del `<Form>`
-- [ ] Componente `<QueryState :query>` con slots (`loading` / `error` / default / `empty`) —
-      elimina el spinner/mensaje repetido
-- [ ] Manejo de **sesión expirada**: cuando el refresh falla, `Toast` + redirect a login guardando
-      `redirect` (el interceptor ya limpia tokens; falta el feedback visual y el redirect global)
-- [ ] Decidir manejo de **fechas** y crear `formatearFecha()` / `formatearFechaHora()` en
-      `America/La_Paz`
-- [ ] **Pantalla de perfil** (`GET /auth/me`): datos del usuario, rol de sistema. Editar contraseña
-      si el backend lo soporta (confirmar contra `/v3/api-docs` — puede no existir)
-- [ ] Shell responsive: menú hamburguesa en móvil, `Drawer` de PrimeVue
-- [ ] **Campana de notificaciones** en el navbar (contador de no leídas de `GET /notificaciones`,
-      marcar leída con `PATCH /notificaciones/{id}/leer`) — la página completa va en F4
-- [ ] Dark mode: toggle que aplica la clase `.app-dark` (ya configurada en `main.ts`), persistido en
-      `localStorage`
-- [ ] Tests: guard de router (redirige sin sesión, bloquea `soloSuperadmin`), interceptor de refresh
-      (un 401 dispara un solo refresh y reintenta; refresh fallido limpia sesión)
-- [ ] Verificación manual contra el backend real: login con `admin@ucb.edu.bo`, recarga de página
-      mantiene sesión, token vencido se refresca solo, logout revoca
+- [x] **`@tanstack/vue-query`**: `queryClient` en `src/lib/query.ts` (no reintenta 4xx, 1 retry en
+      5xx/red), `VueQueryPlugin` en `main.ts`. `DashboardView` refactorizado con `useDashboard()`
+- [x] **`@primevue/forms` (4.5, no 5.x) + `zod` 4**. `src/schemas/auth.ts`. Login y registro con
+      `<Form :resolver="zodResolver(...)">`. Import del resolver: `@primevue/forms/resolvers/zod`
+- [x] Helpers de error: `src/lib/errores.ts` (`mensajeError`, `mostrarError` → toast,
+      `erroresPorCampo`) + `normalizarError` mejorado (parsea el `detail` concatenado del backend
+      `"campo: msg; campo2: msg2"`, mensajes por status, body de error tipo blob). Toast singleton en
+      `src/lib/toast.ts` (registrado por `App.vue`)
+- [x] `<QueryState :query>` (`src/components/QueryState.vue`) con slots loading/error/empty/default
+- [x] **Sesión expirada**: interceptor → `notificarSesionExpirada()` → store pone `sesionExpiro`,
+      toast; `App.vue` observa y redirige a login con `?redirect=`
+- [x] **Fechas**: `src/lib/fecha.ts` — `formatearFecha`/`formatearFechaHora` con `Intl` +
+      `America/La_Paz` (sin dependencia), `aFechaIso` para enviar `DATE`
+- [x] **Perfil** (`/perfil`): datos de `auth.usuario` + rol. Sin cambio de contraseña (el backend no
+      tiene endpoint)
+- [x] Shell responsive: `Drawer` de PrimeVue en móvil (`< md`), nav completo en desktop
+- [x] **Campana de notificaciones** (`NotificacionesBell` + `OverlayBadge`), cuenta de
+      `dashboard.notificacionesNoLeidas`; `/notificaciones` con lista + marcar leída
+      (`useNotificaciones`, `useMarcarLeida`)
+- [x] **Dark mode**: `src/composables/useTema.ts` (clase `.app-dark`, persistido, `aplicarTemaGuardado()`
+      en `main.ts` antes de montar para evitar flash), toggle en `AppLayout` y `BlankLayout`
+- [x] Tests (13/13): guard de router (5), interceptor de refresh (3: un solo refresh, dedupe
+      concurrente, refresh fallido notifica), `normalizarError` (2), dominio (3)
+- [x] **Bug encontrado y corregido:** `authStore.autenticado = computed(() => haySesion() && usuario.value !== null)`
+      nunca se recalculaba al iniciar sesión — si `haySesion()` daba `false` primero, el `&&`
+      cortaba antes de leer `usuario.value` (la única dep reactiva). Se invirtió el orden
+- [ ] Verificación manual del usuario en el navegador: login con `admin@ucb.edu.bo` / `admin123`,
+      recarga mantiene sesión, dark mode, logout, registro. (Backend `UP`, CORS 5173 OK,
+      `npm run dev` → http://localhost:5173)
+
+**F1b — base de diseño mínima (hecho 2026-09-03):** para que FV y el resto se vean profesionales sin
+un rediseño al final. NO se cambió de librería (PrimeVue 4 ya es capaz).
+
+- [x] **Preset de Aura personalizado** (`src/assets/theme.ts`, `definePreset`): color primario azul
+      (familia del `#1656c9` de los mockups), superficies `slate`, radios y focus ring contenidos.
+      Wireado en `main.ts` (reemplaza a `Aura` pelado)
+- [x] **Tipografía**: `@fontsource-variable/inter` (self-hosted, offline), `--font-sans` en el
+      `@theme` de Tailwind + `body`
+- [x] **Transiciones de ruta**: `<Transition name="ruta" mode="out-in">` en ambos layouts, con
+      `prefers-reduced-motion`
+- [x] **Barra de progreso superior** (`TopProgressBar.vue`): se activa al navegar (`lib/progreso.ts`
+      + hooks del router) o cuando hay queries en vuelo (`useIsFetching`)
+- [x] **Patrón de formulario de referencia**: label de texto plano arriba del campo (no `IftaLabel`
+      — daba solapamiento, ver tabla de decisiones) en login/registro — es el molde que copian los
+      formularios de FV en adelante
+- [x] Scrollbars finas acordes al tema; `body` con fondo/tinta del tema
+- [x] `@custom-variant dark (&:where(.app-dark, .app-dark *))` — el toggle de tema controla
+      `dark:*` de Tailwind (antes solo respondía a la preferencia del SO)
+- [x] `type-check` + `build` + lint en verde
+
+**Para F9 (pulido real, sobre la app terminada):** skeletons de carga, micro-interacciones,
+ilustraciones de estado vacío, auditoría responsive y de dark mode, transiciones de lista.
+
+**F1c — cobertura de pruebas unitarias (hecho 2026-09-03):** a pedido del usuario, pensando en el
+requisito de pruebas unitarias de la defensa de tesis. Resuelve la pregunta abierta 7 (nivel de
+tests): **unit + component con Vitest**, sin E2E por ahora.
+
+- [x] `@vitest/coverage-v8` + `npm run test:coverage` (reporte texto + HTML en `coverage/`)
+- [x] `src/test/setup.ts` (`setupFiles` en `vitest.config.ts`): mockea `matchMedia` y
+      `URL.createObjectURL` (jsdom no las trae), limpia `localStorage`/clases del `<html>` entre tests
+- [x] `clearMocks: true` en `vitest.config.ts` — sin esto los mocks de `vi.mock` acumulaban llamadas
+      entre tests de un mismo archivo (bug real que hizo fallar el primer test de la store)
+- [x] Tests nuevos: `lib/fecha` (formateo + zona horaria), `schemas/auth` (las reglas de contraseña
+      pedidas por el usuario: 8–100, 1 letra, 1 número, confirmación), `api/session` (ciclo de vida
+      de tokens), `lib/errores`, `stores/auth` (login/registro/logout/restaurar +
+      **test de regresión** para el bug de `autenticado` no reactivo), `composables/useTema`,
+      `components/QueryState`, `types/domain` (ampliado)
+- [x] **63/63 tests pasando** (eran 13). `type-check` + `build` + lint en verde
+- [x] Cobertura: alta en la capa de lógica (`lib/fecha` 100%, `types/domain` 100%, `stores/auth` 91%,
+      `components/QueryState` 93%, `composables/useTema` 92%, `api/http` 88%) — bajo, a propósito,
+      en vistas/layouts todavía no estabilizados (crecen con FV y los sprints siguientes)
 
 ---
 
@@ -389,9 +438,10 @@ de F2).
 - [ ] **Accesibilidad**: labels, foco, roles ARIA, navegación por teclado en diálogos
 - [ ] Estados vacíos y de error consistentes en todo el sistema
 - [ ] **Manual de usuario** / capturas para el documento de tesis
-- [ ] Cobertura de **tests** de las áreas críticas: guard de router, interceptor de refresh, permisos
-      por rol, la máquina de estados de fase en la UI
-- [ ] ¿Tests **E2E** (Playwright)? — decidir según lo que pida la tesis
+- [ ] Completar cobertura de **tests** de las áreas críticas que se van sumando: permisos por rol,
+      la máquina de estados de fase en la UI, cada módulo de FV en adelante (la base ya quedó en F1c)
+- [ ] ¿Tests **E2E** (Playwright)? — evaluar si hace falta para la defensa; unit + component ya cubre
+      la lógica (decisión F1c)
 - [ ] **Build de producción** parametrizado por entorno (`VITE_API_BASE_URL` de prod)
 - [ ] **Deploy** — decidir destino (Firebase Hosting / Cloud Run estático / Netlify). Coordinar con
       el `SAD_UCB_CORS_ALLOWED_ORIGINS` del backend cuando exista la URL real
@@ -423,6 +473,21 @@ de F2).
 | 2026-09-03 | `ContextoEvidencia` en el frontend usa **MAYÚSCULAS** (`CUESTIONARIO_CI`...) | La API (DTOs) las expone así aunque el `CHECK` de la BD sea minúsculas — lo traduce un converter del backend. `GUIA_FRONTEND.md` confirma los valores de la API |
 | 2026-09-03 | `/auth/register` **no** deja la sesión iniciada (no devuelve tokens); el store hace `login()` después | Confirmado en `GUIA_FRONTEND.md` §2 — `register` devuelve `UsuarioResponse`, no un `TokenResponse` |
 | 2026-09-03 | `dashboard.notificacionesNoLeidas` se trata como **conteo** (número), no lista | El DTO real (`DashboardResponse`) devuelve un `number`; la lista va por `GET /notificaciones` paginado |
+| 2026-09-03 | `@primevue/forms` pineado a **4.5.x** (no 5.x, que npm instala por defecto) | PrimeVue core está en 4.5; `@primevue/forms@5` es para PrimeVue 5 |
+| 2026-09-03 | **Fechas con `Intl` nativo** + `America/La_Paz` (`src/lib/fecha.ts`), sin `date-fns`/`dayjs` | Solo se necesita formateo para mostrar; se suma una lib si aparece aritmética de fechas |
+| 2026-09-03 | **Español hardcodeado**, sin `vue-i18n` | El backend es solo español; i18n formal es peso muerto para este alcance |
+| 2026-09-03 | Errores de validación: se **parsea el `detail`** concatenado del backend (`"campo: msg; ..."`) a un mapa por campo | El backend no manda `ProblemDetail.errors`; mete todo en `detail` (confirmado con llamadas reales) |
+| 2026-09-03 | Toast accesible fuera de componentes vía singleton (`src/lib/toast.ts`, registrado por `App.vue`) | `useToast()` de PrimeVue necesita contexto de componente; interceptores y stores no lo tienen |
+| 2026-09-03 | **No se cambia de librería de UI.** Se invierte en un preset de Aura propio + Inter + transiciones + barra de progreso (F1b), y el pulido fino queda para F9 | PrimeVue 4 ya cubre lo que pediría cualquier "librería potente"; cambiar es re-scaffolding sin ganancia. Retrofitear diseño sobre 22 pantallas al final es más caro que fijar la base ahora |
+| 2026-09-03 | Color primario **azul** (familia `#1656c9` de los mockups), superficies `slate` | Institucional/"software de gestión"; los mockups son wireframes grises así que no hay un diseño visual que respetar al pie de la letra |
+| 2026-09-03 | Formularios: **label arriba del campo** (texto plano), no `IftaLabel`/`FloatLabel` | `IftaLabel` daba solapamiento del valor con el label; el label externo es a prueba de balas y también se lee profesional. Es el molde para FV |
+| 2026-09-03 | Se corrigió el **orden de capas CSS de PrimeVue + Tailwind v4**: `@import 'tailwindcss/theme.css' layer(tailwind-base)` + `preflight` + `utilities` en `tailwind-utilities`, dejando `primevue` en el medio | El `@import 'tailwindcss'` pelado deja la capa `primevue` después de las utilidades de Tailwind — los estilos de componente ganaban a las utilidades. Setup documentado por PrimeVue |
+| 2026-09-03 | **Español neutro** en la UI (no voseo): "Ingresa", "Regístrate", "Tienes", "Inicia sesión" — no "Ingresá", "Tenés" | Pedido del usuario. Aplica a texto de cara al usuario; los docs internos pueden quedar como están |
+| 2026-09-03 | Sin medidor de fuerza de contraseña (`:feedback="false"` en todos los `Password`) | El backend solo exige 8–100 caracteres; el medidor traía texto en inglés y complejidad visual sin respaldo en una regla real. La validación de longitud la da el esquema Zod |
+| 2026-09-03 | Política de contraseña en el registro: 8–100 + al menos 1 letra y 1 número (`src/schemas/auth.ts`). Se evita exigir mayúsculas/símbolos (NIST 800-63B) | Pedido del usuario para acercarse a estándares de seguridad. **Por ahora es solo del frontend** — ver deuda técnica |
+| 2026-09-03 | Nivel de tests: **unit + component con Vitest**, sin E2E por ahora | Decisión del usuario, pensando en el requisito de pruebas unitarias de la defensa. Resuelve la pregunta abierta 7. Reevaluar E2E (Playwright) en F9 si hace falta |
+| 2026-09-03 | `clearMocks: true` en `vitest.config.ts` | Sin esto, los mocks de `vi.mock` (usados en `stores/auth.spec.ts`) acumulan llamadas entre tests del mismo archivo — hizo fallar un test real (`register` "llamado 3 veces" en vez de 1) |
+| 2026-09-03 | `@vitest/coverage-v8` + `npm run test:coverage`, cobertura alta a propósito solo en la capa de lógica (lib/stores/schemas/types), no en vistas | Las vistas todavía cambian mucho sprint a sprint; testearlas ahora sería frágil. La lógica (fechas, validación, sesión, tema) ya es estable y es donde un bug es más costoso |
 
 ---
 
@@ -438,6 +503,10 @@ de F2).
       archivo en streaming (lo que asume `descargarArchivo()`) o un `302` a signed URL. Con GCS
       activo es `302` y `fetch`/`axios` siguen la redirección solos
 - [ ] `GET /auth/me` — confirmar el shape exacto (`GUIA_FRONTEND.md` no lo detalla campo por campo)
+- [ ] **Política de contraseña también en el backend.** El frontend (`src/schemas/auth.ts`) exige
+      8–100 + 1 letra + 1 número en el registro; el backend solo valida `@Size(8,100)`. Para que sea
+      un control real hay que replicar la regla en `RegisterRequest` del repo `sad-ucb-backend`
+      (y decidir si aplica también a un futuro endpoint de cambio de contraseña). Coordinar con esa sesión
 - [ ] Endpoint de cambio de contraseña en el perfil — probablemente no existe (`GUIA_FRONTEND.md` §2
       dice "no hay olvidé mi contraseña"); confirmar si hay alguno para cambiarla estando logueado
 - [ ] Umbrales del mapa de calor (bandas bajo/moderado/alto) — los define el frontend, decidir en F6
@@ -451,14 +520,12 @@ de F2).
 
 **Resueltas:** (1) mockups → recibidos (canvas + `GUIA_FRONTEND.md`, 2026-09-03) · (2) estrategia →
 vertical slice primero · (3) data-fetching → TanStack Query · (4) formularios → `@primevue/forms` +
-Zod. Ver tabla de decisiones.
+Zod · (5) fechas → `Intl` nativo (`src/lib/fecha.ts`) · (6) i18n → español hardcodeado · (7) tests →
+**unit + component con Vitest, sin E2E por ahora** (F1c, 63 tests + coverage; reevaluar E2E recién en
+F9 si hace falta). Ver tabla de decisiones.
 
 **Todavía abiertas** (ninguna bloquea F1):
 
-5. **Fechas.** ¿`Intl` nativo alcanza, o querés `date-fns` / `dayjs` para `America/La_Paz`? — se
-   decide al arrancar F1.
-6. **i18n.** ¿Español hardcodeado (más simple) o `vue-i18n` desde el inicio? El backend es solo español.
-7. **Tests.** ¿Qué nivel espera la tesis? ¿Unit + component alcanza, o hace falta E2E (Playwright)?
 8. **Deploy del frontend.** ¿Ya hay idea de dónde (Firebase Hosting, Cloud Run, Netlify, Vercel)?
    Afecta el `VITE_API_BASE_URL` de producción y el CORS del backend. (Puede quedar para F9.)
 9. **Autoscoping de proyectos.** El backend filtra por membresía (un operativo ve solo los suyos) —
@@ -498,6 +565,49 @@ y el plan:
   definición real del progreso %, tabla de decisiones y deuda técnica actualizadas
 - `type-check` + `build` + tests: re-verificar tras estos cambios
 
+**Sesión 3 de septiembre (tarde) — Sprint F1:** con el backend corriendo, se confirmaron los
+contratos de auth contra `/v3/api-docs` y con llamadas reales. Hallazgo: los **errores de validación
+no vienen en un mapa `errors`**, sino concatenados en `detail` (`"campo: msg; campo2: msg2"`) — el
+helper de errores lo parsea.
+
+Implementado F1 (ver checklist arriba): TanStack Query + `@primevue/forms`+Zod (pin a 4.5, no 5.x),
+helpers de error/toast/fecha, `<QueryState>`, sesión-expirada con redirect, perfil, campana +
+página de notificaciones, dark mode, shell responsive con `Drawer`. Login/registro/dashboard
+refactorizados. **Bug corregido** en `authStore.autenticado` (computed sin dependencia reactiva por
+el orden del `&&`). 13/13 tests, `type-check` + `build` + lint en verde.
+
+Y **F1b — base de diseño** (a pedido del usuario, ver checklist): preset de Aura propio (azul +
+slate), Inter self-hosted, transiciones de ruta, barra de progreso superior, formularios con
+`IftaLabel`. Sin cambiar de librería. Todo sigue en verde.
+
+> **Corrección (misma sesión, más tarde):** `IftaLabel` daba solapamiento del texto escrito con el
+> label — se reemplazó por label de texto plano arriba del campo en login/registro (ver F1b
+> actualizado arriba). También se corrigió el orden de capas CSS de PrimeVue+Tailwind v4 y se agregó
+> `@custom-variant dark` para que el toggle de tema controle `dark:*` (antes solo la preferencia del
+> SO). Y se pasó todo el texto de la UI a español neutro (sin voseo), a pedido del usuario.
+
+**Sesión 3 de septiembre (noche) — política de contraseña + F1c (cobertura de tests):** el usuario
+pidió agregar una regla de "al menos 1 número" a la contraseña de registro, pensando en estándares
+de seguridad. Se implementó **8–100 + 1 letra + 1 número** (`src/schemas/auth.ts`), evitando a
+propósito exigir mayúsculas/símbolos (NIST 800-63B recomienda en contra de reglas de composición
+rígidas). Se agregó el requisito como texto siempre visible al lado del label "Contraseña" (pedido
+explícito del usuario, para que no sea sorpresa al enviar). **Queda anotado en deuda técnica**: hoy
+es solo del frontend, el backend solo valida `@Size(8,100)`.
+
+Después el usuario preguntó si hacen falta pruebas unitarias en el frontend para la defensa de tesis
+(el backend ya tiene 111+). Se confirmó que sí es lo esperado y se armó el **Sprint F1c**: se agregó
+`@vitest/coverage-v8`, un `setupFiles` (mockea `matchMedia`/`URL.createObjectURL`, limpia estado
+entre tests) y **63 tests nuevos** cubriendo la capa de lógica que ya existe (fechas, esquemas de
+validación —incluida la regla de contraseña recién agregada—, ciclo de vida de tokens, helpers de
+error, el store de auth completo con un test de regresión para el bug de reactividad de la sesión
+anterior, el toggle de tema, y el componente `QueryState`). En el camino se encontró un bug real de
+testing (`vi.mock` sin `clearMocks: true` acumulaba llamadas entre tests) — resuelto en
+`vitest.config.ts`, no en el código de la app. 63/63 tests, `type-check` + `build` + lint en verde.
+
 **Pendiente inmediato:**
-- Commit inicial (scaffolding + `NEXT_STEPS.md` + `GUIA_FRONTEND.md` + `docs/mockups-canvas.md`).
-- Retomar en el Sprint F1 (primero levantar el backend y confirmar shapes contra `/v3/api-docs`).
+- Que el usuario haga la **verificación manual en el navegador** (`npm run dev`, login con
+  `admin@ucb.edu.bo` / `admin123`, dark mode, logout, recarga, registro con la nueva regla de
+  contraseña).
+- Commit de F1 + F1b + F1c (todavía no se commiteó nada de esta sesión).
+- Sprint FV (vertical slice): `POST /proyectos` ya tiene el shape confirmado
+  (`{nombre, razonSocial, fechaInicio, fechaFin, horasPresupuestadas, moneda, rolCreador, miembros: []}`).
