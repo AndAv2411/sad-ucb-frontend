@@ -5,6 +5,17 @@ import * as session from '@/api/session'
 import { useAuthStore } from '@/stores/auth'
 import type { UsuarioActual } from '@/api/auth'
 
+/**
+ * Guard de navegación (`router.beforeEach`).
+ *
+ * Es el control de acceso del lado del cliente: decide a qué pantalla puede
+ * llegar cada usuario. No reemplaza a la seguridad del backend (que igual
+ * responde 401/403), pero es lo que evita que alguien vea una pantalla que no
+ * le corresponde o que un no autenticado quede mirando errores.
+ *
+ * Se usa el router REAL de la app, no uno de mentira: así el test también
+ * verifica que las rutas estén declaradas con el `meta` correcto.
+ */
 const USUARIO: UsuarioActual = {
   id: 1,
   nombre: 'Test',
@@ -27,30 +38,49 @@ beforeEach(async () => {
 })
 
 describe('guard de sesión del router', () => {
+  /**
+   * Además de bloquear, guarda a dónde quería ir el usuario en `?redirect=`.
+   * Eso es lo que permite devolverlo a esa misma pantalla después del login en
+   * vez de dejarlo siempre en el panel.
+   */
   it('redirige a login cuando se entra a una ruta protegida sin sesión', async () => {
     await router.push({ name: 'dashboard' })
     expect(router.currentRoute.value.name).toBe('login')
     expect(router.currentRoute.value.query.redirect).toBe('/dashboard')
   })
 
+  /** El caso positivo: con sesión, el guard no debe estorbar. */
   it('deja pasar a una ruta protegida con sesión', async () => {
     loguear()
     await router.push({ name: 'dashboard' })
     expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
+  /**
+   * `meta.soloSuperadmin` — gestión de usuarios es exclusiva del rol de sistema
+   * SUPERADMIN (el backend responde 403 al resto). Se redirige al panel en vez
+   * de mostrar una pantalla que fallaría entera.
+   */
   it('bloquea rutas soloSuperadmin para un USUARIO normal', async () => {
     loguear('USUARIO')
     await router.push({ name: 'usuarios' })
     expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
+  /** Contraparte del anterior: el guard no debe bloquear a quien sí tiene el rol. */
   it('permite rutas soloSuperadmin a un SUPERADMIN', async () => {
     loguear('SUPERADMIN')
     await router.push({ name: 'usuarios' })
     expect(router.currentRoute.value.name).toBe('usuarios')
   })
 
+  /**
+   * Con sesión abierta, login y registro no tienen sentido: se rebota al panel.
+   *
+   * Ojo con el `push` a dashboard primero: vue-router ignora un `push` a la
+   * ruta en la que YA estás, y `beforeEach` deja la sesión parada en login. Sin
+   * ese salto intermedio el guard nunca correría y el test pasaría en falso.
+   */
   it('saca de login a un usuario ya autenticado', async () => {
     loguear()
     await router.push({ name: 'dashboard' })

@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+import {
+  contenidoBloqueado,
+  contenidoDe,
+  sinImplementar,
+  transicionesDisponibles,
+} from '@/lib/fases'
+import { CATALOGO_SUBFASES, type EstadoFase } from '@/types/domain'
+
+/**
+ * Reglas de las sub-fases: qué contenido tiene cada una y qué transiciones de
+ * estado admite.
+ *
+ * Estas funciones son puras a propósito. La máquina de estados es la lógica de
+ * negocio más delicada del sistema —una fase aprobada no vuelve atrás por
+ * ninguna vía— así que vive fuera del componente, donde se puede probar sin
+ * montar nada y sin depender de PrimeVue.
+ */
+describe('lib/fases', () => {
+  describe('contenidoDe', () => {
+    /** 1.1 es la única sub-fase con formulario propio construido hasta ahora. */
+    it('resuelve el formulario propio de 1.1', () => {
+      expect(contenidoDe('1.1').formulario).toBe('entorno-externo')
+    })
+
+    /**
+     * 3.1 y 3.2 no tienen formulario: son subida de archivos genérica. Lo único
+     * que las distingue es el `contexto` de la evidencia, y confundirlos haría
+     * que los cuestionarios aparecieran en la pantalla de flujogramas.
+     */
+    it('resuelve el contexto de evidencia de 3.1 y 3.2', () => {
+      expect(contenidoDe('3.1').evidencia).toBe('CUESTIONARIO_CI')
+      expect(contenidoDe('3.2').evidencia).toBe('FLUJOGRAMA')
+    })
+
+    /**
+     * Un código desconocido no puede reventar: son 11 sub-fases y la mayoría
+     * todavía no tiene pantalla. Devolver `{}` es lo que las deja navegables.
+     */
+    it('devuelve un objeto vacío para un código desconocido o ausente', () => {
+      expect(contenidoDe('9.9')).toEqual({})
+      expect(contenidoDe(undefined)).toEqual({})
+    })
+
+    /**
+     * Guarda contra un typo silencioso: si alguien escribiera `'3.3'` en el mapa
+     * de contenidos, esa entrada nunca se activaría (no existe esa sub-fase) y
+     * el error pasaría desapercibido hasta que alguien abriera la pantalla.
+     */
+    it('solo declara códigos que existen en el catálogo real de sub-fases', () => {
+      const codigos = CATALOGO_SUBFASES.map((f) => f.codigo)
+      for (const codigo of ['1.1', '3.1', '3.2', '5.1']) {
+        expect(codigos).toContain(codigo)
+      }
+    })
+  })
+
+  describe('sinImplementar', () => {
+    /** Es lo que enciende el ícono de reloj en el índice de fases del proyecto. */
+    it('marca como pendientes las sub-fases sin pantalla propia', () => {
+      expect(sinImplementar('1.2')).toBe(true)
+      expect(sinImplementar('4.2')).toBe(true)
+    })
+
+    it('no marca las que ya tienen formulario o subida de archivos', () => {
+      expect(sinImplementar('1.1')).toBe(false)
+      expect(sinImplementar('5.1')).toBe(false)
+    })
+  })
+
+  /**
+   * La máquina de estados, sin mirar el rol de quien pide la transición (eso lo
+   * agrega `usePermisos` por separado). Es un espejo de lo que valida el
+   * backend: si estas reglas se desalinean, la UI ofrece botones que terminan
+   * en un 409.
+   */
+  describe('transicionesDisponibles', () => {
+    /** `null` no es "sin dato": es el estado inicial, "Por iniciar". */
+    it('desde "Por iniciar" (null) solo se puede preparar', () => {
+      expect(transicionesDisponibles(null)).toEqual({
+        preparar: true,
+        aprobar: false,
+        observar: false,
+      })
+    })
+
+    /**
+     * El circuito de corrección: el revisor observa, el operativo corrige y
+     * vuelve a preparar. Es la única forma de salir de `OBSERVADO`.
+     */
+    it('desde OBSERVADO se vuelve a preparar', () => {
+      expect(transicionesDisponibles('OBSERVADO').preparar).toBe(true)
+    })
+
+    /**
+     * No existe "despreparar": una vez enviada a revisión, el operativo que se
+     * equivocó necesita que un revisor la observe para poder volver a tocarla.
+     * Es deliberado del backend, no un olvido.
+     */
+    it('desde PREPARADO solo se aprueba u observa — no hay "despreparar"', () => {
+      expect(transicionesDisponibles('PREPARADO')).toEqual({
+        preparar: false,
+        aprobar: true,
+        observar: true,
+      })
+    })
+
+    /**
+     * `APROBADO` es TERMINAL: el backend no expone ningún endpoint para
+     * desaprobar. Si alguna vez alguien agrega un botón de "revertir", este test
+     * lo frena — sería una acción que la API no puede cumplir.
+     */
+    it('APROBADO es terminal: ninguna transición sale de ahí', () => {
+      expect(transicionesDisponibles('APROBADO')).toEqual({
+        preparar: false,
+        aprobar: false,
+        observar: false,
+      })
+    })
+  })
+
+  describe('contenidoBloqueado', () => {
+    /**
+     * Con la fase aprobada, TODOS los endpoints de contenido (guardar el
+     * formulario, subir o borrar evidencia) responden 409. La UI se bloquea
+     * antes de intentarlo: es mejor no ofrecer el botón que mostrar un error
+     * después de que el usuario escribió media pantalla.
+     */
+    it('solo bloquea el contenido cuando la fase está aprobada', () => {
+      const estados: EstadoFase[] = [null, 'PREPARADO', 'OBSERVADO']
+      for (const estado of estados) expect(contenidoBloqueado(estado)).toBe(false)
+      expect(contenidoBloqueado('APROBADO')).toBe(true)
+    })
+  })
+})

@@ -3,10 +3,10 @@ import { z } from 'zod'
 /**
  * Esquemas de validación de los formularios de autenticación.
  *
- * `LoginRequest` / `RegisterRequest` del backend solo exigen `password` 8–100,
- * `email` válido y `nombre` ≤ 150. La política de complejidad (al menos 1 letra
- * y 1 número) es **solo del frontend** por ahora — para que sea un control de
- * seguridad real hay que replicarla en el backend (ver NEXT_STEPS, deuda técnica).
+ * La política de contraseña (8–72, al menos 1 letra y 1 número) es espejo de
+ * `@PasswordSegura` del backend, que la aplica en `RegisterRequest` y
+ * `UsuarioCreateRequest`. Acá es comodidad —el error se ve al instante, sin
+ * viaje al servidor—; el control de seguridad real es el del backend.
  *
  * Se evita exigir mayúsculas/símbolos a propósito: NIST 800-63B recomienda
  * priorizar longitud y no imponer reglas de composición rígidas.
@@ -16,9 +16,17 @@ import { z } from 'zod'
 const passwordNueva = z
   .string()
   .min(8, 'Mínimo 8 caracteres')
-  .max(100, 'Máximo 100 caracteres')
+  // 72 y no 100: es el límite duro de bcrypt, que el backend hereda.
+  .max(72, 'Máximo 72 caracteres')
   .regex(/[a-zA-Z]/, 'Debe incluir al menos una letra')
   .regex(/\d/, 'Debe incluir al menos un número')
+  // bcrypt mide BYTES, no caracteres, y el validador del backend mide
+  // caracteres: una contraseña de ≤72 caracteres acentuados pasa su validación
+  // y después revienta en el encoder (500). Se corta acá para que el usuario
+  // vea un mensaje y no una pantalla de error — ver NEXT_STEPS.
+  .refine((v) => new TextEncoder().encode(v).length <= 72, {
+    message: 'Demasiado larga: usa menos caracteres acentuados o especiales',
+  })
 
 export const loginSchema = z.object({
   email: z.string().min(1, 'Ingresa tu correo'),

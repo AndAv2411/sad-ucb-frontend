@@ -1,0 +1,59 @@
+import { z } from 'zod'
+import type { Moneda, RolProyecto } from '@/types/domain'
+
+/**
+ * Formulario de creación de proyecto (Figura 16).
+ *
+ * Espejo de `ProyectoCreateRequest` del backend: `nombre` y `razonSocial`
+ * ≤ 200, fechas obligatorias, `horasPresupuestadas` ≥ 0 y opcional.
+ * Las fechas se manejan como `Date` (lo que devuelve el DatePicker) y se
+ * serializan a "YYYY-MM-DD" con `aFechaIso` recién al enviar.
+ */
+
+// Arrays mutables a propósito: el prop `options` de PrimeVue es `any[]` y
+// rechaza un `readonly` (TS4104).
+export const MONEDAS: { valor: Moneda; etiqueta: string }[] = [
+  { valor: 'BOB', etiqueta: 'Bolivianos (Bs.)' },
+  { valor: 'USD', etiqueta: 'Dólares (US$)' },
+]
+
+/**
+ * El rol que el creador tendrá **en este** proyecto. Se elige al crear porque
+ * el RBAC es por proyecto: no se hereda de ningún rol global.
+ */
+export const ROLES_PROYECTO: { valor: RolProyecto; etiqueta: string; grupo: string }[] = [
+  { valor: 'GERENTE', etiqueta: 'Gerente', grupo: 'Revisor' },
+  { valor: 'SUPERVISOR', etiqueta: 'Supervisor', grupo: 'Revisor' },
+  { valor: 'SENIOR', etiqueta: 'Senior', grupo: 'Operativo' },
+  { valor: 'JUNIOR', etiqueta: 'Junior', grupo: 'Operativo' },
+]
+
+export const proyectoSchema = z
+  .object({
+    nombre: z
+      .string()
+      .trim()
+      .min(1, 'Ingresa el nombre del proyecto')
+      .max(200, 'Máximo 200 caracteres'),
+    razonSocial: z
+      .string()
+      .trim()
+      .min(1, 'Ingresa la razón social de la entidad auditada')
+      .max(200, 'Máximo 200 caracteres'),
+    fechaInicio: z.date({ error: 'Selecciona la fecha de inicio' }),
+    fechaFin: z.date({ error: 'Selecciona la fecha de fin' }),
+    horasPresupuestadas: z
+      .number({ error: 'Debe ser un número' })
+      .min(0, 'No puede ser negativo')
+      .nullable(),
+    moneda: z.enum(['BOB', 'USD'], { error: 'Selecciona una moneda' }),
+    rolCreador: z.enum(['GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'], {
+      error: 'Selecciona tu rol en el proyecto',
+    }),
+  })
+  .refine((d) => d.fechaFin >= d.fechaInicio, {
+    message: 'La fecha de fin no puede ser anterior a la de inicio',
+    path: ['fechaFin'],
+  })
+
+export type ProyectoForm = z.infer<typeof proyectoSchema>

@@ -1,0 +1,326 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import Card from 'primevue/card'
+import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
+import DatePicker from 'primevue/datepicker'
+import Select from 'primevue/select'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import Tag from 'primevue/tag'
+import PageHeader from '@/components/PageHeader.vue'
+import FormInvitacion from '@/components/proyecto/FormInvitacion.vue'
+import { useCrearProyecto } from '@/composables/useProyectos'
+import { invitarAProyecto } from '@/api/invitaciones'
+import { MONEDAS, ROLES_PROYECTO, proyectoSchema } from '@/schemas/proyecto'
+import { mensajeError } from '@/lib/errores'
+import { toastAdvertencia, toastExito } from '@/lib/toast'
+import { aFechaIso } from '@/lib/fecha'
+import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/domain'
+
+/**
+ * Figura 16 — Nuevo proyecto.
+ *
+ * Dos pasos encadenados, no uno: primero `POST /proyectos` (que además siembra
+ * las 11 sub-fases en la misma transacción), y recién con el `id` real un
+ * `POST /proyectos/{id}/invitaciones` por cada fila de la tabla. Por eso las
+ * invitaciones se acumulan en memoria mientras se llena el formulario.
+ *
+ * Si una invitación falla (correo sin cuenta, duplicada) **no se deshace la
+ * creación**: el proyecto queda creado y se avisa cuáles no salieron.
+ */
+const router = useRouter()
+const crear = useCrearProyecto()
+
+const form = reactive({
+  nombre: '',
+  razonSocial: '',
+  fechaInicio: null as Date | null,
+  fechaFin: null as Date | null,
+  horasPresupuestadas: null as number | null,
+  moneda: 'BOB' as Moneda,
+  rolCreador: null as RolProyecto | null,
+})
+
+const errores = ref<Record<string, string>>({})
+const errorServidor = ref('')
+
+// --- Invitaciones acumuladas (todavía sin proyectoId) ---------------------
+
+interface InvitacionPendiente {
+  email: string
+  rol: RolProyecto
+}
+const invitaciones = ref<InvitacionPendiente[]>([])
+const formInvitacion = ref<InstanceType<typeof FormInvitacion> | null>(null)
+const errorInvitacion = ref('')
+
+function agregarInvitacion(datos: InvitacionPendiente) {
+  errorInvitacion.value = ''
+  const yaEsta = invitaciones.value.some((i) => i.email.toLowerCase() === datos.email.toLowerCase())
+  if (yaEsta) {
+    errorInvitacion.value = 'Ese correo ya está en la lista.'
+    return
+  }
+  invitaciones.value.push(datos)
+  formInvitacion.value?.limpiar()
+}
+
+function quitarInvitacion(indice: number) {
+  invitaciones.value.splice(indice, 1)
+}
+
+// --- Envío ----------------------------------------------------------------
+
+const enviando = ref(false)
+
+async function onSubmit() {
+  errores.value = {}
+  errorServidor.value = ''
+
+  const r = proyectoSchema.safeParse({ ...form })
+  if (!r.success) {
+    for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
+    return
+  }
+
+  enviando.value = true
+  try {
+    const proyecto = await crear.mutateAsync({
+      nombre: r.data.nombre,
+      razonSocial: r.data.razonSocial,
+      fechaInicio: aFechaIso(r.data.fechaInicio)!,
+      fechaFin: aFechaIso(r.data.fechaFin)!,
+      horasPresupuestadas: r.data.horasPresupuestadas,
+      moneda: r.data.moneda,
+      rolCreador: r.data.rolCreador,
+    })
+
+    const fallidas: string[] = []
+    for (const invitacion of invitaciones.value) {
+      try {
+        await invitarAProyecto(proyecto.id, invitacion)
+      } catch (e) {
+        fallidas.push(`${invitacion.email}: ${mensajeError(e)}`)
+      }
+    }
+
+    toastExito(`Se creó "${proyecto.nombre}" con sus 11 sub-fases.`, 'Proyecto creado')
+    if (fallidas.length) {
+      toastAdvertencia(
+        `No se pudieron enviar ${fallidas.length} invitación(es). ${fallidas.join(' · ')}`,
+        'Invitaciones con problemas',
+      )
+    }
+
+    router.push({ name: 'proyecto-detalle', params: { id: proyecto.id } })
+  } catch (e) {
+    // Solo el recuadro del formulario: el usuario se queda en esta pantalla,
+    // y duplicarlo además como Toast era ruido.
+    errorServidor.value = mensajeError(e)
+  } finally {
+    enviando.value = false
+  }
+}
+
+const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+</script>
+
+<template>
+  <PageHeader titulo="Nuevo proyecto" subtitulo="Datos generales del encargo de auditoría" />
+
+  <form class="flex flex-col gap-5 max-w-3xl" @submit.prevent="onSubmit">
+    <Card>
+      <template #title>Datos generales</template>
+      <template #content>
+        <div class="grid gap-4 sm:grid-cols-2 mt-2">
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label for="nombre" :class="claseLabel">Nombre del proyecto</label>
+            <InputText
+              id="nombre"
+              v-model="form.nombre"
+              fluid
+              placeholder="Auditoría de estados financieros 2026"
+              :invalid="!!errores.nombre"
+            />
+            <Message v-if="errores.nombre" severity="error" size="small" variant="simple">
+              {{ errores.nombre }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <label for="razonSocial" :class="claseLabel">Razón social de la entidad auditada</label>
+            <InputText
+              id="razonSocial"
+              v-model="form.razonSocial"
+              fluid
+              placeholder="Empresa S.A."
+              :invalid="!!errores.razonSocial"
+            />
+            <Message v-if="errores.razonSocial" severity="error" size="small" variant="simple">
+              {{ errores.razonSocial }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="fechaInicio" :class="claseLabel">Fecha de inicio</label>
+            <DatePicker
+              input-id="fechaInicio"
+              v-model="form.fechaInicio"
+              date-format="dd/mm/yy"
+              show-icon
+              icon-display="input"
+              fluid
+              :invalid="!!errores.fechaInicio"
+            />
+            <Message v-if="errores.fechaInicio" severity="error" size="small" variant="simple">
+              {{ errores.fechaInicio }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="fechaFin" :class="claseLabel">Fecha de fin</label>
+            <DatePicker
+              input-id="fechaFin"
+              v-model="form.fechaFin"
+              date-format="dd/mm/yy"
+              show-icon
+              icon-display="input"
+              fluid
+              :invalid="!!errores.fechaFin"
+            />
+            <Message v-if="errores.fechaFin" severity="error" size="small" variant="simple">
+              {{ errores.fechaFin }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="horas" :class="claseLabel">Horas presupuestadas</label>
+            <InputNumber
+              input-id="horas"
+              v-model="form.horasPresupuestadas"
+              :min="0"
+              :max-fraction-digits="2"
+              fluid
+              placeholder="Opcional"
+              :invalid="!!errores.horasPresupuestadas"
+            />
+            <Message
+              v-if="errores.horasPresupuestadas"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.horasPresupuestadas }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="moneda" :class="claseLabel">Moneda</label>
+            <Select
+              input-id="moneda"
+              v-model="form.moneda"
+              :options="MONEDAS"
+              option-label="etiqueta"
+              option-value="valor"
+              fluid
+              :invalid="!!errores.moneda"
+            />
+            <Message v-if="errores.moneda" severity="error" size="small" variant="simple">
+              {{ errores.moneda }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <div class="flex items-baseline justify-between gap-3">
+              <label for="rolCreador" :class="claseLabel">Tu rol en este proyecto</label>
+              <span class="text-xs text-surface-500"> Revisor aprueba · Operativo prepara </span>
+            </div>
+            <Select
+              input-id="rolCreador"
+              v-model="form.rolCreador"
+              :options="ROLES_PROYECTO"
+              option-label="etiqueta"
+              option-value="valor"
+              placeholder="Elegir rol"
+              fluid
+              :invalid="!!errores.rolCreador"
+            >
+              <template #option="{ option }">
+                <div class="flex items-center justify-between gap-3 w-full">
+                  <span>{{ option.etiqueta }}</span>
+                  <span class="text-xs text-surface-500">{{ option.grupo }}</span>
+                </div>
+              </template>
+            </Select>
+            <Message v-if="errores.rolCreador" severity="error" size="small" variant="simple">
+              {{ errores.rolCreador }}
+            </Message>
+            <p v-else class="text-xs text-surface-500">
+              El rol es por proyecto: puedes tener uno distinto en cada encargo.
+            </p>
+          </div>
+        </div>
+      </template>
+    </Card>
+
+    <Card>
+      <template #title>Invitar al equipo</template>
+      <template #content>
+        <p class="text-sm text-surface-500 -mt-2 mb-4">
+          Opcional. Las invitaciones se envían recién después de crear el proyecto; quien las reciba
+          decide si acepta.
+        </p>
+
+        <FormInvitacion
+          ref="formInvitacion"
+          etiqueta-boton="Agregar"
+          @invitar="agregarInvitacion"
+        />
+
+        <Message v-if="errorInvitacion" severity="warn" class="mt-3" :closable="false">
+          {{ errorInvitacion }}
+        </Message>
+
+        <ul v-if="invitaciones.length" class="mt-4 flex flex-col gap-2">
+          <li
+            v-for="(invitacion, i) in invitaciones"
+            :key="invitacion.email"
+            class="flex items-center justify-between gap-3 rounded-md bg-surface-100 dark:bg-surface-800 px-3 py-2"
+          >
+            <span class="text-sm truncate">{{ invitacion.email }}</span>
+            <span class="flex items-center gap-2 shrink-0">
+              <Tag :value="ETIQUETA_ROL_PROYECTO[invitacion.rol]" severity="secondary" />
+              <Button
+                type="button"
+                text
+                rounded
+                size="small"
+                severity="danger"
+                icon="pi pi-times"
+                aria-label="Quitar de la lista"
+                @click="quitarInvitacion(i)"
+              />
+            </span>
+          </li>
+        </ul>
+      </template>
+    </Card>
+
+    <Message v-if="errorServidor" severity="error" :closable="false" class="text-sm">
+      No se pudo crear el proyecto: {{ errorServidor }}
+    </Message>
+
+    <div class="flex justify-end gap-2">
+      <Button
+        type="button"
+        label="Cancelar"
+        text
+        severity="secondary"
+        @click="router.push({ name: 'proyectos' })"
+      />
+      <Button type="submit" label="Crear proyecto" icon="pi pi-check" :loading="enviando" />
+    </div>
+  </form>
+</template>

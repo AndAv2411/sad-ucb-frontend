@@ -16,16 +16,22 @@ export async function descargarArchivo(url: string, nombrePorDefecto = 'archivo'
     nombreDesdeContentDisposition(respuesta.headers['content-disposition']) ?? nombrePorDefecto
 
   const blobUrl = URL.createObjectURL(respuesta.data as Blob)
-  try {
-    const link = document.createElement('a')
-    link.href = blobUrl
-    link.download = nombre
-    document.body.appendChild(link)
-    link.click()
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = nombre
+  document.body.appendChild(link)
+  link.click()
+
+  // La liberación se difiere en vez de hacerse justo después del `click()`:
+  // el navegador arranca la descarga de forma asíncrona y revocar el object URL
+  // en el mismo tick puede cortarla en algunos navegadores. No se llegó a
+  // reproducir el corte, pero esperar un instante no cuesta nada y evita el
+  // riesgo. Sin `revokeObjectURL` el blob quedaría retenido en memoria hasta
+  // recargar la página.
+  setTimeout(() => {
     link.remove()
-  } finally {
     URL.revokeObjectURL(blobUrl)
-  }
+  }, 1000)
 }
 
 function nombreDesdeContentDisposition(header: unknown): string | null {

@@ -5,13 +5,16 @@ import Menu from 'primevue/menu'
 import Button from 'primevue/button'
 import Avatar from 'primevue/avatar'
 import Drawer from 'primevue/drawer'
+import Tag from 'primevue/tag'
 import type { MenuItem } from 'primevue/menuitem'
+import { useConfirm } from 'primevue/useconfirm'
 import { useAuthStore } from '@/stores/auth'
 import { useTema } from '@/composables/useTema'
 import NotificacionesBell from '@/components/NotificacionesBell.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const confirm = useConfirm()
 const { tema, alternar } = useTema()
 
 const nav = computed(() => {
@@ -28,18 +31,31 @@ const nav = computed(() => {
 
 const drawerAbierto = ref(false)
 
+/**
+ * Cerrar sesión pide confirmación: es fácil apuntarle sin querer al estar
+ * pegado a "Perfil", y en medio de una fase a medio llenar se pierde lo que no
+ * se haya guardado.
+ */
+function confirmarCierreSesion() {
+  confirm.require({
+    header: 'Cerrar sesión',
+    message: '¿Seguro que quieres salir? Se perderá cualquier cambio sin guardar.',
+    icon: 'pi pi-sign-out',
+    acceptLabel: 'Cerrar sesión',
+    rejectLabel: 'Cancelar',
+    rejectProps: { text: true, severity: 'secondary' },
+    accept: async () => {
+      await auth.logout()
+      router.push({ name: 'login' })
+    },
+  })
+}
+
 const menuUsuario = ref<InstanceType<typeof Menu> | null>(null)
 const itemsUsuario = ref<MenuItem[]>([
   { label: 'Perfil', icon: 'pi pi-user', command: () => router.push({ name: 'perfil' }) },
   { separator: true },
-  {
-    label: 'Cerrar sesión',
-    icon: 'pi pi-sign-out',
-    command: async () => {
-      await auth.logout()
-      router.push({ name: 'login' })
-    },
-  },
+  { label: 'Cerrar sesión', icon: 'pi pi-sign-out', command: confirmarCierreSesion },
 ])
 
 const iniciales = computed(() =>
@@ -106,7 +122,25 @@ const claseLinkActivo =
         <Button text rounded aria-label="Menú de usuario" @click="menuUsuario?.toggle($event)">
           <Avatar :label="iniciales" shape="circle" />
         </Button>
-        <Menu ref="menuUsuario" :model="itemsUsuario" popup />
+        <Menu ref="menuUsuario" :model="itemsUsuario" popup class="!min-w-60">
+          <!-- Quién está conectado, sin tener que entrar al perfil. Importa
+               porque el sistema se usa con varias cuentas (operativo/revisor) y
+               es fácil perder de vista con cuál se está trabajando. -->
+          <template #start>
+            <div class="px-3 py-2.5 border-b border-surface-200 dark:border-surface-800">
+              <p class="text-sm font-medium text-surface-900 dark:text-surface-0 truncate">
+                {{ auth.usuario?.nombre ?? 'Sin sesión' }}
+              </p>
+              <p class="text-xs text-surface-500 truncate">{{ auth.usuario?.email }}</p>
+              <Tag
+                v-if="auth.esSuperadmin"
+                value="Superadmin"
+                severity="info"
+                class="mt-2 text-xs"
+              />
+            </div>
+          </template>
+        </Menu>
       </div>
     </header>
 
@@ -126,9 +160,19 @@ const claseLinkActivo =
     </Drawer>
 
     <main class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">
+      <!--
+        El <div> intermedio NO es decorativo: `mode="out-in"` necesita un único
+        elemento raíz para saber cuándo terminó la animación de salida y recién
+        ahí montar la entrante. Las vistas devuelven varias raíces (PageHeader +
+        contenido), y con un fragment la salida nunca "termina": el área de
+        contenido quedaba vacía para siempre. Envolver garantiza ese único
+        elemento sin obligar a cada vista a tener una sola raíz.
+      -->
       <RouterView v-slot="{ Component, route }">
         <Transition name="ruta" mode="out-in">
-          <component :is="Component" :key="route.name" />
+          <div :key="route.name">
+            <component :is="Component" />
+          </div>
         </Transition>
       </RouterView>
     </main>

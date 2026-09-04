@@ -26,9 +26,12 @@ const { tema, alternar } = useTema()
         <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0">SAD-UCB</h1>
         <p class="text-sm text-surface-500">Sistema de Auditoría Digital · UCB</p>
       </div>
+      <!-- El <div> envolvente le da a la transición un único elemento raíz. Ver AppLayout. -->
       <RouterView v-slot="{ Component, route }">
         <Transition name="ruta" mode="out-in">
-          <component :is="Component" :key="route.name" />
+          <div :key="route.name">
+            <component :is="Component" />
+          </div>
         </Transition>
       </RouterView>
     </div>

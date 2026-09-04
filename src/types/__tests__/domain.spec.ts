@@ -3,17 +3,34 @@ import {
   CATALOGO_SUBFASES,
   ETIQUETA_ESTADO_PROYECTO,
   ETIQUETA_ENTREGABLE,
+  ETIQUETA_ROL_PROYECTO,
   FASES_PADRE,
   MAX_EVIDENCIA_BYTES,
   MIME_EVIDENCIA,
   ROLES_OPERATIVO,
   ROLES_REVISOR,
+  SEVERIDAD_ESTADO_PROYECTO,
   esOperativo,
   esRevisor,
   etiquetaEstadoFase,
+  severidadEstadoFase,
 } from '@/types/domain'
 
+/**
+ * Constantes del dominio: catálogo de fases, roles, estados, límites de archivo.
+ *
+ * Este archivo es un espejo escrito a mano de cosas que viven en el backend
+ * (`FaseCatalogo.java`, los enums, las validaciones). No hay compilador que
+ * garantice que sigan sincronizados, así que estos tests son la red: verifican
+ * que el espejo sea internamente coherente y que nadie rompa una constante al
+ * editar otra.
+ */
 describe('dominio SAD-UCB', () => {
+  /**
+   * Las 11 sub-fases son fijas: el backend las siembra al crear cada proyecto.
+   * Se comprueban los códigos exactos y que `orden` sea 1..11 sin huecos ni
+   * repetidos — el índice del proyecto las muestra en ese orden.
+   */
   it('tiene las 11 sub-fases del catálogo en orden', () => {
     expect(CATALOGO_SUBFASES).toHaveLength(11)
     expect(CATALOGO_SUBFASES.map((f) => f.codigo)).toEqual([
@@ -32,12 +49,25 @@ describe('dominio SAD-UCB', () => {
     expect(CATALOGO_SUBFASES.map((f) => f.orden)).toEqual([...Array(11)].map((_, i) => i + 1))
   })
 
+  /**
+   * Cada sub-fase se agrupa bajo una de las 5 fases padre. Si una apuntara a un
+   * padre inexistente, esa fila quedaría huérfana en el índice del proyecto —
+   * sin encabezado ni barra de progreso.
+   */
   it('cada sub-fase pertenece a una de las 5 fases padre conocidas', () => {
     for (const f of CATALOGO_SUBFASES) {
       expect(FASES_PADRE[f.fasePadre]).toBeDefined()
     }
   })
 
+  /**
+   * La distinción central del RBAC: revisores (gerente, supervisor) aprueban u
+   * observan; operativos (senior, junior) preparan. De estos dos helpers cuelga
+   * qué botones ve cada persona en el encabezado de fase.
+   *
+   * Se prueba también con `null`/`undefined`: es el caso de un SUPERADMIN
+   * mirando un proyecto del que no es miembro.
+   */
   it('clasifica revisores y operativos', () => {
     expect(esRevisor('GERENTE')).toBe(true)
     expect(esRevisor('SUPERVISOR')).toBe(true)
@@ -49,6 +79,12 @@ describe('dominio SAD-UCB', () => {
     expect(esOperativo(undefined)).toBe(false)
   })
 
+  /**
+   * Los dos grupos particionan los 4 roles: ninguno queda afuera y ninguno está
+   * en los dos. Si un rol quedara fuera de ambos, esa persona no podría ni
+   * preparar ni aprobar; si estuviera en los dos, podría aprobar su propio
+   * trabajo y se rompería la separación de funciones que exige la auditoría.
+   */
   it('los grupos de rol no se solapan y cubren los 4 roles', () => {
     expect([...ROLES_REVISOR, ...ROLES_OPERATIVO].sort()).toEqual([
       'GERENTE',
@@ -59,6 +95,7 @@ describe('dominio SAD-UCB', () => {
     expect(ROLES_REVISOR.some((r) => ROLES_OPERATIVO.includes(r))).toBe(false)
   })
 
+  /** Traducción del enum a lenguaje de auditoría, incluido `null` → "Por iniciar". */
   it('mapea los estados de fase a etiqueta de UI', () => {
     expect(etiquetaEstadoFase(null)).toBe('Por iniciar')
     expect(etiquetaEstadoFase('PREPARADO')).toBe('En revisión')
@@ -80,6 +117,31 @@ describe('dominio SAD-UCB', () => {
     ])
   })
 
+  /** Cuatro estados, cuatro colores distintos: si dos coincidieran, dejarían de distinguirse. */
+  it('cada estado de fase tiene una severidad distinta para el Tag', () => {
+    expect(severidadEstadoFase(null)).toBe('secondary')
+    expect(severidadEstadoFase('PREPARADO')).toBe('warn')
+    expect(severidadEstadoFase('APROBADO')).toBe('success')
+    expect(severidadEstadoFase('OBSERVADO')).toBe('danger')
+  })
+
+  /**
+   * Los mapas paralelos tienen que cubrir las mismas claves. Es el error típico
+   * al agregar un valor al enum: se actualiza la etiqueta y se olvida el color,
+   * y ese estado aparece sin estilo solo cuando el usuario llega a él.
+   */
+  it('los mapas de estado de proyecto y de rol cubren todas las claves', () => {
+    expect(Object.keys(SEVERIDAD_ESTADO_PROYECTO)).toEqual(Object.keys(ETIQUETA_ESTADO_PROYECTO))
+    expect(Object.keys(ETIQUETA_ROL_PROYECTO).sort()).toEqual(
+      [...ROLES_REVISOR, ...ROLES_OPERATIVO].sort(),
+    )
+  })
+
+  /**
+   * Espejo de la whitelist y el límite del backend. Se validan en el cliente
+   * antes de subir: rechazar un archivo de 30 MB al instante es mejor que
+   * esperar a que termine de subir para recibir un error.
+   */
   it('la whitelist de MIME y el límite de tamaño son coherentes', () => {
     expect(MIME_EVIDENCIA).toContain('application/pdf')
     expect(MIME_EVIDENCIA).toContain('image/png')

@@ -1,14 +1,159 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import Card from 'primevue/card'
+import Tag from 'primevue/tag'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import ProgressBar from 'primevue/progressbar'
+import ProgressSpinner from 'primevue/progressspinner'
 import PageHeader from '@/components/PageHeader.vue'
-import ViewPendiente from '@/components/ViewPendiente.vue'
+import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
+import PanelEquipo from '@/components/proyecto/PanelEquipo.vue'
+import { useProyecto } from '@/composables/useProyectos'
+import { useIndiceFases } from '@/composables/useFases'
+import { mensajeError } from '@/lib/errores'
+import { formatearFecha } from '@/lib/fecha'
+import { sinImplementar } from '@/lib/fases'
+import {
+  ETIQUETA_ESTADO_PROYECTO,
+  ETIQUETA_MONEDA,
+  SEVERIDAD_ESTADO_PROYECTO,
+} from '@/types/domain'
 
-defineProps<{ id: string }>()
+/**
+ * Figura 17 — Página principal del proyecto: datos generales, índice de las 11
+ * sub-fases agrupadas en 5 padres, y el equipo.
+ *
+ * No hay desbloqueo secuencial: cualquier sub-fase se puede abrir y preparar en
+ * cualquier momento, sin importar el estado de las anteriores.
+ */
+const props = defineProps<{ id: string }>()
+
+const router = useRouter()
+const proyectoId = computed(() => Number(props.id))
+
+const proyecto = useProyecto(proyectoId)
+const indice = useIndiceFases(proyectoId)
+
+/**
+ * El progreso mide **contenido cargado** (sub-fases con estado != null), no
+ * aprobación: un grupo puede estar al 100% y seguir teniendo fases en revisión.
+ */
+function abrirFase(faseId: number) {
+  router.push({ name: 'fase', params: { id: props.id, faseId } })
+}
 </script>
 
 <template>
-  <PageHeader titulo="Proyecto" :subtitulo="`#${id}`" />
-  <ViewPendiente
-    titulo="Detalle del proyecto e índice de fases"
-    nota="GET /proyectos/{id} + GET /proyectos/{id}/fases (progreso % y estado por fase padre). Desde acá se entra a cada sub-fase: formulario, subida de evidencias, o ambos, según el catálogo. Máquina de estados: preparar (operativo) / aprobar / observar (revisor)."
-  />
+  <div v-if="proyecto.isPending.value" class="flex justify-center py-12">
+    <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
+  </div>
+
+  <Message v-else-if="proyecto.isError.value" severity="error" class="flex items-center gap-4">
+    <span>{{ mensajeError(proyecto.error.value) }}</span>
+    <Button size="small" text label="Volver" @click="router.push({ name: 'proyectos' })" />
+  </Message>
+
+  <template v-else-if="proyecto.data.value">
+    <PageHeader :titulo="proyecto.data.value.nombre" :subtitulo="proyecto.data.value.razonSocial">
+      <template #acciones>
+        <Tag
+          :value="ETIQUETA_ESTADO_PROYECTO[proyecto.data.value.estado]"
+          :severity="SEVERIDAD_ESTADO_PROYECTO[proyecto.data.value.estado]"
+        />
+      </template>
+    </PageHeader>
+
+    <div class="grid gap-5 lg:grid-cols-3">
+      <div class="lg:col-span-2 flex flex-col gap-5">
+        <Card>
+          <template #title>Datos del encargo</template>
+          <template #content>
+            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mt-2">
+              <div>
+                <dt class="text-surface-500 text-xs">Inicio</dt>
+                <dd class="font-medium">{{ formatearFecha(proyecto.data.value.fechaInicio) }}</dd>
+              </div>
+              <div>
+                <dt class="text-surface-500 text-xs">Fin</dt>
+                <dd class="font-medium">{{ formatearFecha(proyecto.data.value.fechaFin) }}</dd>
+              </div>
+              <div>
+                <dt class="text-surface-500 text-xs">Horas presupuestadas</dt>
+                <dd class="font-medium">{{ proyecto.data.value.horasPresupuestadas ?? '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-surface-500 text-xs">Moneda</dt>
+                <dd class="font-medium">
+                  {{ ETIQUETA_MONEDA[proyecto.data.value.moneda] }}
+                  ({{ proyecto.data.value.moneda }})
+                </dd>
+              </div>
+            </dl>
+          </template>
+        </Card>
+
+        <Card>
+          <template #title>Fases de la planificación</template>
+          <template #content>
+            <p v-if="indice.isPending.value" class="text-sm text-surface-500">Cargando fases…</p>
+
+            <Message v-else-if="indice.isError.value" severity="error" :closable="false">
+              {{ mensajeError(indice.error.value) }}
+            </Message>
+
+            <div v-else class="flex flex-col gap-6 mt-1">
+              <section v-for="grupo in indice.data.value" :key="grupo.fasePadre">
+                <div class="flex items-baseline justify-between gap-3 mb-2">
+                  <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
+                    {{ grupo.fasePadre }}. {{ grupo.nombreFasePadre }}
+                  </h3>
+                  <span class="text-xs text-surface-500 shrink-0">
+                    {{ grupo.progresoPorcentaje }}% iniciado
+                  </span>
+                </div>
+
+                <ProgressBar
+                  :value="grupo.progresoPorcentaje"
+                  :show-value="false"
+                  style="height: 4px"
+                  class="mb-3"
+                />
+
+                <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+                  <li
+                    v-for="fase in grupo.fases"
+                    :key="fase.id"
+                    class="flex items-center justify-between gap-3 py-2.5 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800/50 -mx-2 px-2 rounded"
+                    @click="abrirFase(fase.id)"
+                  >
+                    <div class="min-w-0 flex items-center gap-2">
+                      <span class="text-xs text-surface-500 tabular-nums shrink-0">
+                        {{ fase.codigo }}
+                      </span>
+                      <span class="text-sm truncate">{{ fase.nombre }}</span>
+                      <i
+                        v-if="sinImplementar(fase.codigo)"
+                        class="pi pi-clock text-xs text-surface-400 shrink-0"
+                        v-tooltip.top="'Pantalla pendiente de construir'"
+                      />
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <EstadoFaseTag :estado="fase.estado" />
+                      <i class="pi pi-chevron-right text-xs text-surface-400" />
+                    </div>
+                  </li>
+                </ul>
+              </section>
+            </div>
+          </template>
+        </Card>
+      </div>
+
+      <div class="lg:col-span-1">
+        <PanelEquipo :proyecto-id="proyectoId" />
+      </div>
+    </div>
+  </template>
 </template>

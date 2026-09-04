@@ -3,6 +3,15 @@ import { AxiosError, AxiosHeaders, type AxiosAdapter } from 'axios'
 import { http, httpAuth, normalizarError } from '@/api/http'
 import * as session from '@/api/session'
 
+/**
+ * Cliente HTTP: renovación automática del token y normalización de errores.
+ *
+ * Es la pieza más delicada de la capa de red: si el refresh se rompe, la sesión
+ * se cae a los 30 minutos (lo que dura el access token) en medio del trabajo del
+ * usuario. Como el refresh del backend es **rotativo** (cada uso invalida el
+ * anterior), un refresh de más equivale a quedarse afuera.
+ */
+
 /** Adaptador de axios de mentira, controlado por una cola de respuestas. */
 function adaptadorFake(respuestas: Array<(url: string) => unknown>): {
   adapter: AxiosAdapter
@@ -43,6 +52,12 @@ afterEach(() => {
 })
 
 describe('interceptor de refresh', () => {
+  /**
+   * El caso normal: al usuario se le venció el access token mientras trabajaba.
+   * No debería enterarse — el interceptor renueva y repite la request original.
+   * Se verifica además que se guarde el par NUEVO: como el refresh es rotativo,
+   * quedarse con el viejo deja la sesión muerta en la siguiente renovación.
+   */
   it('ante un 401 refresca una vez y reintenta la request original', async () => {
     const api = adaptadorFake([
       () => ({ status: 401, data: { title: 'expira' } }), // primera: 401
@@ -61,6 +76,15 @@ describe('interceptor de refresh', () => {
     expect(api.llamadas.filter((u) => u.includes('/algo'))).toHaveLength(2)
   })
 
+  /**
+   * Una pantalla suele lanzar varias requests a la vez (ej. el detalle de
+   * proyecto pide datos + fases + miembros). Si el token venció, las tres
+   * reciben 401 al mismo tiempo.
+   *
+   * Sin deduplicación se dispararían tres refresh: el primero rota el token, y
+   * los otros dos usarían un refresh ya canjeado → 401 → sesión cerrada sin
+   * motivo. Este test protege ese escenario.
+   */
   it('varios 401 concurrentes disparan un solo refresh', async () => {
     http.defaults.adapter = adaptadorFake([
       () => ({ status: 401, data: {} }),
@@ -78,6 +102,11 @@ describe('interceptor de refresh', () => {
     expect(refreshApi.llamadas.filter((u) => u.includes('/auth/refresh'))).toHaveLength(1)
   })
 
+  /**
+   * Cuando el refresh token también venció (7 días) ya no hay nada que hacer:
+   * hay que avisar para que la app mande al login. Sin esto el usuario quedaría
+   * mirando una pantalla que falla en silencio.
+   */
   it('si el refresh falla, limpia la sesión y notifica', async () => {
     const notificar = vi.spyOn(session, 'notificarSesionExpirada')
     http.defaults.adapter = adaptadorFake([() => ({ status: 401, data: {} })]).adapter
@@ -91,6 +120,14 @@ describe('interceptor de refresh', () => {
 describe('normalizarError', () => {
   const cfg = { headers: new AxiosHeaders() }
 
+  /**
+   * El backend NO manda `ProblemDetail.errors` (el mapa campo→mensaje que uno
+   * esperaría): mete todos los errores de validación concatenados dentro de
+   * `detail`, separados por ";". Confirmado con llamadas reales, no supuesto.
+   *
+   * Este parseo es lo que permite pintar el error debajo del campo que
+   * corresponde en vez de un toast genérico.
+   */
   it('parsea los errores de validación concatenados en detail (400)', () => {
     const err = new AxiosError(
       'Request failed',
@@ -110,6 +147,11 @@ describe('normalizarError', () => {
     expect(n.errores).toEqual({ password: 'mínimo 8', email: 'inválido' })
   })
 
+  /**
+   * Sin respuesta del servidor no hay `ProblemDetail` que mostrar. El caso más
+   * común en desarrollo es tener el backend apagado, así que el mensaje lo dice
+   * explícitamente en vez de un "Network Error" que no orienta a nadie.
+   */
   it('da un mensaje claro ante error de red', () => {
     const err = new AxiosError('Network Error', 'ERR_NETWORK', cfg)
     expect(normalizarError(err).detail).toMatch(/no se pudo conectar/i)

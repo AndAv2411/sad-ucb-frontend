@@ -51,11 +51,26 @@ const routes: RouteRecordRaw[] = [
         meta: { titulo: 'Proyectos' },
       },
       {
+        path: 'proyectos/nuevo',
+        name: 'proyecto-nuevo',
+        component: () => import('@/views/proyectos/ProyectoNuevoView.vue'),
+        meta: { titulo: 'Nuevo proyecto' },
+      },
+      {
         path: 'proyectos/:id',
         name: 'proyecto-detalle',
         component: () => import('@/views/proyectos/ProyectoDetalleView.vue'),
         props: true,
         meta: { titulo: 'Proyecto' },
+      },
+      {
+        // Anidada bajo el proyecto: la vista necesita el `proyectoId` para
+        // resolver el rol del usuario (RBAC por proyecto) y listar evidencias.
+        path: 'proyectos/:id/fases/:faseId',
+        name: 'fase',
+        component: () => import('@/views/fases/FaseView.vue'),
+        props: true,
+        meta: { titulo: 'Sub-fase' },
       },
       {
         path: 'usuarios',

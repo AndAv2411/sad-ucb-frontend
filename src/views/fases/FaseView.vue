@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import ProgressSpinner from 'primevue/progressspinner'
+import PageHeader from '@/components/PageHeader.vue'
+import EncabezadoFase from '@/components/fase/EncabezadoFase.vue'
+import EntornoExternoForm from '@/components/fase/EntornoExternoForm.vue'
+import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
+import { useFase } from '@/composables/useFases'
+import { useRolEnProyecto } from '@/composables/useProyectos'
+import { contenidoBloqueado, contenidoDe } from '@/lib/fases'
+import { mensajeError } from '@/lib/errores'
+import { FASES_PADRE } from '@/types/domain'
+
+/**
+ * Pantalla de una sub-fase. El encabezado Preparado/Revisado es igual para las
+ * 11; lo que cambia debajo es el contenido, que se resuelve por `codigo` a
+ * través de `lib/fases`. Las sub-fases sin pantalla construida todavía muestran
+ * el encabezado (que sí funciona) y un aviso, en vez de romperse.
+ */
+const props = defineProps<{ id: string; faseId: string }>()
+
+const router = useRouter()
+const proyectoId = computed(() => Number(props.id))
+const faseId = computed(() => Number(props.faseId))
+
+const fase = useFase(faseId)
+const { rol } = useRolEnProyecto(proyectoId)
+
+const contenido = computed(() => contenidoDe(fase.data.value?.codigo))
+/** Con la fase APROBADO el backend responde 409 a todo cambio de contenido. */
+const bloqueado = computed(() => contenidoBloqueado(fase.data.value?.estado ?? null))
+
+const subtitulo = computed(() => {
+  const padre = fase.data.value?.fasePadre
+  return padre ? `${padre}. ${FASES_PADRE[padre] ?? ''}` : undefined
+})
+</script>
+
+<template>
+  <div v-if="fase.isPending.value" class="flex justify-center py-12">
+    <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
+  </div>
+
+  <Message v-else-if="fase.isError.value" severity="error" class="flex items-center gap-4">
+    <span>{{ mensajeError(fase.error.value) }}</span>
+    <Button
+      size="small"
+      text
+      label="Volver al proyecto"
+      @click="router.push({ name: 'proyecto-detalle', params: { id } })"
+    />
+  </Message>
+
+  <template v-else-if="fase.data.value">
+    <Button
+      text
+      size="small"
+      severity="secondary"
+      icon="pi pi-arrow-left"
+      label="Volver al proyecto"
+      class="-ml-2 mb-2"
+      @click="router.push({ name: 'proyecto-detalle', params: { id } })"
+    />
+
+    <PageHeader
+      :titulo="`${fase.data.value.codigo} · ${fase.data.value.nombre}`"
+      :subtitulo="subtitulo"
+    />
+
+    <div class="flex flex-col gap-5">
+      <EncabezadoFase :fase="fase.data.value" :rol="rol" />
+
+      <EntornoExternoForm
+        v-if="contenido.formulario === 'entorno-externo'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
+
+      <!-- Entregable característico de la sub-fase (cuestionarios, flujogramas…). -->
+      <SubidaEvidencias
+        v-if="contenido.evidencia"
+        :proyecto-id="proyectoId"
+        :fase-id="faseId"
+        :contexto="contenido.evidencia"
+        :titulo="contenido.tituloEvidencia ?? 'Archivos'"
+        :bloqueado="bloqueado"
+      />
+
+      <Message
+        v-if="!contenido.formulario && !contenido.evidencia"
+        severity="info"
+        :closable="false"
+      >
+        El contenido propio de esta sub-fase todavía no está construido en el frontend. El flujo de
+        preparar / aprobar / observar y los documentos de respaldo de abajo sí funcionan.
+      </Message>
+
+      <!--
+        Respaldo genérico, presente en LAS 11 sub-fases: buena parte del trabajo
+        de auditoría se hace fuera del sistema (planillas, actas, correos) y
+        tiene que quedar adjunto a la fase que corresponde. Usa `contexto=OTRO`,
+        que el backend define justamente para eso — `evidencia` es la tabla
+        centralizada de TODOS los archivos, sin tablas por módulo
+        (HANDOFF.md §8).
+      -->
+      <SubidaEvidencias
+        :proyecto-id="proyectoId"
+        :fase-id="faseId"
+        contexto="OTRO"
+        titulo="Documentos de respaldo"
+        descripcion="Constancia de trabajo hecho fuera del sistema: planillas, actas, correos o cualquier documento que respalde esta sub-fase."
+        :bloqueado="bloqueado"
+      />
+    </div>
+  </template>
+</template>

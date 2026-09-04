@@ -1,0 +1,93 @@
+import { http } from '@/api/http'
+import type { Page, PageQuery } from '@/types/api'
+import type { EstadoProyecto, Moneda, RolProyecto } from '@/types/domain'
+
+/**
+ * Proyectos y su equipo (GUIA_FRONTEND.md §3, Figuras 16/17/19).
+ * Shapes verificados contra /v3/api-docs el 2026-09-04.
+ */
+
+/** Fila de `GET /proyectos` y de `dashboard.proyectosRecientes`. */
+export interface ProyectoListItem {
+  id: number
+  nombre: string
+  razonSocial: string
+  estado: EstadoProyecto
+}
+
+/** `ProyectoResponse` completo (`GET /proyectos/{id}`). */
+export interface Proyecto {
+  id: number
+  nombre: string
+  razonSocial: string
+  /** "YYYY-MM-DD" (java.time.LocalDate, sin hora ni zona). */
+  fechaInicio: string
+  fechaFin: string
+  horasPresupuestadas: number | null
+  moneda: Moneda
+  estado: EstadoProyecto
+  creadoPor: number
+}
+
+/**
+ * `miembros` va **siempre vacío**: el mecanismo de alta directa exige un
+ * `usuarioId` que el frontend no tiene forma de resolver (`GET /usuarios` es
+ * solo SUPERADMIN). El equipo se arma con invitaciones — ver api/invitaciones.
+ */
+export interface ProyectoCreate {
+  nombre: string
+  razonSocial: string
+  fechaInicio: string
+  fechaFin: string
+  horasPresupuestadas?: number | null
+  moneda: Moneda
+  rolCreador: RolProyecto
+  miembros: never[]
+}
+
+export type ProyectoUpdate = Omit<ProyectoCreate, 'rolCreador' | 'miembros'>
+
+/** `MiembroResponse` de `GET /proyectos/{id}/miembros`. */
+export interface Miembro {
+  usuarioId: number
+  nombre: string
+  email: string
+  rol: RolProyecto
+}
+
+export function listarProyectos(query: PageQuery = {}) {
+  return http
+    .get<Page<ProyectoListItem>>('/proyectos', {
+      params: { page: query.page ?? 0, size: query.size ?? 10, sort: query.sort },
+    })
+    .then((r) => r.data)
+}
+
+export function getProyecto(id: number) {
+  return http.get<Proyecto>(`/proyectos/${id}`).then((r) => r.data)
+}
+
+export function crearProyecto(body: Omit<ProyectoCreate, 'miembros'>) {
+  return http.post<Proyecto>('/proyectos', { ...body, miembros: [] }).then((r) => r.data)
+}
+
+export function actualizarProyecto(id: number, body: ProyectoUpdate) {
+  return http.put<Proyecto>(`/proyectos/${id}`, body).then((r) => r.data)
+}
+
+/** Solo revisores (GERENTE/SUPERVISOR) del proyecto. */
+export function borrarProyecto(id: number) {
+  return http.delete(`/proyectos/${id}`).then(() => undefined)
+}
+
+export function listarMiembros(proyectoId: number) {
+  return http.get<Miembro[]>(`/proyectos/${proyectoId}/miembros`).then((r) => r.data)
+}
+
+/**
+ * Quita a un miembro. Llamado con el propio `usuarioId` es "Salir del proyecto".
+ * 409 si dejaría el proyecto sin miembros, o sin ningún revisor / operativo.
+ */
+export function quitarMiembro(proyectoId: number, usuarioId: number) {
+  return http.delete(`/proyectos/${proyectoId}/miembros/${usuarioId}`).then(() => undefined)
+}

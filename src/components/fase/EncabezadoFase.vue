@@ -1,0 +1,229 @@
+<script setup lang="ts">
+import { computed, ref, toRef } from 'vue'
+import Card from 'primevue/card'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import Dialog from 'primevue/dialog'
+import Textarea from 'primevue/textarea'
+import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
+import { useHistorialFase, useTransicionFase } from '@/composables/useFases'
+import { usePermisos } from '@/composables/usePermisos'
+import { mostrarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
+import { formatearFechaHora } from '@/lib/fecha'
+import { contenidoBloqueado, transicionesDisponibles } from '@/lib/fases'
+import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
+import type { Fase } from '@/api/fases'
+
+/**
+ * Encabezado Preparado / Revisado que comparten TODAS las pantallas de
+ * contenido de fase (GUIA_FRONTEND.md §1).
+ *
+ * Reglas que la UI tiene que respetar (el backend también las valida):
+ * - Preparar: solo operativos, y solo desde "Por iniciar" u "Observado".
+ * - Aprobar / observar: solo revisores, y solo sobre "En revisión".
+ * - APROBADO es terminal: no hay desaprobar, y el contenido queda bloqueado.
+ * - No hay "despreparar": el operativo que se equivocó necesita que un revisor
+ *   observe la fase para poder volver a tocarla.
+ */
+const props = defineProps<{ fase: Fase; rol: RolProyecto | null }>()
+
+const permisos = usePermisos(toRef(props, 'rol'))
+const { preparar, aprobar, observar } = useTransicionFase(() => props.fase.id)
+
+const estado = computed(() => props.fase.estado)
+const aprobada = computed(() => contenidoBloqueado(estado.value))
+
+// La transición tiene que estar habilitada por el estado Y por el rol.
+const transiciones = computed(() => transicionesDisponibles(estado.value))
+const puedePrepararAhora = computed(
+  () => permisos.puedePreparar.value && transiciones.value.preparar,
+)
+const puedeRevisarAhora = computed(() => permisos.puedeRevisar.value && transiciones.value.aprobar)
+
+async function onPreparar() {
+  try {
+    await preparar.mutateAsync()
+    toastExito('La fase quedó en revisión.', 'Preparada')
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+async function onAprobar() {
+  try {
+    await aprobar.mutateAsync()
+    toastExito('La fase quedó aprobada. Es un estado final.', 'Aprobada')
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+// --- Observar (comentario obligatorio) ------------------------------------
+
+const dialogoObservar = ref(false)
+const comentario = ref('')
+const comentarioInvalido = computed(() => comentario.value.trim().length === 0)
+
+function abrirObservar() {
+  comentario.value = ''
+  dialogoObservar.value = true
+}
+
+async function confirmarObservar() {
+  if (comentarioInvalido.value) return
+  try {
+    await observar.mutateAsync(comentario.value.trim())
+    dialogoObservar.value = false
+    toastExito('Se devolvió la fase al equipo operativo.', 'Observada')
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+// --- Historial (se pide solo al abrirlo) ----------------------------------
+
+const dialogoHistorial = ref(false)
+const historial = useHistorialFase(
+  () => props.fase.id,
+  () => dialogoHistorial.value,
+)
+</script>
+
+<template>
+  <Card>
+    <template #content>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-surface-500">Estado de la sub-fase</p>
+            <div class="mt-1 flex items-center gap-2">
+              <EstadoFaseTag :estado="estado" />
+              <Button
+                text
+                size="small"
+                severity="secondary"
+                label="Ver historial"
+                icon="pi pi-history"
+                @click="dialogoHistorial = true"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <Button
+            v-if="!aprobada"
+            label="Marcar preparada"
+            icon="pi pi-check"
+            size="small"
+            :disabled="!puedePrepararAhora"
+            :loading="preparar.isPending.value"
+            @click="onPreparar"
+          />
+          <Button
+            v-if="!aprobada"
+            label="Aprobar"
+            icon="pi pi-verified"
+            severity="success"
+            size="small"
+            :disabled="!puedeRevisarAhora"
+            :loading="aprobar.isPending.value"
+            @click="onAprobar"
+          />
+          <Button
+            v-if="!aprobada"
+            label="Observar"
+            icon="pi pi-exclamation-circle"
+            severity="warn"
+            outlined
+            size="small"
+            :disabled="!puedeRevisarAhora"
+            @click="abrirObservar"
+          />
+        </div>
+      </div>
+
+      <Message v-if="aprobada" severity="success" class="mt-4" :closable="false">
+        Aprobada el {{ formatearFechaHora(fase.revisadoEn) }} — el contenido queda bloqueado:
+        aprobar es una acción sin vuelta atrás.
+      </Message>
+
+      <Message
+        v-else-if="estado === 'OBSERVADO' && fase.comentarioObservacion"
+        severity="warn"
+        class="mt-4"
+        :closable="false"
+      >
+        <span class="font-medium">Observación del revisor:</span>
+        {{ fase.comentarioObservacion }}
+      </Message>
+
+      <Message
+        v-else-if="estado === 'PREPARADO' && !permisos.puedeRevisar.value"
+        severity="info"
+        class="mt-4"
+        :closable="false"
+      >
+        En revisión. Solo un revisor (gerente o supervisor) puede aprobarla u observarla.
+      </Message>
+    </template>
+  </Card>
+
+  <Dialog
+    v-model:visible="dialogoObservar"
+    modal
+    header="Observar la fase"
+    class="w-full max-w-lg mx-4"
+  >
+    <p class="text-sm text-surface-600 dark:text-surface-300 mb-3">
+      El comentario es obligatorio: es lo que el equipo operativo va a leer para saber qué corregir.
+    </p>
+    <Textarea
+      v-model="comentario"
+      rows="4"
+      fluid
+      autofocus
+      placeholder="Qué falta o qué hay que corregir…"
+    />
+    <template #footer>
+      <Button label="Cancelar" text severity="secondary" @click="dialogoObservar = false" />
+      <Button
+        label="Observar"
+        severity="warn"
+        :disabled="comentarioInvalido"
+        :loading="observar.isPending.value"
+        @click="confirmarObservar"
+      />
+    </template>
+  </Dialog>
+
+  <Dialog
+    v-model:visible="dialogoHistorial"
+    modal
+    header="Historial de la fase"
+    class="w-full max-w-lg mx-4"
+  >
+    <p v-if="historial.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+    <p v-else-if="!historial.data.value?.length" class="text-sm text-surface-500">
+      Todavía no hay movimientos registrados.
+    </p>
+    <ul v-else class="flex flex-col gap-3">
+      <li
+        v-for="h in historial.data.value"
+        :key="h.id"
+        class="border-l-2 border-surface-200 dark:border-surface-700 pl-3"
+      >
+        <p class="text-sm">
+          <span class="text-surface-500">{{ etiquetaEstadoFase(h.estadoAnterior) }}</span>
+          <i class="pi pi-arrow-right text-xs mx-2 text-surface-400" />
+          <span class="font-medium">{{ etiquetaEstadoFase(h.estadoNuevo) }}</span>
+        </p>
+        <p v-if="h.comentario" class="text-sm text-surface-600 dark:text-surface-300 mt-0.5">
+          {{ h.comentario }}
+        </p>
+        <p class="text-xs text-surface-500 mt-0.5">{{ formatearFechaHora(h.creadoEn) }}</p>
+      </li>
+    </ul>
+  </Dialog>
+</template>

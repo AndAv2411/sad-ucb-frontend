@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import { computed, ref, toRef } from 'vue'
+import Card from 'primevue/card'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import DataTable from 'primevue/datatable'
+import Column from 'primevue/column'
+import { useConfirm } from 'primevue/useconfirm'
+import { useEvidencias, useBorrarEvidencia, useSubirEvidencia } from '@/composables/useEvidencias'
+import { useMiembros } from '@/composables/useProyectos'
+import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
+import { mostrarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
+import { formatearFechaHora } from '@/lib/fecha'
+import { formatearBytes } from '@/lib/formato'
+import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA, type ContextoEvidencia } from '@/types/domain'
+
+/**
+ * Subida genérica de archivos de una sub-fase (Figuras 25/26 y 5.1).
+ *
+ * El backend acepta PDF, PNG, JPEG, DOC(X) y XLS(X) hasta 25 MB; se valida
+ * también acá para no gastar una subida completa en un archivo que va a ser
+ * rechazado. Con la fase APROBADO todos estos endpoints responden 409, así que
+ * la UI se bloquea en vez de dejar intentar.
+ */
+const props = defineProps<{
+  proyectoId: number
+  faseId: number
+  contexto: ContextoEvidencia
+  titulo: string
+  /** Texto de ayuda bajo el título, cuando hace falta explicar qué va acá. */
+  descripcion?: string
+  /** Fase aprobada: no se puede subir ni borrar. */
+  bloqueado?: boolean
+}>()
+
+const confirm = useConfirm()
+
+// Se acota a esta sub-fase: el listado del backend es por proyecto, y sin este
+// recorte los documentos de respaldo de una fase se verían en todas las demás.
+const evidencias = useEvidencias(
+  toRef(props, 'proyectoId'),
+  computed<ContextoEvidencia | undefined>(() => props.contexto),
+  toRef(props, 'faseId'),
+)
+const subir = useSubirEvidencia()
+const borrar = useBorrarEvidencia()
+
+// `subidoPor` viene solo como id numérico: el nombre se resuelve cruzando
+// contra los miembros del proyecto (no hay endpoint que lo devuelva resuelto).
+const { data: miembros } = useMiembros(toRef(props, 'proyectoId'))
+function nombreDe(usuarioId: number): string {
+  return miembros.value?.find((m) => m.usuarioId === usuarioId)?.nombre ?? `Usuario #${usuarioId}`
+}
+
+const inputArchivo = ref<HTMLInputElement | null>(null)
+const errorArchivo = ref('')
+
+const accept = MIME_EVIDENCIA.join(',')
+
+async function onArchivoElegido(evento: Event) {
+  const input = evento.target as HTMLInputElement
+  const archivo = input.files?.[0]
+  input.value = '' // permite volver a elegir el mismo archivo
+  if (!archivo) return
+
+  errorArchivo.value = ''
+  if (archivo.size > MAX_EVIDENCIA_BYTES) {
+    errorArchivo.value = `El archivo pesa ${formatearBytes(archivo.size)}. El máximo es 25 MB.`
+    return
+  }
+  if (archivo.type && !MIME_EVIDENCIA.includes(archivo.type as (typeof MIME_EVIDENCIA)[number])) {
+    errorArchivo.value = 'Formato no permitido. Se aceptan PDF, imágenes, Word y Excel.'
+    return
+  }
+
+  try {
+    await subir.mutateAsync({
+      archivo,
+      faseId: props.faseId,
+      contexto: props.contexto,
+    })
+    toastExito(`Se subió ${archivo.name}.`, 'Archivo cargado')
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+async function onDescargar(evidencia: Evidencia) {
+  try {
+    await descargarEvidencia(evidencia)
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+function onBorrar(evidencia: Evidencia) {
+  confirm.require({
+    header: 'Eliminar archivo',
+    message: `¿Eliminar "${evidencia.nombreArchivo}"? No se puede deshacer.`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: 'Eliminar',
+    rejectLabel: 'Cancelar',
+    acceptProps: { severity: 'danger' },
+    rejectProps: { text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await borrar.mutateAsync(evidencia.id)
+        toastExito('Archivo eliminado.')
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
+}
+</script>
+
+<template>
+  <Card>
+    <template #title>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{{ titulo }}</span>
+        <template v-if="!bloqueado">
+          <input
+            ref="inputArchivo"
+            type="file"
+            class="hidden"
+            :accept="accept"
+            @change="onArchivoElegido"
+          />
+          <Button
+            label="Subir archivo"
+            icon="pi pi-upload"
+            size="small"
+            :loading="subir.isPending.value"
+            @click="inputArchivo?.click()"
+          />
+        </template>
+      </div>
+    </template>
+
+    <template #content>
+      <p class="text-sm text-surface-500 -mt-2 mb-4">
+        <span v-if="descripcion" class="block mb-1">{{ descripcion }}</span>
+        PDF, imagen, Word o Excel. Hasta 25 MB por archivo.
+      </p>
+
+      <Message v-if="errorArchivo" severity="error" class="mb-3" @close="errorArchivo = ''">
+        {{ errorArchivo }}
+      </Message>
+
+      <Message v-if="bloqueado" severity="info" class="mb-3" :closable="false">
+        La fase está aprobada: no se pueden agregar ni eliminar archivos.
+      </Message>
+
+      <p v-if="evidencias.isPending.value" class="text-sm text-surface-500">Cargando archivos…</p>
+
+      <Message v-else-if="evidencias.isError.value" severity="error" :closable="false">
+        No se pudieron cargar los archivos.
+      </Message>
+
+      <p v-else-if="!evidencias.data.value?.length" class="text-sm text-surface-500 py-4">
+        Todavía no se subió ningún archivo en esta sub-fase.
+      </p>
+
+      <DataTable v-else :value="evidencias.data.value" size="small" class="text-sm">
+        <Column field="nombreArchivo" header="Archivo">
+          <template #body="{ data }">
+            <span class="font-medium">{{ data.nombreArchivo }}</span>
+            <span class="block text-xs text-surface-500">{{
+              formatearBytes(data.tamanoBytes)
+            }}</span>
+          </template>
+        </Column>
+        <Column header="Subido por">
+          <template #body="{ data }">{{ nombreDe(data.subidoPor) }}</template>
+        </Column>
+        <Column header="Fecha">
+          <template #body="{ data }">{{ formatearFechaHora(data.subidoEn) }}</template>
+        </Column>
+        <Column header="" class="w-24">
+          <template #body="{ data }">
+            <div class="flex justify-end gap-1">
+              <Button
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                icon="pi pi-download"
+                aria-label="Descargar"
+                v-tooltip.top="'Descargar'"
+                @click="onDescargar(data)"
+              />
+              <Button
+                v-if="!bloqueado"
+                text
+                rounded
+                size="small"
+                severity="danger"
+                icon="pi pi-trash"
+                aria-label="Eliminar"
+                v-tooltip.top="'Eliminar'"
+                @click="onBorrar(data)"
+              />
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </template>
+  </Card>
+</template>

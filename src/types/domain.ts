@@ -45,6 +45,18 @@ export function etiquetaEstadoFase(estado: EstadoFase): string {
   return ETIQUETA_ESTADO_FASE[estado ?? 'NULL'] ?? 'Por iniciar'
 }
 
+/** Severidad del `<Tag>` de PrimeVue por estado de sub-fase. */
+export const SEVERIDAD_ESTADO_FASE: Record<string, string> = {
+  NULL: 'secondary',
+  PREPARADO: 'warn',
+  APROBADO: 'success',
+  OBSERVADO: 'danger',
+}
+
+export function severidadEstadoFase(estado: EstadoFase): string {
+  return SEVERIDAD_ESTADO_FASE[estado ?? 'NULL'] ?? 'secondary'
+}
+
 /** Estado agregado del proyecto (proyecto.estado). */
 export type EstadoProyecto = 'POR_INICIAR' | 'EN_PROCESO' | 'EN_REVISION' | 'TERMINADO'
 
@@ -53,6 +65,21 @@ export const ETIQUETA_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
   EN_PROCESO: 'En proceso',
   EN_REVISION: 'En revisión',
   TERMINADO: 'Terminado',
+}
+
+export const SEVERIDAD_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
+  POR_INICIAR: 'secondary',
+  EN_PROCESO: 'info',
+  EN_REVISION: 'warn',
+  TERMINADO: 'success',
+}
+
+/** Etiqueta corta del rol de proyecto, para tags y selects. */
+export const ETIQUETA_ROL_PROYECTO: Record<RolProyecto, string> = {
+  GERENTE: 'Gerente',
+  SUPERVISOR: 'Supervisor',
+  SENIOR: 'Senior',
+  JUNIOR: 'Junior',
 }
 
 // --- Evidencias ----------------------------------------------------------

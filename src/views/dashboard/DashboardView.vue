@@ -1,25 +1,39 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
 import Tag from 'primevue/tag'
+import Button from 'primevue/button'
 import PageHeader from '@/components/PageHeader.vue'
 import QueryState from '@/components/QueryState.vue'
+import InvitacionesPendientes from '@/components/InvitacionesPendientes.vue'
 import { useDashboard } from '@/composables/useDashboard'
-import { ETIQUETA_ESTADO_PROYECTO, type EstadoProyecto } from '@/types/domain'
+import {
+  ETIQUETA_ESTADO_PROYECTO,
+  SEVERIDAD_ESTADO_PROYECTO,
+  type EstadoProyecto,
+} from '@/types/domain'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const router = useRouter()
 const query = useDashboard()
 
-const severidad: Record<EstadoProyecto, string> = {
-  POR_INICIAR: 'secondary',
-  EN_PROCESO: 'info',
-  EN_REVISION: 'warn',
-  TERMINADO: 'success',
-}
+const severidad = SEVERIDAD_ESTADO_PROYECTO
 </script>
 
 <template>
-  <PageHeader titulo="Panel" :subtitulo="`Hola, ${auth.usuario?.nombre ?? ''}`" />
+  <PageHeader titulo="Panel" :subtitulo="`Hola, ${auth.usuario?.nombre ?? ''}`">
+    <template #acciones>
+      <Button
+        label="Nuevo proyecto"
+        icon="pi pi-plus"
+        size="small"
+        @click="router.push({ name: 'proyecto-nuevo' })"
+      />
+    </template>
+  </PageHeader>
+
+  <InvitacionesPendientes />
 
   <QueryState :query="query" v-slot="{ data }">
     <div class="grid gap-4 md:grid-cols-3">
@@ -55,6 +69,12 @@ const severidad: Record<EstadoProyecto, string> = {
             </li>
           </ul>
           <p v-else class="text-sm text-surface-500">Sin proyectos todavía.</p>
+          <RouterLink
+            :to="{ name: 'proyectos' }"
+            class="block mt-3 text-sm text-primary-600 hover:underline"
+          >
+            Ver todos los proyectos
+          </RouterLink>
         </template>
       </Card>
 

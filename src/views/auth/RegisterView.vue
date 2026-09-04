@@ -10,6 +10,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { useAuthStore } from '@/stores/auth'
 import { normalizarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
 import { registroSchema, type RegistroForm } from '@/schemas/auth'
 
 const auth = useAuthStore()
@@ -26,8 +27,16 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
   cargando.value = true
   try {
     await auth.register(nombre, email, password)
+    // El alta deja la sesión iniciada (el store hace `login()` después del
+    // registro), así que se navega al panel. El aviso va por Toast porque
+    // sobrevive al cambio de pantalla: un mensaje dentro del formulario se
+    // perdería en el mismo instante en que se muestra.
+    toastExito(`Tu cuenta quedó creada y ya iniciaste sesión.`, '¡Bienvenido!')
     router.push({ name: 'dashboard' })
   } catch (e) {
+    // El error se muestra en el formulario, no como Toast: acá el usuario se
+    // queda en la pantalla y necesita leerlo con calma (por ejemplo, "ese
+    // correo ya está registrado") para poder corregir y reintentar.
     errorServidor.value = normalizarError(e).detail
   } finally {
     cargando.value = false
@@ -109,7 +118,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </Message>
         </div>
 
-        <Message v-if="errorServidor" severity="error" size="small" variant="simple">
+        <!-- Recuadro completo (sin `variant="simple"`): un error de servidor no
+             puede leerse igual que la validación de un campo suelto. -->
+        <Message v-if="errorServidor" severity="error" :closable="false" class="text-sm">
           {{ errorServidor }}
         </Message>
 

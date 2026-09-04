@@ -20,9 +20,11 @@
 
 ## Estado actual
 
-**Última actualización:** 3 de septiembre de 2026
-**Sprint activo:** F1 casi terminado (falta la verificación manual del usuario en el navegador).
-Próximo: Sprint FV.
+**Última actualización:** 4 de septiembre de 2026
+**Sprint activo:** **FV (vertical slice) completo** — el recorrido crear proyecto → invitar → aceptar
+→ índice de fases → formulario 1.1 → subir evidencia → preparar/observar/aprobar funciona de punta a
+punta contra el backend real. F0, F1, F1b y F1c commiteados (`0b83f74`). **Próximo: F2 o F3** (ver
+tabla de sprints; F3 es la continuación natural de FV).
 **Backend:** Sprints 0–7B completos + Sprint 8 parcial (Docker/CI/CORS) + **módulo de invitaciones**
 (nuevo, ver `GUIA_FRONTEND.md` §3.2). Sin IA, sin deploy real. Corre en local con
 `docker compose up -d` + `mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
@@ -54,11 +56,11 @@ Próximo: Sprint FV.
         devuelve tokens) → el store hace `login()` después; `/auth/login` no trae el usuario → siempre
         `GET /auth/me`; `dashboard.notificacionesNoLeidas` es un **conteo**, no una lista;
         `ContextoEvidencia` pasado a MAYÚSCULAS
-  - [ ] **Commit inicial pendiente** (todo staged, sin commitear — esperando visto bueno del usuario)
+  - [x] Commit inicial (`a68b600`, "inicial")
 
 ### En curso
 
-Nada todavía. Próximo: Sprint F1.
+Nada. FV cerrado (sin commitear todavía al momento de escribir esto). Próximo: **F2 o F3**.
 
 ### Decisiones resueltas (ver tabla más abajo)
 
@@ -70,7 +72,7 @@ Nada todavía. Próximo: Sprint F1.
 
 ### Bloqueos activos
 
-- Ninguno. Para empezar F1: levantar el backend y tener `GUIA_FRONTEND.md` a mano.
+- Ninguno.
 
 ### Inventario de pantallas (canvas de mockups ↔ figuras de tesis)
 
@@ -124,10 +126,10 @@ módulo. Después de FV hay algo demostrable de punta a punta para el Dr. Mendoz
 | Sprint | Contenido | Depende de | Estado |
 |---|---|---|---|
 | **F0** | Scaffolding, routing, auth store, cliente HTTP, tema | — | ✅ Completado |
-| **F1** | Auth completa, shell, fundaciones (TanStack Query, `@primevue/forms`+Zod, errores, fechas) | F0 | ⬜ Próximo |
-| **FV** | **Vertical slice**: crear proyecto (mínimo) → índice de fases → 1 formulario de sub-fase → subir evidencia → preparar/aprobar/observar | F1 | ⬜ |
-| **F2** | Usuarios (SUPERADMIN) — consolidar patrón tabla + formulario + confirm | F1 | ⬜ |
-| **F3** | Proyectos completo: edición, borrado, gestión de miembros, validaciones | FV | ⬜ |
+| **F1** | Auth completa, shell, fundaciones (TanStack Query, `@primevue/forms`+Zod, errores, fechas) + F1b (diseño) + F1c (63 tests + coverage) | F0 | ✅ Completado |
+| **FV** | **Vertical slice**: crear proyecto → invitar/aceptar → índice de fases → formulario 1.1 → subir evidencia → preparar/aprobar/observar (127 tests) | F1 | ✅ Completado |
+| **F2** | Usuarios (SUPERADMIN) — consolidar patrón tabla + formulario + confirm | F1 | ⬜ Próximo |
+| **F3** | Proyectos completo: edición, borrado, gestión de miembros, validaciones | FV | ⬜ Próximo |
 | **F4** | Fases completo: historial, notificaciones (página + campana), progreso % | FV | ⬜ |
 | **F5** | Contenido fases 1–2 restante (4 formularios), evidencias, ciclos, fases 3.1/3.2 | FV, F4 | ⬜ |
 | **F6** | Materialidad (4.1) + matriz de riesgos y mapa de calor (4.3) | F5 | ⬜ |
@@ -168,9 +170,9 @@ los sprints siguientes solo consuman endpoints. **Primero levantar el backend** 
 - [x] **Bug encontrado y corregido:** `authStore.autenticado = computed(() => haySesion() && usuario.value !== null)`
       nunca se recalculaba al iniciar sesión — si `haySesion()` daba `false` primero, el `&&`
       cortaba antes de leer `usuario.value` (la única dep reactiva). Se invirtió el orden
-- [ ] Verificación manual del usuario en el navegador: login con `admin@ucb.edu.bo` / `admin123`,
-      recarga mantiene sesión, dark mode, logout, registro. (Backend `UP`, CORS 5173 OK,
-      `npm run dev` → http://localhost:5173)
+- [x] Verificación manual del usuario en el navegador: login con `admin@ucb.edu.bo` / `admin123`,
+      recarga mantiene sesión, dark mode, logout, registro — confirmado ("se ve perfecto") tras los
+      ajustes de español neutro, labels y CSS de F1b
 
 **F1b — base de diseño mínima (hecho 2026-09-03):** para que FV y el resto se vean profesionales sin
 un rediseño al final. NO se cambió de librería (PrimeVue 4 ya es capaz).
@@ -222,31 +224,52 @@ tests): **unit + component con Vitest**, sin E2E por ahora.
 al Dr. Mendoza antes de rellenar los módulos. **No busca cobertura**: hace lo mínimo de cada pieza.
 Referencia: `GUIA_FRONTEND.md` (Figuras 16, 17, 21, 25) + `docs/mockups-canvas.md`.
 
-- [ ] `api/proyectos.ts` + `api/fases.ts` + `api/contenido.ts` + `api/evidencias.ts` +
-      `api/invitaciones.ts` (solo lo que usa este recorrido)
-- [ ] **Crear proyecto** (Figura 16): datos generales `{nombre, razonSocial, fechaInicio, fechaFin,
-      horasPresupuestadas, moneda (BOB/USD), rolCreador}` + `miembros: []` siempre. El backend siembra
-      las 11 sub-fases y agrega al creador con `rolCreador`. `fechaFin < fechaInicio` → 400
-- [ ] **Invitar al equipo**: tras crear, un `POST /proyectos/{id}/invitaciones {email, rol}` por
-      persona. Email inexistente → 404, ya es miembro → 409: mostrar cuáles fallaron sin deshacer la
-      creación
-- [ ] **Aceptar invitación**: widget mínimo en el dashboard — `GET /invitaciones` (mías pendientes)
-      con botones Aceptar/Rechazar. Con esto el segundo usuario entra al proyecto de prueba
-- [ ] **Lista de proyectos** básica (Figura 19: nombre + estado + link al detalle)
-- [ ] **Detalle de proyecto** (Figura 17): índice de las 11 sub-fases agrupadas por fase padre, con
-      su estado (`GET /proyectos/{id}/fases`)
-- [ ] **Una sub-fase con formulario**: 1.1 Entorno externo (Figura 21,
-      `GET/PUT /fases/{id}/entorno-externo`), con la lista de competidores (reemplazo completo)
-- [ ] **`<SubidaEvidencias>` mínimo**: subir a una fase (`POST /evidencias` multipart: `archivo`,
-      `faseId`, `contexto`, `cicloId?`), listar (`GET /proyectos/{id}/evidencias?contexto=`),
-      descargar (`descargarArchivo`)
-- [ ] **Máquina de estados** (encabezado Preparado/Revisado, `GUIA_FRONTEND.md` §1): preparar
-      (operativo) / aprobar / observar (revisor, body `{comentario}` obligatorio), permisos vía
-      `usePermisos`. Fase `APROBADO` → formulario en solo lectura
-- [ ] Verificación manual con **dos usuarios** (un operativo, un revisor): crear proyecto, invitar,
-      aceptar; el operativo llena 1.1, sube evidencia y prepara; el revisor observa; el operativo
-      corrige y re-prepara; el revisor aprueba; el formulario queda bloqueado
-- [ ] Anotar acá qué quedó "de juguete" y qué sprint lo completa (F3 proyectos, F4 fases, F5 resto)
+- [x] `api/proyectos.ts`, `api/fases.ts`, `api/invitaciones.ts`, `api/evidencias.ts`,
+      `api/entornoExterno.ts` — **todos los shapes verificados contra `/v3/api-docs` y con llamadas
+      reales**, no deducidos de la documentación
+- [x] Composables por recurso (`useProyectos`, `useInvitaciones`, `useFases`, `useEvidencias`,
+      `useEntornoExterno`) con invalidación cruzada de queries tras cada mutación
+- [x] **Crear proyecto** (Figura 16, `views/proyectos/ProyectoNuevoView.vue`): datos generales +
+      `miembros: []` siempre. Zod (`schemas/proyecto.ts`) valida `fechaFin >= fechaInicio` en cliente
+- [x] **Invitar al equipo**: las invitaciones se acumulan en memoria mientras se llena el formulario
+      y se mandan **después** de que `POST /proyectos` devuelva el `id` real. Si alguna falla (404
+      email sin cuenta, 409 duplicada) se avisa cuáles, **sin deshacer** la creación
+- [x] **Aceptar invitación**: `components/InvitacionesPendientes.vue` en el panel — `GET /invitaciones`
+      con Aceptar/Rechazar; al aceptar se invalidan proyectos + dashboard + notificaciones
+- [x] **Lista de proyectos** (Figura 19): `DataTable` con **paginación server-side**,
+      `keepPreviousData` para no parpadear al cambiar de página, fila clickeable, estado vacío propio
+- [x] **Detalle de proyecto** (Figura 17): datos del encargo, índice de las 11 sub-fases agrupadas en
+      los 5 padres con `ProgressBar` de `progresoPorcentaje`, y panel de equipo (miembros +
+      invitaciones pendientes + invitar + **salir del proyecto**)
+- [x] **Sub-fase 1.1 — Entorno externo** (Figura 21): 3 campos de texto + lista de competidores con
+      agregar/quitar, guardado como **reemplazo completo** (el `orden` se deriva de la posición)
+- [x] **`<SubidaEvidencias>`**: subir, listar, descargar (vía `Blob`) y borrar con confirmación;
+      valida MIME y 25 MB en cliente antes de gastar la subida; resuelve el nombre de quien subió
+      cruzando contra `GET /proyectos/{id}/miembros`
+- [x] **Máquina de estados** (`components/fase/EncabezadoFase.vue`): preparar / aprobar / observar
+      (comentario obligatorio) + historial en diálogo. Las reglas del estado viven en
+      `lib/fases.ts::transicionesDisponibles` (función pura, testeada) y se combinan con `usePermisos`
+- [x] `views/fases/FaseView.vue` resuelve **qué contenido mostrar según el `codigo`** de la sub-fase
+      (`lib/fases.ts::CONTENIDO_SUBFASE`). Las 7 sub-fases sin pantalla propia muestran el encabezado
+      —que sí funciona— y un aviso, en vez de romper la navegación
+- [x] **127 tests** (eran 63): `lib/fases`, `lib/formato`, `schemas/proyecto|invitacion|entornoExterno`,
+      `api/proyectos|fases|invitaciones|evidencias`, `components/EstadoFaseTag|FormInvitacion`,
+      `types/domain` ampliado, `lib/fecha` con la regresión de `LocalDate`
+- [x] **Verificado en el navegador de punta a punta** (headless + CDP, ver notas de sesión): crear
+      proyecto por la UI con invitación → detalle → llenar 1.1 y guardar (persistido en el backend) →
+      preparar → observar con comentario → subir evidencia → aprobar → todo queda bloqueado. Sin
+      errores de consola
+
+**Qué quedó mínimo a propósito y qué sprint lo completa:**
+
+| Quedó así | Lo completa |
+|---|---|
+| Proyecto: no se puede editar ni borrar; no se cambia el rol de un miembro | **F3** |
+| Invitaciones: no se listan las ya resueltas ni se cancela una pendiente | **F3** |
+| Evidencias: sin selector de ciclo (`cicloId`) ni badge de emparejamiento cuestionario↔flujograma | **F5** |
+| Historial: diálogo simple, muestra `usuarioId` sin resolver a nombre | **F4** |
+| Bloqueo optimista (409 por `@Version`) no tiene manejo dedicado — cae en el toast genérico | **F5** |
+| Faltan 10 de las 11 sub-fases (solo 1.1 tiene formulario; 3.1/3.2/5.1 tienen subida de archivos) | **F5–F8** |
 
 ---
 
@@ -484,35 +507,85 @@ de F2).
 | 2026-09-03 | Se corrigió el **orden de capas CSS de PrimeVue + Tailwind v4**: `@import 'tailwindcss/theme.css' layer(tailwind-base)` + `preflight` + `utilities` en `tailwind-utilities`, dejando `primevue` en el medio | El `@import 'tailwindcss'` pelado deja la capa `primevue` después de las utilidades de Tailwind — los estilos de componente ganaban a las utilidades. Setup documentado por PrimeVue |
 | 2026-09-03 | **Español neutro** en la UI (no voseo): "Ingresa", "Regístrate", "Tienes", "Inicia sesión" — no "Ingresá", "Tenés" | Pedido del usuario. Aplica a texto de cara al usuario; los docs internos pueden quedar como están |
 | 2026-09-03 | Sin medidor de fuerza de contraseña (`:feedback="false"` en todos los `Password`) | El backend solo exige 8–100 caracteres; el medidor traía texto en inglés y complejidad visual sin respaldo en una regla real. La validación de longitud la da el esquema Zod |
-| 2026-09-03 | Política de contraseña en el registro: 8–100 + al menos 1 letra y 1 número (`src/schemas/auth.ts`). Se evita exigir mayúsculas/símbolos (NIST 800-63B) | Pedido del usuario para acercarse a estándares de seguridad. **Por ahora es solo del frontend** — ver deuda técnica |
+| 2026-09-03 | Política de contraseña en el registro: 8–100 + al menos 1 letra y 1 número (`src/schemas/auth.ts`). Se evita exigir mayúsculas/símbolos (NIST 800-63B) | Pedido del usuario para acercarse a estándares de seguridad. **Por ahora es solo del frontend** — ver deuda técnica. **Actualizado el 2026-09-04: el máximo pasó a 72 y la regla ya vive en el backend (`@PasswordSegura`), ver fila del 2026-09-04** |
 | 2026-09-03 | Nivel de tests: **unit + component con Vitest**, sin E2E por ahora | Decisión del usuario, pensando en el requisito de pruebas unitarias de la defensa. Resuelve la pregunta abierta 7. Reevaluar E2E (Playwright) en F9 si hace falta |
 | 2026-09-03 | `clearMocks: true` en `vitest.config.ts` | Sin esto, los mocks de `vi.mock` (usados en `stores/auth.spec.ts`) acumulan llamadas entre tests del mismo archivo — hizo fallar un test real (`register` "llamado 3 veces" en vez de 1) |
 | 2026-09-03 | `@vitest/coverage-v8` + `npm run test:coverage`, cobertura alta a propósito solo en la capa de lógica (lib/stores/schemas/types), no en vistas | Las vistas todavía cambian mucho sprint a sprint; testearlas ahora sería frágil. La lógica (fechas, validación, sesión, tema) ya es estable y es donde un bug es más costoso |
+| 2026-09-04 | `POST /evidencias` manda `faseId`/`contexto`/`cicloId` como **query params** (el multipart lleva solo `archivo`) | El backend los declara con `@RequestParam`, que en multipart Spring resuelve tanto de la query como de las partes del formulario: **las dos formas funcionan** (verificado, `201` en ambas). Se eligió query param porque es lo que muestra el OpenAPI; `GUIA_FRONTEND.md` §1, que describe la variante multipart, también es correcta |
+| 2026-09-04 | Las reglas de la máquina de estados viven en una **función pura** (`lib/fases.ts::transicionesDisponibles`), no dentro del componente | Es la lógica de negocio más delicada del sistema (APROBADO es terminal, no hay despreparar). Fuera del componente se puede testear sin montar nada y se reutiliza cuando otras pantallas la necesiten |
+| 2026-09-04 | `lib/fases.ts::CONTENIDO_SUBFASE` mapea `codigo` → qué renderizar; las sub-fases sin pantalla muestran el encabezado + un aviso | Una sola vista de fase para las 11, en vez de 11 rutas. Las que faltan siguen navegables y su flujo de aprobación funciona desde ya |
+| 2026-09-04 | Los `LocalDate` del backend (`"YYYY-MM-DD"`) se formatean **sin pasar por `Date`** | `new Date("2026-01-01")` es medianoche **UTC**; al mostrarlo en `America/La_Paz` (UTC-4) restaba un día. Bug real detectado en la verificación con navegador; hay test de regresión |
+| 2026-09-04 | `FormInvitacion` usa **container queries** (`@container` / `@md:`), no breakpoints de viewport | El mismo formulario vive en una tarjeta ancha (nuevo proyecto) y en la columna angosta del panel de equipo. Con `sm:` se aplastaba en la columna angosta, porque mide la ventana y no el contenedor |
+| 2026-09-04 | El plugin de PrimeVue se registra global en `src/test/setup.ts` (`config.global.plugins`) | Sus componentes leen `$primevue` al renderizar: sin el plugin, montar cualquiera revienta. Global evita repetirlo en cada test de componente |
+| 2026-09-04 | Se agregó el script `build-only` que faltaba en `package.json` | `"build": "run-p type-check \"build-only {@}\""` referenciaba una tarea inexistente — `npm run build` fallaba desde el scaffolding inicial |
+| 2026-09-04 | Los layouts envuelven la vista enrutada en un `<div :key="route.name">` **dentro** del `<Transition>` | `mode="out-in"` necesita un único elemento raíz para saber cuándo terminó la salida. Las vistas devuelven fragments (`PageHeader` + contenido) y la transición quedaba trabada: pantalla en blanco permanente al navegar por clic. Envolver es más robusto que exigirle una sola raíz a cada vista futura |
+| 2026-09-04 | La verificación en navegador tiene que incluir **navegación por clic**, no solo cargas de URL directa | El bug de la transición solo aparece cuando hay un componente saliente. Con `Page.navigate` (recarga completa) no se reproduce nunca — se escapó por eso |
+| 2026-09-04 | **No se suma `sweetalert2`**: los avisos siguen con el `Toast` de PrimeVue que ya estaba montado | El usuario lo propuso como ejemplo, abierto a alternativas. Toast ya está integrado al preset y al modo oscuro, y se usa en toda la app; sweetalert2 sería una dependencia extra que hace lo mismo con otro estilo. Si más adelante se quiere un modal bloqueante para alguna confirmación crítica, PrimeVue ya trae `ConfirmDialog` (registrado en `main.ts`) |
+| 2026-09-04 | Regla de dónde va cada aviso: **Toast si la pantalla cambia, recuadro en el formulario si el usuario se queda** | Un mensaje dentro del formulario se pierde al navegar (caso del registro exitoso, que redirige al panel); un Toast que se va a los 3 s es malo para un error que hay que leer y corregir. Se quitó la duplicación (Toast + recuadro a la vez) que tenía el alta de proyecto |
+| 2026-09-04 | **Bloque "Documentos de respaldo" (`contexto=OTRO`) en las 11 sub-fases**, además del entregable característico de cada una | Requisito del usuario: buena parte del trabajo de auditoría se hace fuera del sistema y tiene que quedar adjunto al workflow. Ya estaba contemplado en el backend (`HANDOFF.md` §8: `evidencia` es la tabla centralizada de TODOS los archivos; `otro` existe para esto). Verificado: las 11 sub-fases aceptan subida |
+| 2026-09-04 | Las notificaciones muestran **el nombre del proyecto**, resuelto en el frontend desde `notificacion.proyectoId` (`useNombresDeProyecto` con `useQueries`) | El backend arma el texto sin el proyecto ("La fase 1.1 — Entorno externo fue preparada…"), lo cual es ambiguo para quien participa en varios. Se resolvió sin tocar el backend: la notificación ya trae `proyectoId`, y la query comparte `queryKey` con `useProyecto`, así que sale de caché si el proyecto ya se abrió. Si algún día el backend suma el nombre al mensaje, esto se puede quitar |
+| 2026-09-04 | ~~El listado de evidencias se **recorta por `faseId` en el cliente** (`soloDeLaFase`)~~ → **el recorte lo hace el servidor** | Se pidió el filtro `faseId` al backend y llegó ese mismo día, así que `soloDeLaFase` se eliminó (con sus tests) y `listarEvidencias` manda el parámetro. Cada sub-fase baja solo sus archivos en vez de la lista entera del proyecto — importa por `contexto=OTRO`, que vive en las 11. El test "manda faseId para no mezclar los archivos de otras sub-fases" es la red: si alguien lo quita, la pantalla vuelve a mezclar sin que nada falle a la vista |
+| 2026-09-04 | La política de contraseña del frontend baja de **100 a 72** caracteres y suma un límite de **72 bytes UTF-8** | El backend implementó `@PasswordSegura` con máximo 72 (límite duro de bcrypt), no 100: mantener 100 en el frontend habría dejado pasar contraseñas que la API rechaza. El límite extra en bytes cubre un bug del backend, que cuenta caracteres donde bcrypt cuenta bytes y devuelve 500 con contraseñas acentuadas largas — ver deuda técnica |
 
 ---
 
 ## Deuda técnica y pendientes
 
-- [ ] **Commit inicial del scaffolding + plan + guía** — todo staged, sin commitear (esperando visto bueno)
-- [ ] Los tipos de `src/api/*.ts` y `src/types/domain.ts` salen de `HANDOFF.md` + `GUIA_FRONTEND.md`,
-      no del OpenAPI real. Confirmar cada uno contra `/v3/api-docs` al implementar su pantalla.
+- [ ] Los tipos de los `src/api/*.ts` **que todavía no se implementaron** salen de `HANDOFF.md` +
+      `GUIA_FRONTEND.md`, no del OpenAPI real. Confirmar cada uno contra `/v3/api-docs` al implementar
+      su pantalla — FV ya encontró una diferencia real (los query params de `POST /evidencias`).
       Evaluar generar tipos con `openapi-typescript`
+- [x] ~~`GUIA_FRONTEND.md` §1 estaría mal en el punto de subida de archivos~~ — **falsa alarma,
+      aclarado el 2026-09-04**: el backend usa `@RequestParam`, que en multipart Spring resuelve de
+      la query string **y** de las partes del formulario. Las dos formas devuelven `201`. La guía no
+      tiene error; el OpenAPI los muestra como `in: query` solo porque springdoc no sabe expresar ese
+      doble origen. **No hay nada que corregir en el repo del backend por esto**
+- [x] ~~Pedir un filtro `faseId` en `GET /proyectos/{id}/evidencias`~~ — **implementado en el backend
+      y adoptado el 2026-09-04**. El recorte en memoria (`soloDeLaFase`) se eliminó junto con sus
+      tests; `listarEvidencias` manda `faseId` y ahora cada sub-fase baja solo sus archivos.
+      Verificado con 11 respaldos (uno por sub-fase) en un mismo proyecto: cada pantalla muestra el
+      suyo. El filtro combina con `contexto`, funciona sin él, y no cruza proyectos (un `faseId` de
+      otro proyecto devuelve `[]`, no los archivos de este)
 - [x] ~~Shape de `POST /proyectos`~~ — resuelto por `GUIA_FRONTEND.md`: `{nombre, razonSocial,
       fechaInicio, fechaFin, horasPresupuestadas, moneda, rolCreador, miembros: []}`
-- [ ] `GET /evidencias/{id}/download` con storage local (GCS inactivo): confirmar si devuelve el
-      archivo en streaming (lo que asume `descargarArchivo()`) o un `302` a signed URL. Con GCS
-      activo es `302` y `fetch`/`axios` siguen la redirección solos
-- [ ] `GET /auth/me` — confirmar el shape exacto (`GUIA_FRONTEND.md` no lo detalla campo por campo)
-- [ ] **Política de contraseña también en el backend.** El frontend (`src/schemas/auth.ts`) exige
-      8–100 + 1 letra + 1 número en el registro; el backend solo valida `@Size(8,100)`. Para que sea
-      un control real hay que replicar la regla en `RegisterRequest` del repo `sad-ucb-backend`
-      (y decidir si aplica también a un futuro endpoint de cambio de contraseña). Coordinar con esa sesión
+- [x] ~~`GET /evidencias/{id}/download`: ¿streaming o `302`?~~ — **resuelto 2026-09-04**: con storage
+      local responde `200` con el archivo y `Content-Disposition: attachment; filename="..."`, que es
+      justo lo que asume `descargarArchivo()`. Con GCS activo sería `302` y axios seguiría la
+      redirección solo (sin probar, no hay bucket)
+- [ ] **La descarga por la UI sigue sin verificarse de punta a punta.** El navegador headless lee el
+      blob completo y después cancela la escritura del archivo — pasa igual con un `<a download>` de
+      control, o sea que es limitación del entorno, no de la app. **Pedirle al usuario que baje una
+      evidencia desde la pantalla y confirme.** Como prevención se difirió el `revokeObjectURL`
+- [x] ~~`progresoPorcentaje`: ¿real o placeholder?~~ — **resuelto 2026-09-04**: está implementado de
+      verdad en `ProyectoService.obtenerFasesIndice`, como
+      `100 × (sub-fases con estado != null) / total del padre`. Coincide exacto con lo que documenta
+      el frontend
+- [x] ~~`GET /auth/me` — confirmar el shape~~ — **resuelto 2026-09-04**: devuelve
+      `{id, nombre, email, rolSistema, activo}`, idéntico a la interfaz `UsuarioActual` del frontend
+- [x] ~~Política de contraseña también en el backend~~ — **implementada el 2026-09-04**:
+      `@PasswordSegura` en `RegisterRequest` y `UsuarioCreateRequest` (no en `LoginRequest`, como
+      corresponde). El máximo real es **72, no 100** — es el límite duro de bcrypt —, así que
+      `src/schemas/auth.ts` se bajó a 72 para no aceptar contraseñas que el backend va a rechazar.
+      Verificado endpoint contra endpoint: sin número → 400, sin letra → 400, 7 → 400, 73 → 400,
+      8 y 72 exactos → 201
+- [ ] **Bug del backend: el límite de 72 se cuenta en caracteres, pero bcrypt cuenta BYTES.** Una
+      contraseña de 71 `á` + 1 dígito son 72 caracteres y 143 bytes: pasa `@PasswordSegura` y
+      revienta después en el encoder con **`500` y traza de stack expuesta**
+      (`IllegalArgumentException: password cannot be more than 72 bytes`, verificado el 2026-09-04).
+      Es justo el caso que el comentario de `PasswordSeguraValidator` dice querer evitar. Arreglo:
+      medir `password.getBytes(StandardCharsets.UTF_8).length` en vez de `password.length()`.
+      Mitigado en el frontend con un `refine` sobre bytes en `src/schemas/auth.ts`, pero eso es un
+      parche de comodidad: la API sigue devolviendo 500 si le pegan directo
+- [ ] **El Javadoc de `PasswordSegura` quedó desactualizado**: dice "8 a 100 caracteres" cuando el
+      validador y el `message` usan 72. Menor, pero induce a error a quien lo lea
 - [ ] Endpoint de cambio de contraseña en el perfil — probablemente no existe (`GUIA_FRONTEND.md` §2
       dice "no hay olvidé mi contraseña"); confirmar si hay alguno para cambiarla estando logueado
 - [ ] Umbrales del mapa de calor (bandas bajo/moderado/alto) — los define el frontend, decidir en F6
       (referencia visual: `0105_Risk-Assessment-Spreadsheet.xlsm` del repo backend, hoja "Heat Map")
-- [ ] La tarjeta de invitación del dashboard necesita cruzar `GET /notificaciones` (texto) con
-      `GET /invitaciones` (accionable) — el backend no une las dos fuentes todavía (`GUIA_FRONTEND.md` §8)
+- [x] ~~La tarjeta de invitación del dashboard necesita cruzar `GET /notificaciones` con
+      `GET /invitaciones`~~ — **resuelto en FV**: en vez de cruzarlas, `InvitacionesPendientes.vue`
+      usa solo `GET /invitaciones` como bloque propio arriba del panel. Más simple y sin heurísticas
+      sobre el texto de la notificación. La notificación de texto sigue apareciendo en su lista
 
 ---
 
@@ -604,10 +677,74 @@ anterior, el toggle de tema, y el componente `QueryState`). En el camino se enco
 testing (`vi.mock` sin `clearMocks: true` acumulaba llamadas entre tests) — resuelto en
 `vitest.config.ts`, no en el código de la app. 63/63 tests, `type-check` + `build` + lint en verde.
 
+Verificación manual en el navegador hecha por el usuario — confirmó que se ve bien tras los ajustes
+de español neutro, labels y CSS. Preguntó de paso qué son `describe` y la carpeta `__tests__/`
+(aclarado en la conversación, sin cambios de código).
+
+**Cierre de sesión:** el usuario commiteó y pusheó todo el trabajo de F1 + F1b + política de
+contraseña + F1c en un solo commit — `0b83f74` ("tests fase 1"), sobre `a68b600` ("inicial", el
+scaffolding de F0). `origin/main` está al día.
+
+**Sesión 4 de septiembre de 2026 — Sprint FV (vertical slice) completo.** Se implementó el recorrido
+entero de una sola vez, con el backend corriendo y confirmando cada contrato contra `/v3/api-docs`
+antes de escribir el cliente (ver checklist de FV arriba).
+
+Lo que se encontró en el camino, que es lo que más vale anotar:
+
+1. **`POST /evidencias`: los campos van como query params** (el multipart lleva solo `archivo`).
+   > **Corrección posterior (2026-09-04):** en su momento se anotó que `GUIA_FRONTEND.md` §1 estaba
+   > mal por describir la variante multipart. **Era falsa alarma.** El backend los declara con
+   > `@RequestParam`, que en una petición multipart Spring resuelve tanto de la query string como de
+   > las partes del formulario: las dos formas devuelven `201` (verificado con subidas reales). El
+   > OpenAPI los muestra como `in: query` porque springdoc no sabe expresar ese doble origen. La guía
+   > no tiene error y no hay nada que corregir en el backend por esto.
+2. **Bug de fechas propio, encontrado verificando en el navegador.** Un proyecto creado con
+   `2026-01-01` se mostraba como `31/12/2025`: `formatearFecha` pasaba los `LocalDate` (`"YYYY-MM-DD"`,
+   sin hora ni zona) por `new Date()`, que los toma como medianoche UTC, y al mostrarlos en UTC-4
+   restaba un día. Corregido con test de regresión; los timestamps reales siguen convirtiéndose.
+3. **Bug de layout, misma verificación.** El formulario de invitar se aplastaba en la columna angosta
+   del panel de equipo porque usaba `sm:` (mide la ventana, no el contenedor). Pasado a container
+   queries de Tailwind 4.
+4. **`npm run build` estaba roto desde el scaffolding**: el script `build` invocaba una tarea
+   `build-only` que nunca existió en `package.json`. Agregada.
+5. **Bug de bug de reactividad del store** (sesión anterior) no reapareció; el test de regresión sigue
+   en verde.
+
+**Verificación de punta a punta** (headless Edge + Chrome DevTools Protocol, porque no hay acceso
+directo al navegador): se creó un proyecto **desde la UI** con una invitación adjunta, se comprobó que
+la invitación llegó al backend, se llenó y guardó el formulario 1.1 (verificado releyendo
+`GET /fases/{id}/entorno-externo`), se ejercitó preparar → observar con comentario → el comentario
+aparece en pantalla, se subió una evidencia por el input real (`DOM.setFileInputFiles`) y quedó en el
+backend, y se aprobó la fase comprobando que desaparecen los botones de transición, el de subir y el
+de eliminar. Cero errores de consola en todo el recorrido.
+
+`type-check` + `build` + lint + **127/127 tests** en verde.
+
+**Corrección posterior (misma sesión), reportada por el usuario:** al hacer clic en "Nuevo proyecto"
+el área de contenido quedaba **en blanco**, y seguía en blanco al volver al panel. Sin errores en
+consola (el error de `reportAllChanges`/`startTime` que se veía era de `web-vitals`, inyectado por el
+plugin de Vue DevTools — ruido ajeno a la app).
+
+Causa: `<Transition mode="out-in">` de los layouts espera a que termine la animación de salida para
+montar la vista entrante, y necesita un **único elemento raíz** para engancharse. Todas las vistas
+devuelven fragments (`PageHeader` + contenido), así que ese fin de transición no llegaba nunca:
+`<main>` quedaba con un comentario vacío. Vue lo avisaba con *"Component inside `<Transition>`
+renders non-element root node that cannot be animated"*.
+
+**Por qué se escapó:** toda la verificación de FV se hizo cargando URLs directas (`Page.navigate`),
+y así no hay componente saliente — el bug solo aparece navegando del lado del cliente, o sea haciendo
+clic, que es lo que hace un usuario. Quedó anotado en la tabla de decisiones.
+
+Arreglado envolviendo la vista en un `<div :key="route.name">` dentro del `<Transition>`, en ambos
+layouts. Verificado con un recorrido completo **solo con clics** (11 pantallas, sin warnings). Se
+agregó `src/layouts/__tests__/transicionRuta.spec.ts`: como Vue Test Utils stubea `<Transition>` y
+jsdom no corre transiciones CSS, el bloqueo no se puede reproducir en un test — lo que se verifica es
+la invariante estructural (un único hijo). Se comprobó que el test **falla** al revertir el arreglo.
+
 **Pendiente inmediato:**
-- Que el usuario haga la **verificación manual en el navegador** (`npm run dev`, login con
-  `admin@ucb.edu.bo` / `admin123`, dark mode, logout, recarga, registro con la nueva regla de
-  contraseña).
-- Commit de F1 + F1b + F1c (todavía no se commiteó nada de esta sesión).
-- Sprint FV (vertical slice): `POST /proyectos` ya tiene el shape confirmado
-  (`{nombre, razonSocial, fechaInicio, fechaFin, horasPresupuestadas, moneda, rolCreador, miembros: []}`).
+- Commitear FV (nada commiteado de este sprint todavía).
+- Elegir el siguiente sprint: **F3** (proyectos completo) es la continuación natural de lo que FV
+  dejó mínimo; **F2** (usuarios) es más chico y autocontenido si se prefiere consolidar el patrón
+  CRUD antes.
+- Probar una **descarga real** de evidencia por la UI (lo único del flujo de archivos que no se
+  ejercitó).

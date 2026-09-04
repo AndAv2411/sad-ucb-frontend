@@ -1,0 +1,68 @@
+import type { ContextoEvidencia, EstadoFase } from '@/types/domain'
+
+/**
+ * Qué contenido le corresponde a cada sub-fase.
+ *
+ * Según la sub-fase, el contenido es un formulario propio, una subida de
+ * archivos genérica (`evidencia`), o ambos. Este mapa es lo que consulta
+ * `FaseView` para decidir qué renderizar; las sub-fases que todavía no tienen
+ * su pantalla construida caen en el caso "sin implementar" a propósito, en vez
+ * de romper la navegación.
+ */
+
+/** Formularios propios ya implementados. Se irá ampliando sprint a sprint. */
+export type FormularioFase = 'entorno-externo'
+
+export interface ContenidoSubFase {
+  formulario?: FormularioFase
+  /** Contexto de evidencia si la sub-fase acepta subida de archivos. */
+  evidencia?: ContextoEvidencia
+  /** Título del bloque de subida, cuando hay evidencia. */
+  tituloEvidencia?: string
+}
+
+export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
+  '1.1': { formulario: 'entorno-externo' },
+  '3.1': { evidencia: 'CUESTIONARIO_CI', tituloEvidencia: 'Cuestionarios de control interno' },
+  '3.2': { evidencia: 'FLUJOGRAMA', tituloEvidencia: 'Flujogramas' },
+  '5.1': { evidencia: 'PROGRAMA_AUDITORIA', tituloEvidencia: 'Programas de auditoría' },
+}
+
+export function contenidoDe(codigo: string | undefined): ContenidoSubFase {
+  return (codigo && CONTENIDO_SUBFASE[codigo]) || {}
+}
+
+/** true si la sub-fase todavía no tiene pantalla propia construida. */
+export function sinImplementar(codigo: string | undefined): boolean {
+  const c = contenidoDe(codigo)
+  return !c.formulario && !c.evidencia
+}
+
+// --- Máquina de estados ---------------------------------------------------
+
+export interface TransicionesFase {
+  preparar: boolean
+  aprobar: boolean
+  observar: boolean
+}
+
+/**
+ * Qué transiciones admite un estado, **sin** mirar el rol de quien las pide
+ * (eso lo agrega `usePermisos` aparte). Espejo de lo que valida el backend:
+ *
+ * - `null` / `OBSERVADO` → se puede preparar.
+ * - `PREPARADO` → un revisor la aprueba u observa. No hay "despreparar".
+ * - `APROBADO` → terminal, no sale de ahí por API.
+ */
+export function transicionesDisponibles(estado: EstadoFase): TransicionesFase {
+  return {
+    preparar: estado === null || estado === 'OBSERVADO',
+    aprobar: estado === 'PREPARADO',
+    observar: estado === 'PREPARADO',
+  }
+}
+
+/** Con la fase aprobada el backend responde 409 a todo cambio de contenido. */
+export function contenidoBloqueado(estado: EstadoFase): boolean {
+  return estado === 'APROBADO'
+}

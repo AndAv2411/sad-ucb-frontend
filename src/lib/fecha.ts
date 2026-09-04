@@ -1,8 +1,15 @@
 /**
  * Formateo de fechas para la UI.
  *
- * El backend manda `TIMESTAMPTZ` en UTC (formato ISO 8601 con `Z` u offset).
- * El frontend siempre muestra en la zona horaria de Bolivia.
+ * El backend manda dos cosas distintas y hay que tratarlas distinto:
+ *
+ * - **Instantes** (`TIMESTAMPTZ`: `creadoEn`, `preparadoEn`, `subidoEn`…) en
+ *   ISO 8601 con `Z` u offset. Se convierten a la zona de Bolivia.
+ * - **Fechas de calendario** (`LocalDate`: `fechaInicio`, `fechaFin`…) como
+ *   `"YYYY-MM-DD"`, sin hora ni zona. Estas NO se convierten: `new Date(...)`
+ *   las interpreta como medianoche UTC y, al pasarlas a UTC-4, restaba un día
+ *   ("2026-01-01" se mostraba como 31/12/2025).
+ *
  * Se usa `Intl` nativo — sin dependencias. Si en el futuro hace falta
  * aritmética de fechas (diferencias, "hace 3 días"), evaluar `date-fns`.
  */
@@ -32,8 +39,17 @@ function aDate(valor: string | number | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** "03/09/2026" en hora de Bolivia. */
+/** `LocalDate` del backend: "2026-01-01", sin hora ni zona. */
+const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** "03/09/2026". Los `LocalDate` se muestran tal cual, sin convertir de zona. */
 export function formatearFecha(valor: string | number | Date | null | undefined): string {
+  if (typeof valor === 'string') {
+    const m = SOLO_FECHA.exec(valor)
+    // Se arma la salida con los componentes del string en vez de pasar por
+    // Date: así el resultado no depende de la zona del navegador.
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`
+  }
   const d = aDate(valor)
   return d ? fmtFecha.format(d) : '—'
 }

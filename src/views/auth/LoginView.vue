@@ -78,7 +78,10 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
           </Message>
         </div>
 
-        <Message v-if="errorServidor" severity="error" size="small" variant="simple">
+        <!-- Mismo criterio que en el registro: el error del servidor
+             ("credenciales inválidas") se muestra como recuadro, no como texto
+             suelto, para que no se confunda con la validación de un campo. -->
+        <Message v-if="errorServidor" severity="error" :closable="false" class="text-sm">
           {{ errorServidor }}
         </Message>
 

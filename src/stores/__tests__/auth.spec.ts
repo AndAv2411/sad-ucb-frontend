@@ -5,6 +5,13 @@ import * as authApi from '@/api/auth'
 import * as session from '@/api/session'
 import type { UsuarioActual } from '@/api/auth'
 
+/**
+ * Store de sesión y perfil.
+ *
+ * Se mockea `@/api/auth` entero: acá se prueba la coreografía del store (en qué
+ * orden llama a qué, qué deja en el estado), no que el backend responda. Los
+ * contratos de la API se prueban en `api/__tests__/`.
+ */
 vi.mock('@/api/auth')
 
 const USUARIO: UsuarioActual = {
@@ -27,6 +34,11 @@ beforeEach(() => {
 })
 
 describe('stores/auth', () => {
+  /**
+   * `POST /auth/login` devuelve SOLO los tokens, sin el usuario — por eso hace
+   * falta el `GET /auth/me` extra. Si alguien "optimiza" quitándolo, la app
+   * queda logueada pero sin saber quién es el usuario ni su rol.
+   */
   it('login guarda los tokens y carga el perfil con /me', async () => {
     const store = useAuthStore()
     await store.login('ana@ucb.edu.bo', 'secreta12')
@@ -36,6 +48,18 @@ describe('stores/auth', () => {
     expect(store.usuario).toEqual(USUARIO)
   })
 
+  /**
+   * Test de REGRESIÓN de un bug real: `autenticado` era
+   * `computed(() => haySesion() && usuario.value !== null)`. Como `haySesion()`
+   * lee `localStorage` (no es reactivo) y devolvía `false` en la primera
+   * evaluación, el `&&` cortaba antes de leer `usuario.value` — la única
+   * dependencia reactiva. Vue nunca registraba esa dependencia y el computed no
+   * se recalculaba jamás: uno se logueaba y la app seguía creyendo que no.
+   *
+   * Se arregló invirtiendo el orden de los operandos. Leer `store.autenticado`
+   * ANTES del login es parte del test: sin esa primera lectura el computed no
+   * se evalúa y el bug no se reproduce.
+   */
   it('`autenticado` pasa a true al iniciar sesión (regresión: computed reactivo)', async () => {
     const store = useAuthStore()
     // Se lee antes de loguear: el computed queda evaluado en false.
@@ -47,6 +71,11 @@ describe('stores/auth', () => {
     expect(store.autenticado).toBe(true)
   })
 
+  /**
+   * `POST /auth/register` devuelve un `UsuarioResponse`, no tokens: registrarse
+   * NO deja la sesión iniciada. El store compensa haciendo `login()` con las
+   * mismas credenciales, para que el usuario no tenga que escribirlas dos veces.
+   */
   it('register NO auto-loguea: llama a register y luego a login', async () => {
     const store = useAuthStore()
     await store.register('Ana', 'ana@ucb.edu.bo', 'secreta12')
@@ -60,6 +89,11 @@ describe('stores/auth', () => {
     expect(store.autenticado).toBe(true)
   })
 
+  /**
+   * `esSuperadmin` es el rol de SISTEMA, el que decide si se ve el menú de
+   * Usuarios. Ojo: no confundir con el rol de PROYECTO (gerente/senior/...),
+   * que es dinámico y vive en `usePermisos`.
+   */
   it('esSuperadmin refleja el rol de sistema', async () => {
     vi.mocked(authApi.me).mockResolvedValueOnce({ ...USUARIO, rolSistema: 'SUPERADMIN' })
     const store = useAuthStore()
@@ -67,6 +101,11 @@ describe('stores/auth', () => {
     expect(store.esSuperadmin).toBe(true)
   })
 
+  /**
+   * Cerrar sesión no es solo borrar el `localStorage`: hay que avisarle al
+   * backend para que revoque el refresh token. Si no, ese token sigue siendo
+   * válido 7 días aunque el usuario crea que se desconectó.
+   */
   it('logout revoca el refresh token y limpia la sesión', async () => {
     const store = useAuthStore()
     await store.login('ana@ucb.edu.bo', 'secreta12')
@@ -78,6 +117,11 @@ describe('stores/auth', () => {
     expect(session.haySesion()).toBe(false)
   })
 
+  /**
+   * Al recargar la página (F5) el store arranca vacío pero los tokens siguen en
+   * `localStorage`. `restaurar()` es lo que evita que una recarga te expulse al
+   * login; lo llama el guard del router antes de resolver la primera ruta.
+   */
   it('restaurar rehidrata el perfil si hay tokens pero no usuario', async () => {
     session.setTokens({ accessToken: 'acc', refreshToken: 'ref' })
     const store = useAuthStore()
@@ -88,6 +132,11 @@ describe('stores/auth', () => {
     expect(store.usuario).toEqual(USUARIO)
   })
 
+  /**
+   * El otro lado de la moneda: si los tokens guardados ya no sirven (vencidos,
+   * revocados, o el usuario fue desactivado), hay que descartarlos en vez de
+   * dejar la app intentando con credenciales muertas en cada request.
+   */
   it('restaurar limpia la sesión si /me falla', async () => {
     session.setTokens({ accessToken: 'x', refreshToken: 'y' })
     vi.mocked(authApi.me).mockRejectedValueOnce(new Error('401'))
@@ -99,6 +148,11 @@ describe('stores/auth', () => {
     expect(session.haySesion()).toBe(false)
   })
 
+  /**
+   * Expiración disparada desde el interceptor de axios (no desde un click).
+   * El store levanta la bandera `sesionExpiro`; `App.vue` la observa y redirige
+   * al login guardando la ruta actual en `?redirect=`.
+   */
   it('la expiración de sesión limpia el usuario y marca sesionExpiro', async () => {
     const store = useAuthStore()
     await store.login('ana@ucb.edu.bo', 'secreta12')

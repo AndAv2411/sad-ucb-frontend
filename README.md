@@ -46,14 +46,18 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c). Cada módulo de
-lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/session.ts`) tiene su
+Unit + component con Vitest, **134 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
-sprint a sprint; van sumándose junto con FV y los siguientes.
+sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
 
-`src/test/setup.ts` mockea lo que jsdom no trae (`matchMedia`, `URL.createObjectURL`) y limpia
+`src/test/setup.ts` mockea lo que jsdom no trae (`matchMedia`, `URL.createObjectURL`), registra el
+plugin de PrimeVue global (sus componentes leen `$primevue` al renderizar) y limpia
 `localStorage`/clases del `<html>` antes de cada test. `vitest.config.ts` tiene `clearMocks: true`
 — indispensable al usar `vi.mock`, si no las llamadas se acumulan entre tests del mismo archivo.
+
+Los tests de `api/` verifican **cómo se arma cada request** (ruta, query params, body): fijan el
+contrato con el backend para que una refactorización no pierda un parámetro por el camino.
 
 ## Estructura
 
@@ -64,20 +68,27 @@ src/
 │   │                 (el refresh es rotativo), normaliza errores ProblemDetail
 │   ├── session.ts    Almacenamiento de tokens (localStorage), sin dependencias
 │   ├── descargas.ts  Descarga de archivos con header Authorization (fetch → Blob)
-│   ├── auth.ts / dashboard.ts / notificaciones.ts   Endpoints ya conectados
+│   ├── auth.ts / dashboard.ts / notificaciones.ts   Sesión, panel, notificaciones
+│   ├── proyectos.ts / invitaciones.ts               Proyectos, equipo, invitaciones
+│   ├── fases.ts      Índice de fases y máquina de estados (preparar/aprobar/observar)
+│   ├── evidencias.ts Subida genérica de archivos por sub-fase
+│   └── entornoExterno.ts  Contenido de la sub-fase 1.1
 ├── assets/
 │   ├── theme.ts      Preset de PrimeVue (definePreset sobre Aura): color, superficies, radios
 │   └── main.css       Integración Tailwind v4 + PrimeVue (capas), fuente, transiciones
-├── components/     Reutilizables: PageHeader, QueryState, NotificacionesBell, TopProgressBar…
-├── composables/
+├── components/     Reutilizables: PageHeader, QueryState, EstadoFaseTag, TopProgressBar…
+│   ├── fase/         EncabezadoFase (máquina de estados), EntornoExternoForm, SubidaEvidencias
+│   └── proyecto/     PanelEquipo, FormInvitacion
+├── composables/    Un módulo por recurso: useProyectos, useFases, useInvitaciones,
+│   │               useEvidencias, useEntornoExterno, useDashboard, useNotificaciones
 │   ├── usePermisos.ts     RBAC dinámico (el rol depende del proyecto)
-│   ├── useTema.ts         Modo claro/oscuro (clase `.app-dark`, persistido)
-│   ├── useDashboard.ts    Query de /dashboard
-│   └── useNotificaciones.ts
+│   └── useTema.ts         Modo claro/oscuro (clase `.app-dark`, persistido)
 ├── lib/            Helpers transversales sin dependencia del framework
 │   ├── errores.ts    mensajeError / mostrarError (toast) / erroresPorCampo
 │   ├── toast.ts      Toast accesible fuera de componentes (interceptores, stores)
-│   ├── fecha.ts       Formateo con Intl + America/La_Paz
+│   ├── fecha.ts       Formateo con Intl + America/La_Paz (los LocalDate no se convierten)
+│   ├── fases.ts       Reglas puras de la máquina de estados + qué contenido tiene cada sub-fase
+│   ├── formato.ts     Tamaños de archivo y montos
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso
 ├── layouts/        AppLayout (con sesión) y BlankLayout (auth)
@@ -91,13 +102,19 @@ src/
 │   ├── api.ts        ProblemDetail, Page<T>
 │   └── domain.ts     Enums del dominio: roles, estados de fase, catálogo de 11 sub-fases
 └── views/          Una carpeta por área (auth, dashboard, perfil, notificaciones,
-                    proyectos, usuarios, diccionario)
+                    proyectos, fases, usuarios, diccionario)
 ```
 
-Las vistas de `proyectos`, `usuarios` y `diccionario` son **placeholders** (`ViewPendiente`) con una
-nota de qué endpoints del backend cubren. Auth, dashboard, perfil y notificaciones sí están
-conectados. Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`) tiene sus tests en
-un `__tests__/` al lado — ver la sección "Tests" más abajo.
+Conectados de verdad: auth, panel, perfil, notificaciones, **proyectos** (listar, crear, detalle con
+el índice de las 11 sub-fases y el equipo) y **fases** (máquina de estados para las 11; contenido
+propio en 1.1, subida de archivos en 3.1/3.2/5.1). Las vistas de `usuarios` y `diccionario` siguen
+siendo **placeholders** (`ViewPendiente`) con una nota de qué endpoints cubren.
+
+Las sub-fases sin pantalla propia todavía muestran el encabezado de aprobación —que sí funciona— y un
+aviso; qué contenido corresponde a cada `codigo` se decide en `lib/fases.ts`.
+
+Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene sus tests en un
+`__tests__/` al lado — ver la sección "Tests" más arriba.
 
 ## Convenciones
 
