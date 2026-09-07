@@ -68,3 +68,18 @@ export function aFechaIso(valor: Date | null | undefined): string | null {
   const d = String(valor.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+/**
+ * Inversa de `aFechaIso`: convierte el `"YYYY-MM-DD"` del backend en un `Date`
+ * **local**, para sembrar un `DatePicker` al editar.
+ *
+ * No usa `new Date(texto)` a propósito: eso lo interpreta como medianoche UTC y
+ * en UTC-4 devuelve el día anterior — el mismo bug que ya se corrigió al
+ * mostrar fechas (ver el comentario de arriba). Construyéndolo con año, mes y
+ * día se obtiene la fecha de calendario que el usuario espera ver.
+ */
+export function deFechaIso(valor: string | null | undefined): Date | null {
+  const m = valor ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor) : null
+  if (!m) return null
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+}

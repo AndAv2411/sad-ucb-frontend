@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MONEDAS, ROLES_PROYECTO, proyectoSchema } from '@/schemas/proyecto'
+import { MONEDAS, ROLES_PROYECTO, proyectoEditarSchema, proyectoSchema } from '@/schemas/proyecto'
 import { ROLES_OPERATIVO, ROLES_REVISOR } from '@/types/domain'
 
 /**
@@ -124,5 +124,57 @@ describe('schemas/proyecto', () => {
   it('las opciones de rol cubren exactamente revisores y operativos', () => {
     const valores = ROLES_PROYECTO.map((r) => r.valor).sort()
     expect(valores).toEqual([...ROLES_REVISOR, ...ROLES_OPERATIVO].sort())
+  })
+})
+
+/**
+ * Edición de datos generales. La diferencia que importa es el período: al
+ * crear es obligatorio, al editar puede ser `null` porque los proyectos
+ * anteriores al campo no tienen cohorte y deben poder editarse igual.
+ *
+ * Y hay una trampa del backend detrás: `ProyectoService.actualizar` hace
+ * `setPeriodo(request.periodo())` sin condición, así que un cuerpo sin
+ * `periodo` **borra** la cohorte en vez de conservarla. Por eso el formulario
+ * manda siempre un valor explícito y el esquema exige que la clave esté.
+ */
+describe('proyectoEditarSchema', () => {
+  const edicion = {
+    nombre: 'Auditoría 2026',
+    razonSocial: 'Empresa S.A.',
+    fechaInicio: new Date(2026, 0, 1),
+    fechaFin: new Date(2026, 5, 30),
+    horasPresupuestadas: 120,
+    moneda: 'BOB',
+    periodo: '2026-2',
+  }
+
+  it('acepta una edición con período', () => {
+    expect(proyectoEditarSchema.safeParse(edicion).success).toBe(true)
+  })
+
+  /** El caso de un proyecto anterior al campo: sin cohorte, y así se queda. */
+  it('acepta período null', () => {
+    expect(proyectoEditarSchema.safeParse({ ...edicion, periodo: null }).success).toBe(true)
+  })
+
+  /** Pero si viene un valor, tiene que cumplir el formato igual que al crear. */
+  it('rechaza un período con formato inválido', () => {
+    expect(proyectoEditarSchema.safeParse({ ...edicion, periodo: '2026-I' }).success).toBe(false)
+  })
+
+  /** No lleva rolCreador: el rol se cambia por el módulo de miembros. */
+  it('ignora rolCreador', () => {
+    const r = proyectoEditarSchema.safeParse({ ...edicion, rolCreador: 'GERENTE' })
+    expect(r.success && 'rolCreador' in r.data).toBe(false)
+  })
+
+  /** La regla de fechas se comparte con el alta, no se duplicó. */
+  it('mantiene la validación de fechas', () => {
+    const r = proyectoEditarSchema.safeParse({
+      ...edicion,
+      fechaInicio: new Date(2026, 5, 30),
+      fechaFin: new Date(2026, 0, 1),
+    })
+    expect(r.success).toBe(false)
   })
 })

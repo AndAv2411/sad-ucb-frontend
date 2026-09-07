@@ -11,6 +11,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import PanelEquipo from '@/components/proyecto/PanelEquipo.vue'
 import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
+import EditarProyecto from '@/components/proyecto/EditarProyecto.vue'
 import { useProyecto } from '@/composables/useProyectos'
 import { useIndiceFases } from '@/composables/useFases'
 import { mensajeError } from '@/lib/errores'
@@ -66,6 +67,7 @@ function abrirFase(faseId: number) {
           :value="ETIQUETA_ESTADO_PROYECTO[proyecto.data.value.estado]"
           :severity="SEVERIDAD_ESTADO_PROYECTO[proyecto.data.value.estado]"
         />
+        <EditarProyecto :proyecto="proyecto.data.value" />
       </template>
     </PageHeader>
 

@@ -316,14 +316,22 @@ restablecer la contraseña de nadie, y el borrado es siempre lógico — la fila
 - [ ] **Alta de proyecto** pulida (Figura 16): wizard datos generales + tabla de invitaciones a
       enviar. El **creador elige su propio rol** (`rolCreador`); al invitar se elige Gerente/Supervisor/
       Senior/Junior (la UI puede agrupar "Revisores" visualmente, ver `HANDOFF.md` §5)
-- [ ] **Edición** de datos generales (cualquier miembro)
+- [x] ~~**Edición** de datos generales (cualquier miembro)~~ — **hecho el 2026-09-07**. Diálogo en
+      el detalle (`EditarProyecto.vue`), reutilizando `SelectorPeriodo`. **Trampa del contrato:**
+      `ProyectoService.actualizar` hace `setPeriodo(request.periodo())` sin condición, así que un
+      cuerpo sin `periodo` **borra** la cohorte en vez de conservarla — el formulario manda siempre
+      el valor actual, y una casilla explícita decide entre asignar y dejar sin cohorte (si el
+      selector apareciera preseleccionado en un proyecto legado, guardar cualquier cambio le
+      asignaría un período que nadie eligió). Se agregó `deFechaIso` a `lib/fecha.ts` para sembrar
+      los DatePicker sin el desfase de zona horaria
 - [ ] **Gestión de miembros / invitaciones**: panel "invitaciones enviadas" con su estado; cambiar
       rol de un miembro (`PUT .../miembros/{id}`); quitar miembro (`DELETE`, guards: 409 si es el
       último, o si deja al proyecto sin revisor u operativo)
 - [ ] **"Salir del proyecto"** (Figura 17): `DELETE /proyectos/{id}/miembros/{miId}` — mismos guards
-- [ ] **Borrado** de proyecto: botón solo para revisores (`usePermisos().puedeBorrarProyecto`),
+- [x] ~~**Borrado** de proyecto~~ — hecho el 2026-09-07, pero **solo para SUPERADMIN**, no para todos los revisores (ver tabla de decisiones). Texto original del plan:
+- [ ] ~~botón solo para revisores (`usePermisos().puedeBorrarProyecto`),
       `ConfirmDialog` fuerte (borrado físico en cascada)
-- [ ] Validación de fechas en cliente (el backend además rechaza `fechaFin < fechaInicio` → 400)
+- [x] ~~Validación de fechas en cliente~~ — el `refine` de `proyectoSchema`, compartido ahora con `proyectoEditarSchema`
 - [ ] **Hallazgos** desde la pantalla del proyecto (Figura 17, botón "Nuevo Hallazgo"):
       `POST /proyectos/{id}/hallazgos {condicion, criterio, causa, efecto, recomendacion}` (todos
       opcionales). El CRUD completo va en F8, pero el alta rápida vive acá
@@ -899,3 +907,26 @@ ya no tiene `@Profile`, se dispara con `existsByRolSistemaAndActivoTrue`, **reac
 existente en vez de insertar a ciegas (que era la trampa del constraint `unique` sobre el email),
 falla el arranque nombrando las variables que faltan si no hay admin activo ni configuración, y
 registra en `WARN` cada creación o reactivación. No toca ningún contrato del frontend.
+
+**Sesión 7 de septiembre (cierre 2) — edición de proyecto.**
+
+Se hizo antes de pasar a F5 para cerrar un hueco abierto en la sesión anterior: el filtro "Sin
+período asignado" permitía **encontrar** los proyectos legados pero no había forma de **asignarles**
+una cohorte. Ahora sí.
+
+Verificado en navegador los dos casos que importan:
+
+- **Editar solo el nombre de un proyecto con período** → el `PUT` lleva `periodo=2026-1` y la cohorte
+  sobrevive. Es la trampa del contrato: sin mandarlo explícitamente, el backend lo habría borrado.
+- **Proyecto legado** → la casilla arranca desmarcada, el selector oculto y con un aviso; al marcarla
+  aparece el selector y se guarda `periodo=2026-2`.
+
+Las fechas se siembran sin desfase (10/03/2026 y 20/11/2026 sobre `2026-03-10`/`2026-11-20`),
+gracias a `deFechaIso`, que tiene su propio test de ida y vuelta.
+
+**Siguiente paso acordado: Sprint F5** — el contenido de las sub-fases 1.2, 2.1 y 2.2, más ciclos de
+auditoría, bloqueo optimista (409) y modo solo lectura cuando la fase está `APROBADO`. Es el grueso
+de lo que falta: hoy solo 4 de las 11 sub-fases tienen pantalla propia.
+
+Lo que queda de F3 (panel de invitaciones enviadas, cambiar rol de un miembro, salir del proyecto)
+se movió a F9: son mejoras de gestión, no bloquean el flujo de auditoría.

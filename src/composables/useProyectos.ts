@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/vue-query'
 import {
+  actualizarProyecto,
   borrarProyecto,
   crearProyecto,
   getProyecto,
@@ -15,6 +16,7 @@ import {
   listarProyectos,
   quitarMiembro,
   type ProyectoCreate,
+  type ProyectoUpdate,
 } from '@/api/proyectos'
 import { useAuthStore } from '@/stores/auth'
 import type { EstadoProyecto, RolProyecto } from '@/types/domain'
@@ -158,6 +160,24 @@ export function useCrearProyecto() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Omit<ProyectoCreate, 'miembros'>) => crearProyecto(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/**
+ * Edita los datos generales. Puede hacerlo **cualquier miembro** del proyecto.
+ *
+ * Ojo: el `PUT` reemplaza todos los campos, incluido `periodo` — mandar el
+ * cuerpo sin él **borra** la cohorte en vez de dejarla como estaba.
+ */
+export function useActualizarProyecto() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: ProyectoUpdate }) =>
+      actualizarProyecto(id, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
       qc.invalidateQueries({ queryKey: ['dashboard'] })

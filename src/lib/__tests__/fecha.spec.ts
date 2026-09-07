@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aFechaIso, formatearFecha, formatearFechaHora } from '@/lib/fecha'
+import { aFechaIso, deFechaIso, formatearFecha, formatearFechaHora } from '@/lib/fecha'
 
 /**
  * Formateo de fechas.
@@ -113,5 +113,33 @@ describe('lib/fecha', () => {
       expect(aFechaIso(null)).toBeNull()
       expect(aFechaIso(new Date('x'))).toBeNull()
     })
+  })
+})
+
+/**
+ * `deFechaIso` es la inversa de `aFechaIso`, para sembrar un DatePicker al
+ * editar. Es el mismo bug de zona horaria que ya mordió una vez, pero al revés:
+ * `new Date("2026-01-01")` da medianoche UTC y en UTC-4 devuelve el 31/12.
+ */
+describe('deFechaIso', () => {
+  it('interpreta la fecha como local, no como UTC', () => {
+    const d = deFechaIso('2026-01-01')!
+    expect(d.getFullYear()).toBe(2026)
+    expect(d.getMonth()).toBe(0)
+    expect(d.getDate()).toBe(1)
+  })
+
+  /** La vuelta completa no debe cambiar el día: es la garantía que importa. */
+  it('va y vuelve con aFechaIso sin desplazarse un día', () => {
+    for (const iso of ['2026-01-01', '2026-07-15', '2026-12-31', '2025-02-28']) {
+      expect(aFechaIso(deFechaIso(iso))).toBe(iso)
+    }
+  })
+
+  it('devuelve null ante algo que no es una fecha de calendario', () => {
+    expect(deFechaIso(null)).toBeNull()
+    expect(deFechaIso(undefined)).toBeNull()
+    expect(deFechaIso('')).toBeNull()
+    expect(deFechaIso('2026-01-01T10:00:00Z')).toBeNull()
   })
 })
