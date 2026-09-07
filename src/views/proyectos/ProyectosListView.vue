@@ -12,8 +12,9 @@ import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import Select from 'primevue/select'
 import PageHeader from '@/components/PageHeader.vue'
-import { useProyectos } from '@/composables/useProyectos'
+import { useProyectos, usePeriodos } from '@/composables/useProyectos'
 import { useDebounce } from '@/composables/useDebounce'
+import { SIN_PERIODO, etiquetaPeriodo } from '@/lib/periodo'
 import { mensajeError } from '@/lib/errores'
 import {
   ETIQUETA_ESTADO_PROYECTO,
@@ -47,8 +48,32 @@ const ESTADOS: { valor: EstadoProyecto | null; etiqueta: string }[] = [
   })),
 ]
 
-const filtros = computed(() => ({ q: busquedaDemorada.value, estado: estado.value }))
-const hayFiltros = computed(() => busqueda.value.trim() !== '' || estado.value !== null)
+/**
+ * Los períodos salen del backend (no se inventan acá) porque solo existen los
+ * que tienen algún proyecto, y vienen ya ordenados del más reciente al más
+ * antiguo. La lista **no** arranca filtrada: mostrar todo por defecto evita que
+ * un proyecto de un semestre anterior parezca haber desaparecido.
+ */
+const periodos = usePeriodos()
+const periodo = ref<string | null>(null)
+
+const OPCIONES_PERIODO = computed(() => [
+  { valor: null, etiqueta: 'Todos los períodos' },
+  ...(periodos.data.value ?? []).map((p) => ({ valor: p, etiqueta: etiquetaPeriodo(p) })),
+  // Va al final y se agrega a mano: no es una cohorte, así que `/periodos` no
+  // la devuelve. Sirve para que el SUPERADMIN encuentre los proyectos
+  // anteriores al campo y les asigne una cuando exista la edición.
+  { valor: SIN_PERIODO, etiqueta: 'Sin período asignado' },
+])
+
+const filtros = computed(() => ({
+  q: busquedaDemorada.value,
+  estado: estado.value,
+  periodo: periodo.value,
+}))
+const hayFiltros = computed(
+  () => busqueda.value.trim() !== '' || estado.value !== null || periodo.value !== null,
+)
 
 // Filtrar estando en la página 3 dejaría la tabla vacía: el resultado filtrado
 // tiene menos páginas y el paginador apuntaría a una que ya no existe.
@@ -59,6 +84,7 @@ watch(filtros, () => {
 function limpiarFiltros() {
   busqueda.value = ''
   estado.value = null
+  periodo.value = null
 }
 
 const query = useProyectos(pagina, filtros, TAMANO)
@@ -105,6 +131,15 @@ function abrir(proyecto: ProyectoListItem) {
           aria-label="Buscar proyectos"
         />
       </IconField>
+
+      <Select
+        v-model="periodo"
+        :options="OPCIONES_PERIODO"
+        option-label="etiqueta"
+        option-value="valor"
+        class="@md:w-52"
+        aria-label="Filtrar por período"
+      />
 
       <Select
         v-model="estado"
@@ -193,6 +228,16 @@ function abrir(proyecto: ProyectoListItem) {
       </template>
     </Column>
     <Column field="razonSocial" header="Entidad auditada" />
+    <Column field="periodo" header="Período" class="w-28">
+      <template #body="{ data }">
+        <span v-if="data.periodo" class="text-surface-700 dark:text-surface-200">
+          {{ data.periodo }}
+        </span>
+        <!-- Proyectos anteriores al campo: se marcan en vez de dejar la celda
+             en blanco, que se lee como un dato que falta por error. -->
+        <span v-else class="text-xs text-surface-400 italic">Sin período</span>
+      </template>
+    </Column>
     <Column field="estado" header="Estado" class="w-40">
       <template #body="{ data }">
         <Tag

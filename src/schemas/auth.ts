@@ -25,10 +25,11 @@ export const passwordNueva = z
   .max(72, 'Máximo 72 caracteres')
   .regex(/[a-zA-Z]/, 'Debe incluir al menos una letra')
   .regex(/\d/, 'Debe incluir al menos un número')
-  // bcrypt mide BYTES, no caracteres, y el validador del backend mide
-  // caracteres: una contraseña de ≤72 caracteres acentuados pasa su validación
-  // y después revienta en el encoder (500). Se corta acá para que el usuario
-  // vea un mensaje y no una pantalla de error — ver NEXT_STEPS.
+  // bcrypt mide BYTES, no caracteres: 72 caracteres acentuados pesan el doble en
+  // UTF-8 y no entran. El backend valida igual por bytes desde el 2026-09-07
+  // (antes contaba caracteres y devolvía un 500 en ese caso); esto es el espejo
+  // de esa regla, para que el error se vea al instante y no tras un viaje al
+  // servidor.
   .refine((v) => new TextEncoder().encode(v).length <= 72, {
     message: 'Demasiado larga: usa menos caracteres acentuados o especiales',
   })

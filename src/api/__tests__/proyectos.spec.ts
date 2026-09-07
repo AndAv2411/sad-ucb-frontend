@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { SIN_PERIODO } from '@/lib/periodo'
 
 /**
  * Cliente de la API de proyectos.
@@ -22,7 +23,8 @@ vi.mock('@/api/http', () => ({
   },
 }))
 
-const { crearProyecto, listarProyectos, quitarMiembro } = await import('@/api/proyectos')
+const { crearProyecto, listarProyectos, listarPeriodos, quitarMiembro } =
+  await import('@/api/proyectos')
 
 describe('api/proyectos', () => {
   it('crearProyecto manda SIEMPRE miembros vacío', async () => {
@@ -39,6 +41,7 @@ describe('api/proyectos', () => {
       fechaFin: '2026-06-30',
       horasPresupuestadas: 120,
       moneda: 'BOB',
+      periodo: '2026-2',
       rolCreador: 'GERENTE',
     })
 
@@ -108,6 +111,54 @@ describe('api/proyectos', () => {
       await listarProyectos({ estado: null })
       expect(params()).not.toHaveProperty('estado')
     })
+
+    /**
+     * El período es la cohorte del proyecto ("2026-2"). La comparación del
+     * backend es **exacta**, no parcial como la de `q`: mandar "2026" no trae
+     * los dos semestres, trae cero. Por eso el valor sale siempre de un
+     * desplegable y nunca de texto escrito a mano.
+     */
+    it('manda periodo tal cual, sin recortarlo ni completarlo', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ periodo: '2026-2' })
+      expect(params()).toHaveProperty('periodo', '2026-2')
+    })
+
+    /**
+     * `SIN_PERIODO` es un valor **reservado**, no una cohorte: el backend lo
+     * traduce a `periodo IS NULL` para traer los proyectos anteriores al campo.
+     * Tiene que viajar tal cual — si alguien lo filtrara por "no parece un
+     * período válido", esa opción del desplegable dejaría de funcionar.
+     */
+    it('manda el centinela SIN_PERIODO sin tratarlo como período inválido', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ periodo: SIN_PERIODO })
+      expect(params()).toHaveProperty('periodo', 'SIN_PERIODO')
+    })
+
+    it('omite periodo cuando es null', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ periodo: null })
+      expect(params()).not.toHaveProperty('periodo')
+    })
+
+    /** Los tres filtros son independientes y se combinan con AND en el servidor. */
+    it('combina los tres filtros', async () => {
+      get.mockResolvedValue({ data: { content: [], page: {} } })
+      await listarProyectos({ q: 'banco', estado: 'EN_PROCESO', periodo: '2026-2' })
+      expect(params()).toMatchObject({ q: 'banco', estado: 'EN_PROCESO', periodo: '2026-2' })
+    })
+  })
+
+  /**
+   * Pobla el desplegable del filtro. Sin este endpoint habría que descargar
+   * todos los proyectos solo para saber qué cohortes existen.
+   */
+  it('listarPeriodos pega al endpoint dedicado, sin parámetros', async () => {
+    get.mockResolvedValue({ data: ['2026-2', '2026-1'] })
+    const r = await listarPeriodos()
+    expect(get.mock.calls[0]![0]).toBe('/proyectos/periodos')
+    expect(r).toEqual(['2026-2', '2026-1'])
   })
 
   /**

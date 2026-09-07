@@ -278,15 +278,27 @@ Referencia: `GUIA_FRONTEND.md` (Figuras 16, 17, 21, 25) + `docs/mockups-canvas.m
 **Objetivo:** módulo autocontenido y simple para consolidar el patrón CRUD (tabla paginada +
 formulario en diálogo + confirmación de borrado) que se repite en casi todos los sprints siguientes.
 
-- [ ] `api/usuarios.ts`: `GET /usuarios` (paginado), `POST`, `PUT /{id}`, `DELETE /{id}`
-- [ ] `DataTable` de PrimeVue con **paginación server-side** (el backend devuelve `PagedModel`):
-      columnas ID, nombre, email, estado (activo/inactivo), rol de sistema
-- [ ] Diálogo de alta/edición con validación (nombre, email, contraseña en alta, rol)
-- [ ] Borrado con `ConfirmDialog` → es **borrado lógico** (`activo = false`), reflejarlo en la UI
-      (fila atenuada / filtro "mostrar inactivos")
-- [ ] Solo visible/accesible para SUPERADMIN (el guard ya está; verificar que el ítem de menú
-      también)
-- [ ] Tests de componente del formulario (validación) + verificación manual
+- [x] `api/usuarios.ts`: `GET /usuarios` (paginado), `POST`, `PUT /{id}`, `DELETE /{id}`
+- [x] `DataTable` de PrimeVue con **paginación server-side**: nombre, correo, rol, estado, acciones
+- [x] Diálogo de alta/edición (`components/usuario/FormUsuario.vue`). La contraseña aparece **solo
+      al crear** — el backend no tiene endpoint para cambiar la de otro usuario. La regla de
+      contraseña se **importa** de `schemas/auth.ts`, no se copia, para que no diverjan
+- [x] Borrado con `ConfirmDialog` → **borrado lógico** (`activo = false`): fila atenuada
+      (`opacity-55`) + `Tag` "Inactivo". Reactivar es un `PUT` con `activo: true`, no hay endpoint
+      dedicado
+- [x] Solo SUPERADMIN (guard de ruta + `SecurityConfig` del backend)
+- [x] **Guard contra auto-bloqueo** (`lib/usuarios.ts`) — ver la fila de la tabla de decisiones
+- [x] 30 tests nuevos (`api/usuarios`, `lib/usuarios`, `schemas/usuario`, `FormUsuario`) — 164 en
+      total. Verificado en navegador: alta, edición, desactivación, reactivación y bloqueo propio
+
+- [x] **Búsqueda y filtro por estado** (2026-09-04, tras implementarlo el backend): `q` (nombre o
+      email, parcial, case-insensitive) + `activo`. Input con debounce de 300 ms, `Select`
+      Todos/Activos/Inactivos, reseteo a la página 0 al cambiar el filtro y estado vacío propio de
+      "ningún usuario coincide" con botón de limpiar
+
+**Lo que NO cubre** (no está en el contrato del backend): la búsqueda **no ignora acentos** ("Perez"
+no encuentra a "Pérez" — decisión asumida del backend, avisada en la UI), no hay forma de
+restablecer la contraseña de nadie, y el borrado es siempre lógico — la fila nunca se elimina.
 
 ---
 
@@ -529,6 +541,8 @@ de F2).
 | 2026-09-04 | ~~El listado de evidencias se **recorta por `faseId` en el cliente** (`soloDeLaFase`)~~ → **el recorte lo hace el servidor** | Se pidió el filtro `faseId` al backend y llegó ese mismo día, así que `soloDeLaFase` se eliminó (con sus tests) y `listarEvidencias` manda el parámetro. Cada sub-fase baja solo sus archivos en vez de la lista entera del proyecto — importa por `contexto=OTRO`, que vive en las 11. El test "manda faseId para no mezclar los archivos de otras sub-fases" es la red: si alguien lo quita, la pantalla vuelve a mezclar sin que nada falle a la vista |
 | 2026-09-04 | El buscador de usuarios **filtra en el servidor** (`q` + `activo`), con debounce de 300 ms y reseteo a la página 0 al cambiar el filtro | Filtrar en el cliente solo afectaría a la página descargada y el paginador seguiría mostrando el total sin filtrar: un buscador que aparenta funcionar y esconde resultados. El reseteo de página evita el otro fallo silencioso — filtrar estando en la página 4 deja la tabla vacía porque el resultado filtrado tiene menos páginas. Verificado en navegador: teclear "estudiante" (10 teclas) genera **1 sola petición**, y `activo=false` viaja como filtro y no como ausencia |
 | 2026-09-04 | **Buscador de proyectos** (`q` sobre nombre/razón social + filtro por `estado`), con el mismo patrón que el de usuarios: filtrado en el servidor, debounce de 300 ms, reseteo a la página 0 y estado vacío propio | Con 32 proyectos ya eran 4 páginas, y desde SUPERADMIN —que los ve todos— crece cada semestre con los equipos de cada cohorte. **Se verificó que los filtros no relajan el autoscoping**, que era el riesgo real: el backend mantiene dos consultas separadas y el recorte por membresía es incondicional. Comprobado desde la UI con un usuario miembro de un solo proyecto — al buscar el nombre exacto de un proyecto ajeno obtiene "ningún proyecto coincide", mientras el SUPERADMIN sí lo encuentra. El buscador se oculta cuando la lista está vacía de verdad (sin filtros): un buscador sobre una lista vacía es solo ruido |
+| 2026-09-07 | **Borrar proyecto solo para SUPERADMIN**, aunque el backend lo permita a cualquier revisor del proyecto (`esRevisor` = SUPERADMIN, GERENTE o SUPERVISOR) | En este sistema los roles de proyecto los tienen **estudiantes**, y el guard del servidor solo protege el trabajo *aprobado*: un equipo con ocho fases preparadas y ninguna aprobada podría perderlo entero por un clic de su propio gerente. El riesgo es asimétrico — el caso legítimo (proyecto creado por error) cuesta pedírselo al administrador; el caso malo cuesta medio semestre. Si algún día se decide abrirlo a los revisores, lo correcto es **endurecer la regla en el backend** (ninguna fase con estado distinto de `null`), no aflojarla en el cliente. La confirmación exige **escribir el nombre del proyecto**: el borrado es físico y en cascada, así que un "¿Estás seguro?" es poco. Con fases aprobadas el botón sale deshabilitado con el motivo, en vez de dejar chocar con el 409 — el chequeo del cliente es comodidad, la autoridad sigue siendo el servidor |
+| 2026-09-04 | **Período académico del proyecto** (`"2026-2"`): campo obligatorio al crear, columna en la lista y tercer filtro del buscador, poblado desde `GET /proyectos/periodos` | Cada semestre entra una cohorte nueva y la lista crece para siempre. Se descartó resolverlo borrando lo viejo: son trabajos calificados y el historial de fases es la evidencia de lo que hizo cada alumno. Agrupar por cohorte deja la lista manejable **sin destruir nada** y sirve además para mostrar trabajos de años anteriores. El período **no se escribe a mano**: `SelectorPeriodo.vue` lo arma con dos desplegables (año + semestre) porque el backend valida el formato con `@Pattern` y rechaza todo lo demás con un 400 — hasta un espacio al final—, así que un campo de texto sería regalarle al usuario un error evitable. Preseleccionado al semestre en curso (corte en julio, aproximación al calendario UCB, editable). **Decisión del usuario:** la lista **no** arranca filtrada, para que un proyecto de un semestre anterior no parezca haber desaparecido |
 | 2026-09-04 | La UI **avisa que la búsqueda distingue acentos** cuando hay texto escrito | El backend decidió no usar `unaccent` (desproporcionado para una tabla administrativa) y lo documentó. Callarlo en la UI haría que un resultado incompleto pareciera un bug; decirlo convierte la limitación en algo que el usuario puede sortear escribiendo el acento |
 | 2026-09-04 | **Un solo SUPERADMIN por ahora**, apoyándose en el guard de auto-bloqueo en vez de en un segundo administrador | Decisión del usuario. El sistema **sí** permite varios (`POST /usuarios` con `rolSistema: SUPERADMIN` es la única forma de crearlos), pero mientras todo sea local el riesgo es bajo: `AdminBootstrapRunner` vuelve a sembrar el admin si no queda ninguno — siempre que se aplique el arreglo de que compruebe `activo`. **Reconsiderar en el despliegue**, donde el runner no corre (`@Profile("dev")`). Lo que un segundo admin NO resolvería igual: **no existe recuperación de contraseña en todo el sistema** (sin endpoint de cambio ni reseteo, y `UsuarioUpdateRequest` no lleva `password`), así que un admin único que olvide su contraseña deja el sistema sin administrar y el guard no lo evita — la contraseña guardada en un gestor **es** el plan de recuperación. Si algún día se suman más admins, tener en cuenta que SUPERADMIN tiene bypass total sobre todos los proyectos y que **las acciones de gestión de usuarios no se auditan**: `@Auditable` solo cubre preparar/aprobar/observar fases |
 | 2026-09-04 | **La UI impide que un SUPERADMIN se quite el acceso a sí mismo** (`lib/usuarios.ts`): en la fila propia, "Desactivar" queda deshabilitado con el motivo en el tooltip, y en el diálogo de edición se bloquean el rol y el interruptor de activo | El backend **no protege** contra esto: `DELETE /usuarios/{miId}` devuelve 204, el token muere en el acto y el login siguiente da 401 (verificado con un SUPERADMIN descartable, no con la cuenta real). Y el sembrado de arranque no rescata, porque `existsByRolSistema` no mira `activo`: ve la fila desactivada y no crea a nadie → el último SUPERADMIN puede dejar el sistema sin administrador de forma permanente. Basta con bloquear el auto-bloqueo: si solo se puede desactivar o degradar a **otros**, siempre queda al menos un SUPERADMIN activo, el que hace el cambio. Es comodidad, no seguridad — por la API directa sigue siendo posible |
@@ -559,10 +573,12 @@ de F2).
       local responde `200` con el archivo y `Content-Disposition: attachment; filename="..."`, que es
       justo lo que asume `descargarArchivo()`. Con GCS activo sería `302` y axios seguiría la
       redirección solo (sin probar, no hay bucket)
-- [ ] **La descarga por la UI sigue sin verificarse de punta a punta.** El navegador headless lee el
-      blob completo y después cancela la escritura del archivo — pasa igual con un `<a download>` de
-      control, o sea que es limitación del entorno, no de la app. **Pedirle al usuario que baje una
-      evidencia desde la pantalla y confirme.** Como prevención se difirió el `revokeObjectURL`
+- [x] ~~La descarga por la UI sigue sin verificarse de punta a punta~~ — **confirmada por el usuario
+      el 2026-09-06**: baja normalmente desde la pantalla de sub-fase. Nunca fue un problema de la
+      app: el navegador headless lee el blob completo y después cancela la escritura, y un
+      `<a download>` de control se comportaba igual, o sea limitación del entorno de verificación.
+      El `revokeObjectURL` diferido de `api/descargas.ts` se había puesto como prevención y se queda
+      —no molesta—, pero **no era el arreglo de nada**: no había nada roto
 - [x] ~~`progresoPorcentaje`: ¿real o placeholder?~~ — **resuelto 2026-09-04**: está implementado de
       verdad en `ProyectoService.obtenerFasesIndice`, como
       `100 × (sub-fases con estado != null) / total del padre`. Coincide exacto con lo que documenta
@@ -575,7 +591,7 @@ de F2).
       `src/schemas/auth.ts` se bajó a 72 para no aceptar contraseñas que el backend va a rechazar.
       Verificado endpoint contra endpoint: sin número → 400, sin letra → 400, 7 → 400, 73 → 400,
       8 y 72 exactos → 201
-- [ ] **Bug del backend: el límite de 72 se cuenta en caracteres, pero bcrypt cuenta BYTES.** Una
+- [x] ~~**Bug del backend: el límite de 72 se cuenta en caracteres, pero bcrypt cuenta BYTES.**~~ — **corregido el 2026-09-07**: valida por bytes UTF-8, la contraseña de 71 `á` + 1 dígito ahora devuelve 400 en vez de 500 (verificado). El `refine` por bytes del frontend se queda como espejo de la regla, ya no como parche. Detalle original: Una
       contraseña de 71 `á` + 1 dígito son 72 caracteres y 143 bytes: pasa `@PasswordSegura` y
       revienta después en el encoder con **`500` y traza de stack expuesta**
       (`IllegalArgumentException: password cannot be more than 72 bytes`, verificado el 2026-09-04).
@@ -583,7 +599,7 @@ de F2).
       medir `password.getBytes(StandardCharsets.UTF_8).length` en vez de `password.length()`.
       Mitigado en el frontend con un `refine` sobre bytes en `src/schemas/auth.ts`, pero eso es un
       parche de comodidad: la API sigue devolviendo 500 si le pegan directo
-- [ ] **Bug del backend: un SUPERADMIN puede dejar el sistema sin administrador.** `DELETE /usuarios/{id}`
+- [x] ~~**Bug del backend: un SUPERADMIN puede dejar el sistema sin administrador.**~~ — **corregido el 2026-09-07**: los tres caminos (DELETE propio, PUT `activo:false` propio, PUT degradándose) devuelven **409 "Auto-bloqueo"**; editar lo inofensivo de la propia cuenta sigue en 200 y actuar sobre otros sigue permitido (verificado). Detalle original: `DELETE /usuarios/{id}`
       no comprueba que el id no sea el propio, ni que quede otro SUPERADMIN activo. Peor: el rescate
       automático no sirve, porque `AdminBootstrapRunner` sale temprano con
       `existsByRolSistema(SUPERADMIN)`, que **no filtra por `activo`** — encuentra la fila
@@ -592,7 +608,7 @@ de F2).
       reloguear. Arreglo sugerido: rechazar con 409 si `id` es el del autenticado, y si sería el
       último SUPERADMIN activo; y que el bootstrap compruebe `existsByRolSistemaAndActivoTrue`.
       Mitigado en la UI (`lib/usuarios.ts`), pero por la API directa sigue abierto
-- [ ] **El Javadoc de `PasswordSegura` quedó desactualizado**: dice "8 a 100 caracteres" cuando el
+- [x] ~~**El Javadoc de `PasswordSegura` quedó desactualizado**~~ — corregido en la misma sesión. Detalle original:: dice "8 a 100 caracteres" cuando el
       validador y el `message` usan 72. Menor, pero induce a error a quien lo lea
 - [ ] Endpoint de cambio de contraseña en el perfil — probablemente no existe (`GUIA_FRONTEND.md` §2
       dice "no hay olvidé mi contraseña"); confirmar si hay alguno para cambiarla estando logueado
@@ -762,8 +778,9 @@ la invariante estructural (un único hijo). Se comprobó que el test **falla** a
 - Elegir el siguiente sprint: **F3** (proyectos completo) es la continuación natural de lo que FV
   dejó mínimo; **F2** (usuarios) es más chico y autocontenido si se prefiere consolidar el patrón
   CRUD antes.
-- Probar una **descarga real** de evidencia por la UI (lo único del flujo de archivos que no se
-  ejercitó).
+- ~~Probar una **descarga real** de evidencia por la UI~~ — hecho, confirmado por el usuario el
+  2026-09-06: funciona. El flujo de archivos queda verificado de punta a punta (subir, listar,
+  borrar y descargar).
 
 **Sesión 4 de septiembre (noche) — adopción de dos cambios del backend + Sprint F2.**
 
@@ -794,3 +811,91 @@ en el tooltip y en el diálogo. Sin errores ni warnings en consola. 164 tests.
 dev (`pw.*`, `hash.*`, `f2.alta.*`, `superadmin.prueba.*`, `revisor.notif.*`). No molestan, pero
 ensucian la tabla de usuarios; si estorban, se limpian con un `DELETE` directo en Postgres (la API
 solo hace borrado lógico).
+
+**Sesión 4 de septiembre (noche, continuación) — período académico.**
+
+El backend implementó el campo `periodo` (migración `V10`), su filtro en `GET /proyectos` y el
+endpoint `GET /proyectos/periodos`. Verificado **contra el backend real** antes de conectar nada:
+validación de formato con mensaje claro (rechaza `2026-I`, `1/2026`, `2026-3`, `26-1` y hasta
+`"2026-1 "` con espacio), comparación **exacta** y no parcial (`periodo=2026` devuelve 0),
+`periodo` incluido en la fila del listado, `/periodos` ordenado descendente y **con el mismo
+autoscoping** que la lista (un usuario miembro de un solo proyecto de `2024-1` ve exactamente
+`["2024-1"]`, mientras el SUPERADMIN ve los cuatro).
+
+Frontend conectado: filtro de período en la lista (tercero, junto a búsqueda y estado), columna
+"Período" con marca explícita para los proyectos anteriores al campo, y `SelectorPeriodo.vue` en el
+alta — dos desplegables en vez de texto libre, para que el formato inválido no se pueda construir.
+
+**Verificado en navegador** (el backend se cayó a mitad de sesión y se retomó después de que el
+usuario lo levantara):
+
+- **Lista:** columna "Período" con el valor o la marca "Sin período" para los proyectos anteriores al
+  campo; desplegable poblado desde `/periodos` con etiquetas legibles ("2026 · II semestre") y en
+  orden descendente; al filtrar sale `?periodo=2026-2` y la tabla queda solo con esa cohorte.
+- **Alta:** el selector preselecciona el semestre en curso (2026 · II semestre en septiembre);
+  cambiar año y semestre actualiza el valor (se envió `periodo=2027-1` en el `POST`); el proyecto se
+  crea y el backend lo devuelve con ese período.
+- **Caché:** al crear un proyecto de una cohorte que no existía, "2027 · I semestre" aparece en el
+  desplegable de la lista **sin recargar a mano** — `invalidateQueries` sobre `CLAVE_PROYECTOS`
+  alcanza a `[...CLAVE_PROYECTOS, 'periodos']` por prefijo.
+
+Sin errores ni warnings en consola en ninguna de las tres pruebas.
+
+**Falta también en el backend, para completar lo decidido:** poder filtrar por **"sin período"**
+(los proyectos anteriores al campo). Hoy `periodo` compara exacto contra un valor y no hay forma de
+expresar `IS NULL`, así que esa opción del desplegable **todavía no existe** en la UI. Es lo único
+que quedó a medias de la decisión que tomó el usuario.
+
+**Sesión 7 de septiembre — el backend cerró los cinco pendientes.** Verificado uno por uno contra el
+servidor corriendo antes de tocar el frontend:
+
+1. **Auto-bloqueo de SUPERADMIN** → 409 en los tres caminos; editar nombre/correo propios sigue
+   permitido, y desactivar o degradar a **otros** también. Los guards de la UI ya estaban y siguen
+   valiendo: ahora previenen algo que además el servidor rechaza.
+2. **Borrado de proyectos** → un proyecto con evidencias, notificaciones e historial se borra con
+   204 (antes 500). Regla nueva: con alguna fase `APROBADO` responde **409 "Proyecto con fases
+   aprobadas"**.
+3. **Contraseña por bytes** → 400 en vez de 500 con acentos.
+4. **`periodo=SIN_PERIODO`** → 38 de 48 proyectos, todos con `periodo` nulo, y combina con `estado`.
+5. **Break-glass del bootstrap** → sin impacto en el frontend.
+
+**Único cambio de frontend necesario:** la opción fija **"Sin período asignado"** en el desplegable
+de la lista (`SIN_PERIODO` en `lib/periodo.ts`). No sale de `GET /proyectos/periodos`, que solo
+lista cohortes reales, así que se agrega a mano al final. Verificado en navegador: manda
+`?periodo=SIN_PERIODO`, trae 38 proyectos en 4 páginas y todos muestran "Sin período".
+
+**Pendiente que esto habilita, todavía sin hacer:** el **botón de borrar proyecto**. El endpoint ya
+funciona y `borrarProyecto()` está escrito desde FV, pero no hay UI. Cuando se agregue, tiene que
+manejar el 409 de fases aprobadas y pedir algo más que un clic (escribir el nombre del proyecto),
+porque el borrado es físico y en cascada.
+
+⚠️ **Detalle de idioma a resolver con el backend:** los mensajes de la nueva excepción usan **voseo**
+—"No podés desactivar tu propia cuenta", "No podés quitarte a vos mismo el rol"—, y el frontend
+muestra el `detail` del `ProblemDetail` tal cual al usuario. Choca con la decisión de **español
+neutro** en toda la UI (fila del 2026-09-03 en la tabla de decisiones). Conviene pedir que se
+reescriban como "No puedes…" en vez de parchearlo en el frontend, que sería reescribir mensajes del
+servidor a mano.
+
+**Sesión 7 de septiembre (cierre) — botón de borrar proyecto.**
+
+Se conectó el borrado, que era lo último que quedaba del lado del frontend. Antes se comprobó que el
+backend **sí audita** la acción (`@Auditable(accion = "PROYECTO_ELIMINADO")`), con un detalle bien
+resuelto: como el aspecto dispara después del borrado, el `proyecto_id` del log queda en null, así
+que capturan el id borrado en el `detalle` JSON. Sin esa traza no habría valido la pena exponer el
+botón.
+
+Verificado en navegador, los tres caminos:
+
+- **SUPERADMIN, proyecto borrable:** el diálogo exige escribir el nombre — el botón sigue
+  deshabilitado sin texto y con un nombre equivocado, y se habilita solo con el exacto. Tras borrar,
+  redirige a la lista y `GET /proyectos/{id}` devuelve 404.
+- **SUPERADMIN, proyecto con fase `APROBADO`:** botón deshabilitado con el motivo visible.
+- **Usuario normal que es GERENTE del proyecto:** la zona de peligro no aparece.
+
+Sin errores ni warnings en consola.
+
+**Estado del break-glass de producción (punto 5):** implementado y revisado. `AdminBootstrapRunner`
+ya no tiene `@Profile`, se dispara con `existsByRolSistemaAndActivoTrue`, **reactiva** la cuenta
+existente en vez de insertar a ciegas (que era la trampa del constraint `unique` sobre el email),
+falla el arranque nombrando las variables que faltan si no hay admin activo ni configuración, y
+registra en `WARN` cada creación o reactivación. No toca ningún contrato del frontend.

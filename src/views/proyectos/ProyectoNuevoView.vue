@@ -11,12 +11,14 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import PageHeader from '@/components/PageHeader.vue'
 import FormInvitacion from '@/components/proyecto/FormInvitacion.vue'
+import SelectorPeriodo from '@/components/proyecto/SelectorPeriodo.vue'
 import { useCrearProyecto } from '@/composables/useProyectos'
 import { invitarAProyecto } from '@/api/invitaciones'
 import { MONEDAS, ROLES_PROYECTO, proyectoSchema } from '@/schemas/proyecto'
 import { mensajeError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { aFechaIso } from '@/lib/fecha'
+import { periodoActual } from '@/lib/periodo'
 import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/domain'
 
 /**
@@ -40,6 +42,8 @@ const form = reactive({
   fechaFin: null as Date | null,
   horasPresupuestadas: null as number | null,
   moneda: 'BOB' as Moneda,
+  // Preseleccionado al semestre en curso: es el que se va a usar casi siempre.
+  periodo: periodoActual(),
   rolCreador: null as RolProyecto | null,
 })
 
@@ -94,6 +98,7 @@ async function onSubmit() {
       fechaFin: aFechaIso(r.data.fechaFin)!,
       horasPresupuestadas: r.data.horasPresupuestadas,
       moneda: r.data.moneda,
+      periodo: r.data.periodo,
       rolCreador: r.data.rolCreador,
     })
 
@@ -230,6 +235,20 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <Message v-if="errores.moneda" severity="error" size="small" variant="simple">
               {{ errores.moneda }}
             </Message>
+          </div>
+
+          <div class="flex flex-col gap-1.5 sm:col-span-2">
+            <div class="flex items-baseline justify-between gap-3">
+              <label for="periodoAnio" :class="claseLabel">Período académico</label>
+              <span class="text-xs text-surface-500">La cohorte a la que pertenece</span>
+            </div>
+            <SelectorPeriodo v-model="form.periodo" :invalid="!!errores.periodo" />
+            <Message v-if="errores.periodo" severity="error" size="small" variant="simple">
+              {{ errores.periodo }}
+            </Message>
+            <p v-else class="text-xs text-surface-500">
+              Sirve para agrupar los proyectos por semestre y encontrarlos después.
+            </p>
           </div>
 
           <div class="flex flex-col gap-1.5 sm:col-span-2">

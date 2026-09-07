@@ -20,6 +20,7 @@ const base = {
   fechaFin: new Date(2026, 5, 30),
   horasPresupuestadas: 120,
   moneda: 'BOB',
+  periodo: '2026-2',
   rolCreador: 'GERENTE',
 }
 
@@ -32,6 +33,21 @@ function errorDe(data: unknown, campo: string): string | undefined {
 describe('schemas/proyecto', () => {
   it('acepta un proyecto válido', () => {
     expect(proyectoSchema.safeParse(base).success).toBe(true)
+  })
+
+  /**
+   * El período (la cohorte) es obligatorio y con formato canónico `AAAA-N`.
+   * El backend lo valida con un `@Pattern` y un `CHECK` de columna, y rechaza
+   * todo lo demás con un 400 — hasta un espacio al final. Acá es una red: la
+   * UI lo arma con dos selectores, así que el usuario no puede escribirlo mal.
+   */
+  it('exige un período con formato AAAA-N', () => {
+    for (const malo of ['2026-I', '1/2026', '2026-3', '26-1', '2026-1 ', '']) {
+      expect(errorDe({ ...base, periodo: malo }, 'periodo')).toBeDefined()
+    }
+    for (const bueno of ['2026-1', '2026-2', '2025-1']) {
+      expect(proyectoSchema.safeParse({ ...base, periodo: bueno }).success).toBe(true)
+    }
   })
 
   /** Los dos identificadores del encargo: cómo se llama y a quién se audita. */

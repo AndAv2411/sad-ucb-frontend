@@ -13,6 +13,8 @@ export interface ProyectoListItem {
   nombre: string
   razonSocial: string
   estado: EstadoProyecto
+  /** Cohorte (`"2026-2"`). `null` en los proyectos creados antes de que el campo existiera. */
+  periodo: string | null
 }
 
 /** `ProyectoResponse` completo (`GET /proyectos/{id}`). */
@@ -26,6 +28,7 @@ export interface Proyecto {
   horasPresupuestadas: number | null
   moneda: Moneda
   estado: EstadoProyecto
+  periodo: string | null
   creadoPor: number
 }
 
@@ -41,11 +44,20 @@ export interface ProyectoCreate {
   fechaFin: string
   horasPresupuestadas?: number | null
   moneda: Moneda
+  /** Obligatorio al crear, formato `AAAA-N` (ver `lib/periodo.ts`). */
+  periodo: string
   rolCreador: RolProyecto
   miembros: never[]
 }
 
-export type ProyectoUpdate = Omit<ProyectoCreate, 'rolCreador' | 'miembros'>
+/**
+ * Al editar, `periodo` es **opcional** a propósito del lado del backend: si
+ * fuera obligatorio, un proyecto anterior al campo (con `periodo` nulo) no
+ * podría editarse sin inventarle una cohorte.
+ */
+export type ProyectoUpdate = Omit<ProyectoCreate, 'rolCreador' | 'miembros' | 'periodo'> & {
+  periodo?: string | null
+}
 
 /** `MiembroResponse` de `GET /proyectos/{id}/miembros`. */
 export interface Miembro {
@@ -65,6 +77,11 @@ export interface FiltrosProyectos extends PageQuery {
   q?: string
   /** `null`/ausente = todos los estados. */
   estado?: EstadoProyecto | null
+  /**
+   * Cohorte exacta (`"2026-2"`). La comparación es **exacta**, no parcial:
+   * `periodo=2026` no trae nada.
+   */
+  periodo?: string | null
 }
 
 /**
@@ -84,9 +101,21 @@ export function listarProyectos(query: FiltrosProyectos = {}) {
         sort: query.sort,
         ...(texto ? { q: texto } : {}),
         ...(query.estado ? { estado: query.estado } : {}),
+        ...(query.periodo ? { periodo: query.periodo } : {}),
       },
     })
     .then((r) => r.data)
+}
+
+/**
+ * Períodos que tienen al menos un proyecto, del más reciente al más antiguo.
+ * Sin él habría que descargar todos los proyectos solo para poblar el
+ * desplegable. Viene con el **mismo autoscoping** que el listado: un usuario
+ * normal ve solo los períodos de sus propios proyectos (verificado el
+ * 2026-09-04). No incluye los proyectos sin período.
+ */
+export function listarPeriodos() {
+  return http.get<string[]>('/proyectos/periodos').then((r) => r.data)
 }
 
 export function getProyecto(id: number) {

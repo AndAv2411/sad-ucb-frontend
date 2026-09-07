@@ -2,9 +2,11 @@
 
 > **Para qué sirve este documento.** Mapea cada pantalla del [canvas de mockups](https://claude.ai/code/artifact/7b2bafde-03d7-4a13-a6b7-8e58d14eec11) (22 pantallas, corregidas y anotadas contra el backend real) a los endpoints exactos que necesita: cuándo se llaman, con qué datos, qué devuelven, qué rol hace falta, y qué errores hay que manejar. Es un complemento de `HANDOFF.md` (contexto de dominio completo) y `PARA_FRONTEND_CLAUDE.md` (bootstrap del repo) — este archivo va al detalle pantalla por pantalla.
 >
-> **Fuente de verdad real:** siempre `GET /v3/api-docs` (OpenAPI generado del código) o `/swagger-ui.html` con la app corriendo. Este documento se armó leyendo los DTOs, controllers y validaciones reales el 2026-09-03 — si algo no calza, el código manda.
+> **Fuente de verdad real:** siempre `GET /v3/api-docs` (OpenAPI generado del código) o `/swagger-ui.html` con la app corriendo. Este documento se armó leyendo los DTOs, controllers y validaciones reales, última vez actualizado el 2026-09-07 — si algo no calza, el código manda.
 >
 > Las pantallas están numeradas como en el canvas (Figura 13 a Figura 34, más la adenda de invitaciones). La Figura 26 (Flujogramas) no tenía número en el documento de tesis original; la Figura 28 (Gestión de preguntas CI) quedó retirada — no tiene backend.
+>
+> **Este archivo es una copia sincronizada de `GUIA_ENDPOINTS_FRONTEND.md` en el repo del backend** (`sad-ucb-backend`) — cuando el backend cambia un contrato, ese es el archivo que se actualiza primero; este se vuelve a copiar completo, no se parchea a mano.
 
 ---
 
@@ -33,13 +35,13 @@ Siempre `multipart/form-data`, nunca JSON con base64. Los campos que no son el a
 Los endpoints de descarga (`/evidencias/{id}/download`, `/diccionario/{id}/download`) requieren el header `Authorization` — **no se pueden usar como `<a href="...">` directo**, el navegador no manda el header en un link simple. Hay que hacer `fetch`/`axios` con el header, recibir la respuesta como `Blob`, y disparar la descarga desde ahí (`URL.createObjectURL` + link invisible clickeado programáticamente). Con GCS activo (`sad-ucb.storage.tipo=gcs`, todavía no configurado en ningún ambiente real) el endpoint responde `302` con un `Location` a una signed URL en vez del archivo — el mismo código de `fetch` debe seguir la redirección (el comportamiento por defecto de `fetch`/`axios` ya lo hace).
 
 ### Paginación
-Los endpoints paginados (`GET /usuarios`, `GET /proyectos`, `GET /notificaciones`, `GET /muestreo/poblacion`) usan `Pageable` de Spring — query params `?page=0&size=20&sort=campo,asc`. La respuesta trae `content` (el array) y un objeto `page` con `size`, `number`, `totalElements`, `totalPages`.
+Los endpoints paginados (`GET /usuarios`, `GET /proyectos`, `GET /notificaciones`, `GET /muestreo/poblacion`) usan `Pageable` de Spring — query params `?page=0&size=20&sort=campo,asc`. La respuesta trae `content` (el array) y un objeto `page` con `size`, `number`, `totalElements`, `totalPages` (`PagedModel` de Spring Data, no HATEOAS).
 
 ### CORS
 Ya configurado — orígenes por defecto `http://localhost:5173` (Vite), `http://localhost:3000` (CRA), `http://localhost:4200` (Angular). Si el dev server corre en otro puerto, hay que agregarlo a la variable de entorno `SAD_UCB_CORS_ALLOWED_ORIGINS` del backend.
 
 ### Roles
-- **Rol de sistema** (`Usuario.rolSistema`): `SUPERADMIN` | `USUARIO`. Gestiona usuarios, diccionario. Un SUPERADMIN puede ver/editar cualquier proyecto sin ser miembro (bypass total).
+- **Rol de sistema** (`Usuario.rolSistema`): `SUPERADMIN` | `USUARIO`. Gestiona usuarios, diccionario. Un SUPERADMIN puede ver/editar cualquier proyecto sin ser miembro (bypass total). **El sistema opera con un único SUPERADMIN** — ver la nota de auto-bloqueo en la Figura 27, más abajo.
 - **Rol de proyecto** (`ProyectoMiembro.rol`): `GERENTE`, `SUPERVISOR` (**revisores**) | `SENIOR`, `JUNIOR` (**operativos**). Un operativo prepara contenido/fases; un revisor aprueba u observa. Es por-proyecto: la misma persona puede ser GERENTE en un proyecto y JUNIOR en otro.
 - Casi todos los endpoints de contenido de un proyecto piden **ser miembro** (cualquier rol) para leer/escribir — solo `preparar` (operativo), `aprobar`/`observar` (revisor), y borrar el proyecto (revisor) piden un rol específico. El detalle está en cada sección de abajo.
 
@@ -86,7 +88,7 @@ Guardar `accessToken`/`refreshToken` en el cliente (localStorage/memoria+cookie 
 ### Figura 14 — Registro
 | Campo / acción | Endpoint | Notas |
 |---|---|---|
-| Formulario (nombre, correo, contraseña, confirmar contraseña) → "Registrarse" | `POST /auth/register` — body `{nombre, email, password}` | **"Confirmar contraseña" es solo validación de frontend** — el backend no recibe ese campo, valídalo antes de mandar el request. `password`: 8-100 caracteres (`@Size(min=8, max=100)`). `email` debe ser un email válido y no estar ya registrado (409 `EmailYaRegistradoException` si ya existe). Devuelve `UsuarioResponse` (sin loguear automáticamente — después de registrar, hacé login vos mismo si querés dejarlo logueado directo). |
+| Formulario (nombre, correo, contraseña, confirmar contraseña) → "Registrarse" | `POST /auth/register` — body `{nombre, email, password}` | **"Confirmar contraseña" es solo validación de frontend** — el backend no recibe ese campo, valídalo antes de mandar el request. `password`: **8 a 72 caracteres, con al menos una letra y al menos un número** (`@PasswordSegura`, real en el backend, no solo en el navegador) — sin mayúsculas ni símbolos obligatorios. El máximo de 72 se mide en **bytes UTF-8**, no en caracteres — una contraseña con muchas tildes/ñ puede tener menos de 72 caracteres pero más de 72 bytes y aun así ser rechazada (400); no hace falta que el frontend replique ese cálculo, el backend ya lo valida bien, es solo para que el mensaje de error tenga sentido si aparece en ese caso raro. Si no cumple, 400 con `detail` en formato `"password: La contraseña debe tener entre 8 y 72 caracteres e incluir al menos una letra y un número."` (mismo formato `campo: mensaje` de siempre, asociable al campo). `email` debe ser un email válido y no estar ya registrado (409 `EmailYaRegistradoException` si ya existe). Devuelve `UsuarioResponse` (sin loguear automáticamente — después de registrar, hacé login vos mismo si querés dejarlo logueado directo). |
 | Botón "Iniciar sesión" | navega a Figura 13 | — |
 
 Todo registro público entra con `rolSistema = USUARIO`, fijo — no hay forma de auto-registrarse como SUPERADMIN.
@@ -99,7 +101,7 @@ Todo registro público entra con `rolSistema = USUARIO`, fijo — no hay forma d
 | Elemento | Endpoint | Notas |
 |---|---|---|
 | Toda la pantalla, al cargar | `GET /dashboard` | `DashboardResponse {proyectosRecientes: ProyectoListItemResponse[], contadoresPorEstado: {"POR_INICIAR": n, "EN_PROCESO": n, "EN_REVISION": n, "TERMINADO": n}, notificacionesNoLeidas: number}`. **Siempre autoscoped al usuario del token** — incluso SUPERADMIN ve solo lo suyo acá, no hay vista "global" de todo el sistema. Los contadores son sobre el **total** de proyectos del usuario, no solo los recientes que se listan. |
-| Panel "Proyectos recientes" | mismo `proyectosRecientes` de arriba | `ProyectoListItemResponse {id, nombre, razonSocial, estado}` — click en un proyecto navega a Figura 17. |
+| Panel "Proyectos recientes" | mismo `proyectosRecientes` de arriba | `ProyectoListItemResponse {id, nombre, razonSocial, estado, periodo}` — click en un proyecto navega a Figura 17. |
 | Link "Ver todos los proyectos" | navega a Figura 19 | — |
 | Panel "Notificaciones" | `GET /notificaciones?page=0&size=N` (paginado) | `NotificacionResponse {id, mensaje, leido, proyectoId, faseId, creadoEn}`. Click en una notificación no leída → `PATCH /notificaciones/{id}/leer` (sin body) para marcarla. |
 | Tarjeta de invitación (celeste, con Aceptar/Rechazar) | ver más abajo | **No sale de `GET /notificaciones` directo** — ver nota. |
@@ -120,7 +122,8 @@ No existe ningún endpoint "global" de estadísticas del sistema completo — si
 ### Figura 16 — Nuevo proyecto
 | Campo / acción | Endpoint | Notas |
 |---|---|---|
-| Datos generales → "Crear" | `POST /proyectos` — body `{nombre, razonSocial, fechaInicio, fechaFin, horasPresupuestadas, moneda, rolCreador, miembros: []}` | Manda **siempre** `miembros: []` — ver nota abajo sobre por qué. `fechaInicio`/`fechaFin` en formato `YYYY-MM-DD`. `moneda`: `"BOB"` \| `"USD"`. `horasPresupuestadas` ≥ 0. `rolCreador`: el rol que el creador va a tener en **este** proyecto (`GERENTE`\|`SUPERVISOR`\|`SENIOR`\|`JUNIOR`) — es independiente de su rol en otros proyectos. Si `fechaFin < fechaInicio` → 400. Devuelve `ProyectoResponse {id, nombre, razonSocial, fechaInicio, fechaFin, horasPresupuestadas, moneda, estado, creadoPor}`; también siembra automáticamente las 11 sub-fases del proyecto, en la misma transacción. |
+| Campo "Período" (ej. selector año + radio 1°/2° semestre, o texto libre validado) | — | **Obligatorio, formato `AAAA-N`** (`N` = `1` o `2`, ej. `"2026-1"`) — cualquier otro formato rechaza con 400. No lo calcules a partir de `fechaInicio`: es un dato explícito que el usuario elige, justamente porque el semestre académico no coincide con la mitad del calendario. |
+| Datos generales → "Crear" | `POST /proyectos` — body `{nombre, razonSocial, fechaInicio, fechaFin, horasPresupuestadas, moneda, periodo, rolCreador, miembros: []}` | Manda **siempre** `miembros: []` — ver nota abajo sobre por qué. `fechaInicio`/`fechaFin` en formato `YYYY-MM-DD`. `moneda`: `"BOB"` \| `"USD"`. `horasPresupuestadas` ≥ 0. `periodo`: string `"AAAA-N"`, obligatorio (ver fila de arriba). `rolCreador`: el rol que el creador va a tener en **este** proyecto (`GERENTE`\|`SUPERVISOR`\|`SENIOR`\|`JUNIOR`) — es independiente de su rol en otros proyectos. Si `fechaFin < fechaInicio` → 400. Devuelve `ProyectoResponse {id, nombre, razonSocial, fechaInicio, fechaFin, horasPresupuestadas, moneda, estado, periodo, creadoPor}`; también siembra automáticamente las 11 sub-fases del proyecto, en la misma transacción. |
 | Campo "Invitar al equipo" (email + rol) → botón "Invitar" | agrega a una lista **local** en memoria, no llama a la API todavía | — |
 | Tabla "Invitaciones a enviar al crear el proyecto" | — | Solo estado local hasta que se confirma la creación. |
 | Al confirmar "Crear" (ver arriba) | **después** de que `POST /proyectos` responda con el `id` real, un `POST /proyectos/{id}/invitaciones` por cada fila de la tabla | Body de cada uno: `{email, rol}`. Ver detalle completo del módulo de invitaciones en §3.2 más abajo. Si alguna invitación falla (email inexistente, ya es miembro), no deshagas la creación del proyecto — mostrale al usuario cuáles fallaron y por qué, dejá el proyecto creado. |
@@ -154,7 +157,10 @@ Reemplaza el agregado directo como forma recomendada de sumar gente a un proyect
 ### Figura 19 — Lista de proyectos
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Tabla (paginada) | `GET /proyectos?page=0&size=N` | Un usuario normal ve solo los proyectos donde es miembro; SUPERADMIN ve todos, sin excepción. Filas: `ProyectoListItemResponse {id, nombre, razonSocial, estado}`, mismo shape que en el dashboard. |
+| Tabla (paginada) | `GET /proyectos?page=0&size=N` | Un usuario normal ve solo los proyectos donde es miembro; SUPERADMIN ve todos, sin excepción — ese scoping no cambia con los filtros de abajo, ni siquiera combinado con `q`/`periodo`. Filas: `ProyectoListItemResponse {id, nombre, razonSocial, estado, periodo}`, mismo shape que en el dashboard. |
+| Buscador (texto libre) | `GET /proyectos?q=texto` | Matchea parcial, sin distinguir mayúsculas, contra `nombre` **o** `razonSocial` — mismo parámetro y semántica que `q` en `GET /usuarios` (Figura 27), a propósito, para no tener dos convenciones de búsqueda distintas. Opcional — ausente o vacío trae el listado completo. **No resuelve acentos** (mismo criterio que en usuarios). Combina con `estado` y `periodo` (AND). |
+| Filtro por estado | `GET /proyectos?estado=EN_PROCESO` (`POR_INICIAR`\|`EN_PROCESO`\|`EN_REVISION`\|`TERMINADO`) | Opcional, ausente trae todos los estados. |
+| Desplegable "Período" | `GET /proyectos/periodos` para poblar las opciones (array de strings, ej. `["2026-2","2026-1"]`, descendente, sin nulos) → `GET /proyectos?periodo=2026-1` para filtrar | Cada semestre entra una cohorte nueva; este filtro es "mostrar lo de este semestre" sin tener que descargar todo el acumulado. Comparación **exacta**, no parcial (a diferencia de `q`) — `periodo=2026` no matchea `"2026-1"`. `GET /proyectos/periodos` tiene el mismo autoscoping que la tabla: un usuario normal solo ve los períodos de sus propios proyectos. Agregá a mano una opción fija "Sin período asignado" al desplegable (no viene de `/periodos`, que solo lista valores reales) — mandala como `?periodo=SIN_PERIODO`, un valor reservado que trae los proyectos con `periodo IS NULL` (los creados antes de que existiera el campo). Útil para que SUPERADMIN los encuentre y les asigne una cohorte cuando exista la edición de proyecto. |
 | Botón "Nuevo proyecto" | navega a Figura 16 | — |
 
 ### Figura 18 — Diccionario
@@ -217,7 +223,7 @@ Mismo layout para las dos — comparten catálogo de ciclos y el mismo mecanismo
 |---|---|---|
 | Selector de ciclo | `GET /proyectos/{id}/ciclos` (ver arriba) | + opción "Sin ciclo" (no seleccionar ninguno). |
 | Zona de subida → "Subir cuestionario" | `POST /evidencias` (multipart) | Campos: `archivo`, `faseId` (el id de la sub-fase 3.1), `contexto="CUESTIONARIO_CI"`, `cicloId` (opcional, el id del ciclo seleccionado). Whitelist de MIME (la de evidencias, no la de diccionario): PDF, PNG, JPEG, DOC, DOCX, XLS, XLSX — **máx. 25 MB**. `EvidenciaResponse {id, proyectoId, faseId, cicloId, contexto, nombreArchivo, tipoMime, tamanoBytes, subidoPor, subidoEn}`. |
-| Listado de cuestionarios subidos | `GET /proyectos/{id}/evidencias?contexto=CUESTIONARIO_CI` (agregá `&cicloId=N` si además filtrás por ciclo) | Array de `EvidenciaResponse`. `subidoPor` es solo el **id numérico** del usuario — para mostrar el nombre, cruzalo contra `GET /proyectos/{id}/miembros`. |
+| Listado de cuestionarios subidos | `GET /proyectos/{id}/evidencias?contexto=CUESTIONARIO_CI` (agregá `&cicloId=N` si además filtrás por ciclo, y/o `&faseId=N` para traer solo las de una sub-fase puntual — los tres filtros son independientes y opcionales) | Array de `EvidenciaResponse`. `subidoPor` es solo el **id numérico** del usuario — para mostrar el nombre, cruzalo contra `GET /proyectos/{id}/miembros`. `faseId` es útil sobre todo para el bloque "Documentos de respaldo" (`contexto=OTRO`, presente en las 11 sub-fases): sin `faseId` el listado por proyecto trae mezclados los `OTRO` de todas las sub-fases; con `?faseId={id}&contexto=OTRO` trae solo los de esta pantalla, sin recortar en el cliente. |
 | Botón "Descargar" por fila | `GET /evidencias/{id}/download` (blob + header Authorization) | Cualquier miembro del proyecto puede descargar cualquier evidencia, sin importar quién la subió. |
 | Botón "Eliminar" por fila | `DELETE /evidencias/{id}` | Mismo criterio — cualquier miembro puede borrar, no solo quien subió. 409 si la fase ya está `APROBADO`. |
 | Badge "Estado de ciclos" (✅/⬜ Flujograma) | Cruce manual: por cada ciclo, ¿hay alguna evidencia con `contexto=FLUJOGRAMA` y ese mismo `cicloId`? | Podés pedir `GET /proyectos/{id}/evidencias?contexto=FLUJOGRAMA` una vez y agrupar por `cicloId` en el cliente, en vez de una consulta por ciclo. |
@@ -302,10 +308,12 @@ Es "solo subida de archivos", igual criterio que 3.1/3.2: `POST /evidencias` con
 ### Figura 27 — Gestión de usuarios (solo SUPERADMIN)
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Tabla (paginada), al cargar | `GET /usuarios?page=0&size=N` | Exclusivo SUPERADMIN (gateado a nivel de `SecurityConfig`, no por `@PreAuthorize` puntual — 403 para cualquier otro rol). `UsuarioResponse {id, nombre, email, rolSistema, activo}`. |
-| Botón "Nuevo usuario" | `POST /usuarios` | Body `UsuarioCreateRequest {nombre, email, password, rolSistema}`. **Única forma de crear alguien directo con rol `SUPERADMIN`** — el registro público (Figura 14) siempre da `USUARIO`. |
-| "Editar" por fila | `PUT /usuarios/{id}` | Body `UsuarioUpdateRequest {nombre, email, rolSistema, activo}` — actualiza los 4 campos juntos (no hay PATCH parcial). |
-| "Desactivar" / "Reactivar" por fila | `DELETE /usuarios/{id}` para desactivar; `PUT /usuarios/{id}` con `activo:true` para reactivar | `DELETE` es **borrado lógico** (`activo=false`), no elimina la fila. El "Estado" de la tabla es literalmente `activo: true/false` → "Activo"/"Inactivo", **no** un estado de proceso. Un usuario desactivado no puede loguearse; sus tokens vigentes dejan de servir en el siguiente request. |
+| Tabla (paginada), al cargar | `GET /usuarios?page=0&size=N` | Exclusivo SUPERADMIN (gateado a nivel de `SecurityConfig`, no por `@PreAuthorize` puntual — 403 para cualquier otro rol). `UsuarioResponse {id, nombre, email, rolSistema, activo}`. Respuesta con forma `{content: [...], page: {size, number, totalElements, totalPages}}` (`PagedModel` de Spring Data, no HATEOAS). |
+| Buscador (texto libre) | `GET /usuarios?q=texto` | Matchea parcial, sin distinguir mayúsculas, contra `nombre` **o** `email` (un solo campo de búsqueda, no dos). Opcional — ausente o vacío ("" o solo espacios) trae el listado completo, igual que hoy. **No resuelve acentos**: buscar "perez" no encuentra a "Pérez" — asumido a propósito. Combina con `activo` (AND, no OR): `?q=ana&activo=true` trae solo activos que además matcheen "ana". |
+| Toggle "Mostrar inactivos" | `GET /usuarios?activo=false` (o `activo=true` para solo activos; ausente trae ambos) | Ya estaba previsto en el diseño original de esta pantalla. |
+| Botón "Nuevo usuario" | `POST /usuarios` | Body `UsuarioCreateRequest {nombre, email, password, rolSistema}`. `password` tiene la misma regla `@PasswordSegura` que el registro (Figura 14): 8-72 caracteres (medidos en bytes UTF-8 para el máximo), letra + número. **Única forma de crear alguien directo con rol `SUPERADMIN`** — el registro público (Figura 14) siempre da `USUARIO`. |
+| "Editar" por fila | `PUT /usuarios/{id}` | Body `UsuarioUpdateRequest {nombre, email, rolSistema, activo}` — actualiza los 4 campos juntos (no hay PATCH parcial). **⚠️ Nuevo: 409 si el SUPERADMIN logueado se edita a sí mismo** con `activo:false` o con `rolSistema` distinto de `SUPERADMIN` (`title: "Auto-bloqueo"`) — el sistema opera con un único SUPERADMIN, así que se dejaría sin acceso. Sobre cualquier otra fila (incluido otro SUPERADMIN) funciona normal, mismo comportamiento de siempre. |
+| "Desactivar" / "Reactivar" por fila | `DELETE /usuarios/{id}` para desactivar; `PUT /usuarios/{id}` con `activo:true` para reactivar | `DELETE` es **borrado lógico** (`activo=false`), no elimina la fila. El "Estado" de la tabla es literalmente `activo: true/false` → "Activo"/"Inactivo", **no** un estado de proceso. Un usuario desactivado no puede loguearse; sus tokens vigentes dejan de servir en el siguiente request. **⚠️ Nuevo: 409 si el SUPERADMIN logueado intenta desactivarse a sí mismo** (`title: "Auto-bloqueo"`) — deshabilitá o escondé el botón "Desactivar" en la fila del propio usuario logueado para no ofrecer una acción que siempre va a rechazar. |
 
 ---
 
@@ -319,6 +327,7 @@ Es "solo subida de archivos", igual criterio que 3.1/3.2: `POST /evidencias` con
 | Notificación de invitación con botones de acción integrados | Figura 15 | La invitación en sí existe (§3.2); lo que falta es que `Notificacion` traiga un id de invitación estructurado — hoy hay que cruzar dos endpoints a mano en el frontend. |
 | Despliegue real a GCS (`sad-ucb.storage.tipo=gcs`) | — | El código existe (`GcsStorageService`) pero nunca se probó contra un bucket real — no hay cuenta de GCP todavía. Todo el almacenamiento hoy es local (`sad-ucb.storage.tipo=local`, por defecto). |
 | Notificaciones por correo (solo in-app hoy) | — | No decidido si hace falta — implicaría proveedor SMTP. |
+| Edición de proyecto con campo período editable en la UI | Figura 17 (no en el mockup original) | El backend ya soporta editar `periodo` vía `PUT /proyectos/{id}` (opcional en el body); falta la pantalla/campo en el frontend. Útil sobre todo para corregir proyectos que quedaron con `periodo=SIN_PERIODO`. |
 
 ---
 
@@ -331,16 +340,17 @@ Es "solo subida de archivos", igual criterio que 3.1/3.2: `POST /evidencias` con
 | POST | `/auth/refresh` | — | público (requiere refresh token válido) |
 | POST | `/auth/logout` | — | autenticado |
 | GET | `/auth/me` | — | autenticado |
-| GET | `/usuarios` | 27 | SUPERADMIN |
+| GET | `/usuarios?q=&activo=` (ambos opcionales) | 27 | SUPERADMIN |
 | POST | `/usuarios` | 27 | SUPERADMIN |
-| PUT | `/usuarios/{id}` | 27 | SUPERADMIN |
-| DELETE | `/usuarios/{id}` | 27 | SUPERADMIN |
+| PUT | `/usuarios/{id}` | 27 | SUPERADMIN. 409 auto-bloqueo sobre la propia cuenta |
+| DELETE | `/usuarios/{id}` | 27 | SUPERADMIN. 409 auto-bloqueo sobre la propia cuenta |
 | GET | `/dashboard` | 15, 20 | autenticado |
-| GET | `/proyectos` | 19 | autenticado (autoscoped) |
+| GET | `/proyectos?q=&estado=&periodo=` (los tres opcionales, `periodo=SIN_PERIODO` para los sin cohorte) | 19 | autenticado (autoscoped) |
+| GET | `/proyectos/periodos` | 19 | autenticado (autoscoped) |
 | POST | `/proyectos` | 16 | autenticado |
 | GET | `/proyectos/{id}` | 17 | miembro |
 | PUT | `/proyectos/{id}` | — | miembro |
-| DELETE | `/proyectos/{id}` | — | revisor |
+| DELETE | `/proyectos/{id}` | — | revisor. Borrado físico, sin pantalla propia en los mockups todavía. **409 si el proyecto tiene alguna fase `APROBADO`** (`title: "Proyecto con fases aprobadas"`) — es trabajo terminado y calificado, no se borra; el borrado queda para proyectos creados por error o de prueba. |
 | GET | `/proyectos/{id}/fases` | 17 | miembro |
 | GET | `/proyectos/{id}/miembros` | 27-símil | miembro |
 | POST | `/proyectos/{id}/miembros` | — | miembro |
@@ -369,7 +379,7 @@ Es "solo subida de archivos", igual criterio que 3.1/3.2: `POST /evidencias` con
 | GET/POST/PUT | `/proyectos/{id}/ciclos`, `/ciclos/{id}` | 25, 26 | miembro |
 | DELETE | `/ciclos/{id}` | 25, 26 | miembro |
 | POST | `/evidencias` | 25, 26, 29, 30 | miembro de la fase |
-| GET | `/proyectos/{id}/evidencias` | 25, 26 | miembro |
+| GET | `/proyectos/{id}/evidencias?contexto=&cicloId=&faseId=` (los tres opcionales) | 25, 26 | miembro |
 | GET | `/evidencias/{id}/download` | 25, 26 | miembro de la evidencia |
 | DELETE | `/evidencias/{id}` | 25, 26 | miembro de la evidencia |
 | POST | `/fases/{id}/muestreo/poblacion/vista-previa` | 32 | miembro de la fase |
@@ -392,4 +402,15 @@ Es "solo subida de archivos", igual criterio que 3.1/3.2: `POST /evidencias` con
 
 ---
 
-*Generado el 2026-09-03 a partir del código real (DTOs, controllers, validaciones) y de las 22 pantallas del canvas de mockups. Ante cualquier duda de contrato, `GET /v3/api-docs` con la app corriendo es la fuente de verdad — este documento puede quedar desactualizado si el backend cambia después de esta fecha.*
+## 10. Códigos de error nuevos a manejar (sesión 2026-09-07)
+
+Además del formato general de errores de la sección 1, estos dos `title` son nuevos — vale la pena manejarlos explícitamente en el cliente HTTP (interceptor/wrapper) si el frontend ya centraliza el manejo de errores por `title`/`status`:
+
+| `status` | `title` | Cuándo aparece | Qué hacer en la UI |
+|---|---|---|---|
+| 409 | `Auto-bloqueo` | SUPERADMIN editando/desactivando/eliminando su propia cuenta (Figura 27) | Mostrar `detail` tal cual; idealmente, deshabilitar la acción antes de que el usuario la intente (ver Figura 27 arriba). |
+| 409 | `Proyecto con fases aprobadas` | Intentando `DELETE /proyectos/{id}` sobre un proyecto con alguna fase `APROBADO` | Mostrar `detail`; no hay forma de forzar el borrado, es una regla de negocio fija. |
+
+---
+
+*Copia sincronizada del `GUIA_ENDPOINTS_FRONTEND.md` del repo `sad-ucb-backend`, actualizada el 2026-09-07 a partir del código real (DTOs, controllers, validaciones) tras el lote de 5 correcciones de esa sesión (auto-bloqueo de SUPERADMIN, borrado de proyectos con FK arregladas + guard de fases aprobadas, contraseña medida en bytes UTF-8, filtro `periodo=SIN_PERIODO`, bootstrap de rescate — este último sin impacto en el frontend). Ante cualquier duda de contrato, `GET /v3/api-docs` con la app corriendo es la fuente de verdad — este documento puede quedar desactualizado si el backend cambia después de esta fecha.*

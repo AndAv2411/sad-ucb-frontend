@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FORMATO_PERIODO } from '@/lib/periodo'
 import type { Moneda, RolProyecto } from '@/types/domain'
 
 /**
@@ -47,6 +48,12 @@ export const proyectoSchema = z
       .min(0, 'No puede ser negativo')
       .nullable(),
     moneda: z.enum(['BOB', 'USD'], { error: 'Selecciona una moneda' }),
+    // Espejo del `@Pattern` del backend, que rechaza cualquier otra forma —
+    // incluso un espacio al final. La UI lo arma con dos selectores, así que
+    // esto es una red, no la validación que el usuario va a ver.
+    periodo: z
+      .string()
+      .regex(FORMATO_PERIODO, 'El período debe tener el formato AAAA-N (por ejemplo, 2026-2)'),
     rolCreador: z.enum(['GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'], {
       error: 'Selecciona tu rol en el proyecto',
     }),

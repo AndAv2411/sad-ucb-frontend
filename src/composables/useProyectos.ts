@@ -7,9 +7,11 @@ import {
   useQueryClient,
 } from '@tanstack/vue-query'
 import {
+  borrarProyecto,
   crearProyecto,
   getProyecto,
   listarMiembros,
+  listarPeriodos,
   listarProyectos,
   quitarMiembro,
   type ProyectoCreate,
@@ -25,9 +27,11 @@ export interface FiltrosProyectosUI {
   q: string
   /** `null` = todos los estados. */
   estado: EstadoProyecto | null
+  /** `null` = todos los períodos. */
+  periodo: string | null
 }
 
-const SIN_FILTROS: FiltrosProyectosUI = { q: '', estado: null }
+const SIN_FILTROS: FiltrosProyectosUI = { q: '', estado: null, periodo: null }
 
 /**
  * Listado paginado. `GET /proyectos` es autoscoped: SUPERADMIN ve todos.
@@ -43,14 +47,35 @@ export function useProyectos(
   return useQuery({
     queryKey: computed(() => {
       const f = toValue(filtros)
-      return [...CLAVE_PROYECTOS, 'lista', toValue(pagina), size, f.q.trim(), f.estado]
+      return [...CLAVE_PROYECTOS, 'lista', toValue(pagina), size, f.q.trim(), f.estado, f.periodo]
     }),
     queryFn: () => {
       const f = toValue(filtros)
-      return listarProyectos({ page: toValue(pagina), size, q: f.q, estado: f.estado })
+      return listarProyectos({
+        page: toValue(pagina),
+        size,
+        q: f.q,
+        estado: f.estado,
+        periodo: f.periodo,
+      })
     },
     // Evita el parpadeo a spinner al cambiar de página o al teclear en el buscador.
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Períodos existentes, para poblar el desplegable del filtro.
+ *
+ * Cambian solo cuando se crea un proyecto de una cohorte nueva —es decir, una
+ * vez por semestre—, así que se cachean largo en vez de revalidarse cada vez
+ * que se abre la lista.
+ */
+export function usePeriodos() {
+  return useQuery({
+    queryKey: [...CLAVE_PROYECTOS, 'periodos'],
+    queryFn: listarPeriodos,
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -133,6 +158,25 @@ export function useCrearProyecto() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: Omit<ProyectoCreate, 'miembros'>) => crearProyecto(body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
+      qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/**
+ * Borrado **físico y en cascada** del proyecto. Ver `lib/proyectos.ts` para
+ * quién puede hacerlo y por qué la UI es más estricta que el backend.
+ *
+ * El backend responde **409** si el proyecto tiene alguna fase `APROBADO`; ese
+ * error se muestra tal cual, porque explica la regla mejor que cualquier texto
+ * que pusiéramos acá.
+ */
+export function useBorrarProyecto() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => borrarProyecto(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
       qc.invalidateQueries({ queryKey: ['dashboard'] })

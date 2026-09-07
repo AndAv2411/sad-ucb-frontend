@@ -10,6 +10,7 @@ import ProgressSpinner from 'primevue/progressspinner'
 import PageHeader from '@/components/PageHeader.vue'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import PanelEquipo from '@/components/proyecto/PanelEquipo.vue'
+import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
 import { useProyecto } from '@/composables/useProyectos'
 import { useIndiceFases } from '@/composables/useFases'
 import { mensajeError } from '@/lib/errores'
@@ -40,6 +41,9 @@ const indice = useIndiceFases(proyectoId)
  * El progreso mide **contenido cargado** (sub-fases con estado != null), no
  * aprobación: un grupo puede estar al 100% y seguir teniendo fases en revisión.
  */
+/** El índice viene agrupado por fase padre; la regla de borrado necesita las 11 sueltas. */
+const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
+
 function abrirFase(faseId: number) {
   router.push({ name: 'fase', params: { id: props.id, faseId } })
 }
@@ -155,5 +159,11 @@ function abrirFase(faseId: number) {
         <PanelEquipo :proyecto-id="proyectoId" />
       </div>
     </div>
+
+    <BorrarProyecto
+      :proyecto-id="proyectoId"
+      :nombre="proyecto.data.value.nombre"
+      :fases="todasLasFases"
+    />
   </template>
 </template>
