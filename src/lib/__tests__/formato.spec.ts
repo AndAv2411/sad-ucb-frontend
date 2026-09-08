@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatearBytes, formatearMonto } from '@/lib/formato'
+import { formatearBytes, separadorDecimal, formatearMonto } from '@/lib/formato'
 
 /**
  * Formateo de tamaños de archivo y montos para mostrar en pantalla.
@@ -62,5 +62,22 @@ describe('lib/formato', () => {
       expect(formatearMonto(null, 'BOB')).toBe('—')
       expect(formatearMonto(undefined)).toBe('—')
     })
+  })
+})
+
+describe('lib/formato · separadorDecimal', () => {
+  /**
+   * Es lo que se le muestra al usuario en el campo de la nota. Tiene que salir
+   * del mismo `Intl` que usa `InputNumber`, o el ejemplo diría una cosa y el
+   * componente esperaría otra.
+   */
+  it('coincide con lo que Intl usa por defecto en este entorno', () => {
+    const esperado = new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === 'decimal')!
+      .value
+    expect(separadorDecimal()).toBe(esperado)
+  })
+
+  it('devuelve un solo carácter, coma o punto', () => {
+    expect([',', '.']).toContain(separadorDecimal())
   })
 })

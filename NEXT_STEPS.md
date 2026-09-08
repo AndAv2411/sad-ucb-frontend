@@ -20,20 +20,25 @@
 
 ## Estado actual
 
-**Última actualización:** 8 de septiembre de 2026 (tarde)
+**Última actualización:** 8 de septiembre de 2026 (noche)
 
 **Hecho hasta ahora:** F0, F1, F1b, F1c, FV (vertical slice), **F2** (usuarios), **F3 en su mayor
-parte** y **F5 completo**. Commiteado hasta `9c9f447` ("Editar proyecto"); **F5 y el cambio de
-contraseña están sin commitear** (ver `git status`: ~36 archivos).
+parte**, **F5**, **F6**, **F7** y **F8**. Commiteado hasta `9c9f447` ("Editar proyecto"); **todo lo
+de F5 en adelante está sin commitear** (ver `git status`).
 
-**Las 11 sub-fases ya tienen contenido**: formulario propio en 1.1, 1.2, 2.1 y 2.2; subida de
-archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con selector de ciclo de auditoría); y las cuatro restantes
-(4.1, 4.2, 4.3, 5.x sin pantalla) siguen mostrando el aviso de pendiente, que es lo que cubre F6–F8.
-Todas tienen además el bloque genérico de documentos de respaldo y la máquina de estados funcionando.
+**Con F8 cerrado, las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.**
+Formulario propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
+con selector de ciclo); el flujo de muestreo en tres pasos en 4.2; y el panel del MPA en 5.2. Todas
+tienen además el bloque genérico de documentos de respaldo y la máquina de estados funcionando.
+Fuera de las fases quedaron conectados los hallazgos y la evaluación del equipo (en la pantalla del
+proyecto) y el diccionario, que era la última vista con `ViewPendiente`.
 
-**F6 y F7 completos.** Con el muestreo (4.2) terminado, **las 11 sub-fases tienen pantalla propia**:
-el recorrido de planificación de auditoría se puede completar de principio a fin.
-**Próximo: Sprint F8** — MPA, programas de auditoría, hallazgos, diccionario y evaluación.
+**Corrección de una afirmación anterior:** las notas de F7 decían que "las 11 sub-fases tienen
+pantalla propia". Eran **10 de 11** — a 5.2 (Elaboración del MPA) le faltaba la suya, que es
+justamente lo que entregó F8. Ahora sí son las 11.
+
+**Próximo: Sprint F9** — pulido, accesibilidad, responsive, dark mode y despliegue, más los tres
+pendientes de gestión que F3 dejó para el final.
 
 **Lo que quedó fuera de F3 a propósito** (movido a F9, son mejoras de gestión que no bloquean el
 flujo de auditoría): panel de invitaciones enviadas con su estado, cambiar el rol de un miembro y
@@ -154,8 +159,8 @@ módulo. Después de FV hay algo demostrable de punta a punta para el Dr. Mendoz
 | **F5** | Contenido fases 1–2 restante (4 formularios), evidencias, ciclos, fases 3.1/3.2 | FV, F4 | ⬜ |
 | **F6** | Materialidad (4.1) + matriz de riesgos y mapa de calor (4.3) | F5 | ⬜ |
 | **F7** | Muestreo (4.2) — el flujo más complejo | F6 | ⬜ |
-| **F8** | MPA (5.1/5.2), hallazgos, diccionario, evaluación | F4, F5 | ⬜ |
-| **F9** | Pulido: dark mode, responsive, accesibilidad, tests, build/deploy | todos | ⬜ |
+| **F8** | MPA (5.1/5.2), hallazgos, diccionario, evaluación | F4, F5 | ✅ Completado |
+| **F9** | Pulido: dark mode, responsive, accesibilidad, tests, build/deploy | todos | ⬜ Próximo |
 
 ---
 
@@ -439,51 +444,67 @@ FV ya dejó la fase 1.1 y una versión mínima de `<SubidaEvidencias>`.
 **Objetivo:** el flujo más largo del sistema. 3 sub-pasos visibles (población → configuración →
 resultado) con varios pasos intermedios.
 
-- [ ] `api/muestreo.ts` con los 8 endpoints (`HANDOFF.md` §10, sección Muestreo)
-- [ ] **Paso A — Carga de población**:
+- [x] `api/muestreo.ts` con los 8 endpoints (`HANDOFF.md` §10, sección Muestreo)
+- [x] **Paso A — Carga de población**:
   - Subir Excel → `POST .../poblacion/vista-previa` (primeras ~15 filas crudas, sin persistir)
   - UI para que el usuario **indique la fila de encabezado y mapee las columnas**
     (número de fila, código, cliente, saldo) — los Excel reales no tienen layout fijo
   - `POST .../poblacion` (importación real con el mapeo) — también guarda el Excel como evidencia
   - `GET .../poblacion` — vista previa paginada + totales (puede haber decenas de miles de filas)
-- [ ] **Partidas específicas**: el usuario marca a mano los saldos anómalos/grandes
+- [x] **Partidas específicas**: el usuario marca a mano los saldos anómalos/grandes
       (`POST .../partidas-especificas`, reemplazo completo del set). Botón "Candidatos IA"
       **deshabilitado** con tooltip
-- [ ] **Paso B — Configuración** (`GET/PUT .../muestreo`): cuestionario (materialidad de ejecución,
+- [x] **Paso B — Configuración** (`GET/PUT .../muestreo`): cuestionario (materialidad de ejecución,
       factor de confianza, ...). `POST .../ejecutar` calcula intervalo y tamaño y corre la selección
       sistemática. Validaciones del backend → 400 (config incompleta, factor no numérico, población
       vacía): mostrarlas claras
-- [ ] **Paso C — Resultado** (`GET .../resultado`): lista de `muestreo_elemento` seleccionados.
+- [x] **Paso C — Resultado** (`GET .../resultado`): lista de `muestreo_elemento` seleccionados.
       `POST .../confirmar` — solo valida que `ejecutar` corrió, **no cambia el estado de la fase**
       (el usuario manda la fase a revisión aparte con la acción de F4)
-- [ ] Componente de "stepper" (PrimeVue `Steps`) para el flujo
-- [ ] Tests + verificación manual de punta a punta con un Excel real
+- [x] Componente de "stepper" (PrimeVue `Steps`) para el flujo
+- [x] Tests + verificación manual de punta a punta con un Excel real
 
 ---
 
-### Sprint F8 — MPA, programas de auditoría, hallazgos, diccionario, evaluación
+### Sprint F8 — MPA, programas de auditoría, hallazgos, diccionario, evaluación ✅ COMPLETO (2026-09-08)
 
 **Objetivo:** fase padre 5 + los módulos de cierre. Varios son CRUD sencillos (reutilizan el patrón
 de F2).
 
-- [ ] **Fase 5.1 — Programas de auditoría**: solo subida (`<SubidaEvidencias>` con
-      `contexto = PROGRAMA_AUDITORIA`)
-- [ ] **Fase 5.2 — MPA** (`GET /fases/{id}/mpa`, `GET /fases/{id}/mpa/borrador`,
-      `POST /fases/{id}/mpa/final`):
-  - Botón "Descargar borrador" → `descargarArchivo()` del `.docx` generado al vuelo
-  - Subir versión final (`mpa/final`) — marca `bloqueado = true` automático; reflejar en UI
-  - Mostrar estado (bloqueado / no) y las evidencias asociadas
-- [ ] **Hallazgos** (`api/hallazgos.ts`): CRUD `GET/POST /proyectos/{id}/hallazgos`,
-      `PUT/DELETE /hallazgos/{id}` — cualquier miembro. Es project-scoped (no por fase)
-- [ ] **Diccionario** (`api/diccionario.ts`): `GET /diccionario` (lectura abierta a cualquier
-      autenticado), `POST/DELETE` solo SUPERADMIN, `GET /diccionario/{id}/download`
-  - `categoria = DOCUMENTO` → archivo descargable (`descargarArchivo`)
-  - `categoria = VIDEO` → enlace externo embebido (YouTube/Drive/Vimeo), nunca se sube archivo
-  - Agrupar/filtrar por `descripcion` (nomenclatura libre)
-- [ ] **Evaluación** (`api/evaluaciones.ts`): `GET/POST /proyectos/{id}/evaluaciones` — un **revisor**
-      pone nota (0–100) a un miembro; upsert por `(proyecto, usuario)`. Visible solo para revisores.
-      **No tiene pantalla en el canvas** — diseñar una simple (tabla de miembros + campo nota)
-- [ ] Tests + verificación manual
+- [x] **Fase 5.1 — Programas de auditoría**: solo subida (`<SubidaEvidencias>` con
+      `contexto = PROGRAMA_AUDITORIA`) — ya venía de F5
+- [x] **Fase 5.2 — MPA** (`components/fase/MpaPanel.vue`): descarga del borrador `.docx`, subida de
+      la versión final y estado de bloqueo con su fecha
+- [x] **Hallazgos** (`api/hallazgos.ts` + `components/proyecto/PanelHallazgos.vue`): CRUD completo,
+      colgado del **proyecto**, en la pantalla de detalle
+- [x] **Diccionario** (`api/diccionario.ts` + `views/diccionario/DiccionarioView.vue`): listado
+      agrupado por `descripcion`, búsqueda, filtro por categoría, alta y borrado para SUPERADMIN.
+      `DOCUMENTO` se descarga; `VIDEO` se reproduce en un diálogo (YouTube / Vimeo / Drive) o se
+      abre en una pestaña si el proveedor no se reconoce
+- [x] **Evaluación** (`api/evaluaciones.ts` + `components/proyecto/PanelEvaluaciones.vue`): lista de
+      miembros con su nota, diálogo para ponerla. Sin figura en el canvas, diseñada acá
+- [x] Tests (342 en total) + verificación de punta a punta en el navegador
+
+**Lo que se encontró verificando el contrato contra el backend corriendo** (2026-09-08):
+
+| Hallazgo | Cómo se resolvió del lado del frontend |
+|---|---|
+| ~~`POST /diccionario` **sin cuerpo multipart** responde 500, no 400~~ — **corregido en el backend el 2026-09-08** (tres excepciones de Spring MVC sin handler propio caían en el catch-all; ahora son 400) | `crearDocumento` manda siempre un `FormData`, vacío si hace falta. Se mantiene: sin cuerpo la petición se rechaza igual por Content-Type y no se ve el motivo real |
+| El `url` de un `DOCUMENTO` viene como `/api/v1/diccionario/{id}/download`, con el prefijo que ya está en el `baseURL` de axios | La descarga arma la ruta por su cuenta; ese campo no se usa para pedir el archivo |
+| ~~El `Content-Disposition` del diccionario trae el **nombre del registro sin extensión**~~ — **corregido en el backend** (migración V14: guarda el nombre del archivo original). Los registros **anteriores** a la migración siguen bajando sin extensión | `descargarArchivo` completa la extensión a partir del tipo real de la respuesta. Sigue haciendo falta para esos registros viejos; para los nuevos no hace nada |
+| `POST /fases/{id}/mpa/final` es **repetible**: la segunda subida responde 200 y deja *otra* evidencia `MPA_FINAL`, sin reemplazar la anterior | La pantalla lista las versiones subidas y permite borrar la vieja, en vez de mostrar "el" archivo final |
+| Ninguno de los endpoints de MPA valida que la fase sea la 5.2 (sobre cualquier otra responden 200) | El panel se monta solo desde `lib/fases`, en 5.2 |
+| `POST /proyectos/{id}/hallazgos` con `{}` responde 201 y crea un hallazgo con los cinco campos en `null` | `schemas/hallazgo` exige al menos uno lleno |
+| ~~`GET /proyectos/{id}/evaluaciones` lo responde **cualquier miembro**, con las notas de todo el equipo~~ — **corregido en el backend**: ahora exige revisor igual que el `POST` | El panel se le muestra solo a revisores, y desde el arreglo eso **coincide con lo que el servidor permite** en vez de taparlo |
+| ~~Un `usuarioId` inexistente en `POST /evaluaciones` responde **500**~~ — **corregido en el backend**: valida existencia y devuelve 404 con el motivo | No se llega desde la UI igual (el miembro se elige de una lista) |
+
+**Defecto propio encontrado en la verificación y corregido:** el campo de la nota usaba
+`InputNumber` con `:min`/`:max`. El navegador corre en `es-419`, donde el separador decimal es la
+**coma**: escribir `87.5` daba `875`, y el `:max` lo recortaba a **100 en silencio**. En un campo de
+calificaciones eso convierte un 87,5 en la nota más alta sin avisar. Se quitó el `:max` —el rango lo
+valida el esquema, con el mensaje a la vista— y se agregó una ayuda que dice qué separador espera
+este navegador (`lib/formato.ts` → `separadorDecimal()`, leído del mismo `Intl` que usa el
+componente para que no puedan discrepar).
 
 ---
 
@@ -570,9 +591,30 @@ de F2).
 | 2026-09-04 | La política de contraseña del frontend baja de **100 a 72** caracteres y suma un límite de **72 bytes UTF-8** | El backend implementó `@PasswordSegura` con máximo 72 (límite duro de bcrypt), no 100: mantener 100 en el frontend habría dejado pasar contraseñas que la API rechaza. El límite extra en bytes cubre un bug del backend, que cuenta caracteres donde bcrypt cuenta bytes y devuelve 500 con contraseñas acentuadas largas — ver deuda técnica |
 
 ---
+| 2026-09-08 | El **diccionario se busca del lado del cliente** (`GET /diccionario` completo + filtro en memoria); solo la categoría la filtra el servidor | El endpoint no tiene un parámetro `q` como usuarios y proyectos, y el catálogo es una lista curada a mano por el docente. Si creciera, el arreglo es pedir `q` al backend, no paginar en el cliente |
+| 2026-09-08 | Los videos del diccionario **solo se incrustan si el proveedor se reconoce** (YouTube vía `youtube-nocookie`, Vimeo, Drive); el resto se abre en pestaña nueva | Un `<iframe>` a un dominio cualquiera es código de terceros corriendo dentro de la app. Además, `esEnlaceSeguro` descarta todo lo que no sea `http`/`https`: la url es texto libre que el backend no valida, y `v-bind:href` no sanea |
+| 2026-09-08 | **El panel de evaluación se muestra solo a revisores** — y desde el arreglo del backend, ese `v-if` coincide con lo que el servidor permite | Nació como decisión de presentación (el `GET` estaba abierto a cualquier miembro: un estudiante podía leer las notas del equipo por API). El backend cerró el `GET` a revisor el mismo día. **Efecto secundario asumido:** un estudiante tampoco ve su propia nota; devolvérsela pediría un endpoint nuevo, no relajar este |
+| 2026-09-08 | El campo de nota **no usa `:max`** de `InputNumber`; el rango lo valida Zod | `InputNumber` recorta al máximo en silencio al perder el foco. Con el separador decimal de `es-419` (coma), escribir "87.5" daba 875 → 100 guardado sin aviso. Un error visible es infinitamente mejor que una nota cambiada a escondidas |
+| 2026-09-08 | Un hallazgo **exige al menos un campo lleno**, aunque el backend acepte los cinco en `null` | La tabla es compartida por todo el equipo y cualquier miembro puede borrar; sin la guarda, un clic de más deja filas en blanco que nadie sabe si son basura o trabajo a medias |
 
 ## Deuda técnica y pendientes
 
+- [ ] `components/ViewPendiente.vue` quedó **sin usar** al terminar F8 (era el placeholder de las
+      vistas sin construir). Se deja por ahora; borrarlo es tarea de limpieza de F9
+- [x] ~~**Pedirle al backend cuatro cosas que salieron de la verificación de F8**~~ — **las cuatro
+      implementadas y verificadas contra el backend corriendo el 2026-09-08:**
+  1. `GET /proyectos/{id}/evaluaciones` **ya exige revisor**, igual que el `POST` (JUNIOR 403,
+      SUPERVISOR 200, SUPERADMIN 200 por bypass). Era la única con impacto de privacidad
+  2. `POST /diccionario` **ya devuelve 400 con el motivo** en los cuatro casos malos probados (sin
+      cuerpo multipart, sin `nombre`, `categoria` inválida, sin ningún parámetro). El backend le dio
+      handler propio a tres excepciones de Spring MVC que caían en el catch-all — arreglo
+      transversal, no solo de este endpoint
+  3. `POST /evaluaciones` con un `usuarioId` inexistente **responde 404** ("No existe un usuario con
+      id: …") en vez de 500
+  4. La descarga del diccionario **ya trae la extensión** (migración V14, guarda el nombre del
+      archivo original). **Los registros anteriores a la migración siguen bajando sin ella** —
+      comprobado con los que había en la base—, así que el completado de extensión de
+      `descargarArchivo` se queda: para lo nuevo no hace nada, para lo viejo lo salva
 - [ ] Los tipos de los `src/api/*.ts` **que todavía no se implementaron** salen de `HANDOFF.md` +
       `GUIA_FRONTEND.md`, no del OpenAPI real. Confirmar cada uno contra `/v3/api-docs` al implementar
       su pantalla — FV ya encontró una diferencia real (los query params de `POST /evidencias`).
@@ -1157,3 +1199,45 @@ confirmación. Sin errores en consola.
 
 **Nota de entorno:** para verificar hizo falta un `.xlsx` real; se instaló `exceljs` **solo en el
 scratchpad temporal**, no en el proyecto.
+
+**Sesión 8 de septiembre (noche) — Sprint F8:** con el backend levantado se verificó **todo el
+contrato de F8 contra la API real antes de escribir una línea** (`/v3/api-docs` + llamadas con
+usuarios de distintos roles), y varias suposiciones de `GUIA_FRONTEND.md` cambiaron: la subida final
+del MPA es repetible y acumula evidencias, el `POST` del diccionario necesita cuerpo multipart aunque
+no lleve archivo, y el `GET` de evaluaciones lo responde cualquier miembro, no solo un revisor. Están
+todas en la tabla del sprint F8, arriba.
+
+Implementado: panel del MPA (5.2), CRUD de hallazgos y panel de evaluación en la pantalla del
+proyecto, y el diccionario completo — que era la última vista con `ViewPendiente`. Con eso **no queda
+ninguna pantalla en placeholder** y las 11 sub-fases tienen contenido propio.
+
+Se corrigió de paso un error de las notas de F7: decían "las 11 sub-fases tienen pantalla propia"
+cuando eran 10 — faltaba 5.2.
+
+La verificación en el navegador encontró un **defecto propio serio en el campo de la nota**: con el
+separador decimal de `es-419` (coma), escribir "87.5" daba 875 y el `:max` de `InputNumber` lo
+recortaba a **100 sin decir nada**. Arreglado quitando el `:max` y mostrando qué separador espera el
+navegador. También salió a la luz un error de lint preexistente en `Muestreo.vue`
+(`vue/multi-word-component-names`) que la caché de ESLint había tapado en la sesión anterior: el
+archivo pasó a llamarse `MuestreoPanel.vue`.
+
+`type-check` + lint + build en verde, **342 tests**. Datos de prueba borrados del diccionario y de
+la lista de proyectos. Vite y el navegador headless apagados; el backend sigue corriendo.
+
+**Sesión 8 de septiembre (cierre) — adopción de los arreglos del backend:** el backend implementó
+los cuatro pedidos de F8 y se verificaron los cuatro contra la API corriendo, con usuarios de rol
+JUNIOR y SUPERVISOR creados a propósito. Todos pasan. Detalle que solo aparece probando: la
+migración V14 arregla la extensión de los archivos **nuevos**, pero los registros del diccionario
+anteriores a ella no guardaron el nombre original y siguen bajando sin extensión — por eso el
+completado de `descargarArchivo` no se quita, cambia de motivo.
+
+Se actualizaron los comentarios que ahora decían algo falso (`api/evaluaciones.ts`,
+`api/diccionario.ts`, `api/descargas.ts`, `PanelEvaluaciones.vue` y los dos tests correspondientes):
+todos describían el bug, no el arreglo. **Ningún cambio de código fue necesario** — las cuatro
+defensas que se habían puesto siguen siendo la forma correcta de llamar a la API, solo cambió por
+qué.
+
+**Efecto secundario del arreglo 1 que conviene tener presente:** al cerrar el `GET` a revisores, un
+estudiante ya no puede ver **su propia** nota. Es lo correcto por defecto, pero si en la defensa se
+pide que el alumno vea su calificación, hace falta un endpoint nuevo (la suya, no la del equipo), no
+volver a abrir este.

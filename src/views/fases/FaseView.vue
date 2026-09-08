@@ -11,7 +11,8 @@ import NaturalezaEntidadForm from '@/components/fase/NaturalezaEntidadForm.vue'
 import AlcanceObjetivoForm from '@/components/fase/AlcanceObjetivoForm.vue'
 import TiempoRecursoForm from '@/components/fase/TiempoRecursoForm.vue'
 import MaterialidadForm from '@/components/fase/MaterialidadForm.vue'
-import Muestreo from '@/components/fase/Muestreo.vue'
+import MuestreoPanel from '@/components/fase/MuestreoPanel.vue'
+import MpaPanel from '@/components/fase/MpaPanel.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
@@ -111,8 +112,15 @@ const subtitulo = computed(() => {
         :bloqueado="bloqueado"
       />
 
-      <Muestreo
+      <MuestreoPanel
         v-else-if="contenido.formulario === 'muestreo'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
+
+      <MpaPanel
+        v-else-if="contenido.formulario === 'mpa'"
+        :proyecto-id="proyectoId"
         :fase-id="faseId"
         :bloqueado="bloqueado"
       />

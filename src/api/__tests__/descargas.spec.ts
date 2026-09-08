@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest'
+
+/**
+ * Descarga de archivos que exigen el header `Authorization`.
+ *
+ * Lo que se fija acá es el nombre con el que se guarda el archivo. Importa por
+ * los documentos del diccionario **anteriores a la migración V14** del backend:
+ * esos no guardaron el nombre del archivo original, así que su
+ * `Content-Disposition` trae el nombre del registro a secas, sin extensión, y
+ * sin ella Windows no sabe con qué abrirlo.
+ */
+type Respuesta = Promise<{ data: Blob; headers: Record<string, string> }>
+
+const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
+
+vi.mock('@/api/http', () => ({
+  http: { get: (...a: [string, unknown?]) => get(...a) },
+}))
+
+const { descargarArchivo } = await import('@/api/descargas')
+
+/** Nombre con el que el navegador habría guardado el archivo. */
+async function nombreDescargado(
+  headers: Record<string, string>,
+  tipo: string,
+  nombrePorDefecto?: string,
+): Promise<string> {
+  get.mockResolvedValue({ data: new Blob(['x'], { type: tipo }), headers })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  try {
+    await descargarArchivo('/lo-que-sea', nombrePorDefecto)
+    const link = click.mock.instances[0] as HTMLAnchorElement
+    return link.download
+  } finally {
+    click.mockRestore()
+  }
+}
+
+describe('api/descargas', () => {
+  it('usa el nombre del Content-Disposition cuando lo hay', async () => {
+    expect(
+      await nombreDescargado(
+        { 'content-disposition': 'attachment; filename="cuestionario.pdf"' },
+        'application/pdf',
+      ),
+    ).toBe('cuestionario.pdf')
+  })
+
+  it('decodifica el nombre en UTF-8 cuando viene en esa forma', async () => {
+    expect(
+      await nombreDescargado(
+        { 'content-disposition': "attachment; filename*=UTF-8''an%C3%A1lisis.pdf" },
+        'application/pdf',
+      ),
+    ).toBe('análisis.pdf')
+  })
+
+  it('cae al nombre por defecto si no viene el header', async () => {
+    expect(await nombreDescargado({}, 'application/pdf', 'mpa-borrador.docx')).toBe(
+      'mpa-borrador.docx',
+    )
+  })
+
+  /** El caso de los registros viejos del diccionario: `filename="Plantilla de MPA"`. */
+  it('completa la extensión según el tipo real cuando el nombre no la trae', async () => {
+    expect(
+      await nombreDescargado(
+        { 'content-disposition': 'attachment; filename="Plantilla de MPA"' },
+        'application/pdf',
+      ),
+    ).toBe('Plantilla de MPA.pdf')
+
+    expect(await nombreDescargado({ 'content-disposition': 'attachment; filename="MPA"' },
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    )).toBe('MPA.docx')
+  })
+
+  it('tolera que el content-type traiga parámetros', async () => {
+    expect(
+      await nombreDescargado(
+        { 'content-disposition': 'attachment; filename="Norma"', 'content-type': 'application/pdf' },
+        'application/pdf;charset=UTF-8',
+      ),
+    ).toBe('Norma.pdf')
+  })
+
+  /** Solo agrega: un nombre que ya parece tener extensión se respeta tal cual. */
+  it('no toca el nombre si ya termina en algo que parece una extensión', async () => {
+    expect(
+      await nombreDescargado(
+        { 'content-disposition': 'attachment; filename="informe.xlsx"' },
+        'application/pdf',
+      ),
+    ).toBe('informe.xlsx')
+  })
+
+  it('deja el nombre como está si el tipo no se reconoce', async () => {
+    expect(
+      await nombreDescargado(
+        { 'content-disposition': 'attachment; filename="Sin tipo"' },
+        'application/octet-stream',
+      ),
+    ).toBe('Sin tipo')
+  })
+})

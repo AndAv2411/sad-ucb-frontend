@@ -1,0 +1,102 @@
+import { http } from '@/api/http'
+import { descargarArchivo } from '@/api/descargas'
+import type { CategoriaDiccionario } from '@/types/domain'
+
+/**
+ * Diccionario de documentos (Figura 18): plantillas, normativa y videos de
+ * apoyo. Es del **sistema**, no de un proyecto — cualquier usuario autenticado
+ * lo lee sin ser miembro de nada; solo SUPERADMIN agrega y borra (403 para el
+ * resto, verificado el 2026-09-08).
+ *
+ * Dos categorías con formas distintas:
+ *
+ * - `DOCUMENTO` — archivo subido. `url` es el **endpoint de descarga**, no un
+ *   link directo.
+ * - `VIDEO` — enlace externo (YouTube, Drive, Vimeo). `url` es el link tal cual
+ *   se guardó, y `/download` sobre un video responde 400.
+ */
+
+export interface DocumentoDiccionario {
+  id: number
+  categoria: CategoriaDiccionario
+  nombre: string
+  /** Nomenclatura libre; es lo que se usa para agrupar en la pantalla. */
+  descripcion: string | null
+  /**
+   * Para `VIDEO`, el enlace externo. Para `DOCUMENTO`, la ruta de descarga
+   * **incluyendo el prefijo `/api/v1`** — que ya está en el `baseURL` de axios,
+   * así que concatenarla daría `/api/v1/api/v1/…`. Por eso la descarga arma la
+   * ruta por su cuenta y este campo no se usa para pedir el archivo.
+   */
+  url: string
+  subidoPor: number
+  subidoEn: string
+}
+
+export interface NuevoDocumento {
+  categoria: CategoriaDiccionario
+  nombre: string
+  descripcion: string | null
+  /** Solo para `DOCUMENTO`. */
+  archivo?: File | null
+  /** Solo para `VIDEO`. */
+  url?: string | null
+}
+
+export function listarDiccionario(categoria?: CategoriaDiccionario | null) {
+  return http
+    .get<DocumentoDiccionario[]>('/diccionario', {
+      params: categoria ? { categoria } : {},
+    })
+    .then((r) => r.data)
+}
+
+/**
+ * Alta. Los datos van como query params y el archivo como multipart, igual que
+ * en `subirEvidencia` (`@RequestParam` en Spring resuelve de los dos lados).
+ *
+ * **El cuerpo multipart se manda siempre, incluso vacío para un `VIDEO`.** El
+ * endpoint declara `multipart/form-data`, así que una petición sin cuerpo se
+ * rechaza antes de llegar a la validación ("Content-Type is not supported") y
+ * nunca se ve el motivo real. Con un `FormData` vacío el mismo caso responde lo
+ * que corresponde: "Los documentos de categoría VIDEO requieren una url". Es la
+ * razón de que el `FormData` se cree fuera del `if`.
+ *
+ * (Hasta el 2026-09-08 ese rechazo llegaba como **500** en vez de 400, porque
+ * tres excepciones de Spring MVC caían en el catch-all genérico del backend. Ya
+ * está corregido allá, pero mandar el cuerpo sigue siendo lo correcto acá.)
+ */
+export function crearDocumento({ categoria, nombre, descripcion, archivo, url }: NuevoDocumento) {
+  const form = new FormData()
+  if (archivo) form.append('archivo', archivo)
+
+  return http
+    .post<DocumentoDiccionario>('/diccionario', form, {
+      params: {
+        categoria,
+        nombre,
+        ...(descripcion ? { descripcion } : {}),
+        ...(url ? { url } : {}),
+      },
+    })
+    .then((r) => r.data)
+}
+
+export function borrarDocumento(id: number) {
+  return http.delete(`/diccionario/${id}`).then(() => undefined)
+}
+
+/**
+ * Descarga un `DOCUMENTO`. Sobre un `VIDEO` el backend responde 400: usar la
+ * `url` del listado, que ya es el enlace externo.
+ *
+ * Desde la migración V14 el backend guarda el nombre del archivo original y el
+ * `Content-Disposition` sale con extensión (`filename="Plantilla de MPA.pdf"`).
+ * Los registros **anteriores** a esa migración no tienen ese dato y siguen
+ * bajando sin extensión — verificado el 2026-09-08 con los que ya estaban en la
+ * base. Para esos, `descargarArchivo` la completa a partir del tipo real de la
+ * respuesta.
+ */
+export function descargarDocumento(doc: Pick<DocumentoDiccionario, 'id' | 'nombre'>) {
+  return descargarArchivo(`/diccionario/${doc.id}/download`, doc.nombre)
+}

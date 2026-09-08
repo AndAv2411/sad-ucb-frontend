@@ -11,11 +11,14 @@ import { http } from '@/api/http'
  */
 export async function descargarArchivo(url: string, nombrePorDefecto = 'archivo'): Promise<void> {
   const respuesta = await http.get(url, { responseType: 'blob' })
+  const blob = respuesta.data as Blob
 
-  const nombre =
-    nombreDesdeContentDisposition(respuesta.headers['content-disposition']) ?? nombrePorDefecto
+  const nombre = conExtension(
+    nombreDesdeContentDisposition(respuesta.headers['content-disposition']) ?? nombrePorDefecto,
+    blob.type || String(respuesta.headers['content-type'] ?? ''),
+  )
 
-  const blobUrl = URL.createObjectURL(respuesta.data as Blob)
+  const blobUrl = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = blobUrl
   link.download = nombre
@@ -32,6 +35,44 @@ export async function descargarArchivo(url: string, nombrePorDefecto = 'archivo'
     link.remove()
     URL.revokeObjectURL(blobUrl)
   }, 1000)
+}
+
+/**
+ * Extensión que le corresponde a cada tipo que el backend puede devolver:
+ * la whitelist de evidencias y del diccionario, más el `.docx` del borrador
+ * del MPA.
+ */
+const EXTENSION_POR_MIME: Record<string, string> = {
+  'application/pdf': '.pdf',
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+}
+
+/**
+ * Completa la extensión cuando el nombre viene sin ella.
+ *
+ * Hace falta por los documentos del diccionario **anteriores a la migración V14**
+ * del backend: esos registros no guardaron el nombre del archivo original, así
+ * que su `Content-Disposition` sale con el nombre del registro a secas
+ * (`filename="Plantilla de MPA"`) y el archivo bajaría sin extensión, con lo
+ * cual Windows no sabe con qué abrirlo. Verificado el 2026-09-08: los subidos
+ * después de la migración ya vienen con extensión, los de antes no.
+ *
+ * En evidencias y en el borrador del MPA el nombre siempre la trajo, así que
+ * ahí esto no hace nada.
+ *
+ * Solo agrega, nunca corrige: si el nombre ya termina en algo que parece una
+ * extensión se respeta tal cual, aunque no coincida con el tipo real.
+ */
+function conExtension(nombre: string, tipoMime: string): string {
+  if (/\.[A-Za-z0-9]{1,5}$/.test(nombre)) return nombre
+  // El header puede venir con parámetros ("application/pdf;charset=UTF-8").
+  const extension = EXTENSION_POR_MIME[(tipoMime.split(';')[0] ?? '').trim().toLowerCase()]
+  return extension ? nombre + extension : nombre
 }
 
 function nombreDesdeContentDisposition(header: unknown): string | null {

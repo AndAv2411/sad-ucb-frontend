@@ -12,8 +12,11 @@ import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import PanelEquipo from '@/components/proyecto/PanelEquipo.vue'
 import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
 import EditarProyecto from '@/components/proyecto/EditarProyecto.vue'
-import { useProyecto } from '@/composables/useProyectos'
+import PanelHallazgos from '@/components/proyecto/PanelHallazgos.vue'
+import PanelEvaluaciones from '@/components/proyecto/PanelEvaluaciones.vue'
+import { useProyecto, useRolEnProyecto } from '@/composables/useProyectos'
 import { useIndiceFases } from '@/composables/useFases'
+import { usePermisos } from '@/composables/usePermisos'
 import { mensajeError } from '@/lib/errores'
 import { formatearFecha } from '@/lib/fecha'
 import { sinImplementar } from '@/lib/fases'
@@ -37,6 +40,11 @@ const proyectoId = computed(() => Number(props.id))
 
 const proyecto = useProyecto(proyectoId)
 const indice = useIndiceFases(proyectoId)
+
+// Hallazgos y evaluación piden ser miembro; el listado de evaluaciones, además,
+// solo se le muestra a los revisores (ver la nota de `PanelEvaluaciones`).
+const { rol } = useRolEnProyecto(proyectoId)
+const { esMiembro, puedeRevisar } = usePermisos(rol)
 
 /**
  * El progreso mide **contenido cargado** (sub-fases con estado != null), no
@@ -155,10 +163,17 @@ function abrirFase(faseId: number) {
             </div>
           </template>
         </Card>
+
+        <PanelHallazgos
+          v-if="esMiembro"
+          :proyecto-id="proyectoId"
+          :puede-editar="esMiembro"
+        />
       </div>
 
-      <div class="lg:col-span-1">
+      <div class="lg:col-span-1 flex flex-col gap-5">
         <PanelEquipo :proyecto-id="proyectoId" />
+        <PanelEvaluaciones v-if="puedeRevisar" :proyecto-id="proyectoId" />
       </div>
     </div>
 

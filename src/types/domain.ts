@@ -111,6 +111,26 @@ export const MIME_EVIDENCIA = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const
 
+/**
+ * MIME aceptados al subir un documento al diccionario.
+ *
+ * **No es la misma whitelist que la de evidencias**: acá no entran imágenes
+ * (`image/png` responde 400, verificado el 2026-09-08). Tiene sentido —
+ * el diccionario guarda plantillas y normativa, no capturas.
+ */
+export const MIME_DICCIONARIO = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const
+
+/**
+ * Tope de subida. Es el límite global de multipart de Spring
+ * (`spring.servlet.multipart.max-file-size: 25MB`), así que rige para
+ * evidencias, diccionario y la versión final del MPA por igual.
+ */
 export const MAX_EVIDENCIA_BYTES = 25 * 1024 * 1024
 
 // --- Enums varios del dominio (ver GUIA_FRONTEND.md) ---------------------

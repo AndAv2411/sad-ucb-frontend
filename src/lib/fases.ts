@@ -19,6 +19,7 @@ export type FormularioFase =
   | 'matriz-riesgos'
   | 'materialidad'
   | 'muestreo'
+  | 'mpa'
 
 export interface ContenidoSubFase {
   formulario?: FormularioFase
@@ -65,6 +66,10 @@ export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
     tituloEvidencia: 'Análisis de riesgo',
   },
   '5.1': { evidencia: 'PROGRAMA_AUDITORIA', tituloEvidencia: 'Programas de auditoría' },
+  // 5.2 no se llena: se descarga el borrador que arma el backend y se sube la
+  // versión final. El bloque de subida lo maneja el propio panel, porque el
+  // endpoint es `mpa/final`, no el genérico de evidencias.
+  '5.2': { formulario: 'mpa' },
 }
 
 export function contenidoDe(codigo: string | undefined): ContenidoSubFase {
