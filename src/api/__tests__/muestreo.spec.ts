@@ -1,0 +1,138 @@
+import { describe, expect, it, vi } from 'vitest'
+
+/**
+ * Cliente del muestreo (4.2).
+ *
+ * Lo que más importa fijar acá es el **mapeo de columnas del Excel**: viaja
+ * como query params (el backend los declara con `@RequestParam`, igual que en
+ * `POST /evidencias`) y el multipart lleva solo el archivo. Si un parámetro se
+ * perdiera por el camino, la población se importaría con los campos corridos
+ * **sin ningún error**.
+ */
+type Respuesta = Promise<{ data: unknown }>
+
+const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
+const post = vi.fn<(url: string, body?: unknown, config?: unknown) => Respuesta>()
+const put = vi.fn<(url: string, body?: unknown) => Respuesta>()
+
+vi.mock('@/api/http', () => ({
+  http: {
+    get: (...a: [string, unknown?]) => get(...a),
+    post: (...a: [string, unknown?, unknown?]) => post(...a),
+    put: (...a: [string, unknown?]) => put(...a),
+  },
+}))
+
+const {
+  vistaPreviaPoblacion,
+  importarPoblacion,
+  getPoblacion,
+  guardarPartidasEspecificas,
+  getConfiguracion,
+  ejecutarMuestreo,
+  getResultado,
+  confirmarMuestreo,
+} = await import('@/api/muestreo')
+
+const XLSX = new File(['x'], 'poblacion.xlsx', {
+  type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+})
+
+describe('api/muestreo', () => {
+  it('la vista previa no lleva mapeo: solo el archivo', async () => {
+    post.mockResolvedValue({ data: { filas: [] } })
+    await vistaPreviaPoblacion(700, XLSX)
+
+    const [url, body, config] = post.mock.calls[0]!
+    expect(url).toBe('/fases/700/muestreo/poblacion/vista-previa')
+    expect(body).toBeInstanceOf(FormData)
+    expect(config).toBeUndefined()
+  })
+
+  it('la importación manda el mapeo como query params y el archivo en el multipart', async () => {
+    post.mockResolvedValue({ data: {} })
+    await importarPoblacion(700, {
+      archivo: XLSX,
+      filaHeader: 3,
+      colNumeroFila: 0,
+      colCodigo: 1,
+      colCliente: 2,
+      colSaldo: 3,
+      nombrePoblacion: 'Cuentas por cobrar',
+    })
+
+    const [url, body, config] = post.mock.calls[0]!
+    expect(url).toBe('/fases/700/muestreo/poblacion')
+    expect((body as FormData).get('archivo')).toBe(XLSX)
+    expect((config as { params: unknown }).params).toEqual({
+      filaHeader: 3,
+      colNumeroFila: 0,
+      colCodigo: 1,
+      colCliente: 2,
+      colSaldo: 3,
+      nombrePoblacion: 'Cuentas por cobrar',
+    })
+  })
+
+  /**
+   * La columna A es el índice 0, y `filaHeader` puede ser 0 si la cabecera está
+   * en la primera fila. Un `if (valor)` los habría descartado por falsedad.
+   */
+  it('no pierde los índices en cero', async () => {
+    post.mockResolvedValue({ data: {} })
+    await importarPoblacion(700, {
+      archivo: XLSX,
+      filaHeader: 0,
+      colNumeroFila: 0,
+      colCodigo: 1,
+      colCliente: 2,
+      colSaldo: 3,
+    })
+
+    const params = (post.mock.calls[0]![2] as { params: Record<string, unknown> }).params
+    expect(params.filaHeader).toBe(0)
+    expect(params.colNumeroFila).toBe(0)
+    expect(params).not.toHaveProperty('nombrePoblacion')
+  })
+
+  it('la población se pide paginada', async () => {
+    get.mockResolvedValue({ data: {} })
+    await getPoblacion(700, { page: 2, size: 20 })
+
+    const [url, config] = get.mock.calls[0]!
+    expect(url).toBe('/fases/700/muestreo/poblacion')
+    expect((config as { params: unknown }).params).toEqual({ page: 2, size: 20 })
+  })
+
+  /**
+   * Reemplazo completo del conjunto: mandar `[]` **desmarca todo**, y es un uso
+   * legítimo. Por eso la lista viaja siempre, incluso vacía.
+   */
+  it('las partidas específicas se mandan como lista completa', async () => {
+    post.mockResolvedValue({ data: null })
+    await guardarPartidasEspecificas(700, [5, 9])
+    expect(post.mock.calls[0]![1]).toEqual({ poblacionElementoIds: [5, 9] })
+
+    post.mockClear()
+    post.mockResolvedValue({ data: null })
+    await guardarPartidasEspecificas(700, [])
+    expect(post.mock.calls[0]![1]).toEqual({ poblacionElementoIds: [] })
+  })
+
+  it('configuración, ejecución, resultado y confirmación cuelgan de la fase', async () => {
+    get.mockResolvedValue({ data: {} })
+    post.mockResolvedValue({ data: [] })
+
+    await getConfiguracion(700)
+    expect(get.mock.calls[0]![0]).toBe('/fases/700/muestreo')
+
+    await ejecutarMuestreo(700)
+    expect(post.mock.calls[0]![0]).toBe('/fases/700/muestreo/ejecutar')
+
+    await getResultado(700)
+    expect(get.mock.calls[1]![0]).toBe('/fases/700/muestreo/resultado')
+
+    await confirmarMuestreo(700)
+    expect(post.mock.calls[1]![0]).toBe('/fases/700/muestreo/confirmar')
+  })
+})

@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **268 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **285 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -73,14 +73,17 @@ src/
 │   ├── fases.ts      Índice de fases y máquina de estados (preparar/aprobar/observar)
 │   ├── evidencias.ts Subida genérica de archivos por sub-fase
 │   ├── ciclos.ts     Catálogo de ciclos de auditoría, por proyecto (3.1 y 3.2)
+│   ├── riesgos.ts    Matriz de riesgos y mapa de calor (4.3)
+│   ├── materialidad.ts / muestreo.ts   Sub-fases 4.1 y 4.2
 │   └── entornoExterno.ts / naturalezaEntidad.ts / alcanceObjetivo.ts /
 │       tiempoRecurso.ts    Contenido de las sub-fases 1.1, 1.2, 2.1 y 2.2
 ├── assets/
 │   ├── theme.ts      Preset de PrimeVue (definePreset sobre Aura): color, superficies, radios
 │   └── main.css       Integración Tailwind v4 + PrimeVue (capas), fuente, transiciones
 ├── components/     Reutilizables: PageHeader, QueryState, EstadoFaseTag, TopProgressBar…
-│   ├── fase/         EncabezadoFase (máquina de estados), los 4 formularios de contenido,
-│   │                 SubidaEvidencias (con selector de ciclo), AvisoConflicto (409)
+│   ├── fase/         EncabezadoFase (máquina de estados), los formularios de contenido de
+│   │                 las 11 sub-fases, MatrizRiesgos + MapaCalorRiesgos, el flujo de
+│   │                 Muestreo en 3 pasos, SubidaEvidencias, AvisoConflicto (409)
 │   ├── proyecto/     PanelEquipo, FormInvitacion, SelectorPeriodo, EditarProyecto,
 │   │                 BorrarProyecto
 │   ├── usuario/      FormUsuario (alta y edición)
@@ -100,6 +103,9 @@ src/
 │   ├── periodo.ts     Período académico del proyecto (formato AAAA-N) y centinela SIN_PERIODO
 │   ├── usuarios.ts    Guard para que un SUPERADMIN no se quite el acceso a sí mismo
 │   ├── proyectos.ts   Reglas de borrado de proyecto
+│   ├── riesgo.ts      Bandas del mapa de calor (1-5 / 6-12 / 15-25) y grilla 5x5
+│   ├── materialidad.ts  Cálculo en vivo; aísla la doble escala de porcentaje del contrato
+│   ├── muestreo.ts    Mapeo de columnas del Excel; aísla la doble convención de índices
 │   ├── formato.ts     Tamaños de archivo y montos
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso
@@ -119,16 +125,14 @@ src/
 
 Conectados de verdad: auth, panel, **perfil** (con cambio de contraseña), notificaciones,
 **proyectos** (listar con búsqueda y filtros por estado y período, crear, editar, borrar, detalle con
-el índice de las 11 sub-fases y el equipo), **fases** (máquina de estados para las 11; formulario
-propio en 1.1/1.2/2.1/2.2, subida de archivos en 3.1/3.2/5.1 con ciclos de auditoría) y **usuarios**
+el índice de las 11 sub-fases y el equipo), **fases** (máquina de estados y contenido propio en
+**las 11**: formularios en 1.1/1.2/2.1/2.2, subida con ciclos en 3.1/3.2/5.1, materialidad en 4.1,
+muestreo en 3 pasos en 4.2, y matriz de riesgos con mapa de calor en 4.3) y **usuarios**
 (CRUD completo con búsqueda, solo SUPERADMIN; la UI impide que uno se quite el acceso a sí mismo —
 ver `lib/usuarios.ts`). La vista de `diccionario` sigue siendo un **placeholder** (`ViewPendiente`).
 
-Las sub-fases de la fase 4 (materialidad, riesgos, muestreo) son lo que falta: muestran el encabezado
-de aprobación —que sí funciona— y un aviso de pantalla pendiente. Es el Sprint F6.
-
-Las sub-fases sin pantalla propia todavía muestran el encabezado de aprobación —que sí funciona— y un
-aviso; qué contenido corresponde a cada `codigo` se decide en `lib/fases.ts`.
+Ya no queda ninguna sub-fase sin pantalla: el recorrido de planificación se puede completar de
+principio a fin. Qué contenido corresponde a cada `codigo` se decide en `lib/fases.ts`.
 
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene sus tests en un
 `__tests__/` al lado — ver la sección "Tests" más arriba.

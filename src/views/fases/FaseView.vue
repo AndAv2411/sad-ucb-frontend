@@ -11,6 +11,7 @@ import NaturalezaEntidadForm from '@/components/fase/NaturalezaEntidadForm.vue'
 import AlcanceObjetivoForm from '@/components/fase/AlcanceObjetivoForm.vue'
 import TiempoRecursoForm from '@/components/fase/TiempoRecursoForm.vue'
 import MaterialidadForm from '@/components/fase/MaterialidadForm.vue'
+import Muestreo from '@/components/fase/Muestreo.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
@@ -106,6 +107,12 @@ const subtitulo = computed(() => {
 
       <MaterialidadForm
         v-else-if="contenido.formulario === 'materialidad'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
+
+      <Muestreo
+        v-else-if="contenido.formulario === 'muestreo'"
         :fase-id="faseId"
         :bloqueado="bloqueado"
       />

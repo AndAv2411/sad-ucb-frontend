@@ -31,9 +31,9 @@ archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con selector de ciclo de auditoría); y la
 (4.1, 4.2, 4.3, 5.x sin pantalla) siguen mostrando el aviso de pendiente, que es lo que cubre F6–F8.
 Todas tienen además el bloque genérico de documentos de respaldo y la máquina de estados funcionando.
 
-**F6 completo** (4.1 y 4.3, con el mapa de calor y sus umbrales ya decididos).
-**Próximo: Sprint F7 — Muestreo de auditoría (fase 4.2)**, la **única** sub-fase que sigue sin
-pantalla propia.
+**F6 y F7 completos.** Con el muestreo (4.2) terminado, **las 11 sub-fases tienen pantalla propia**:
+el recorrido de planificación de auditoría se puede completar de principio a fin.
+**Próximo: Sprint F8** — MPA, programas de auditoría, hallazgos, diccionario y evaluación.
 
 **Lo que quedó fuera de F3 a propósito** (movido a F9, son mejoras de gestión que no bloquean el
 flujo de auditoría): panel de invitaciones enviadas con su estado, cambiar el rol de un miembro y
@@ -434,7 +434,7 @@ FV ya dejó la fase 1.1 y una versión mínima de `<SubidaEvidencias>`.
 
 ---
 
-### Sprint F7 — Muestreo de auditoría (fase 4.2)
+### Sprint F7 — Muestreo de auditoría (fase 4.2) ✅ COMPLETO (2026-09-08)
 
 **Objetivo:** el flujo más largo del sistema. 3 sub-pasos visibles (población → configuración →
 resultado) con varios pasos intermedios.
@@ -1116,3 +1116,44 @@ Arreglado vaciando la caché en los **tres** caminos que terminan una sesión o 
 `limpiar()`). Dos tests de regresión, comprobados **rojos sin el arreglo**. Reproducido y verificado
 en navegador con el escenario exacto: usuario sin proyectos → cerrar sesión por el menú → entrar como
 admin → los proyectos aparecen ya a 1,2 s.
+
+**Sesión 8 de septiembre (noche) — Sprint F7 completo: muestreo (4.2).**
+
+El flujo más largo del sistema, en tres pasos: población → configuración → resultado.
+
+**La parte delicada era el mapeo de columnas del Excel**, porque el contrato mezcla dos
+convenciones de índice y equivocarse **no da ningún error**: importa la población con los campos
+corridos.
+
+- `FilaPreviewDto.numeroFilaExcel` es **base 1**; `celdas` es un arreglo **base 0**.
+- `filaHeader` **no es la fila de cabecera**: el parser recorre `for (i = filaHeader; …)`, o sea que
+  es el índice base 0 de la **primera fila de datos**. Como `numeroFilaExcel = índice + 1`, el valor
+  correcto coincide con el `numeroFilaExcel` de la cabecera — coincidencia aritmética, no
+  equivalencia conceptual. Encapsulado en `lib/muestreo.ts` con tests.
+
+Verificado con un Excel generado a propósito para ser incómodo: membrete en la fila 1, fila 2 vacía,
+cabecera en la 3 y columnas en orden no obvio (Cliente, N°, Saldo, Código). Resultado:
+`filaHeader=3&colNumeroFila=1&colCodigo=3&colCliente=0&colSaldo=2`, **8 registros** y monto 183.100,
+con la primera fila mapeada correctamente. **Que sean exactamente 8 es la prueba del índice**: con un
+desplazamiento de uno habrían salido 9 (cabecera importada como dato) o 7 (primera fila saltada).
+
+Después: partida específica marcada y guardada, configuración, ejecutar (intervalo 5.000, muestra
+24), salto automático al resultado con los dos criterios (`PARTIDA_ESPECIFICA` / `ALEATORIO`) y
+confirmación. Sin errores en consola.
+
+**Decisiones de diseño:**
+
+- **El stepper es navegable, no un asistente que bloquea.** El auditor vuelve constantemente a la
+  población para revisar un saldo o cambiar una partida; cada paso avisa por su cuenta de lo que le
+  falta, en vez de impedir el paso.
+- **Al abrir se arranca donde está el trabajo**: con muestra → resultado; con población sin muestra
+  → configuración.
+- **Se guarda la configuración antes de ejecutar**: si no, se calcularía sobre lo último persistido
+  y no sobre lo que la persona tiene en pantalla.
+- **Se dice explícitamente que confirmar no envía la fase a revisión** (el backend solo valida que
+  `ejecutar` haya corrido); sin eso, cualquiera creería que ya entregó.
+- El mapeo rechaza **dos campos apuntando a la misma columna**, que el backend no valida: importaría
+  el mismo dato duplicado sin quejarse.
+
+**Nota de entorno:** para verificar hizo falta un `.xlsx` real; se instaló `exceljs` **solo en el
+scratchpad temporal**, no en el proyecto.

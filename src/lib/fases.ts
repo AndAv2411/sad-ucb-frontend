@@ -18,6 +18,7 @@ export type FormularioFase =
   | 'tiempo-recurso'
   | 'matriz-riesgos'
   | 'materialidad'
+  | 'muestreo'
 
 export interface ContenidoSubFase {
   formulario?: FormularioFase
@@ -54,6 +55,9 @@ export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
     evidencia: 'ESTADOS_FINANCIEROS',
     tituloEvidencia: 'Estados financieros',
   },
+  // 4.2 lleva su propio flujo de tres pasos; el Excel de población lo guarda el
+  // backend como evidencia por su cuenta, así que no hay bloque de subida acá.
+  '4.2': { formulario: 'muestreo' },
   // 4.3 combina la tabla CRUD, el mapa de calor y el análisis de riesgo adjunto.
   '4.3': {
     formulario: 'matriz-riesgos',

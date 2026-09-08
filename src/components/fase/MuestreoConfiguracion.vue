@@ -1,0 +1,285 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
+import Textarea from 'primevue/textarea'
+import Select from 'primevue/select'
+import Message from 'primevue/message'
+import {
+  useConfiguracionMuestreo,
+  useGuardarConfiguracionMuestreo,
+  useEjecutarMuestreo,
+} from '@/composables/useMuestreo'
+import { mensajeError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
+import { formatearMonto } from '@/lib/formato'
+import type { ConfiguracionMuestreo } from '@/api/muestreo'
+
+/**
+ * Paso B del muestreo (4.2): el cuestionario que define el tamaño de la
+ * muestra, y su ejecución.
+ *
+ * `intervaloMuestreoCalculado` y `tamanoMuestra` **los calcula el backend** al
+ * ejecutar; acá solo se muestran. No se reproduce el cálculo en la UI —a
+ * diferencia de materialidad— porque acá no hay un redondeo que el auditor
+ * tenga que confirmar: se ejecuta y se ve el resultado.
+ *
+ * `POST /ejecutar` responde **400** con el motivo si la configuración está
+ * incompleta, el factor de confianza no es numérico o la población está vacía.
+ * Ese mensaje se muestra tal cual: explica qué falta mejor que cualquier texto
+ * genérico.
+ */
+const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+const emit = defineEmits<{ ejecutado: [] }>()
+
+const query = useConfiguracionMuestreo(() => props.faseId)
+const guardar = useGuardarConfiguracionMuestreo(() => props.faseId)
+const ejecutar = useEjecutarMuestreo(() => props.faseId)
+
+const soloLectura = computed(() => props.bloqueado === true)
+const errorEjecutar = ref('')
+
+const form = reactive({
+  valorMonetarioPoblacion: null as number | null,
+  materialidadEjecucion: null as number | null,
+  factorConfianza: '',
+  justificacionFactorConfianza: '',
+  desviacionesEsperadas: '',
+  riesgoIncorreccionMaterial: null as ConfiguracionMuestreo['riesgoIncorreccionMaterial'],
+  reduccionRiesgoPruebasControles: '',
+  reduccionRiesgoOtrosProcedimientos: '',
+})
+
+watch(
+  () => query.data.value,
+  (d) => {
+    if (!d) return
+    form.valorMonetarioPoblacion = d.valorMonetarioPoblacion
+    form.materialidadEjecucion = d.materialidadEjecucion
+    form.factorConfianza = d.factorConfianza ?? ''
+    form.justificacionFactorConfianza = d.justificacionFactorConfianza ?? ''
+    form.desviacionesEsperadas = d.desviacionesEsperadas ?? ''
+    form.riesgoIncorreccionMaterial = d.riesgoIncorreccionMaterial
+    form.reduccionRiesgoPruebasControles = d.reduccionRiesgoPruebasControles ?? ''
+    form.reduccionRiesgoOtrosProcedimientos = d.reduccionRiesgoOtrosProcedimientos ?? ''
+  },
+  { immediate: true },
+)
+
+const RIESGOS = [
+  { valor: 'ALTO', etiqueta: 'Alto' },
+  { valor: 'MODERADO', etiqueta: 'Moderado' },
+  { valor: 'BAJO', etiqueta: 'Bajo' },
+]
+
+const hayPoblacion = computed(() => (query.data.value?.totalRegistrosPoblacion ?? 0) > 0)
+const yaEjecutado = computed(() => query.data.value?.tamanoMuestra != null)
+
+function cuerpo(): ConfiguracionMuestreo {
+  return {
+    valorMonetarioPoblacion: form.valorMonetarioPoblacion,
+    materialidadEjecucion: form.materialidadEjecucion,
+    factorConfianza: form.factorConfianza.trim() || null,
+    justificacionFactorConfianza: form.justificacionFactorConfianza.trim() || null,
+    desviacionesEsperadas: form.desviacionesEsperadas.trim() || null,
+    riesgoIncorreccionMaterial: form.riesgoIncorreccionMaterial,
+    reduccionRiesgoPruebasControles: form.reduccionRiesgoPruebasControles.trim() || null,
+    reduccionRiesgoOtrosProcedimientos: form.reduccionRiesgoOtrosProcedimientos.trim() || null,
+  }
+}
+
+async function onGuardar() {
+  errorEjecutar.value = ''
+  try {
+    await guardar.mutateAsync(cuerpo())
+    toastExito('Se guardó la configuración.', 'Muestreo')
+  } catch (e) {
+    errorEjecutar.value = mensajeError(e)
+  }
+}
+
+/**
+ * Guarda antes de ejecutar: si no, se calcularía sobre lo último persistido y
+ * no sobre lo que el usuario tiene en pantalla — con la muestra saliendo de
+ * datos que no son los que ve.
+ */
+async function onEjecutar() {
+  errorEjecutar.value = ''
+  try {
+    await guardar.mutateAsync(cuerpo())
+    const elementos = await ejecutar.mutateAsync()
+    toastExito(`Se seleccionaron ${elementos.length} elementos.`, 'Muestreo ejecutado')
+    emit('ejecutado')
+  } catch (e) {
+    errorEjecutar.value = mensajeError(e)
+  }
+}
+
+const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+</script>
+
+<template>
+  <div class="flex flex-col gap-5">
+    <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+
+    <Message v-else-if="query.isError.value" severity="error" :closable="false">
+      No se pudo cargar la configuración.
+    </Message>
+
+    <template v-else>
+      <Message v-if="!hayPoblacion" severity="warn" :closable="false">
+        Primero hay que cargar la población: sin ella no se puede calcular la muestra.
+      </Message>
+
+      <form class="flex flex-col gap-4" @submit.prevent="onGuardar">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label for="valorMonetario" :class="claseLabel">Valor monetario de la población</label>
+            <InputNumber
+              input-id="valorMonetario"
+              v-model="form.valorMonetarioPoblacion"
+              :min="0"
+              :max-fraction-digits="2"
+              fluid
+              :disabled="soloLectura"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="materialidadEjecucion" :class="claseLabel">Materialidad de ejecución</label>
+            <InputNumber
+              input-id="materialidadEjecucion"
+              v-model="form.materialidadEjecucion"
+              :min="0"
+              :max-fraction-digits="2"
+              fluid
+              :disabled="soloLectura"
+            />
+            <p class="text-xs text-surface-500">Viene de la sub-fase 4.1.</p>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="factorConfianza" :class="claseLabel">Factor de confianza</label>
+            <InputText
+              id="factorConfianza"
+              v-model="form.factorConfianza"
+              fluid
+              :disabled="soloLectura"
+            />
+            <p class="text-xs text-surface-500">
+              Tiene que ser un número: el servidor lo usa para dividir.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="riesgoIncorreccion" :class="claseLabel">
+              Riesgo de incorrección material
+            </label>
+            <Select
+              input-id="riesgoIncorreccion"
+              v-model="form.riesgoIncorreccionMaterial"
+              :options="RIESGOS"
+              option-label="etiqueta"
+              option-value="valor"
+              placeholder="Sin definir"
+              show-clear
+              fluid
+              :disabled="soloLectura"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="desviaciones" :class="claseLabel">Desviaciones esperadas</label>
+            <InputText
+              id="desviaciones"
+              v-model="form.desviacionesEsperadas"
+              fluid
+              :disabled="soloLectura"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="reduccionControles" :class="claseLabel">
+              Reducción del riesgo por pruebas de controles
+            </label>
+            <InputText
+              id="reduccionControles"
+              v-model="form.reduccionRiesgoPruebasControles"
+              fluid
+              :disabled="soloLectura"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="reduccionOtros" :class="claseLabel">
+              Reducción del riesgo por otros procedimientos
+            </label>
+            <InputText
+              id="reduccionOtros"
+              v-model="form.reduccionRiesgoOtrosProcedimientos"
+              fluid
+              :disabled="soloLectura"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="justificacion" :class="claseLabel">
+            Justificación del factor de confianza
+          </label>
+          <Textarea
+            id="justificacion"
+            v-model="form.justificacionFactorConfianza"
+            rows="2"
+            auto-resize
+            fluid
+            :disabled="soloLectura"
+          />
+        </div>
+
+        <!-- Lo que devuelve el servidor tras ejecutar; vacío hasta entonces. -->
+        <div
+          v-if="yaEjecutado"
+          class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
+        >
+          <span>
+            <span class="text-surface-500">Intervalo de muestreo:</span>
+            <strong class="tabular-nums">
+              {{ formatearMonto(query.data.value?.intervaloMuestreoCalculado ?? 0) }}</strong
+            >
+          </span>
+          <span>
+            <span class="text-surface-500">Tamaño de la muestra:</span>
+            <strong class="tabular-nums"> {{ query.data.value?.tamanoMuestra }}</strong>
+          </span>
+        </div>
+
+        <Message v-if="errorEjecutar" severity="error" size="small" @close="errorEjecutar = ''">
+          {{ errorEjecutar }}
+        </Message>
+
+        <div v-if="!soloLectura" class="flex flex-wrap justify-end gap-2">
+          <Button
+            type="submit"
+            label="Guardar"
+            icon="pi pi-save"
+            outlined
+            :loading="guardar.isPending.value"
+          />
+          <Button
+            type="button"
+            :label="yaEjecutado ? 'Volver a ejecutar' : 'Ejecutar muestreo'"
+            icon="pi pi-play"
+            :disabled="!hayPoblacion"
+            :loading="ejecutar.isPending.value"
+            v-tooltip.top="
+              yaEjecutado ? 'Recalcula la muestra y reemplaza la anterior' : 'Calcula la muestra'
+            "
+            @click="onEjecutar"
+          />
+        </div>
+      </form>
+    </template>
+  </div>
+</template>

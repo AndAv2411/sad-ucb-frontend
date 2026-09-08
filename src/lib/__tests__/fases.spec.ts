@@ -71,8 +71,10 @@ describe('lib/fases', () => {
       const pendientes = CATALOGO_SUBFASES.map((f) => f.codigo).filter(
         (codigo) => !(codigo in CONTENIDO_SUBFASE),
       )
-      expect(pendientes.length).toBeGreaterThan(0) // si no, el test no probaría nada
-      for (const codigo of pendientes) {
+      // Desde F7 ya no queda ninguna sub-fase sin pantalla, así que este caso
+      // no tiene datos con los que probarse. Se comprueba con un código que no
+      // existe en el catálogo, que es el otro camino que debe marcar pendiente.
+      for (const codigo of [...pendientes, '9.9']) {
         expect(sinImplementar(codigo)).toBe(true)
       }
     })
