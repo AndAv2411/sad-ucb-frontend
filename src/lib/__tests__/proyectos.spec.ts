@@ -109,15 +109,18 @@ describe('lib/proyectos', () => {
       expect(motivoBloqueoCambiarRol(null, false, false)).toMatch(/revisor/i)
     })
 
-    /**
-     * El SUPERADMIN tiene bypass en todo el sistema; acá también, **incluido
-     * sobre sí mismo**. Su poder no sale del rol de proyecto, así que
-     * cambiárselo no le suma nada — ver la nota en `lib/proyectos.ts`.
-     */
-    it('el SUPERADMIN puede aunque no sea miembro, y también sobre su propia fila', () => {
+    it('el SUPERADMIN puede aunque no sea miembro del proyecto', () => {
       expect(motivoBloqueoCambiarRol(null, true, false)).toBeNull()
-      expect(motivoBloqueoCambiarRol(null, true, true)).toBeNull()
-      expect(motivoBloqueoCambiarRol('GERENTE', true, true)).toBeNull()
+    })
+
+    /**
+     * La regla del propio rol **no exceptúa al SUPERADMIN**: el backend le
+     * responde 409 igual que a cualquiera (verificado el 2026-09-08 con un
+     * SUPERADMIN que además era miembro del proyecto).
+     */
+    it('el SUPERADMIN tampoco se cambia el rol a sí mismo', () => {
+      expect(motivoBloqueoCambiarRol('GERENTE', true, true)).toMatch(/a ti mismo/i)
+      expect(motivoBloqueoCambiarRol(null, true, true)).toMatch(/a ti mismo/i)
     })
   })
 

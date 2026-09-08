@@ -2,6 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   aceptarInvitacion,
+  cancelarInvitacion,
   invitarAProyecto,
   listarInvitacionesProyecto,
   listarMisInvitaciones,
@@ -34,6 +35,24 @@ export function useInvitar(proyectoId: MaybeRefOrGetter<number>) {
   return useMutation({
     mutationFn: (body: InvitacionCreate) => invitarAProyecto(toValue(proyectoId), body),
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_INVITACIONES }),
+  })
+}
+
+/**
+ * Cancela una invitación pendiente desde el proyecto que la mandó.
+ *
+ * Solo se invalidan invitaciones: a diferencia de aceptar, cancelar no toca la
+ * membresía ni hace aparecer un proyecto nuevo en ningún lado.
+ */
+export function useCancelarInvitacion() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => cancelarInvitacion(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CLAVE_INVITACIONES })
+      // La persona invitada la tenía en su bandeja: si está mirando, que se le vaya.
+      qc.invalidateQueries({ queryKey: ['notificaciones'] })
+    },
   })
 }
 

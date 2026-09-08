@@ -55,41 +55,32 @@ export function motivoBloqueoBorrarProyecto(
 /**
  * Reglas para cambiarle el rol a un miembro del equipo.
  *
- * **El backend no protege esto.** `PUT /proyectos/{id}/miembros/{usuarioId}`
- * solo exige `esMiembro`: no pide rol revisor y no impide que alguien se cambie
- * el rol **a sí mismo**. O sea que, tal como está el servidor, un JUNIOR puede
- * ascenderse a GERENTE y a continuación aprobar sus propias fases — y en este
- * sistema los roles de proyecto los tienen estudiantes, así que eso vacía la
- * supervisión docente que es el punto de la herramienta.
+ * **Espeja lo que el backend aplica** (verificado el 2026-09-08). No duplica la
+ * regla por gusto: sirve para no dibujar un control que va a fallar, y para
+ * poder decir *por qué* antes de que el usuario haga clic.
  *
- * Es la misma forma del auto-bloqueo de SUPERADMIN de `lib/usuarios`: una
- * acción irreversible en la práctica que el servidor deja pasar. La diferencia
- * es que allá el daño era perder el acceso y acá es ganarlo.
+ * Las dos reglas del servidor:
  *
- * ⚠️ Como toda regla que vive solo en el cliente, **esto no es una protección**:
- * cualquiera con la sesión abierta puede llamar al endpoint por su cuenta. Es lo
- * que evita el error honesto y deja la intención escrita, no lo que impide el
- * abuso. El arreglo real es del backend y está pedido.
+ * 1. **Solo un revisor** reparte roles; un operativo recibe 403. Entre GERENTE y
+ *    SUPERVISOR no se distingue, porque el backend tampoco lo hace: los dos son
+ *    `esRevisor` y comparten permisos en todas las demás operaciones. Un
+ *    supervisor puede entonces cambiarle el rol a un gerente.
+ * 2. **Nadie cambia su propio rol** — 409 `CambioRolPropioException`. Cierra la
+ *    autopromoción sin romper el caso legítimo: quien necesita otro rol se lo
+ *    pide a otro revisor, igual que en el mundo real nadie firma su propio
+ *    ascenso.
  *
- * Las dos reglas y por qué esas:
+ * La regla 2 **no exceptúa al SUPERADMIN**, y este helper tampoco. Se probó a
+ * propósito: un SUPERADMIN que además es miembro del proyecto recibe el mismo
+ * 409 sobre su propia fila. Se podría argumentar que la excepción sería inocua
+ * —su poder viene del rol de sistema, no del de proyecto—, pero ofrecer un botón
+ * que siempre termina en error es peor que no ofrecerlo.
  *
- * 1. **Solo un revisor** (o un SUPERADMIN) reparte roles. Es coherente con el
- *    resto del sistema: quien aprueba fases es quien decide quién prepara.
- *    Entre GERENTE y SUPERVISOR no se distingue, porque el backend tampoco lo
- *    hace: los dos son `esRevisor` y comparten permisos en todas las demás
- *    operaciones. Un supervisor puede entonces cambiarle el rol a un gerente.
- * 2. **Ningún miembro cambia su propio rol**, ni siquiera un GERENTE. Bloquear
- *    solo la acción sobre uno mismo alcanza para cerrar la autopromoción sin
- *    romper el caso legítimo — quien necesita otro rol se lo pide a otro
- *    revisor, igual que en el mundo real nadie firma su propio ascenso.
- *
- * **El SUPERADMIN queda fuera de la regla 2 a propósito**, y no es una
- * inconsistencia: su poder no viene del rol de proyecto sino del rol de
- * sistema, así que cambiárselo no le suma ni le quita nada (el bypass de
- * `usePermisos` sigue vigente aunque se ponga JUNIOR). Prohibírselo sería
- * fricción sin ninguna garantía a cambio, y le cierra el caso legítimo de
- * corregir el rol con el que quedó al crear un proyecto. Los estudiantes —que
- * son el motivo real de esta guarda— nunca son SUPERADMIN.
+ * Historia, porque explica por qué existe este archivo: hasta el 2026-09-08 el
+ * endpoint solo pedía `esMiembro`, así que un JUNIOR podía ascenderse a GERENTE
+ * y aprobar sus propias fases. Se encontró al implementar esta pantalla, se
+ * atajó acá primero —cuando era una guarda de UI y **no** una protección— y el
+ * backend lo cerró después.
  */
 export function motivoBloqueoCambiarRol(
   /** Rol de quien intenta el cambio, en ESTE proyecto. `null` si no es miembro. */
@@ -98,7 +89,7 @@ export function motivoBloqueoCambiarRol(
   /** ¿La fila que se quiere tocar es la de uno mismo? */
   esUnoMismo: boolean,
 ): string | null {
-  if (esUnoMismo && !esSuperadmin) {
+  if (esUnoMismo) {
     return 'No puedes cambiarte el rol a ti mismo. Pídeselo a otro revisor del proyecto.'
   }
   if (!esSuperadmin && !esRevisor(rolPropio)) {

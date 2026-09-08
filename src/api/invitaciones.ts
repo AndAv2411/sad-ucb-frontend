@@ -57,3 +57,21 @@ export function aceptarInvitacion(id: number) {
 export function rechazarInvitacion(id: number) {
   return http.post<Invitacion>(`/invitaciones/${id}/rechazar`).then((r) => r.data)
 }
+
+/**
+ * Cancela una invitación que todavía nadie respondió, desde el lado de quien
+ * invitó.
+ *
+ * Lo puede hacer **cualquier miembro del proyecto**, no solo quien la mandó — el
+ * mismo permiso que para crearla. La persona invitada, en cambio, no: para ella
+ * el camino es `rechazarInvitacion`.
+ *
+ * 409 si ya fue respondida (`"La invitación N ya fue respondida (estado: ACEPTADA)"`).
+ *
+ * ⚠️ **Es un borrado, no un estado.** La invitación desaparece del listado; no
+ * queda como "CANCELADA" en el historial. Por eso la confirmación lo dice: se
+ * pierde el registro de que esa persona fue invitada alguna vez.
+ */
+export function cancelarInvitacion(id: number) {
+  return http.delete(`/invitaciones/${id}`).then(() => undefined)
+}

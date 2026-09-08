@@ -11,11 +11,13 @@ type Respuesta = Promise<{ data: unknown }>
 
 const post = vi.fn<(url: string, body?: unknown) => Respuesta>()
 const get = vi.fn<(url: string) => Respuesta>()
+const del = vi.fn<(url: string) => Respuesta>()
 
 vi.mock('@/api/http', () => ({
   http: {
     get: (...args: [string]) => get(...args),
     post: (...args: [string, unknown?]) => post(...args),
+    delete: (...args: [string]) => del(...args),
   },
 }))
 
@@ -25,6 +27,7 @@ const {
   listarMisInvitaciones,
   aceptarInvitacion,
   rechazarInvitacion,
+  cancelarInvitacion,
 } = await import('@/api/invitaciones')
 
 describe('api/invitaciones', () => {
@@ -67,5 +70,26 @@ describe('api/invitaciones', () => {
     post.mockResolvedValue({ data: {} })
     await rechazarInvitacion(2)
     expect(post).toHaveBeenCalledWith('/invitaciones/2/rechazar')
+  })
+
+  /**
+   * Cancelar es del lado de **quien invitó** y va por el id suelto, sin el
+   * proyecto en la ruta — igual que aceptar y rechazar, pero con DELETE. Es un
+   * borrado: la invitación no queda como "CANCELADA", desaparece.
+   */
+  it('cancelarInvitacion hace DELETE por el id de la invitación', async () => {
+    del.mockResolvedValue({ data: undefined })
+    await cancelarInvitacion(44)
+    expect(del).toHaveBeenCalledWith('/invitaciones/44')
+  })
+
+  /** No hay que confundirlo con rechazar, que es del lado del invitado. */
+  it('cancelar y rechazar son endpoints distintos', async () => {
+    del.mockResolvedValue({ data: undefined })
+    post.mockResolvedValue({ data: {} })
+    await cancelarInvitacion(7)
+    await rechazarInvitacion(7)
+    expect(del).toHaveBeenCalledWith('/invitaciones/7')
+    expect(post).toHaveBeenCalledWith('/invitaciones/7/rechazar')
   })
 })

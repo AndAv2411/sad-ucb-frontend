@@ -10,7 +10,11 @@ import Dialog from 'primevue/dialog'
 import { useConfirm } from 'primevue/useconfirm'
 import FormInvitacion from '@/components/proyecto/FormInvitacion.vue'
 import { useMiembros, useQuitarMiembro, useCambiarRolMiembro } from '@/composables/useProyectos'
-import { useInvitacionesProyecto, useInvitar } from '@/composables/useInvitaciones'
+import {
+  useInvitacionesProyecto,
+  useInvitar,
+  useCancelarInvitacion,
+} from '@/composables/useInvitaciones'
 import { useAuthStore } from '@/stores/auth'
 import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -41,6 +45,7 @@ const invitaciones = useInvitacionesProyecto(toRef(props, 'proyectoId'))
 const invitar = useInvitar(toRef(props, 'proyectoId'))
 const quitar = useQuitarMiembro(toRef(props, 'proyectoId'))
 const cambiarRol = useCambiarRolMiembro(toRef(props, 'proyectoId'))
+const cancelarInvitacion = useCancelarInvitacion()
 
 const formulario = ref<InstanceType<typeof FormInvitacion> | null>(null)
 
@@ -75,6 +80,31 @@ async function onInvitar(datos: { email: string; rol: RolProyecto }) {
 
 function severidadRol(rol: RolProyecto) {
   return esRevisor(rol) ? 'info' : 'secondary'
+}
+
+/**
+ * Cancelar una invitación la puede cualquier miembro, no solo quien la mandó
+ * (mismo permiso que crearla). Un SUPERADMIN entra por su bypass habitual.
+ */
+const puedeCancelarInvitaciones = computed(() => soyMiembro.value || auth.esSuperadmin)
+
+function onCancelarInvitacion(invitacion: { id: number; usuarioInvitadoEmail: string }) {
+  confirm.require({
+    header: 'Cancelar invitación',
+    // Es un borrado, no un cambio de estado: la fila desaparece del historial.
+    message: `Se eliminará la invitación a ${invitacion.usuarioInvitadoEmail}. No queda registro de que la enviaste.`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { label: 'Cancelar invitación', severity: 'danger' },
+    rejectProps: { label: 'Volver', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await cancelarInvitacion.mutateAsync(invitacion.id)
+        toastExito('Se canceló la invitación.')
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
 }
 
 // --- Cambio de rol ---------------------------------------------------------
@@ -257,21 +287,33 @@ function onSalir() {
                 {{ formatearFecha(i.respondidoEn ?? i.creadoEn) }}
               </span>
             </span>
-            <Tag
-              :value="ETIQUETA_ESTADO_INVITACION[i.estado]"
-              :severity="SEVERIDAD_ESTADO_INVITACION[i.estado]"
-              class="text-xs shrink-0"
-            />
+            <span class="flex items-center gap-1 shrink-0">
+              <Tag
+                :value="ETIQUETA_ESTADO_INVITACION[i.estado]"
+                :severity="SEVERIDAD_ESTADO_INVITACION[i.estado]"
+                class="text-xs"
+              />
+              <!--
+                Solo sobre las pendientes: el backend responde 409 sobre una ya
+                respondida, así que ni se ofrece.
+              -->
+              <Button
+                v-if="i.estado === 'PENDIENTE' && puedeCancelarInvitaciones"
+                icon="pi pi-times"
+                text
+                rounded
+                size="small"
+                severity="danger"
+                :aria-label="`Cancelar la invitación a ${i.usuarioInvitadoEmail}`"
+                v-tooltip.top="'Cancelar invitación'"
+                @click="onCancelarInvitacion(i)"
+              />
+            </span>
           </li>
         </ul>
-        <!--
-          El backend no expone forma de cancelar una invitación PENDIENTE (solo
-          existen aceptar/rechazar, del lado del invitado). Se dice, en vez de
-          dejar buscando un botón que no está.
-        -->
         <p v-if="hayPendientes" class="text-xs text-surface-500 mt-2">
-          Una invitación pendiente solo la puede resolver la persona invitada, aceptándola o
-          rechazándola.
+          Una invitación pendiente la resuelve la persona invitada, aceptándola o rechazándola.
+          Desde acá solo se puede cancelar.
         </p>
       </div>
     </template>

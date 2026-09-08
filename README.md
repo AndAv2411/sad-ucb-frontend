@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **354 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **357 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -86,7 +86,8 @@ src/
 │   ├── fase/         EncabezadoFase (máquina de estados), los formularios de contenido de
 │   │                 las 11 sub-fases, MatrizRiesgos + MapaCalorRiesgos, MuestreoPanel
 │   │                 (3 pasos), MpaPanel, SubidaEvidencias, AvisoConflicto (409)
-│   ├── proyecto/     PanelEquipo (miembros, cambio de rol e historial de invitaciones),
+│   ├── proyecto/     PanelEquipo (miembros, cambio de rol, historial de invitaciones y
+│   │                 cancelación de las pendientes),
 │   │                 FormInvitacion, SelectorPeriodo, EditarProyecto, BorrarProyecto,
 │   │                 PanelHallazgos, PanelEvaluaciones
 │   ├── diccionario/  FormDocumento (alta), TarjetaDocumento (descarga o reproducción)

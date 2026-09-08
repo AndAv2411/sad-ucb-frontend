@@ -529,29 +529,40 @@ tiempo, A+B+C dejan el proyecto defendible igual.
       de ocultas
 - [x] **Salir del proyecto** — ya estaba implementado; se verificó de punta a punta
 
-**Hallazgo de seguridad, atajado del lado del cliente:** `PUT .../miembros/{usuarioId}` solo exige
-`@proyectoSecurity.esMiembro`. **Cualquier miembro puede cambiarle el rol a cualquiera, incluido a
-sí mismo** — un JUNIOR puede ascenderse a GERENTE y pasar a aprobar sus propias fases, que es
-exactamente lo que la herramienta existe para impedir. Es la misma forma del auto-bloqueo de
+- [x] **Cancelar una invitación pendiente** (`DELETE /invitaciones/{id}`) — llegó del backend el
+      mismo día, ver abajo
+
+**Hallazgo de seguridad, encontrado acá y ya cerrado en el backend:** `PUT .../miembros/{usuarioId}`
+exigía solo `@proyectoSecurity.esMiembro`. **Cualquier miembro podía cambiarle el rol a cualquiera,
+incluido a sí mismo** — un JUNIOR podía ascenderse a GERENTE y pasar a aprobar sus propias fases,
+que es exactamente lo que la herramienta existe para impedir. Es la misma forma del auto-bloqueo de
 SUPERADMIN que se atajó en F2.
 
-Se agregó `motivoBloqueoCambiarRol` en `lib/proyectos.ts` con dos reglas: solo un revisor reparte
-roles, y ningún miembro cambia el suyo. **El SUPERADMIN queda fuera de la segunda a propósito**: su
-poder viene del rol de sistema, no del de proyecto, así que cambiárselo no le suma nada. Como toda
-regla que vive solo en el cliente, **no es una protección** — está reportado al backend.
+Se atajó primero en la UI (`motivoBloqueoCambiarRol`, `lib/proyectos.ts`) dejando claro que **una
+guarda de cliente no es una protección**, y el backend lo cerró después, el 2026-09-08: ahora exige
+`esRevisor` y responde 409 (`CambioRolPropioException`) si alguien intenta cambiar su propio rol.
+Verificado: JUNIOR y SENIOR reciben 403, el autoascenso 403, y un SUPERVISOR sobre sí mismo 409.
+
+**Ajuste que salió de esa verificación:** la guarda del frontend exceptuaba al SUPERADMIN de la
+regla del rol propio, con el argumento de que su poder viene del rol de sistema y cambiárselo no le
+suma nada. El backend **no** hace esa excepción: un SUPERADMIN que además es miembro recibe el mismo
+409. Se quitó la excepción — el argumento era defendible, pero ofrecer un botón que siempre termina
+en error es peor que no ofrecerlo.
 
 También se agregó `motivoRolDejariaSinCobertura`, que espeja el `validarBalanceMinimo` del servidor
 para poder atenuar la opción imposible en el desplegable en vez de dejar elegirla y fallar con un
 409 después.
 
-**Verificado en el navegador con tres sesiones sobre el mismo proyecto** (GERENTE, operativo y
-SUPERVISOR): el operativo no tiene ningún botón habilitado, el revisor puede con los demás pero no
-consigo mismo, ascender al único operativo sale atenuado con su motivo, el cambio se refleja en el
-backend, y salir del proyecto redirige y quita la membresía. Consola limpia y sin peticiones
-fallidas en los tres roles.
+**Cancelar invitaciones** (`DELETE /invitaciones/{id}`, también del 2026-09-08): lo puede hacer
+**cualquier miembro del proyecto**, no solo quien la mandó; 409 si ya fue respondida; la persona
+invitada no puede (para ella el camino es rechazar). **Es un borrado, no un estado**: la invitación
+desaparece del historial, no queda como "CANCELADA". La confirmación lo dice.
 
-**Limitación conocida:** no hay endpoint para cancelar una invitación pendiente (solo existen
-aceptar y rechazar, del lado del invitado), así que el panel es de solo lectura y lo dice en pantalla.
+**Verificado en el navegador con tres sesiones sobre el mismo proyecto** (SUPERADMIN, operativo y
+SUPERVISOR): el operativo no tiene ningún botón de rol habilitado pero sí puede cancelar
+invitaciones, el revisor puede con los demás pero no consigo mismo, el SUPERADMIN tampoco sobre su
+propia fila, la cancelación desaparece del backend y de la pantalla, y salir del proyecto redirige y
+quita la membresía. Consola limpia y sin peticiones fallidas en los tres roles.
 
 #### Tanda B — Pulido, accesibilidad y limpieza ⬜
 
@@ -673,20 +684,19 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-08 | **El panel de evaluación se muestra solo a revisores** — y desde el arreglo del backend, ese `v-if` coincide con lo que el servidor permite | Nació como decisión de presentación (el `GET` estaba abierto a cualquier miembro: un estudiante podía leer las notas del equipo por API). El backend cerró el `GET` a revisor el mismo día. **Efecto secundario asumido:** un estudiante tampoco ve su propia nota; devolvérsela pediría un endpoint nuevo, no relajar este |
 | 2026-09-08 | El campo de nota **no usa `:max`** de `InputNumber`; el rango lo valida Zod | `InputNumber` recorta al máximo en silencio al perder el foco. Con el separador decimal de `es-419` (coma), escribir "87.5" daba 875 → 100 guardado sin aviso. Un error visible es infinitamente mejor que una nota cambiada a escondidas |
 | 2026-09-08 | Un hallazgo **exige al menos un campo lleno**, aunque el backend acepte los cinco en `null` | La tabla es compartida por todo el equipo y cualquier miembro puede borrar; sin la guarda, un clic de más deja filas en blanco que nadie sabe si son basura o trabajo a medias |
-| 2026-09-08 | **Ningún miembro puede cambiarse el rol a sí mismo** (`lib/proyectos.ts` → `motivoBloqueoCambiarRol`), y solo los revisores reparten roles. El SUPERADMIN queda exento de la primera regla | `PUT /proyectos/{id}/miembros/{usuarioId}` pide solo `esMiembro`: sin esta guarda un JUNIOR se asciende a GERENTE y aprueba su propio trabajo, que es justo lo que la herramienta existe para impedir. El SUPERADMIN se exceptúa porque su poder viene del rol de sistema y cambiarse el de proyecto no le suma nada. **No es una protección** —vive en el cliente—, es lo que evita el error honesto mientras el backend no lo cierre |
+| 2026-09-08 | **Nadie puede cambiarse el rol a sí mismo, SUPERADMIN incluido** (`lib/proyectos.ts` → `motivoBloqueoCambiarRol`), y solo los revisores reparten roles | Nació como guarda de cliente cuando el endpoint pedía solo `esMiembro` y un JUNIOR podía ascenderse a GERENTE. El backend lo cerró el mismo día (`esRevisor` + 409 `CambioRolPropioException`), así que ahora la guarda **espeja** al servidor en vez de suplirlo. Se probó exceptuar al SUPERADMIN —su poder viene del rol de sistema— pero el backend le responde 409 igual, y un botón que siempre falla es peor que ninguno |
 | 2026-09-08 | En el desplegable de rol, las opciones inviables salen **atenuadas con su motivo**, no ocultas | Si el gerente no ve que "Junior" existe, no entiende por qué no puede degradarse; si la ve deshabilitada con "es el único revisor del proyecto", sí. `motivoRolDejariaSinCobertura` espeja el `validarBalanceMinimo` del backend para poder anticiparlo en vez de comerse el 409 |
 | 2026-09-08 | El panel de invitaciones muestra **el historial completo**, con las resueltas atenuadas, en vez de solo las pendientes | Saber que a alguien lo invitaron y dijo que no es lo que evita volver a invitarlo. Atenuarlas deja claro que es historial y no cola de trabajo |
 
 ## Deuda técnica y pendientes
 
-- [ ] **Pedirle al backend que cierre el cambio de rol de miembros.**
-      `PUT /proyectos/{id}/miembros/{usuarioId}` solo exige `esMiembro`: debería exigir **rol
-      revisor** y **prohibir que un miembro cambie su propio rol**. Hoy un JUNIOR puede ascenderse a
-      GERENTE por API y aprobar sus propias fases. La UI ya lo ataja
-      (`lib/proyectos.ts` → `motivoBloqueoCambiarRol`), pero eso no es una protección
-- [ ] **Pedir un endpoint para cancelar una invitación pendiente** (`DELETE /invitaciones/{id}` o
-      equivalente, del lado de quien invitó). Sin él, el panel de invitaciones enviadas es de solo
-      lectura: una invitación mandada por error solo la puede resolver el invitado
+- [x] ~~**Pedirle al backend que cierre el cambio de rol de miembros**~~ — **implementado y
+      verificado el 2026-09-08.** `PUT /proyectos/{id}/miembros/{usuarioId}` exige `esRevisor` y
+      responde 409 (`CambioRolPropioException`) sobre el rol propio, sin exceptuar al SUPERADMIN.
+      La guarda del frontend se alineó con eso
+- [x] ~~**Pedir un endpoint para cancelar una invitación pendiente**~~ — **implementado y verificado
+      el 2026-09-08.** `DELETE /invitaciones/{id}`, cualquier miembro del proyecto, 409 si ya fue
+      respondida. Es un borrado: la invitación desaparece del historial
 - [ ] `components/ViewPendiente.vue` quedó **sin usar** al terminar F8 (era el placeholder de las
       vistas sin construir). Se deja por ahora; borrarlo es tarea de limpieza de F9
 - [x] ~~**Pedirle al backend cuatro cosas que salieron de la verificación de F8**~~ — **las cuatro
@@ -1357,3 +1367,20 @@ era un error del código (`build` y `type-check` pasaban). Se resuelve matando V
 
 `type-check` + lint + build en verde, **354 tests**. Datos de prueba borrados. Vite y el navegador
 headless apagados; el backend sigue corriendo.
+
+**Sesión 8 de septiembre (cierre) — adopción de los dos arreglos de la tanda A:** el backend
+implementó los dos pedidos y se verificaron contra la API corriendo, con usuarios de rol JUNIOR,
+SENIOR y SUPERVISOR creados a propósito. Los dos pasan.
+
+Lo que salió de probarlo y no estaba anticipado: **el backend tampoco exceptúa al SUPERADMIN** de la
+regla del rol propio. Mi guarda sí lo hacía, con un argumento que había escrito y defendido —su
+poder viene del rol de sistema, no del de proyecto—, así que la UI le habría ofrecido un botón que
+siempre termina en 409. Se quitó la excepción y se alineó con el servidor.
+
+Con `DELETE /invitaciones/{id}` disponible, el panel de invitaciones dejó de ser de solo lectura:
+ahora las pendientes tienen botón de cancelar, con confirmación que aclara que **es un borrado** y
+no queda registro. Lo puede usar cualquier miembro, incluido un operativo — que sigue sin poder
+tocar roles.
+
+`type-check` + lint + build en verde, **357 tests**. Verificado en el navegador con tres sesiones.
+Datos de prueba borrados. Vite y el navegador headless apagados; el backend sigue corriendo.
