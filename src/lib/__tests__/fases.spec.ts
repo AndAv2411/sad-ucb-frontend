@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CONTENIDO_SUBFASE,
   contenidoBloqueado,
   contenidoDe,
   sinImplementar,
@@ -49,22 +50,43 @@ describe('lib/fases', () => {
      */
     it('solo declara códigos que existen en el catálogo real de sub-fases', () => {
       const codigos = CATALOGO_SUBFASES.map((f) => f.codigo)
-      for (const codigo of ['1.1', '3.1', '3.2', '5.1']) {
+      // Se recorre el mapa entero en vez de una lista escrita a mano: así cubre
+      // también las sub-fases que se agreguen después, sin tener que tocar el test.
+      for (const codigo of Object.keys(CONTENIDO_SUBFASE)) {
         expect(codigos).toContain(codigo)
       }
     })
   })
 
+  /**
+   * Estas dos se derivan del mapa en vez de nombrar códigos concretos. Antes
+   * listaban a mano las implementadas y las pendientes, y había que editarlas
+   * cada vez que se construía una sub-fase — ruido que no aportaba nada, porque
+   * lo que interesa no es *cuáles* son sino que `sinImplementar` coincida con
+   * el mapa para todas.
+   */
   describe('sinImplementar', () => {
     /** Es lo que enciende el ícono de reloj en el índice de fases del proyecto. */
-    it('marca como pendientes las sub-fases sin pantalla propia', () => {
-      expect(sinImplementar('1.2')).toBe(true)
-      expect(sinImplementar('4.2')).toBe(true)
+    it('marca como pendiente toda sub-fase que no esté en el mapa', () => {
+      const pendientes = CATALOGO_SUBFASES.map((f) => f.codigo).filter(
+        (codigo) => !(codigo in CONTENIDO_SUBFASE),
+      )
+      expect(pendientes.length).toBeGreaterThan(0) // si no, el test no probaría nada
+      for (const codigo of pendientes) {
+        expect(sinImplementar(codigo)).toBe(true)
+      }
     })
 
-    it('no marca las que ya tienen formulario o subida de archivos', () => {
-      expect(sinImplementar('1.1')).toBe(false)
-      expect(sinImplementar('5.1')).toBe(false)
+    /**
+     * El caso que de verdad protege: una sub-fase puede estar "implementada"
+     * con solo `evidencia` y sin `formulario` (3.1, 3.2, 5.1). Si alguien
+     * simplificara `sinImplementar` a mirar únicamente el formulario, esas tres
+     * volverían a marcarse como pendientes.
+     */
+    it('no marca ninguna de las que están en el mapa, tengan formulario o solo subida', () => {
+      for (const codigo of Object.keys(CONTENIDO_SUBFASE)) {
+        expect(sinImplementar(codigo)).toBe(false)
+      }
     })
   })
 

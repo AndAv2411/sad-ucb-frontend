@@ -7,6 +7,12 @@ import ProgressSpinner from 'primevue/progressspinner'
 import PageHeader from '@/components/PageHeader.vue'
 import EncabezadoFase from '@/components/fase/EncabezadoFase.vue'
 import EntornoExternoForm from '@/components/fase/EntornoExternoForm.vue'
+import NaturalezaEntidadForm from '@/components/fase/NaturalezaEntidadForm.vue'
+import AlcanceObjetivoForm from '@/components/fase/AlcanceObjetivoForm.vue'
+import TiempoRecursoForm from '@/components/fase/TiempoRecursoForm.vue'
+import MaterialidadForm from '@/components/fase/MaterialidadForm.vue'
+import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
+import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
 import { useFase } from '@/composables/useFases'
 import { useRolEnProyecto } from '@/composables/useProyectos'
@@ -79,9 +85,41 @@ const subtitulo = computed(() => {
         :bloqueado="bloqueado"
       />
 
+      <NaturalezaEntidadForm
+        v-else-if="contenido.formulario === 'naturaleza-entidad'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
+
+      <AlcanceObjetivoForm
+        v-else-if="contenido.formulario === 'alcance-objetivo'"
+        :fase-id="faseId"
+        :proyecto-id="proyectoId"
+        :bloqueado="bloqueado"
+      />
+
+      <TiempoRecursoForm
+        v-else-if="contenido.formulario === 'tiempo-recurso'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
+
+      <MaterialidadForm
+        v-else-if="contenido.formulario === 'materialidad'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
+
+      <!-- 4.3 son dos bloques: la tabla que alimenta el mapa, y el mapa. -->
+      <template v-else-if="contenido.formulario === 'matriz-riesgos'">
+        <MatrizRiesgos :fase-id="faseId" :bloqueado="bloqueado" />
+        <MapaCalorRiesgos :fase-id="faseId" />
+      </template>
+
       <!-- Entregable característico de la sub-fase (cuestionarios, flujogramas…). -->
       <SubidaEvidencias
         v-if="contenido.evidencia"
+        :con-ciclo="contenido.conCiclo"
         :proyecto-id="proyectoId"
         :fase-id="faseId"
         :contexto="contenido.evidencia"

@@ -15,6 +15,14 @@ import type { UsuarioActual } from '@/api/auth'
  *
  * Se usa el router REAL de la app, no uno de mentira: así el test también
  * verifica que las rutas estén declaradas con el `meta` correcto.
+ *
+ * **Por qué el timeout ampliado:** al navegar de verdad, el router carga los
+ * componentes de ruta con importaciones dinámicas, y Vite tiene que
+ * transformarlos en ese momento. Con la máquina ocupada —el backend, el
+ * servidor de desarrollo y un navegador headless a la vez— eso supera los
+ * 5 s por defecto de Vitest y estos tests fallaban por tiempo, no por lógica
+ * (pasaban al correrlos solos). Un guard realmente roto sigue fallando rápido:
+ * lo hace por aserción, no por timeout.
  */
 const USUARIO: UsuarioActual = {
   id: 1,
@@ -37,7 +45,7 @@ beforeEach(async () => {
   await router.replace({ name: 'login' }).catch(() => {})
 })
 
-describe('guard de sesión del router', () => {
+describe('guard de sesión del router', { timeout: 20_000 }, () => {
   /**
    * Además de bloquear, guarda a dónde quería ir el usuario en `?redirect=`.
    * Eso es lo que permite devolverlo a esa misma pantalla después del login en

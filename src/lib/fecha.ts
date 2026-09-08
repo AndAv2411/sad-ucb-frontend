@@ -79,7 +79,7 @@ export function aFechaIso(valor: Date | null | undefined): string | null {
  * día se obtiene la fecha de calendario que el usuario espera ver.
  */
 export function deFechaIso(valor: string | null | undefined): Date | null {
-  const m = valor ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor) : null
+  const m = valor ? SOLO_FECHA.exec(valor) : null
   if (!m) return null
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
 }

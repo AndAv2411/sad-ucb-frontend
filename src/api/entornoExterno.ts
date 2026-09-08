@@ -17,6 +17,17 @@ export interface EntornoExterno {
   marcoRegulatorioEspecifico: string | null
   factoresEconomicosActuales: string | null
   competidores: Competidor[]
+  /**
+   * Marca de versión para el bloqueo optimista. Es un **timestamp ISO**, no un
+   * contador — el backend usa `@Version` sobre `actualizadoEn`.
+   *
+   * Se trata como opaca: se guarda la que vino en el `GET` y se devuelve tal
+   * cual en el `PUT`. Si no coincide con la de la base, el backend responde
+   * **409 "Conflicto de edición"** sin escribir nada. `null` significa "sin
+   * comprobar": es lo que se manda la primera vez, cuando la fase todavía no
+   * tiene contenido guardado.
+   */
+  version: string | null
 }
 
 export function getEntornoExterno(faseId: number) {

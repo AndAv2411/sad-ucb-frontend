@@ -20,14 +20,34 @@
 
 ## Estado actual
 
-**Última actualización:** 4 de septiembre de 2026 (noche)
-**Sprint activo:** **F2 (usuarios) completo.** Antes: FV (vertical slice) de punta a punta contra el
-backend real. Commiteado hasta `27ae740` (F0/F1/F1b/F1c/FV + adopción del filtro `faseId` y de la
-política de contraseña del backend); **F2 todavía sin commitear**. **Próximo: F3** (proyectos
-completo), o F5–F8 para las 8 sub-fases que aún no tienen contenido propio.
-**Backend:** Sprints 0–7B completos + Sprint 8 parcial (Docker/CI/CORS) + **módulo de invitaciones**
-(nuevo, ver `GUIA_FRONTEND.md` §3.2). Sin IA, sin deploy real. Corre en local con
-`docker compose up -d` + `mvn spring-boot:run -Dspring-boot.run.profiles=dev`.
+**Última actualización:** 8 de septiembre de 2026 (tarde)
+
+**Hecho hasta ahora:** F0, F1, F1b, F1c, FV (vertical slice), **F2** (usuarios), **F3 en su mayor
+parte** y **F5 completo**. Commiteado hasta `9c9f447` ("Editar proyecto"); **F5 y el cambio de
+contraseña están sin commitear** (ver `git status`: ~36 archivos).
+
+**Las 11 sub-fases ya tienen contenido**: formulario propio en 1.1, 1.2, 2.1 y 2.2; subida de
+archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con selector de ciclo de auditoría); y las cuatro restantes
+(4.1, 4.2, 4.3, 5.x sin pantalla) siguen mostrando el aviso de pendiente, que es lo que cubre F6–F8.
+Todas tienen además el bloque genérico de documentos de respaldo y la máquina de estados funcionando.
+
+**F6 completo** (4.1 y 4.3, con el mapa de calor y sus umbrales ya decididos).
+**Próximo: Sprint F7 — Muestreo de auditoría (fase 4.2)**, la **única** sub-fase que sigue sin
+pantalla propia.
+
+**Lo que quedó fuera de F3 a propósito** (movido a F9, son mejoras de gestión que no bloquean el
+flujo de auditoría): panel de invitaciones enviadas con su estado, cambiar el rol de un miembro y
+"salir del proyecto".
+
+**Backend:** Sprints 0–7B completos + Sprint 8 parcial + módulo de invitaciones. **Sin IA** (Sprint 9,
+bloqueado por el pago de Gemini) y **sin despliegue real**. Corre en local con `docker compose up -d`
++ `mvn spring-boot:run -Dspring-boot.run.profiles=dev`. Durante las sesiones del 7 y 8 de septiembre
+el backend cerró: el guard de auto-bloqueo de SUPERADMIN, el arreglo de las FK que impedía borrar
+proyectos, la contraseña por bytes, el filtro `SIN_PERIODO`, el break-glass del bootstrap, el
+endpoint de cambio de contraseña y el bloqueo optimista con `version`.
+
+**Lo único del flujo que no verifiqué yo:** la descarga de una evidencia — confirmada por el usuario
+el 2026-09-06 (el navegador headless cancela la escritura del archivo, es limitación del entorno).
 
 ### Completado
 
@@ -371,30 +391,23 @@ FV ya dejó la fase 1.1 y una versión mínima de `<SubidaEvidencias>`.
       (whitelist, 25 MB) antes de subir, borrado con confirmación. Confirmar qué devuelve
       `GET /evidencias/{id}/download` en local (¿archivo directo o URL? `HANDOFF.md` dice "signed URL
       de GCS" pero GCS está inactivo)
-- [ ] `api/contenido.ts` completo: `naturaleza-entidad`, `alcance-objetivo`, `tiempo-recurso`
-- [ ] **Fase 1.2 — Naturaleza de la entidad**: formulario + subida de análisis de riesgo
-      (`contexto = analisis_riesgo`)
-- [ ] **Fase 2.1 — Alcance y objetivos**: formulario + equipo del encargo (roster de texto libre
-      Nombre/Cargo/Responsabilidad — **no** es el RBAC, es descriptivo). Mejora sugerida: precargar
-      con los datos de `proyecto_miembro` como valores iniciales editables
-- [ ] **Fase 2.2 — Tiempo y recursos**: formulario + sucursales + entregables (dos listas hijas,
-      reemplazo completo; entregable duplicado → 400)
+- [x] ~~`api/contenido.ts` completo~~ — se hizo **un módulo por recurso** (`api/naturalezaEntidad.ts`, `api/alcanceObjetivo.ts`, `api/tiempoRecurso.ts`) en vez de un archivo común, igual que `entornoExterno.ts`: cada uno tiene su composable y su esquema al lado
+- [x] ~~**Fase 1.2 — Naturaleza de la entidad**~~ — hecho el 2026-09-07: tres campos de texto + bloque de análisis de riesgo (`contexto=ANALISIS_RIESGO`)
+- [x] ~~**Fase 2.1 — Alcance y objetivos**~~ — hecho el 2026-09-07. Se implementó la mejora sugerida, pero con un botón **explícito** ("Traer del equipo del proyecto") y no precargando solo: rellenarlo automáticamente confundiría el roster descriptivo con el RBAC y escribiría datos que el usuario no puso. No duplica si se pulsa dos veces, y precarga el cargo con el rol de proyecto como punto de partida editable
+- [x] ~~**Fase 2.2 — Tiempo y recursos**~~ — hecho el 2026-09-07. Los **entregables son tres casillas fijas**, no una lista libre: así el duplicado que el backend rechaza con 400 no se puede ni construir. Las cinco fechas usan `deFechaIso`/`aFechaIso`, y el esquema cruza las dos parejas de fechas (el backend no las valida entre sí)
 - [ ] `GET` de un formulario antes del primer `PUT` devuelve `200` con campos en `null` (no `404`) —
       manejar como "formulario vacío"
-- [ ] **Bloqueo optimista**: manejar el 409 al guardar (mensaje "recargá, alguien más editó")
-- [ ] **Fase `APROBADO`**: todos los formularios y subidas en solo lectura
-- [ ] **Ciclos de auditoría** (`api/ciclos.ts`): `GET/POST /proyectos/{id}/ciclos`,
-      `PUT/DELETE /ciclos/{id}` — catálogo por proyecto (Compras, Ventas, Nómina, ...)
-- [ ] **Fases 3.1 (cuestionarios CI) y 3.2 (flujogramas)**: son **solo subida** — reutilizan
-      `<SubidaEvidencias>` con `contexto = cuestionario_ci` / `flujograma` y selector de ciclo
-      opcional. UI que muestre cuestionario + flujograma emparejados por ciclo
+- [x] ~~**Bloqueo optimista**: manejar el 409 al guardar~~ — hecho, con una **salvedad importante**: las cuatro entidades llevan `@Version` y el backend devuelve 409 "Conflicto de edición", pero **el `PUT` no manda ninguna versión**, así que esto NO detecta "alguien editó mientras tenías el formulario abierto" — ese caso pasa sin conflicto y gana quien guarda último. El 409 solo salta con dos escrituras **en vuelo**. Se maneja igual (`esConflictoDeEdicion` + `AvisoConflicto.vue`, con botón de recargar y sin ofrecer reintentar, que pisaría lo ajeno). Para detectar de verdad el formulario obsoleto haría falta que el request lleve la versión — cambio de contrato, ver deuda técnica
+- [x] ~~**Fase `APROBADO`**: todos los formularios y subidas en solo lectura~~ — verificado en navegador sobre 2.2 aprobada: datos cargados y visibles, todos los campos deshabilitados, sin botones de guardar ni de agregar filas, y el bloque de subida con su aviso
+- [x] ~~**Ciclos de auditoría**~~ — hecho el 2026-09-07. Catálogo por proyecto, con alta rápida desde 3.1 y desde 3.2 indistintamente (no hay orden obligatorio entre esas sub-fases). El 409 por nombre repetido se muestra **dentro del diálogo**, que queda abierto para corregir
+- [x] ~~**Fases 3.1 y 3.2**: selector de ciclo~~ — `SubidaEvidencias` gana el prop `conCiclo` (solo 3.1 y 3.2 lo activan): filtra el listado, etiqueta lo que se sube y agrega la columna "Ciclo". Falta la vista de emparejamiento cuestionario↔flujograma lado a lado, que se puede hacer cuando haga falta
 - [ ] **Ignorar** las pantallas obsoletas del PDF de mockups: "Cuestionarios de control interno"
       interactivos y "Gestión de preguntas CI" (`HANDOFF.md` §9)
 - [ ] Tests + verificación manual de cada formulario y de la subida/descarga real de un archivo
 
 ---
 
-### Sprint F6 — Materialidad y matriz de riesgos (fase 4)
+### Sprint F6 — Materialidad y matriz de riesgos (fase 4) ✅ COMPLETO (2026-09-08)
 
 **Objetivo:** fases 4.1 y 4.3 (4.2 va en su propio sprint por complejidad).
 
@@ -618,8 +631,7 @@ de F2).
       Mitigado en la UI (`lib/usuarios.ts`), pero por la API directa sigue abierto
 - [x] ~~**El Javadoc de `PasswordSegura` quedó desactualizado**~~ — corregido en la misma sesión. Detalle original:: dice "8 a 100 caracteres" cuando el
       validador y el `message` usan 72. Menor, pero induce a error a quien lo lea
-- [ ] Endpoint de cambio de contraseña en el perfil — probablemente no existe (`GUIA_FRONTEND.md` §2
-      dice "no hay olvidé mi contraseña"); confirmar si hay alguno para cambiarla estando logueado
+- [x] ~~Endpoint de cambio de contraseña en el perfil~~ — **implementado el 2026-09-08**: `POST /auth/cambiar-password` sobre la cuenta autenticada. Sigue **sin haber recuperación** de contraseña olvidada: si se pierde, hace falta que un administrador cree una cuenta nueva
 - [ ] Umbrales del mapa de calor (bandas bajo/moderado/alto) — los define el frontend, decidir en F6
       (referencia visual: `0105_Risk-Assessment-Spreadsheet.xlsm` del repo backend, hoja "Heat Map")
 - [x] ~~La tarjeta de invitación del dashboard necesita cruzar `GET /notificaciones` con
@@ -930,3 +942,177 @@ de lo que falta: hoy solo 4 de las 11 sub-fases tienen pantalla propia.
 
 Lo que queda de F3 (panel de invitaciones enviadas, cambiar rol de un miembro, salir del proyecto)
 se movió a F9: son mejoras de gestión, no bloquean el flujo de auditoría.
+
+**Sesión 7 de septiembre (F5, parte 1) — los tres formularios que faltaban de las fases 1 y 2.**
+
+Con 1.2, 2.1 y 2.2 ya son **7 de las 11 sub-fases** con pantalla propia (antes 4). Cada una se
+verificó contra el backend real: guardar, releer y recargar la página.
+
+Confirmado en las tres el contrato que documentaba `GUIA_FRONTEND.md`: el `GET` responde **200 con
+los campos en `null`** cuando la fase no se llenó, nunca 404, así que la pantalla lo trata como
+formulario en blanco sin distinguir casos.
+
+Detalles que valen para las que faltan:
+
+- **Cadena vacía → `null` al guardar.** Para el backend "sin llenar" es `null`; mandar `""` dejaría
+  el campo como respondido con nada.
+- **Las listas hijas son reemplazo completo** (el backend borra e inserta): hay que mandarlas
+  enteras, y `orden` se deriva de la posición. En 2.1 y 2.2 `orden` es `short` y **no admite null**,
+  a diferencia del `orden` de los competidores en 1.1.
+- **Un enum acotado se modela como casillas, no como lista libre** — así el 400 por duplicado no
+  llega a existir.
+
+**Falta de F5:** ciclos de auditoría (catálogo por proyecto que necesitan 3.1 y 3.2), bloqueo
+optimista (el 409 al guardar hoy cae en el toast genérico) y modo solo lectura cuando la fase está
+`APROBADO` — el prop `bloqueado` ya está cableado en los cuatro formularios, falta comprobarlo de
+punta a punta.
+
+**Sesión 7 de septiembre (F5, parte 2) — ciclos, conflicto de edición y solo lectura.**
+
+- **Ciclos de auditoría**: catálogo por proyecto con alta rápida desde 3.1 o 3.2. Verificado que el
+  ciclo creado en 3.1 aparece en el desplegable de 3.2 (es lo que hace posible el emparejamiento por
+  `evidencia.cicloId`) y que el nombre repetido devuelve 409 mostrado dentro del propio diálogo.
+- **Solo lectura con la fase `APROBADO`**: verificado en 2.2 aprobada — campos deshabilitados, sin
+  botones de guardar ni de agregar filas, y aviso en el bloque de subida.
+- **Conflicto de edición**: ver la salvedad en el ítem correspondiente. Resumen: el mecanismo
+  existe pero cubre menos de lo que parece.
+
+**Bug que introduje y corregí en el camino:** al insertar el aviso de conflicto en los cuatro
+formularios rompí la cadena `v-if / v-else-if / v-else`, con lo que el formulario pasaba a
+renderizarse **también mientras cargaba y cuando el GET fallaba**. Se arregló envolviendo aviso y
+formulario en un `<template v-else>`. Quedó un comentario en los cuatro archivos explicando por qué
+el aviso no puede ir suelto ahí.
+
+**F5 queda completo.** Lo único que no se hizo de su checklist es la vista que muestra cuestionario y
+flujograma **emparejados lado a lado** por ciclo: con el selector y la columna de ciclo ya se navega
+bien, y esa vista es presentación, no contrato. Se puede hacer cuando se necesite.
+
+**Sesión 7 de septiembre (repaso) — cuatro correcciones menores.**
+
+Al releer lo hecho aparecieron cuatro cosas, una de ellas un bug real que venía de FV:
+
+1. **Bug: los errores de una lista dinámica quedaban señalando la fila equivocada.** Se indexan por
+   posición (`competidores.1.razonSocial`), y `quitarCompetidor` borraba solo la clave de la fila
+   eliminada — las de abajo se corrían y el mensaje aparecía sobre un campo que estaba bien. Venía
+   de FV, en `EntornoExternoForm`. En 2.1 y 2.2 yo había puesto `errores.value = {}`, que evita el
+   desalineo pero se lleva de paso los errores de los campos de texto. Ahora las tres usan
+   `sinErroresDeLista(errores, prefijo)`, con sus tests.
+2. **El aviso de conflicto prometía más de lo que el 409 detecta.** Decía "alguien más guardó
+   mientras editabas", cuando el mecanismo solo salta con escrituras en vuelo (el `PUT` no manda
+   versión). Reescrito a "otra persona guardó al mismo tiempo y tu cambio no se aplicó".
+3. **Regex de fecha duplicada** en `lib/fecha.ts`: `deFechaIso` traía su propia copia de
+   `SOLO_FECHA`. Ahora reutiliza la constante.
+4. Anotadas sin corregir, por menores: los seis campos del proyecto están duplicados entre el alta y
+   el diálogo de edición (formularios distintos que comparten esquema, no markup); el test de
+   `sinImplementar` hay que actualizarlo cada vez que se construye una sub-fase (es su función, pero
+   hace ruido); y `q=%` en los buscadores devuelve todo, porque el `%` llega crudo al `LIKE` del
+   backend — irrelevante para nombres y correos, y escaparlo desde el cliente sería el lugar
+   equivocado.
+
+**Sesión 8 de septiembre — cambio de contraseña y bloqueo optimista de verdad.**
+
+Las dos funciones que faltaban del backend llegaron y se conectaron.
+
+**Cambio de contraseña (perfil).** Verificado: actual equivocada → 401 mostrado **sobre ese campo**
+(es el error más frecuente, mandarlo a un aviso general escondería dónde está); nueva igual a la
+actual → 400; nueva que no cumple la política → 400.
+
+Lo delicado es el efecto colateral: el backend invalida **todas** las sesiones, **incluida la que
+hace la llamada** — comprobado, el access token con el que se cambia queda inservible en el acto. Sin
+hacer nada más, la app expulsaría a quien acaba de hacer lo correcto. Por eso, al recibir el 204 se
+vuelve a iniciar sesión en el acto con la contraseña nueva. Eso **no** anula el propósito: las demás
+sesiones siguen cerradas, solo se rescata la pestaña desde la que se hizo el cambio. La pantalla lo
+dice antes de que el usuario pulse.
+
+**Versión en los cuatro formularios.** El contrato quedó distinto de lo pedido y conviene saberlo:
+`version` es un **timestamp ISO**, no un contador (`@Version` sobre `actualizadoEn`). Se trata como
+opaca: se guarda la que vino en el `GET` y se devuelve tal cual.
+
+El detalle que hace que funcione: la versión se captura **al sembrar el formulario**, no al guardar.
+Leerla de la caché en el momento del `PUT` mandaría siempre la más fresca y el conflicto no se
+detectaría nunca — justo lo contrario de lo que se busca.
+
+Verificado con el escenario real: formulario abierto, otra persona guarda por API, y al guardar sale
+el aviso con botón de recargar. Confirmado además que **el cambio ajeno no se pisó** y que la lista
+hija quedó intacta. `version: null` sigue funcionando para el primer guardado de una fase vacía.
+
+**Sesión 8 de septiembre — Sprint F6 completo (fases 4.1 y 4.3).**
+
+**Umbrales del mapa de calor — decisión del usuario:** criterio **conservador, 1–5 / 6–12 / 15–25**.
+Los cortes caen en huecos reales de la tabla (la puntuación es un producto de 1–5 × 1–5, así que
+entre 5 y 6 y entre 12 y 15 no existe ningún valor) y un riesgo de impacto máximo con probabilidad
+media (5 × 3 = 15) ya cuenta como alto. Vive en `lib/riesgo.ts`: ni el backend ni las pantallas saben
+de bandas, así que afinarlo es tocar un archivo.
+
+**La leyenda muestra los rangos numéricos y los calcula**, a pedido del usuario, para no tener que
+recordarlos si se los preguntan en la defensa. El detalle que justifica calcularlos: la banda alta
+empieza en **15, no en 13** — 13 y 14 no son productos posibles. Escribirlo a mano habría sido
+incorrecto; hay un test que lo fija.
+
+**Corrección de un supuesto mío que documenté como hecho:** afirmé que el mapa de calor solo devuelve
+las celdas con riesgos. Devuelve **las 25**, con `cantidadRiesgos: 0`. Corregido en el comentario de
+`construirGrilla`, en el componente y en el test. El relleno se mantiene como red, pero ya no se
+presenta como lo que sostiene la pantalla.
+
+**4.1 — Materialidad.** La trampa del contrato: `porcentajeSeleccionado` y `porcentajeDesempeno` van
+en **fracción** (0.05 = 5 %) mientras que `rangoPieMin/Max` van en **puntos** (3.00 = 3 %).
+Confundirlas da un resultado 100 veces mayor o menor **sin ningún error**. La conversión está
+encapsulada en `lib/materialidad.ts` con tests que comparan las dos escalas explícitamente.
+
+Verificado con un ejemplo numérico real contra el backend: base 12.500.000, 5 %, rango 3–5 %,
+redondeo 630.000, desempeño 75 %. Los tres cálculos de la vista previa coinciden exactamente con los
+del servidor (625.000 · 375.000–625.000 · 472.500), y los porcentajes van y vuelven sin deriva
+(0.05 guardado → "5 %" en pantalla). Los avisos (fuera del rango sugerido 70–80 %, redondeo fuera del
+criterio) **no bloquean**: apartarse es admisible si el auditor lo justifica.
+
+**Dos arreglos de paso:**
+
+- Había **dos botones con la etiqueta idéntica "Agregar riesgo"** visibles a la vez (encabezado y
+  diálogo). Ambiguo para cualquiera y para un lector de pantalla; el del diálogo pasó a "Agregar".
+- Los tests del guard del router fallaban por **timeout de 5 s** cuando la máquina estaba cargada
+  (backend + Vite + navegador headless): navegan de verdad y Vite transforma los componentes de ruta
+  en ese momento. Se les subió el timeout a 20 s, con el motivo anotado. Un guard roto sigue fallando
+  por aserción, no por tiempo.
+
+**Lo que NO se hizo de F6:** el bloqueo optimista en `riesgo`. La entidad tiene `@Version`, pero
+`RiesgoRequest`/`RiesgoResponse` **no exponen el campo** (verificado), así que no hay nada que mandar
+desde el cliente. Para un CRUD de filas el daño de un last-write-wins es mucho menor que en un
+formulario completo, así que no se pidió el cambio de contrato.
+
+**Próximo: Sprint F7 — Muestreo de auditoría (fase 4.2)**, la única sub-fase que sigue sin pantalla
+propia.
+
+**Sesión 8 de septiembre (tarde) — vista previa de notificaciones y un bug de sesión.**
+
+**Panel: las 3 notificaciones sin leer más recientes**, en vez de solo el contador (pedido del
+usuario; había un `TODO F4` justo ahí). Cada una muestra el proyecto del que viene, es clickeable y
+al abrirla se marca leída.
+
+Detalle del contrato: **`GET /notificaciones` no se puede filtrar por no leídas** — el repositorio es
+`findByUsuarioIdOrderByCreadoEnDesc` y nada más. Así que se pide una página de 20 y se recorta en el
+cliente, con el riesgo de que si las 20 más recientes están leídas el recorte quede vacío **aunque
+haya pendientes**. Por eso el componente **nunca concluye por su cuenta que no hay nada**: se apoya en
+`dashboard.notificacionesNoLeidas`, que es exacto, y cuando no alcanza a mostrarlas todas ofrece ir
+al listado. Así la tarjeta no puede contradecir al número que tiene al lado. *(Pendiente opcional en
+el backend: un filtro `leido=false`, consistente con `activo` en usuarios; con eso esto se
+simplifica.)*
+
+**🐛 Bug reportado por el usuario, con una causa más grave de la que aparentaba.** Tras iniciar
+sesión como admin, el panel mostró "Sin proyectos todavía" y al volver aparecían. **No era falta de
+indicador de carga** — `QueryState` ya distingue `isPending` correctamente. La causa real:
+
+1. La caché de TanStack Query **nunca se vaciaba** al cerrar sesión (`limpiar()` solo borraba usuario
+   y tokens).
+2. **Ninguna clave lleva el id del usuario** (`['dashboard']`, `['proyectos']`, `['usuarios']`…).
+3. Con `staleTime: 30_000`, al volver a entrar dentro de esos 30 s el dato viejo se considera
+   **fresco**: se pinta de inmediato y puede ni repedirse.
+
+O sea que lo consultado por una sesión quedaba disponible para la siguiente en la misma pestaña. El
+síntoma era cosmético, pero el fondo es **exposición de datos entre sesiones**: en una herramienta
+donde cada estudiante ve solo sus proyectos, eso no es aceptable.
+
+Arreglado vaciando la caché en los **tres** caminos que terminan una sesión o empiezan otra:
+`limpiar()`, `establecerSesion()` y el callback de sesión expirada (este último no pasaba por
+`limpiar()`). Dos tests de regresión, comprobados **rojos sin el arreglo**. Reproducido y verificado
+en navegador con el escenario exacto: usuario sin proyectos → cerrar sesión por el menú → entrar como
+admin → los proyectos aparecen ya a 1,2 s.

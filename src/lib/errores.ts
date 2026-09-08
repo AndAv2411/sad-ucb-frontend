@@ -26,3 +26,41 @@ export function mostrarError(error: unknown, summary?: string): ErrorApi {
 export function erroresPorCampo(error: unknown): Record<string, string> {
   return normalizarError(error).errores ?? {}
 }
+
+/**
+ * ¿El error es el 409 de bloqueo optimista al guardar un formulario de fase?
+ *
+ * Las entidades de contenido (`EntornoExterno`, `NaturalezaEntidad`,
+ * `AlcanceObjetivo`, `TiempoRecurso`) llevan `@Version`, y el backend traduce
+ * `OptimisticLockingFailureException` a **409 "Conflicto de edición"**.
+ *
+ * **Ojo con el alcance real:** como el `PUT` no lleva ningún número de versión,
+ * esto NO detecta "alguien editó mientras tenías el formulario abierto" — eso
+ * pasa sin conflicto y gana quien guarda último. Solo salta cuando dos escrituras
+ * coinciden **en vuelo**. Se distingue igual porque, cuando ocurre, lo que hay
+ * que hacer es recargar y no reintentar a ciegas.
+ */
+export function esConflictoDeEdicion(error: unknown): boolean {
+  const e = normalizarError(error)
+  return e.status === 409 && /conflicto de edición/i.test(e.title ?? '')
+}
+
+/**
+ * Quita del mapa de errores los de una lista dinámica, dejando intactos los de
+ * los demás campos.
+ *
+ * Hace falta porque los errores de una lista se indexan por **posición**
+ * (`competidores.1.razonSocial`). Al borrar una fila, las posiciones de las que
+ * siguen cambian, así que un error que quedó guardado pasa a señalar la fila
+ * equivocada — el usuario ve el mensaje sobre un campo que está bien. Borrar
+ * todo el mapa lo evitaría, pero de paso se llevaría los errores de los campos
+ * de texto, que no tienen nada que ver.
+ */
+export function sinErroresDeLista(
+  errores: Record<string, string>,
+  prefijo: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(errores).filter(([clave]) => !clave.startsWith(`${prefijo}.`)),
+  )
+}

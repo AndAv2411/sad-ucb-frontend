@@ -11,7 +11,13 @@ import type { ContextoEvidencia, EstadoFase } from '@/types/domain'
  */
 
 /** Formularios propios ya implementados. Se irá ampliando sprint a sprint. */
-export type FormularioFase = 'entorno-externo'
+export type FormularioFase =
+  | 'entorno-externo'
+  | 'naturaleza-entidad'
+  | 'alcance-objetivo'
+  | 'tiempo-recurso'
+  | 'matriz-riesgos'
+  | 'materialidad'
 
 export interface ContenidoSubFase {
   formulario?: FormularioFase
@@ -19,12 +25,41 @@ export interface ContenidoSubFase {
   evidencia?: ContextoEvidencia
   /** Título del bloque de subida, cuando hay evidencia. */
   tituloEvidencia?: string
+  /**
+   * La sub-fase organiza sus archivos por ciclo de auditoría. Solo 3.1 y 3.2:
+   * son las que se emparejan entre sí por `evidencia.cicloId`.
+   */
+  conCiclo?: boolean
 }
 
 export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
   '1.1': { formulario: 'entorno-externo' },
-  '3.1': { evidencia: 'CUESTIONARIO_CI', tituloEvidencia: 'Cuestionarios de control interno' },
-  '3.2': { evidencia: 'FLUJOGRAMA', tituloEvidencia: 'Flujogramas' },
+  // 1.2 acepta además el análisis de riesgo como archivo adjunto (GUIA_FRONTEND, Figura 22).
+  '1.2': {
+    formulario: 'naturaleza-entidad',
+    evidencia: 'ANALISIS_RIESGO',
+    tituloEvidencia: 'Análisis de riesgo',
+  },
+  '2.1': { formulario: 'alcance-objetivo' },
+  '2.2': { formulario: 'tiempo-recurso' },
+  '3.1': {
+    evidencia: 'CUESTIONARIO_CI',
+    tituloEvidencia: 'Cuestionarios de control interno',
+    conCiclo: true,
+  },
+  '3.2': { evidencia: 'FLUJOGRAMA', tituloEvidencia: 'Flujogramas', conCiclo: true },
+  // 4.1 acepta además los EEFF y el Excel de materialidad como adjuntos.
+  '4.1': {
+    formulario: 'materialidad',
+    evidencia: 'ESTADOS_FINANCIEROS',
+    tituloEvidencia: 'Estados financieros',
+  },
+  // 4.3 combina la tabla CRUD, el mapa de calor y el análisis de riesgo adjunto.
+  '4.3': {
+    formulario: 'matriz-riesgos',
+    evidencia: 'ANALISIS_RIESGO',
+    tituloEvidencia: 'Análisis de riesgo',
+  },
   '5.1': { evidencia: 'PROGRAMA_AUDITORIA', tituloEvidencia: 'Programas de auditoría' },
 }
 

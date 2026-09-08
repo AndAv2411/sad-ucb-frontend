@@ -59,3 +59,25 @@ export function logout(refreshToken: string) {
 export function me() {
   return http.get<UsuarioActual>('/auth/me').then((r) => r.data)
 }
+
+export interface CambiarPasswordRequest {
+  passwordActual: string
+  passwordNueva: string
+}
+
+/**
+ * Cambia la contraseña de **la cuenta autenticada**; el id sale del token, no
+ * de un parámetro. No es un endpoint de administración: un SUPERADMIN no puede
+ * cambiar la de otra persona por acá (ni por ninguna otra, hoy).
+ *
+ * Responde `204`. Errores: **401** si la contraseña actual no coincide, **400**
+ * si la nueva no cumple la política o es igual a la actual.
+ *
+ * **Efecto colateral importante:** invalida **todas** las sesiones del usuario,
+ * incluida la que hace la llamada — verificado el 2026-09-08: el access token
+ * usado para cambiarla queda inservible en el acto. Quien la llame tiene que
+ * volver a iniciar sesión enseguida, o el usuario quedará fuera de la app.
+ */
+export function cambiarPassword(body: CambiarPasswordRequest) {
+  return http.post('/auth/cambiar-password', body).then(() => undefined)
+}

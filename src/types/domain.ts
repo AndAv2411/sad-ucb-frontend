@@ -128,6 +128,12 @@ export const ETIQUETA_ENTREGABLE: Record<TipoEntregable, string> = {
 
 /** riesgo.manejoRiesgo */
 export type ManejoRiesgo = 'MITIGAR' | 'ACEPTAR' | 'TRANSFERIR' | 'EVITAR'
+export const ETIQUETA_MANEJO_RIESGO: Record<ManejoRiesgo, string> = {
+  MITIGAR: 'Mitigar',
+  ACEPTAR: 'Aceptar',
+  TRANSFERIR: 'Transferir',
+  EVITAR: 'Evitar',
+}
 
 /** muestreo.riesgoIncorreccionMaterial */
 export type NivelRiesgo = 'ALTO' | 'MODERADO' | 'BAJO'

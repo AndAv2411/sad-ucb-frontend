@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CambiarPassword from '@/components/perfil/CambiarPassword.vue'
 import Card from 'primevue/card'
 import Tag from 'primevue/tag'
 import PageHeader from '@/components/PageHeader.vue'
@@ -37,8 +38,11 @@ const auth = useAuthStore()
       </dl>
 
       <p class="mt-6 text-xs text-surface-400">
-        El backend no ofrece cambio de contraseña ni recuperación por ahora.
+        No hay recuperación de contraseña olvidada: si la pierdes, un administrador tiene que
+        crearte una cuenta nueva.
       </p>
     </template>
   </Card>
+
+  <CambiarPassword />
 </template>

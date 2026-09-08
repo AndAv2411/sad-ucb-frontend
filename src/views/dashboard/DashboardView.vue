@@ -6,6 +6,7 @@ import Button from 'primevue/button'
 import PageHeader from '@/components/PageHeader.vue'
 import QueryState from '@/components/QueryState.vue'
 import InvitacionesPendientes from '@/components/InvitacionesPendientes.vue'
+import NotificacionesRecientes from '@/components/NotificacionesRecientes.vue'
 import { useDashboard } from '@/composables/useDashboard'
 import {
   ETIQUETA_ESTADO_PROYECTO,
@@ -81,17 +82,7 @@ const severidad = SEVERIDAD_ESTADO_PROYECTO
       <Card>
         <template #title>Notificaciones</template>
         <template #content>
-          <p class="text-sm text-surface-500">
-            <template v-if="data.notificacionesNoLeidas > 0">
-              Tienes
-              <span class="font-semibold text-surface-800 dark:text-surface-100">
-                {{ data.notificacionesNoLeidas }}
-              </span>
-              sin leer.
-            </template>
-            <template v-else>Nada pendiente.</template>
-          </p>
-          <!-- TODO F4: listar GET /notificaciones (paginado) + marcar leída -->
+          <NotificacionesRecientes :total-no-leidas="data.notificacionesNoLeidas" :maximo="3" />
         </template>
       </Card>
     </div>

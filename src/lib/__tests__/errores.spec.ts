@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
-import { erroresPorCampo, mensajeError, mostrarError } from '@/lib/errores'
+import { erroresPorCampo, mensajeError, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import * as toast from '@/lib/toast'
 
 /**
@@ -77,5 +77,45 @@ describe('lib/errores', () => {
     const spy = vi.spyOn(toast, 'toastError')
     mostrarError(axiosErr(403, { title: 'Sin permiso', detail: 'No autorizado' }))
     expect(spy).toHaveBeenCalledWith('No autorizado', 'Sin permiso')
+  })
+})
+
+/**
+ * Los errores de una lista dinámica se indexan por **posición**
+ * (`competidores.1.razonSocial`). Al borrar una fila, las posiciones de las que
+ * siguen se corren, así que un error guardado pasaría a señalar la fila
+ * equivocada. Esto lo evita sin llevarse por delante los errores de los campos
+ * de texto, que no cambiaron.
+ */
+describe('sinErroresDeLista', () => {
+  const errores = {
+    sectorEconomico: 'Máximo 5000 caracteres',
+    'competidores.0.razonSocial': 'Obligatoria',
+    'competidores.2.razonSocial': 'Obligatoria',
+  }
+
+  it('quita todos los errores de la lista', () => {
+    const r = sinErroresDeLista(errores, 'competidores')
+    expect(Object.keys(r)).toEqual(['sectorEconomico'])
+  })
+
+  /** Lo que NO debe hacer: borrar los errores de los demás campos. */
+  it('conserva los errores de los campos de texto', () => {
+    expect(sinErroresDeLista(errores, 'competidores').sectorEconomico).toBe(
+      'Máximo 5000 caracteres',
+    )
+  })
+
+  /** No confunde un campo que empieza igual con una entrada de la lista. */
+  it('no toca un campo cuyo nombre comparte prefijo', () => {
+    const r = sinErroresDeLista(
+      { competidoresTotales: 'x', 'competidores.0.a': 'y' },
+      'competidores',
+    )
+    expect(r).toEqual({ competidoresTotales: 'x' })
+  })
+
+  it('no rompe con un mapa vacío', () => {
+    expect(sinErroresDeLista({}, 'equipo')).toEqual({})
   })
 })

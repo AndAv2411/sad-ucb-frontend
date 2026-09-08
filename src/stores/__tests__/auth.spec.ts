@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import * as authApi from '@/api/auth'
 import * as session from '@/api/session'
 import type { UsuarioActual } from '@/api/auth'
+import { queryClient } from '@/lib/query'
 
 /**
  * Store de sesión y perfil.
@@ -161,5 +162,42 @@ describe('stores/auth', () => {
 
     expect(store.usuario).toBeNull()
     expect(store.sesionExpiro).toBe(true)
+  })
+})
+
+/**
+ * Vaciado de la caché de consultas al cambiar de sesión.
+ *
+ * Es una regresión reportada por el usuario: tras iniciar sesión, el panel
+ * mostró "Sin proyectos todavía" y al volver aparecían. La causa no era el
+ * indicador de carga —`QueryState` ya lo maneja— sino que **la caché sobrevivía
+ * al cambio de sesión**: ninguna clave lleva el id del usuario, y con
+ * `staleTime: 30_000` TanStack pintaba el dato viejo como si fuera fresco.
+ *
+ * El síntoma era cosmético; el fondo no: en una herramienta donde cada
+ * estudiante ve solo sus proyectos, es exponer datos de una sesión en la
+ * siguiente.
+ */
+describe('caché de consultas y sesión', () => {
+  it('se vacía al cerrar sesión', async () => {
+    const store = useAuthStore()
+    vi.mocked(authApi.me).mockResolvedValueOnce(USUARIO)
+    await store.login('ana@ucb.edu.bo', 'clave12345')
+
+    queryClient.setQueryData(['dashboard'], { proyectosRecientes: [{ id: 1 }] })
+    await store.logout()
+
+    expect(queryClient.getQueryData(['dashboard'])).toBeUndefined()
+  })
+
+  /** Segunda barrera: entrar también vacía lo que hubiera quedado de antes. */
+  it('se vacía al iniciar sesión', async () => {
+    const store = useAuthStore()
+    queryClient.setQueryData(['proyectos'], [{ id: 99, nombre: 'De otra sesión' }])
+
+    vi.mocked(authApi.me).mockResolvedValueOnce(USUARIO)
+    await store.login('ana@ucb.edu.bo', 'clave12345')
+
+    expect(queryClient.getQueryData(['proyectos'])).toBeUndefined()
   })
 })

@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **208 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **268 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -69,25 +69,37 @@ src/
 │   ├── session.ts    Almacenamiento de tokens (localStorage), sin dependencias
 │   ├── descargas.ts  Descarga de archivos con header Authorization (fetch → Blob)
 │   ├── auth.ts / dashboard.ts / notificaciones.ts   Sesión, panel, notificaciones
-│   ├── proyectos.ts / invitaciones.ts               Proyectos, equipo, invitaciones
+│   ├── proyectos.ts / invitaciones.ts / usuarios.ts  Proyectos, equipo, usuarios
 │   ├── fases.ts      Índice de fases y máquina de estados (preparar/aprobar/observar)
 │   ├── evidencias.ts Subida genérica de archivos por sub-fase
-│   └── entornoExterno.ts  Contenido de la sub-fase 1.1
+│   ├── ciclos.ts     Catálogo de ciclos de auditoría, por proyecto (3.1 y 3.2)
+│   └── entornoExterno.ts / naturalezaEntidad.ts / alcanceObjetivo.ts /
+│       tiempoRecurso.ts    Contenido de las sub-fases 1.1, 1.2, 2.1 y 2.2
 ├── assets/
 │   ├── theme.ts      Preset de PrimeVue (definePreset sobre Aura): color, superficies, radios
 │   └── main.css       Integración Tailwind v4 + PrimeVue (capas), fuente, transiciones
 ├── components/     Reutilizables: PageHeader, QueryState, EstadoFaseTag, TopProgressBar…
-│   ├── fase/         EncabezadoFase (máquina de estados), EntornoExternoForm, SubidaEvidencias
-│   └── proyecto/     PanelEquipo, FormInvitacion
+│   ├── fase/         EncabezadoFase (máquina de estados), los 4 formularios de contenido,
+│   │                 SubidaEvidencias (con selector de ciclo), AvisoConflicto (409)
+│   ├── proyecto/     PanelEquipo, FormInvitacion, SelectorPeriodo, EditarProyecto,
+│   │                 BorrarProyecto
+│   ├── usuario/      FormUsuario (alta y edición)
+│   └── perfil/       CambiarPassword
 ├── composables/    Un módulo por recurso: useProyectos, useFases, useInvitaciones,
-│   │               useEvidencias, useEntornoExterno, useDashboard, useNotificaciones
+│   │               useEvidencias, useUsuarios, useCiclos, useDashboard, useNotificaciones
+│   │               y uno por formulario de contenido (useEntornoExterno, …)
+│   ├── useDebounce.ts     Retardo del texto de los buscadores (300 ms)
 │   ├── usePermisos.ts     RBAC dinámico (el rol depende del proyecto)
 │   └── useTema.ts         Modo claro/oscuro (clase `.app-dark`, persistido)
 ├── lib/            Helpers transversales sin dependencia del framework
 │   ├── errores.ts    mensajeError / mostrarError (toast) / erroresPorCampo
 │   ├── toast.ts      Toast accesible fuera de componentes (interceptores, stores)
-│   ├── fecha.ts       Formateo con Intl + America/La_Paz (los LocalDate no se convierten)
+│   ├── fecha.ts       Formateo con Intl + America/La_Paz (los LocalDate no se convierten,
+│   │                  ni al mostrarlos ni al sembrar un DatePicker — ver deFechaIso)
 │   ├── fases.ts       Reglas puras de la máquina de estados + qué contenido tiene cada sub-fase
+│   ├── periodo.ts     Período académico del proyecto (formato AAAA-N) y centinela SIN_PERIODO
+│   ├── usuarios.ts    Guard para que un SUPERADMIN no se quite el acceso a sí mismo
+│   ├── proyectos.ts   Reglas de borrado de proyecto
 │   ├── formato.ts     Tamaños de archivo y montos
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso
@@ -105,11 +117,15 @@ src/
                     proyectos, fases, usuarios, diccionario)
 ```
 
-Conectados de verdad: auth, panel, perfil, notificaciones, **proyectos** (listar, crear, detalle con
-el índice de las 11 sub-fases y el equipo), **fases** (máquina de estados para las 11; contenido
-propio en 1.1, subida de archivos en 3.1/3.2/5.1) y **usuarios** (CRUD completo, solo SUPERADMIN;
-la UI impide que uno se quite el acceso a sí mismo — ver `lib/usuarios.ts`). La vista de
-`diccionario` sigue siendo un **placeholder** (`ViewPendiente`) con una nota de qué endpoints cubre.
+Conectados de verdad: auth, panel, **perfil** (con cambio de contraseña), notificaciones,
+**proyectos** (listar con búsqueda y filtros por estado y período, crear, editar, borrar, detalle con
+el índice de las 11 sub-fases y el equipo), **fases** (máquina de estados para las 11; formulario
+propio en 1.1/1.2/2.1/2.2, subida de archivos en 3.1/3.2/5.1 con ciclos de auditoría) y **usuarios**
+(CRUD completo con búsqueda, solo SUPERADMIN; la UI impide que uno se quite el acceso a sí mismo —
+ver `lib/usuarios.ts`). La vista de `diccionario` sigue siendo un **placeholder** (`ViewPendiente`).
+
+Las sub-fases de la fase 4 (materialidad, riesgos, muestreo) son lo que falta: muestran el encabezado
+de aprobación —que sí funciona— y un aviso de pantalla pendiente. Es el Sprint F6.
 
 Las sub-fases sin pantalla propia todavía muestran el encabezado de aprobación —que sí funciona— y un
 aviso; qué contenido corresponde a cada `codigo` se decide en `lib/fases.ts`.

@@ -51,12 +51,25 @@ export interface ProyectoCreate {
 }
 
 /**
- * Al editar, `periodo` es **opcional** a propósito del lado del backend: si
- * fuera obligatorio, un proyecto anterior al campo (con `periodo` nulo) no
- * podría editarse sin inventarle una cohorte.
+ * Cuerpo de `PUT /proyectos/{id}`.
+ *
+ * Del lado del **backend** `periodo` admite `null`, y está bien que así sea: un
+ * proyecto anterior al campo no tiene cohorte y debe poder editarse sin
+ * inventarle una. Del lado del **tipo**, en cambio, la clave es obligatoria —
+ * ver el comentario del campo.
  */
 export type ProyectoUpdate = Omit<ProyectoCreate, 'rolCreador' | 'miembros' | 'periodo'> & {
-  periodo?: string | null
+  /**
+   * Obligatorio de escribir, pero admite `null` — **no es opcional a propósito**.
+   *
+   * `ProyectoService.actualizar` hace `setPeriodo(request.periodo())` sin
+   * condición: un cuerpo sin `periodo` **borra** la cohorte en vez de dejarla
+   * como estaba. Si el campo fuera `periodo?:`, TypeScript aceptaría omitirlo y
+   * la pérdida de datos sería silenciosa. Así, quien llame tiene que decidir:
+   * mandar el valor actual para conservarlo, o `null` para quitarlo — y esa
+   * decisión queda visible en el código.
+   */
+  periodo: string | null
 }
 
 /** `MiembroResponse` de `GET /proyectos/{id}/miembros`. */

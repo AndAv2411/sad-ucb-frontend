@@ -1,0 +1,351 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import Card from 'primevue/card'
+import Button from 'primevue/button'
+import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
+import Checkbox from 'primevue/checkbox'
+import Message from 'primevue/message'
+import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
+import {
+  calcularCriterio,
+  calcularMaterialidad,
+  diferenciaRedondeo,
+  fraccionAPorcentaje,
+  porcentajeAFraccion,
+} from '@/lib/materialidad'
+import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
+import type { MaterialidadCampos } from '@/api/materialidad'
+
+/**
+ * Sub-fase 4.1 — Materialidad (Figura 30). Dos pasos encadenados:
+ *
+ * 1. **Global**: monto base × porcentaje = materialidad calculada, y el auditor
+ *    la **redondea a mano**. El redondeo no es una fórmula: es criterio
+ *    profesional, por eso el campo se escribe y no se deriva.
+ * 2. **De desempeño**: se calcula sobre la materialidad global **ya
+ *    redondeada** —no sobre el valor sin redondear— y vuelve a redondearse.
+ *
+ * El cálculo se reproduce en vivo para que el número esté a la vista antes de
+ * confirmar; el valor que se persiste lo recalcula el backend.
+ *
+ * **Cuidado con las escalas de porcentaje.** En la pantalla todo se escribe
+ * como porcentaje (`5` = 5 %), pero el contrato mezcla dos formatos: los
+ * porcentajes van en fracción y el rango del criterio en puntos. La conversión
+ * pasa siempre por `lib/materialidad.ts`.
+ */
+const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+
+const query = useMaterialidad(() => props.faseId)
+const guardar = useGuardarMaterialidad(() => props.faseId)
+
+const conflicto = ref(false)
+const soloLectura = computed(() => props.bloqueado === true)
+
+/** Todo en unidades de pantalla: los porcentajes como porcentaje, no en fracción. */
+const form = reactive({
+  empresaPie: false,
+  puntoReferencia: '',
+  valorBase: null as number | null,
+  rangoPieMin: null as number | null,
+  rangoPieMax: null as number | null,
+  porcentajeSeleccionado: null as number | null,
+  valorRedondeado: null as number | null,
+  porcentajeDesempeno: null as number | null,
+  valorDesempenoRedondeado: null as number | null,
+})
+
+watch(
+  () => query.data.value,
+  (d) => {
+    if (!d) return
+    form.empresaPie = d.empresaPie
+    form.puntoReferencia = d.puntoReferencia ?? ''
+    form.valorBase = d.valorBase
+    form.rangoPieMin = d.rangoPieMin
+    form.rangoPieMax = d.rangoPieMax
+    form.porcentajeSeleccionado = fraccionAPorcentaje(d.porcentajeSeleccionado)
+    form.valorRedondeado = d.valorRedondeado
+    form.porcentajeDesempeno = fraccionAPorcentaje(d.porcentajeDesempeno)
+    form.valorDesempenoRedondeado = d.valorDesempenoRedondeado
+  },
+  { immediate: true },
+)
+
+// --- Cálculo en vivo --------------------------------------------------------
+
+const calculado = computed(() =>
+  calcularMaterialidad(form.valorBase, porcentajeAFraccion(form.porcentajeSeleccionado)),
+)
+const criterioMin = computed(() => calcularCriterio(form.valorBase, form.rangoPieMin))
+const criterioMax = computed(() => calcularCriterio(form.valorBase, form.rangoPieMax))
+const desempenoCalculado = computed(() =>
+  calcularMaterialidad(form.valorRedondeado, porcentajeAFraccion(form.porcentajeDesempeno)),
+)
+const difGlobal = computed(() => diferenciaRedondeo(calculado.value, form.valorRedondeado))
+const difDesempeno = computed(() =>
+  diferenciaRedondeo(desempenoCalculado.value, form.valorDesempenoRedondeado),
+)
+
+/**
+ * El rango de desempeño sugerido es 70–80 %. Es una sugerencia, no una regla:
+ * se avisa pero no se bloquea, porque el auditor puede justificar salirse.
+ */
+const desempenoFueraDeRango = computed(
+  () =>
+    form.porcentajeDesempeno != null &&
+    (form.porcentajeDesempeno < 70 || form.porcentajeDesempeno > 80),
+)
+
+/** ¿El redondeo global quedó fuera del rango del criterio? También es solo un aviso. */
+const fueraDelCriterio = computed(() => {
+  const v = form.valorRedondeado
+  if (v == null || criterioMin.value == null || criterioMax.value == null) return false
+  return v < criterioMin.value || v > criterioMax.value
+})
+
+async function onGuardar() {
+  conflicto.value = false
+  const body: MaterialidadCampos = {
+    empresaPie: form.empresaPie,
+    puntoReferencia: form.puntoReferencia.trim() || null,
+    valorBase: form.valorBase,
+    rangoPieMin: form.rangoPieMin,
+    rangoPieMax: form.rangoPieMax,
+    // A fracción justo antes de enviar: es lo único que espera el backend.
+    porcentajeSeleccionado: porcentajeAFraccion(form.porcentajeSeleccionado),
+    valorRedondeado: form.valorRedondeado,
+    porcentajeDesempeno: porcentajeAFraccion(form.porcentajeDesempeno),
+    valorDesempenoRedondeado: form.valorDesempenoRedondeado,
+  }
+  try {
+    await guardar.mutateAsync(body)
+    toastExito('Se guardó la materialidad.', 'Guardado')
+  } catch (e) {
+    if (esConflictoDeEdicion(e)) conflicto.value = true
+    else mostrarError(e)
+  }
+}
+
+async function recargar() {
+  conflicto.value = false
+  await query.refetch()
+}
+
+const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const fmt = new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
+</script>
+
+<template>
+  <Card>
+    <template #title>Cálculo de materialidad</template>
+    <template #content>
+      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+
+      <Message v-else-if="query.isError.value" severity="error" :closable="false">
+        No se pudo cargar el contenido de la fase.
+      </Message>
+
+      <template v-else>
+        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+
+        <form class="flex flex-col gap-6 mt-2" @submit.prevent="onGuardar">
+          <!-- ---------- Paso 1: materialidad global ---------- -->
+          <section class="flex flex-col gap-4">
+            <h3 class="text-sm font-semibold">Materialidad global</h3>
+
+            <div class="flex items-center gap-2">
+              <Checkbox
+                v-model="form.empresaPie"
+                input-id="empresaPie"
+                binary
+                :disabled="soloLectura"
+              />
+              <label for="empresaPie" class="text-sm">
+                Empresa PIE o listada en bolsa
+                <span class="text-surface-500">— cambia el rango de criterio aplicable</span>
+              </label>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                <label for="puntoReferencia" :class="claseLabel">Punto de referencia</label>
+                <InputText
+                  id="puntoReferencia"
+                  v-model="form.puntoReferencia"
+                  fluid
+                  placeholder="Utilidad antes de impuestos, ingresos…"
+                  :disabled="soloLectura"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="valorBase" :class="claseLabel">Valor base</label>
+                <InputNumber
+                  input-id="valorBase"
+                  v-model="form.valorBase"
+                  :min="0"
+                  :max-fraction-digits="2"
+                  fluid
+                  :disabled="soloLectura"
+                />
+              </div>
+
+              <!--
+                Un solo rótulo con dos campos, como en el mockup. Cada input
+                lleva su propio `aria-label` porque "Rango PIE %" no alcanza
+                para saber cuál es el mínimo y cuál el máximo sin ver la
+                pantalla.
+              -->
+              <div class="flex flex-col gap-1.5">
+                <span :class="claseLabel">Rango PIE % (min–max)</span>
+                <div class="flex items-center gap-2">
+                  <InputNumber
+                    input-id="rangoPieMin"
+                    v-model="form.rangoPieMin"
+                    :min="0"
+                    :max="100"
+                    :max-fraction-digits="2"
+                    suffix=" %"
+                    fluid
+                    aria-label="Rango PIE, mínimo"
+                    :disabled="soloLectura"
+                  />
+                  <span class="text-surface-400">–</span>
+                  <InputNumber
+                    input-id="rangoPieMax"
+                    v-model="form.rangoPieMax"
+                    :min="0"
+                    :max="100"
+                    :max-fraction-digits="2"
+                    suffix=" %"
+                    fluid
+                    aria-label="Rango PIE, máximo"
+                    :disabled="soloLectura"
+                  />
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="porcentajeSeleccionado" :class="claseLabel">% seleccionado</label>
+                <InputNumber
+                  input-id="porcentajeSeleccionado"
+                  v-model="form.porcentajeSeleccionado"
+                  :min="0"
+                  :max="100"
+                  :max-fraction-digits="4"
+                  suffix=" %"
+                  fluid
+                  :disabled="soloLectura"
+                />
+              </div>
+            </div>
+
+            <!--
+              El número calculado a la vista ANTES de pedir el redondeo: es lo
+              que el auditor está confirmando o ajustando.
+            -->
+            <div class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-col gap-1">
+              <p class="text-sm">
+                Valor calculado:
+                <strong class="tabular-nums">{{ monto(calculado) }}</strong>
+                <span class="text-surface-500"> = valor base × % seleccionado</span>
+              </p>
+              <p v-if="criterioMin != null || criterioMax != null" class="text-xs text-surface-500">
+                Criterio min–max: {{ monto(criterioMin) }} — {{ monto(criterioMax) }}
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="valorRedondeado" :class="claseLabel">Redondeo</label>
+              <InputNumber
+                input-id="valorRedondeado"
+                v-model="form.valorRedondeado"
+                :min="0"
+                :max-fraction-digits="2"
+                fluid
+                :disabled="soloLectura"
+              />
+              <p class="text-xs text-surface-500">
+                Lo defines tú: el redondeo es criterio profesional, no una fórmula.
+                <span v-if="difGlobal" class="block">
+                  Diferencia con lo calculado: {{ monto(difGlobal) }}
+                </span>
+              </p>
+            </div>
+
+            <Message v-if="fueraDelCriterio" severity="warn" size="small" :closable="false">
+              El valor redondeado queda fuera del rango del criterio. Puede estar bien si lo
+              justificas, pero conviene revisarlo.
+            </Message>
+          </section>
+
+          <!-- ---------- Paso 2: materialidad de desempeño ---------- -->
+          <section
+            class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5"
+          >
+            <h3 class="text-sm font-semibold">Materialidad de desempeño</h3>
+            <p class="text-xs text-surface-500 -mt-2">
+              Se calcula sobre la materialidad global <strong>ya redondeada</strong>, no sobre el
+              valor calculado.
+            </p>
+
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="porcentajeDesempeno" :class="claseLabel">% desempeño</label>
+              <InputNumber
+                input-id="porcentajeDesempeno"
+                v-model="form.porcentajeDesempeno"
+                :min="0"
+                :max="100"
+                :max-fraction-digits="2"
+                suffix=" %"
+                fluid
+                :disabled="soloLectura"
+              />
+              <p class="text-xs text-surface-500">Rango sugerido: 70 % – 80 %.</p>
+            </div>
+
+            <Message v-if="desempenoFueraDeRango" severity="warn" size="small" :closable="false">
+              El porcentaje está fuera del rango sugerido (70 % – 80 %). Es admisible si lo
+              justificas.
+            </Message>
+
+            <div class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3">
+              <p class="text-sm">
+                Valor calculado:
+                <strong class="tabular-nums">{{ monto(desempenoCalculado) }}</strong>
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="valorDesempenoRedondeado" :class="claseLabel">Redondeo</label>
+              <InputNumber
+                input-id="valorDesempenoRedondeado"
+                v-model="form.valorDesempenoRedondeado"
+                :min="0"
+                :max-fraction-digits="2"
+                fluid
+                :disabled="soloLectura"
+              />
+              <p v-if="difDesempeno" class="text-xs text-surface-500">
+                Diferencia con lo calculado: {{ monto(difDesempeno) }}
+              </p>
+            </div>
+          </section>
+
+          <div v-if="!soloLectura" class="flex justify-end">
+            <Button
+              type="submit"
+              label="Guardar"
+              icon="pi pi-save"
+              :loading="guardar.isPending.value"
+            />
+          </div>
+        </form>
+      </template>
+    </template>
+  </Card>
+</template>

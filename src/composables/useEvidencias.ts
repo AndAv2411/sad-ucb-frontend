@@ -23,6 +23,8 @@ export function useEvidencias(
   proyectoId: MaybeRefOrGetter<number>,
   contexto: MaybeRefOrGetter<ContextoEvidencia | undefined>,
   faseId?: MaybeRefOrGetter<number | undefined>,
+  /** Ciclo de auditoría: solo lo usan 3.1 y 3.2, que emparejan por ciclo. */
+  cicloId?: MaybeRefOrGetter<number | null | undefined>,
 ) {
   return useQuery({
     queryKey: computed(() => [
@@ -30,11 +32,13 @@ export function useEvidencias(
       toValue(proyectoId),
       toValue(contexto) ?? null,
       toValue(faseId) ?? null,
+      toValue(cicloId) ?? null,
     ]),
     queryFn: () =>
       listarEvidencias(toValue(proyectoId), {
         contexto: toValue(contexto),
         faseId: toValue(faseId),
+        cicloId: toValue(cicloId),
       }),
     enabled: computed(() => Number.isInteger(toValue(proyectoId)) && toValue(proyectoId) > 0),
   })

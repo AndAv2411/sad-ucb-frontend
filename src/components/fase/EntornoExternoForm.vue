@@ -5,9 +5,10 @@ import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useEntornoExterno, useGuardarEntornoExterno } from '@/composables/useEntornoExterno'
 import { entornoExternoSchema } from '@/schemas/entornoExterno'
-import { mostrarError } from '@/lib/errores'
+import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { EntornoExterno } from '@/api/entornoExterno'
 
@@ -31,12 +32,23 @@ const form = reactive({
 })
 
 const errores = ref<Record<string, string>>({})
+/** 409 de bloqueo optimista: se resuelve recargando, no reintentando. */
+const conflicto = ref(false)
+
+/**
+ * Versión sobre la que está editando el usuario. Se captura **al sembrar el
+ * formulario**, no al guardar: mandar la versión más fresca en el momento del
+ * `PUT` haría que el conflicto nunca se detectara, que es justo lo contrario de
+ * lo que se busca.
+ */
+const versionCargada = ref<string | null>(null)
 
 // El GET responde 200 con todo en null cuando la fase está vacía (nunca 404).
 watch(
   () => query.data.value,
   (datos) => {
     if (!datos) return
+    versionCargada.value = datos.version
     form.sectorEconomico = datos.sectorEconomico ?? ''
     form.marcoRegulatorioEspecifico = datos.marcoRegulatorioEspecifico ?? ''
     form.factoresEconomicosActuales = datos.factoresEconomicosActuales ?? ''
@@ -51,13 +63,14 @@ function agregarCompetidor() {
 
 function quitarCompetidor(indice: number) {
   form.competidores.splice(indice, 1)
-  delete errores.value[`competidores.${indice}.razonSocial`]
+  errores.value = sinErroresDeLista(errores.value, 'competidores')
 }
 
 const soloLectura = computed(() => props.bloqueado === true)
 
 async function onGuardar() {
   errores.value = {}
+  conflicto.value = false
 
   const resultado = entornoExternoSchema.safeParse({
     ...form,
@@ -78,14 +91,21 @@ async function onGuardar() {
     marcoRegulatorioEspecifico: resultado.data.marcoRegulatorioEspecifico || null,
     factoresEconomicosActuales: resultado.data.factoresEconomicosActuales || null,
     competidores: resultado.data.competidores,
+    version: versionCargada.value,
   }
 
   try {
     await guardar.mutateAsync(body)
     toastExito('Se guardó el entorno externo.', 'Guardado')
   } catch (e) {
-    mostrarError(e)
+    if (esConflictoDeEdicion(e)) conflicto.value = true
+    else mostrarError(e)
   }
+}
+
+async function recargar() {
+  conflicto.value = false
+  await query.refetch()
 }
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
@@ -101,122 +121,129 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         No se pudo cargar el contenido de la fase.
       </Message>
 
-      <form v-else class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
-        <div class="flex flex-col gap-1.5">
-          <label for="sectorEconomico" :class="claseLabel">Sector económico</label>
-          <Textarea
-            id="sectorEconomico"
-            v-model="form.sectorEconomico"
-            rows="3"
-            fluid
-            :disabled="soloLectura"
-            placeholder="En qué sector opera la entidad auditada"
-          />
-          <Message v-if="errores.sectorEconomico" severity="error" size="small" variant="simple">
-            {{ errores.sectorEconomico }}
-          </Message>
-        </div>
+      <!-- El aviso de conflicto va dentro del mismo `v-else`: si quedara suelto,
+           rompería la cadena y el formulario se mostraría también mientras carga
+           o cuando el GET falló. -->
+      <template v-else>
+        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
 
-        <div class="flex flex-col gap-1.5">
-          <label for="marcoRegulatorio" :class="claseLabel">Marco regulatorio específico</label>
-          <Textarea
-            id="marcoRegulatorio"
-            v-model="form.marcoRegulatorioEspecifico"
-            rows="3"
-            fluid
-            :disabled="soloLectura"
-            placeholder="Normas, entes reguladores y obligaciones que aplican"
-          />
-          <Message
-            v-if="errores.marcoRegulatorioEspecifico"
-            severity="error"
-            size="small"
-            variant="simple"
-          >
-            {{ errores.marcoRegulatorioEspecifico }}
-          </Message>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="factoresEconomicos" :class="claseLabel">Factores económicos actuales</label>
-          <Textarea
-            id="factoresEconomicos"
-            v-model="form.factoresEconomicosActuales"
-            rows="3"
-            fluid
-            :disabled="soloLectura"
-            placeholder="Inflación, tipo de cambio, situación del sector…"
-          />
-          <Message
-            v-if="errores.factoresEconomicosActuales"
-            severity="error"
-            size="small"
-            variant="simple"
-          >
-            {{ errores.factoresEconomicosActuales }}
-          </Message>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <div class="flex items-center justify-between gap-3">
-            <span :class="claseLabel">Competidores</span>
-            <Button
-              v-if="!soloLectura"
-              type="button"
-              label="Agregar"
-              icon="pi pi-plus"
-              text
-              size="small"
-              @click="agregarCompetidor"
+        <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
+          <div class="flex flex-col gap-1.5">
+            <label for="sectorEconomico" :class="claseLabel">Sector económico</label>
+            <Textarea
+              id="sectorEconomico"
+              v-model="form.sectorEconomico"
+              rows="3"
+              fluid
+              :disabled="soloLectura"
+              placeholder="En qué sector opera la entidad auditada"
             />
+            <Message v-if="errores.sectorEconomico" severity="error" size="small" variant="simple">
+              {{ errores.sectorEconomico }}
+            </Message>
           </div>
 
-          <p v-if="!form.competidores.length" class="text-sm text-surface-500">
-            Sin competidores registrados.
-          </p>
-
-          <div v-for="(competidor, i) in form.competidores" :key="i" class="flex flex-col gap-1">
-            <div class="flex items-center gap-2">
-              <span class="text-sm text-surface-500 w-6 shrink-0">{{ i + 1 }}.</span>
-              <InputText
-                v-model="competidor.razonSocial"
-                fluid
-                :disabled="soloLectura"
-                placeholder="Razón social del competidor"
-                :invalid="!!errores[`competidores.${i}.razonSocial`]"
-              />
-              <Button
-                v-if="!soloLectura"
-                type="button"
-                text
-                rounded
-                severity="danger"
-                icon="pi pi-times"
-                aria-label="Quitar competidor"
-                @click="quitarCompetidor(i)"
-              />
-            </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="marcoRegulatorio" :class="claseLabel">Marco regulatorio específico</label>
+            <Textarea
+              id="marcoRegulatorio"
+              v-model="form.marcoRegulatorioEspecifico"
+              rows="3"
+              fluid
+              :disabled="soloLectura"
+              placeholder="Normas, entes reguladores y obligaciones que aplican"
+            />
             <Message
-              v-if="errores[`competidores.${i}.razonSocial`]"
+              v-if="errores.marcoRegulatorioEspecifico"
               severity="error"
               size="small"
               variant="simple"
-              class="ml-8"
             >
-              {{ errores[`competidores.${i}.razonSocial`] }}
+              {{ errores.marcoRegulatorioEspecifico }}
             </Message>
           </div>
-        </div>
 
-        <div v-if="!soloLectura" class="flex justify-end">
-          <Button
-            type="submit"
-            label="Guardar"
-            icon="pi pi-save"
-            :loading="guardar.isPending.value"
-          />
-        </div>
-      </form>
+          <div class="flex flex-col gap-1.5">
+            <label for="factoresEconomicos" :class="claseLabel">Factores económicos actuales</label>
+            <Textarea
+              id="factoresEconomicos"
+              v-model="form.factoresEconomicosActuales"
+              rows="3"
+              fluid
+              :disabled="soloLectura"
+              placeholder="Inflación, tipo de cambio, situación del sector…"
+            />
+            <Message
+              v-if="errores.factoresEconomicosActuales"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.factoresEconomicosActuales }}
+            </Message>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-3">
+              <span :class="claseLabel">Competidores</span>
+              <Button
+                v-if="!soloLectura"
+                type="button"
+                label="Agregar"
+                icon="pi pi-plus"
+                text
+                size="small"
+                @click="agregarCompetidor"
+              />
+            </div>
+
+            <p v-if="!form.competidores.length" class="text-sm text-surface-500">
+              Sin competidores registrados.
+            </p>
+
+            <div v-for="(competidor, i) in form.competidores" :key="i" class="flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <span class="text-sm text-surface-500 w-6 shrink-0">{{ i + 1 }}.</span>
+                <InputText
+                  v-model="competidor.razonSocial"
+                  fluid
+                  :disabled="soloLectura"
+                  placeholder="Razón social del competidor"
+                  :invalid="!!errores[`competidores.${i}.razonSocial`]"
+                />
+                <Button
+                  v-if="!soloLectura"
+                  type="button"
+                  text
+                  rounded
+                  severity="danger"
+                  icon="pi pi-times"
+                  aria-label="Quitar competidor"
+                  @click="quitarCompetidor(i)"
+                />
+              </div>
+              <Message
+                v-if="errores[`competidores.${i}.razonSocial`]"
+                severity="error"
+                size="small"
+                variant="simple"
+                class="ml-8"
+              >
+                {{ errores[`competidores.${i}.razonSocial`] }}
+              </Message>
+            </div>
+          </div>
+
+          <div v-if="!soloLectura" class="flex justify-end">
+            <Button
+              type="submit"
+              label="Guardar"
+              icon="pi pi-save"
+              :loading="guardar.isPending.value"
+            />
+          </div>
+        </form>
+      </template>
     </template>
   </Card>
 </template>
