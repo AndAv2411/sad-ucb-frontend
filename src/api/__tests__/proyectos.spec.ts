@@ -14,16 +14,18 @@ type Respuesta = Promise<{ data: unknown }>
 const post = vi.fn<(url: string, body?: unknown, config?: unknown) => Respuesta>()
 const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
 const del = vi.fn<(url: string) => Respuesta>()
+const put = vi.fn<(url: string, body?: unknown) => Respuesta>()
 
 vi.mock('@/api/http', () => ({
   http: {
     get: (...args: [string, unknown?]) => get(...args),
     post: (...args: [string, unknown?, unknown?]) => post(...args),
+    put: (...args: [string, unknown?]) => put(...args),
     delete: (...args: [string]) => del(...args),
   },
 }))
 
-const { crearProyecto, listarProyectos, listarPeriodos, quitarMiembro } =
+const { crearProyecto, listarProyectos, listarPeriodos, quitarMiembro, cambiarRolMiembro } =
   await import('@/api/proyectos')
 
 describe('api/proyectos', () => {
@@ -171,5 +173,16 @@ describe('api/proyectos', () => {
     del.mockResolvedValue({ data: null })
     await quitarMiembro(21, 31)
     expect(del).toHaveBeenCalledWith('/proyectos/21/miembros/31')
+  })
+
+  /**
+   * El rol viaja en el **cuerpo** (`MiembroRolRequest { rol }`), no en la ruta
+   * ni como query param. Es la clase de detalle que una refactorización pierde
+   * en silencio: el backend respondería 400 y nadie sabría por qué.
+   */
+  it('cambiarRolMiembro hace PUT con el rol en el cuerpo', async () => {
+    put.mockResolvedValue({ data: {} })
+    await cambiarRolMiembro(12, 34, 'SUPERVISOR')
+    expect(put).toHaveBeenCalledWith('/proyectos/12/miembros/34', { rol: 'SUPERVISOR' })
   })
 })

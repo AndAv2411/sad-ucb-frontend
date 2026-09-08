@@ -37,12 +37,16 @@ proyecto) y el diccionario, que era la última vista con `ViewPendiente`.
 pantalla propia". Eran **10 de 11** — a 5.2 (Elaboración del MPA) le faltaba la suya, que es
 justamente lo que entregó F8. Ahora sí son las 11.
 
-**Próximo: Sprint F9** — pulido, accesibilidad, responsive, dark mode y despliegue, más los tres
-pendientes de gestión que F3 dejó para el final.
+**Sprint F9 en curso, tanda A completa (2026-09-08).** Con eso **no queda ningún hueco funcional**:
+se cerraron los tres pendientes que F3 había movido al final. Dos de los tres ya estaban hechos sin
+que este archivo lo registrara —"salir del proyecto" entero, y las invitaciones a medias (solo se
+listaban las PENDIENTE)—, así que el trabajo real fue el historial completo de invitaciones y el
+cambio de rol de un miembro.
 
-**Lo que quedó fuera de F3 a propósito** (movido a F9, son mejoras de gestión que no bloquean el
-flujo de auditoría): panel de invitaciones enviadas con su estado, cambiar el rol de un miembro y
-"salir del proyecto".
+**Próximo:** el resto de F9 — pulido visual y accesibilidad (tanda B), manual de usuario y capturas
+para la tesis (tanda C), y las dos tandas condicionadas: despliegue si sale GCP (D) y cableado de la
+IA si sale el pago de Gemini (E). El plan completo vive en el archivo de planes de Claude Code
+(`~/.claude/plans/async-yawning-pie.md`) y su contenido está resumido más abajo, en el sprint F9.
 
 **Backend:** Sprints 0–7B completos + Sprint 8 parcial + módulo de invitaciones. **Sin IA** (Sprint 9,
 bloqueado por el pago de Gemini) y **sin despliegue real**. Corre en local con `docker compose up -d`
@@ -349,10 +353,11 @@ restablecer la contraseña de nadie, y el borrado es siempre lógico — la fila
       selector apareciera preseleccionado en un proyecto legado, guardar cualquier cambio le
       asignaría un período que nadie eligió). Se agregó `deFechaIso` a `lib/fecha.ts` para sembrar
       los DatePicker sin el desfase de zona horaria
-- [ ] **Gestión de miembros / invitaciones**: panel "invitaciones enviadas" con su estado; cambiar
-      rol de un miembro (`PUT .../miembros/{id}`); quitar miembro (`DELETE`, guards: 409 si es el
-      último, o si deja al proyecto sin revisor u operativo)
-- [ ] **"Salir del proyecto"** (Figura 17): `DELETE /proyectos/{id}/miembros/{miId}` — mismos guards
+- [x] ~~**Gestión de miembros / invitaciones**~~ — completado en la **tanda A de F9** (2026-09-08):
+      panel "invitaciones enviadas" con los tres estados y las resueltas atenuadas; cambio de rol
+      (`PUT .../miembros/{id}`) con guarda propia contra la autopromoción; quitar miembro ya estaba
+- [x] ~~**"Salir del proyecto"**~~ — ya estaba hecho antes de F9 y este archivo no lo registraba
+      (`PanelEquipo.vue`, con confirmación y redirección a la lista)
 - [x] ~~**Borrado** de proyecto~~ — hecho el 2026-09-07, pero **solo para SUPERADMIN**, no para todos los revisores (ver tabla de decisiones). Texto original del plan:
 - [ ] ~~botón solo para revisores (`usePermisos().puedeBorrarProyecto`),
       `ConfirmDialog` fuerte (borrado físico en cascada)
@@ -508,23 +513,95 @@ componente para que no puedan discrepar).
 
 ---
 
-### Sprint F9 — Pulido, accesibilidad, tests, build/deploy
+### Sprint F9 — Cierre (en curso)
 
-**Objetivo:** dejarlo presentable y desplegable.
+Se reorganizó en tandas porque la IA y el despliegue se están destrabando recién ahora: **A, B y C
+no dependen de nada externo; D y E se activan solo si esas trabas se levantan.** Si no salen a
+tiempo, A+B+C dejan el proyecto defendible igual.
 
-- [ ] Repaso de **responsive** en todas las pantallas (tablas con scroll, formularios en móvil)
-- [ ] Repaso de **dark mode** en todas las pantallas
-- [ ] **Accesibilidad**: labels, foco, roles ARIA, navegación por teclado en diálogos
+#### Tanda A — Los tres pendientes de F3 ✅ COMPLETA (2026-09-08)
+
+- [x] **Historial de invitaciones enviadas** en `PanelEquipo.vue`: los tres estados
+      (`PENDIENTE`/`ACEPTADA`/`RECHAZADA`) con las resueltas atenuadas, porque la lista es historial
+      y no cola de trabajo. Antes solo se listaban las pendientes
+- [x] **Cambiar el rol de un miembro** (`PUT /proyectos/{id}/miembros/{usuarioId}`, body
+      `{ rol }`), con diálogo propio y las opciones inviables **atenuadas y con su motivo** en vez
+      de ocultas
+- [x] **Salir del proyecto** — ya estaba implementado; se verificó de punta a punta
+
+**Hallazgo de seguridad, atajado del lado del cliente:** `PUT .../miembros/{usuarioId}` solo exige
+`@proyectoSecurity.esMiembro`. **Cualquier miembro puede cambiarle el rol a cualquiera, incluido a
+sí mismo** — un JUNIOR puede ascenderse a GERENTE y pasar a aprobar sus propias fases, que es
+exactamente lo que la herramienta existe para impedir. Es la misma forma del auto-bloqueo de
+SUPERADMIN que se atajó en F2.
+
+Se agregó `motivoBloqueoCambiarRol` en `lib/proyectos.ts` con dos reglas: solo un revisor reparte
+roles, y ningún miembro cambia el suyo. **El SUPERADMIN queda fuera de la segunda a propósito**: su
+poder viene del rol de sistema, no del de proyecto, así que cambiárselo no le suma nada. Como toda
+regla que vive solo en el cliente, **no es una protección** — está reportado al backend.
+
+También se agregó `motivoRolDejariaSinCobertura`, que espeja el `validarBalanceMinimo` del servidor
+para poder atenuar la opción imposible en el desplegable en vez de dejar elegirla y fallar con un
+409 después.
+
+**Verificado en el navegador con tres sesiones sobre el mismo proyecto** (GERENTE, operativo y
+SUPERVISOR): el operativo no tiene ningún botón habilitado, el revisor puede con los demás pero no
+consigo mismo, ascender al único operativo sale atenuado con su motivo, el cambio se refleja en el
+backend, y salir del proyecto redirige y quita la membresía. Consola limpia y sin peticiones
+fallidas en los tres roles.
+
+**Limitación conocida:** no hay endpoint para cancelar una invitación pendiente (solo existen
+aceptar y rechazar, del lado del invitado), así que el panel es de solo lectura y lo dice en pantalla.
+
+#### Tanda B — Pulido, accesibilidad y limpieza ⬜
+
+- [ ] Repaso de **responsive** en todas las pantallas, con foco en lo que nunca se miró en móvil:
+      diccionario, matriz de riesgos, mapa de calor 5×5 y tablas de muestreo
+- [ ] Repaso de **dark mode** en las pantallas de F6–F8
+- [ ] **Accesibilidad**: labels, foco visible, roles ARIA, teclado en diálogos
 - [ ] Estados vacíos y de error consistentes en todo el sistema
-- [ ] **Manual de usuario** / capturas para el documento de tesis
-- [ ] Completar cobertura de **tests** de las áreas críticas que se van sumando: permisos por rol,
-      la máquina de estados de fase en la UI, cada módulo de FV en adelante (la base ya quedó en F1c)
-- [ ] ¿Tests **E2E** (Playwright)? — evaluar si hace falta para la defensa; unit + component ya cubre
-      la lógica (decisión F1c)
-- [ ] **Build de producción** parametrizado por entorno (`VITE_API_BASE_URL` de prod)
-- [ ] **Deploy** — decidir destino (Firebase Hosting / Cloud Run estático / Netlify). Coordinar con
-      el `SAD_UCB_CORS_ALLOWED_ORIGINS` del backend cuando exista la URL real
-- [ ] Actualizar `CLAUDE.md` con lo que haya cambiado
+- [ ] Borrar `components/ViewPendiente.vue`, sin uso desde F8
+
+#### Tanda C — Manual de usuario y capturas ⬜
+
+- [ ] Recorrido completo con datos realistas y capturas por pantalla. **Es un entregable de la
+      tesis**, no pulido opcional. Va después de B para no rehacer capturas
+
+#### Tanda D — Despliegue ⬜ (bloqueada por GCP)
+
+**Precondición ajena al frontend:** el backend tampoco está desplegado (tiene `Dockerfile` y CI,
+pero ningún pipeline de deploy ni proyecto de GCP).
+
+- [ ] Build con `VITE_API_BASE_URL` real; elegir hosting estático
+- [ ] Agregar el origen a `SAD_UCB_CORS_ALLOWED_ORIGINS` — **es CSV sin espacios**: el backend hace
+      `split(",")` sin `trim()`, así que un espacio tras la coma rompe el match
+- [ ] **Probar las descargas contra un bucket real.** Con `storage.tipo=gcs` los endpoints de
+      descarga responden **302 a una signed URL**; axios sigue redirecciones solo, pero el bucket
+      necesita CORS y el `Content-Disposition` puede faltar (ahí se vuelve load-bearing el
+      completado de extensión de `api/descargas.ts`). El propio backend documenta ese camino como
+      nunca ejecutado
+- [ ] **Timeout explícito en axios**: hoy `api/http.ts` no define ninguno (infinito por defecto), y
+      Cloud Run escala a cero — la primera petición puede tardar varios segundos
+
+#### Tanda E — Cablear la IA ⬜ (bloqueada por el pago de Gemini)
+
+Los dos botones ya existen deshabilitados (`MatrizRiesgos.vue`, `MuestreoPoblacion.vue`) y el badge
+"IA" de la matriz ya se pinta cuando `sugeridoPorIa` llegue en `true`.
+
+- [ ] `POST /fases/{id}/riesgos/sugerencias-ia` y `POST /fases/{id}/muestreo/candidatos-ia`.
+      **Síncronos** (el backend usa `RestClient`, bloqueante) y **persisten del lado del servidor**:
+      el patrón es POST → spinner → refetch del listado que ya se consume
+- [ ] Sumar `candidatoIa` a `PoblacionElemento` — el DTO del backend todavía no lo expone aunque la
+      columna exista. `candidatoIa` y `seleccionado` son **independientes**: la tabla necesita las
+      dos columnas ("nunca los fusiones", `HANDOFF.md` §7)
+- [ ] Timeout propio más largo y degradación elegante: si la IA se cae, se sigue trabajando a mano
+- **No implementar el botón "Revisión IA" del MPA** aunque el mockup lo muestre: `HANDOFF.md:370` lo
+  declara descartado. `MpaPanel.vue` no lo tiene, y así debe quedar
+
+**Riesgo de E:** el contrato frontend↔backend de esos dos endpoints **no está escrito en ningún
+lado** — `HANDOFF.md` §7 solo especifica el contrato interno con el microservicio Python y está
+marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verificarlos contra
+`/v3/api-docs` cuando existan.
 
 ---
 
@@ -596,9 +673,20 @@ componente para que no puedan discrepar).
 | 2026-09-08 | **El panel de evaluación se muestra solo a revisores** — y desde el arreglo del backend, ese `v-if` coincide con lo que el servidor permite | Nació como decisión de presentación (el `GET` estaba abierto a cualquier miembro: un estudiante podía leer las notas del equipo por API). El backend cerró el `GET` a revisor el mismo día. **Efecto secundario asumido:** un estudiante tampoco ve su propia nota; devolvérsela pediría un endpoint nuevo, no relajar este |
 | 2026-09-08 | El campo de nota **no usa `:max`** de `InputNumber`; el rango lo valida Zod | `InputNumber` recorta al máximo en silencio al perder el foco. Con el separador decimal de `es-419` (coma), escribir "87.5" daba 875 → 100 guardado sin aviso. Un error visible es infinitamente mejor que una nota cambiada a escondidas |
 | 2026-09-08 | Un hallazgo **exige al menos un campo lleno**, aunque el backend acepte los cinco en `null` | La tabla es compartida por todo el equipo y cualquier miembro puede borrar; sin la guarda, un clic de más deja filas en blanco que nadie sabe si son basura o trabajo a medias |
+| 2026-09-08 | **Ningún miembro puede cambiarse el rol a sí mismo** (`lib/proyectos.ts` → `motivoBloqueoCambiarRol`), y solo los revisores reparten roles. El SUPERADMIN queda exento de la primera regla | `PUT /proyectos/{id}/miembros/{usuarioId}` pide solo `esMiembro`: sin esta guarda un JUNIOR se asciende a GERENTE y aprueba su propio trabajo, que es justo lo que la herramienta existe para impedir. El SUPERADMIN se exceptúa porque su poder viene del rol de sistema y cambiarse el de proyecto no le suma nada. **No es una protección** —vive en el cliente—, es lo que evita el error honesto mientras el backend no lo cierre |
+| 2026-09-08 | En el desplegable de rol, las opciones inviables salen **atenuadas con su motivo**, no ocultas | Si el gerente no ve que "Junior" existe, no entiende por qué no puede degradarse; si la ve deshabilitada con "es el único revisor del proyecto", sí. `motivoRolDejariaSinCobertura` espeja el `validarBalanceMinimo` del backend para poder anticiparlo en vez de comerse el 409 |
+| 2026-09-08 | El panel de invitaciones muestra **el historial completo**, con las resueltas atenuadas, en vez de solo las pendientes | Saber que a alguien lo invitaron y dijo que no es lo que evita volver a invitarlo. Atenuarlas deja claro que es historial y no cola de trabajo |
 
 ## Deuda técnica y pendientes
 
+- [ ] **Pedirle al backend que cierre el cambio de rol de miembros.**
+      `PUT /proyectos/{id}/miembros/{usuarioId}` solo exige `esMiembro`: debería exigir **rol
+      revisor** y **prohibir que un miembro cambie su propio rol**. Hoy un JUNIOR puede ascenderse a
+      GERENTE por API y aprobar sus propias fases. La UI ya lo ataja
+      (`lib/proyectos.ts` → `motivoBloqueoCambiarRol`), pero eso no es una protección
+- [ ] **Pedir un endpoint para cancelar una invitación pendiente** (`DELETE /invitaciones/{id}` o
+      equivalente, del lado de quien invitó). Sin él, el panel de invitaciones enviadas es de solo
+      lectura: una invitación mandada por error solo la puede resolver el invitado
 - [ ] `components/ViewPendiente.vue` quedó **sin usar** al terminar F8 (era el placeholder de las
       vistas sin construir). Se deja por ahora; borrarlo es tarea de limpieza de F9
 - [x] ~~**Pedirle al backend cuatro cosas que salieron de la verificación de F8**~~ — **las cuatro
@@ -1241,3 +1329,31 @@ qué.
 estudiante ya no puede ver **su propia** nota. Es lo correcto por defecto, pero si en la defensa se
 pide que el alumno vea su calificación, hace falta un endpoint nuevo (la suya, no la del equipo), no
 volver a abrir este.
+
+**Sesión 8 de septiembre (cierre de jornada) — F9, tanda A:** se arrancó el último sprint,
+reorganizado en tandas porque la IA y el despliegue se están destrabando recién ahora (ver el sprint
+F9 arriba). Solo se ejecutó la **tanda A**; el resto quedó como hoja de ruta y cada tanda se pide
+por separado.
+
+Al abrir el código apareció que **dos de los tres pendientes ya estaban hechos** y este archivo no lo
+registraba: "salir del proyecto" entero, y las invitaciones a medias (se listaban solo las
+`PENDIENTE`). El trabajo real fue entonces el historial completo de invitaciones y el cambio de rol,
+que no existía.
+
+Verificando que el cambio de rol fuera implementable salió un **hueco de seguridad del backend**:
+`PUT /proyectos/{id}/miembros/{usuarioId}` pide solo `esMiembro`, así que un estudiante puede
+ascenderse a GERENTE y aprobar su propio trabajo. Se atajó en la UI y se anotó como pedido al
+backend. También quedó documentado que **no hay forma de cancelar una invitación pendiente**.
+
+Un desliz propio, corregido: el comentario de `motivoBloqueoCambiarRol` decía "nadie cambia su
+propio rol, ni siquiera un GERENTE" mientras el código exceptuaba al SUPERADMIN. La verificación en
+el navegador lo mostró (el botón de la fila del admin salía habilitado). Se dejó la excepción —es
+correcta, su poder no viene del rol de proyecto— y se arregló el texto, que era lo que mentía.
+
+Nota de entorno: Vite dejó `primevue_select` y `primevue_dialog` en 504 tras reoptimizar
+dependencias, y eso rompía el import dinámico de `ProyectoDetalleView` con la página en blanco. No
+era un error del código (`build` y `type-check` pasaban). Se resuelve matando Vite, borrando
+`node_modules/.vite` y levantándolo de nuevo.
+
+`type-check` + lint + build en verde, **354 tests**. Datos de prueba borrados. Vite y el navegador
+headless apagados; el backend sigue corriendo.

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { motivoBloqueoBorrarProyecto, resumenDeLoQueSeBorra } from '@/lib/proyectos'
+import {
+  motivoBloqueoBorrarProyecto,
+  motivoBloqueoCambiarRol,
+  motivoRolDejariaSinCobertura,
+  resumenDeLoQueSeBorra,
+} from '@/lib/proyectos'
 import type { FaseParaBorrado } from '@/lib/proyectos'
 
 /**
@@ -68,6 +73,79 @@ describe('lib/proyectos', () => {
     it('avisa cuando no hay nada trabajado', () => {
       expect(resumenDeLoQueSeBorra(fases(null, null))).toMatch(/no tiene ninguna/i)
       expect(resumenDeLoQueSeBorra(undefined)).toMatch(/no tiene ninguna/i)
+    })
+  })
+
+  describe('motivoBloqueoCambiarRol', () => {
+    /**
+     * El caso que motiva la guarda entera. El backend solo pide `esMiembro`
+     * para `PUT /proyectos/{id}/miembros/{usuarioId}`, así que sin esto un
+     * estudiante se asciende a gerente y aprueba su propio trabajo.
+     */
+    it('ningún miembro se cambia el rol a sí mismo, ni siquiera un GERENTE', () => {
+      expect(motivoBloqueoCambiarRol('JUNIOR', false, true)).toMatch(/a ti mismo/i)
+      expect(motivoBloqueoCambiarRol('GERENTE', false, true)).toMatch(/a ti mismo/i)
+    })
+
+    /**
+     * Un supervisor y un gerente son el mismo grupo (`esRevisor`) para el
+     * backend, así que acá tampoco se los distingue.
+     */
+    it('un SUPERVISOR puede cambiarle el rol a un GERENTE', () => {
+      expect(motivoBloqueoCambiarRol('SUPERVISOR', false, false)).toBeNull()
+    })
+
+    it('un operativo no reparte roles', () => {
+      expect(motivoBloqueoCambiarRol('JUNIOR', false, false)).toMatch(/revisor/i)
+      expect(motivoBloqueoCambiarRol('SENIOR', false, false)).toMatch(/revisor/i)
+    })
+
+    it('un revisor sí, sobre otra persona', () => {
+      expect(motivoBloqueoCambiarRol('GERENTE', false, false)).toBeNull()
+      expect(motivoBloqueoCambiarRol('SUPERVISOR', false, false)).toBeNull()
+    })
+
+    it('quien no es miembro tampoco', () => {
+      expect(motivoBloqueoCambiarRol(null, false, false)).toMatch(/revisor/i)
+    })
+
+    /**
+     * El SUPERADMIN tiene bypass en todo el sistema; acá también, **incluido
+     * sobre sí mismo**. Su poder no sale del rol de proyecto, así que
+     * cambiárselo no le suma nada — ver la nota en `lib/proyectos.ts`.
+     */
+    it('el SUPERADMIN puede aunque no sea miembro, y también sobre su propia fila', () => {
+      expect(motivoBloqueoCambiarRol(null, true, false)).toBeNull()
+      expect(motivoBloqueoCambiarRol(null, true, true)).toBeNull()
+      expect(motivoBloqueoCambiarRol('GERENTE', true, true)).toBeNull()
+    })
+  })
+
+  describe('motivoRolDejariaSinCobertura', () => {
+    /** Espeja el `validarBalanceMinimo` del backend, que responde 409. */
+    it('no deja degradar al único revisor', () => {
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'JUNIOR', ['SENIOR'])).toMatch(/único revisor/i)
+    })
+
+    it('no deja ascender al único operativo', () => {
+      expect(motivoRolDejariaSinCobertura('JUNIOR', 'GERENTE', ['SUPERVISOR'])).toMatch(
+        /único operativo/i,
+      )
+    })
+
+    it('deja hacerlo si otro cubre el grupo que se vacía', () => {
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'JUNIOR', ['SUPERVISOR', 'SENIOR'])).toBeNull()
+      expect(motivoRolDejariaSinCobertura('JUNIOR', 'GERENTE', ['SENIOR'])).toBeNull()
+    })
+
+    /** Moverse dentro del mismo grupo no cambia la cobertura de nadie. */
+    it('permite cambiar de rol dentro del mismo grupo aunque sea el único', () => {
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'SUPERVISOR', ['JUNIOR'])).toBeNull()
+      expect(motivoRolDejariaSinCobertura('JUNIOR', 'SENIOR', ['GERENTE'])).toBeNull()
+    })
+
+    it('el rol que ya tiene nunca se marca como inviable', () => {
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'GERENTE', [])).toBeNull()
     })
   })
 })

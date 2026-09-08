@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **342 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **354 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -86,8 +86,9 @@ src/
 │   ├── fase/         EncabezadoFase (máquina de estados), los formularios de contenido de
 │   │                 las 11 sub-fases, MatrizRiesgos + MapaCalorRiesgos, MuestreoPanel
 │   │                 (3 pasos), MpaPanel, SubidaEvidencias, AvisoConflicto (409)
-│   ├── proyecto/     PanelEquipo, FormInvitacion, SelectorPeriodo, EditarProyecto,
-│   │                 BorrarProyecto, PanelHallazgos, PanelEvaluaciones
+│   ├── proyecto/     PanelEquipo (miembros, cambio de rol e historial de invitaciones),
+│   │                 FormInvitacion, SelectorPeriodo, EditarProyecto, BorrarProyecto,
+│   │                 PanelHallazgos, PanelEvaluaciones
 │   ├── diccionario/  FormDocumento (alta), TarjetaDocumento (descarga o reproducción)
 │   ├── usuario/      FormUsuario (alta y edición)
 │   └── perfil/       CambiarPassword
@@ -105,7 +106,8 @@ src/
 │   ├── fases.ts       Reglas puras de la máquina de estados + qué contenido tiene cada sub-fase
 │   ├── periodo.ts     Período académico del proyecto (formato AAAA-N) y centinela SIN_PERIODO
 │   ├── usuarios.ts    Guard para que un SUPERADMIN no se quite el acceso a sí mismo
-│   ├── proyectos.ts   Reglas de borrado de proyecto
+│   ├── proyectos.ts   Reglas de borrado de proyecto y de cambio de rol de un miembro
+│   │                  (guarda contra la autopromoción, que el backend no aplica)
 │   ├── riesgo.ts      Bandas del mapa de calor (1-5 / 6-12 / 15-25) y grilla 5x5
 │   ├── materialidad.ts  Cálculo en vivo; aísla la doble escala de porcentaje del contrato
 │   ├── muestreo.ts    Mapeo de columnas del Excel; aísla la doble convención de índices
@@ -129,8 +131,8 @@ src/
 
 **Ya no queda ninguna pantalla en placeholder.** Están conectados de verdad: auth, panel, **perfil**
 (con cambio de contraseña), notificaciones, **proyectos** (listar con búsqueda y filtros por estado y
-período, crear, editar, borrar, y el detalle con el índice de las 11 sub-fases, el equipo, los
-**hallazgos** y la **evaluación del equipo**), **fases** (máquina de estados y contenido propio en
+período, crear, editar, borrar, y el detalle con el índice de las 11 sub-fases, el equipo —con
+cambio de rol e historial de invitaciones—, los **hallazgos** y la **evaluación del equipo**), **fases** (máquina de estados y contenido propio en
 **las 11**: formularios en 1.1/1.2/2.1/2.2, subida con ciclos en 3.1/3.2/5.1, materialidad en 4.1,
 muestreo en 3 pasos en 4.2, matriz de riesgos con mapa de calor en 4.3 y el panel del MPA en 5.2),
 **usuarios** (CRUD completo con búsqueda, solo SUPERADMIN; la UI impide que uno se quite el acceso a

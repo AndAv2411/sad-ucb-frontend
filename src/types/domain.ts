@@ -167,6 +167,23 @@ export type CategoriaDiccionario = 'DOCUMENTO' | 'VIDEO'
 /** invitacion.estado */
 export type EstadoInvitacion = 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA'
 
+export const ETIQUETA_ESTADO_INVITACION: Record<EstadoInvitacion, string> = {
+  PENDIENTE: 'Pendiente',
+  ACEPTADA: 'Aceptada',
+  RECHAZADA: 'Rechazada',
+}
+
+/**
+ * Una invitación rechazada no es un error del sistema: el invitado ejerció su
+ * derecho a decir que no. Va en gris, no en rojo.
+ */
+export const SEVERIDAD_ESTADO_INVITACION: Record<EstadoInvitacion, 'warn' | 'success' | 'secondary'> =
+  {
+    PENDIENTE: 'warn',
+    ACEPTADA: 'success',
+    RECHAZADA: 'secondary',
+  }
+
 // --- Catalogo de fases -------------------------------------------------
 
 /**

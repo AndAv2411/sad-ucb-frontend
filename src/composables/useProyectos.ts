@@ -9,6 +9,7 @@ import {
 import {
   actualizarProyecto,
   borrarProyecto,
+  cambiarRolMiembro,
   crearProyecto,
   getProyecto,
   listarMiembros,
@@ -200,6 +201,23 @@ export function useBorrarProyecto() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
+/**
+ * Cambia el rol de un miembro. Quién puede hacerlo lo decide
+ * `motivoBloqueoCambiarRol` (`lib/proyectos`), no el backend — ver la nota de
+ * `api/proyectos`.
+ */
+export function useCambiarRolMiembro(proyectoId: MaybeRefOrGetter<number>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ usuarioId, rol }: { usuarioId: number; rol: RolProyecto }) =>
+      cambiarRolMiembro(toValue(proyectoId), usuarioId, rol),
+    onSuccess: () => {
+      // Por prefijo: alcanza a la lista de miembros y al detalle del proyecto.
+      qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
     },
   })
 }

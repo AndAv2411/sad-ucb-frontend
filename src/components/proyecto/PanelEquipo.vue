@@ -5,19 +5,30 @@ import Card from 'primevue/card'
 import Tag from 'primevue/tag'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
+import Select from 'primevue/select'
+import Dialog from 'primevue/dialog'
 import { useConfirm } from 'primevue/useconfirm'
 import FormInvitacion from '@/components/proyecto/FormInvitacion.vue'
-import { useMiembros, useQuitarMiembro } from '@/composables/useProyectos'
+import { useMiembros, useQuitarMiembro, useCambiarRolMiembro } from '@/composables/useProyectos'
 import { useInvitacionesProyecto, useInvitar } from '@/composables/useInvitaciones'
 import { useAuthStore } from '@/stores/auth'
-import { mostrarError } from '@/lib/errores'
+import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFecha } from '@/lib/fecha'
-import { ETIQUETA_ROL_PROYECTO, esRevisor, type RolProyecto } from '@/types/domain'
+import { motivoBloqueoCambiarRol, motivoRolDejariaSinCobertura } from '@/lib/proyectos'
+import {
+  ETIQUETA_ESTADO_INVITACION,
+  ETIQUETA_ROL_PROYECTO,
+  SEVERIDAD_ESTADO_INVITACION,
+  esRevisor,
+  type RolProyecto,
+} from '@/types/domain'
+import type { Miembro } from '@/api/proyectos'
 
 /**
- * Equipo del proyecto: miembros actuales, invitaciones enviadas y el formulario
- * para sumar gente. Invitar lo puede hacer cualquier miembro (no solo revisores).
+ * Equipo del proyecto: miembros actuales con su rol, historial de invitaciones y
+ * el formulario para sumar gente. Invitar lo puede hacer cualquier miembro (no
+ * solo revisores); **cambiar roles, no** — ver `lib/proyectos`.
  */
 const props = defineProps<{ proyectoId: number }>()
 
@@ -29,16 +40,27 @@ const miembros = useMiembros(toRef(props, 'proyectoId'))
 const invitaciones = useInvitacionesProyecto(toRef(props, 'proyectoId'))
 const invitar = useInvitar(toRef(props, 'proyectoId'))
 const quitar = useQuitarMiembro(toRef(props, 'proyectoId'))
+const cambiarRol = useCambiarRolMiembro(toRef(props, 'proyectoId'))
 
 const formulario = ref<InstanceType<typeof FormInvitacion> | null>(null)
 
-/** Solo las que siguen esperando respuesta: las resueltas ya se ven en la lista de miembros. */
-const pendientes = computed(
-  () => invitaciones.data.value?.filter((i) => i.estado === 'PENDIENTE') ?? [],
+/**
+ * Historial completo, no solo lo pendiente: saber que a alguien lo invitaron y
+ * dijo que no es justamente lo que evita volver a invitarlo. Vienen de más
+ * reciente a más antigua del backend y se respeta ese orden.
+ */
+const historialInvitaciones = computed(() => invitaciones.data.value ?? [])
+const hayPendientes = computed(() =>
+  historialInvitaciones.value.some((i) => i.estado === 'PENDIENTE'),
 )
 
 const soyMiembro = computed(() =>
   miembros.data.value?.some((m) => m.usuarioId === auth.usuario?.id),
+)
+
+/** Mi rol en ESTE proyecto: el RBAC es por proyecto, no global. */
+const miRol = computed<RolProyecto | null>(
+  () => miembros.data.value?.find((m) => m.usuarioId === auth.usuario?.id)?.rol ?? null,
 )
 
 async function onInvitar(datos: { email: string; rol: RolProyecto }) {
@@ -53,6 +75,68 @@ async function onInvitar(datos: { email: string; rol: RolProyecto }) {
 
 function severidadRol(rol: RolProyecto) {
   return esRevisor(rol) ? 'info' : 'secondary'
+}
+
+// --- Cambio de rol ---------------------------------------------------------
+
+/**
+ * Por qué no se puede tocar el rol de esta fila, o `null` si sí se puede. La
+ * regla vive en `lib/proyectos` porque el backend **no la aplica**: acá solo se
+ * decide si el control se dibuja.
+ */
+function motivoNoPuedeCambiar(m: Miembro): string | null {
+  return motivoBloqueoCambiarRol(miRol.value, auth.esSuperadmin, m.usuarioId === auth.usuario?.id)
+}
+
+const editandoRol = ref<Miembro | null>(null)
+const rolElegido = ref<RolProyecto | null>(null)
+const errorRol = ref('')
+
+/**
+ * Opciones del desplegable, con las inviables **atenuadas y con su motivo** en
+ * vez de ocultas: si el gerente no ve que "Junior" existe, no entiende por qué
+ * no puede degradarse; si la ve deshabilitada con el motivo, sí.
+ */
+const opcionesRol = computed(() => {
+  const m = editandoRol.value
+  const rolesDeLosDemas = (miembros.data.value ?? [])
+    .filter((otro) => otro.usuarioId !== m?.usuarioId)
+    .map((otro) => otro.rol)
+
+  return (['GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'] as RolProyecto[]).map((rol) => {
+    const motivo = m ? motivoRolDejariaSinCobertura(m.rol, rol, rolesDeLosDemas) : null
+    return {
+      valor: rol,
+      etiqueta: ETIQUETA_ROL_PROYECTO[rol],
+      motivo,
+      deshabilitado: motivo !== null,
+    }
+  })
+})
+
+function abrirCambioRol(m: Miembro) {
+  editandoRol.value = m
+  rolElegido.value = m.rol
+  errorRol.value = ''
+}
+
+async function guardarRol() {
+  const m = editandoRol.value
+  const rol = rolElegido.value
+  if (!m || !rol || rol === m.rol) {
+    editandoRol.value = null
+    return
+  }
+  errorRol.value = ''
+  try {
+    await cambiarRol.mutateAsync({ usuarioId: m.usuarioId, rol })
+    editandoRol.value = null
+    toastExito(`${m.nombre} ahora es ${ETIQUETA_ROL_PROYECTO[rol]}.`, 'Rol actualizado')
+  } catch (e) {
+    // Inline y no toast: el caso típico es el 409 de balance mínimo, que se
+    // entiende mirando el desplegable que lo produjo.
+    errorRol.value = mensajeError(e)
+  }
 }
 
 /**
@@ -124,7 +208,25 @@ function onSalir() {
             </p>
             <p class="text-xs text-surface-500 truncate">{{ m.email }}</p>
           </div>
-          <Tag :value="ETIQUETA_ROL_PROYECTO[m.rol]" :severity="severidadRol(m.rol)" />
+
+          <div class="flex items-center gap-1 shrink-0">
+            <Tag :value="ETIQUETA_ROL_PROYECTO[m.rol]" :severity="severidadRol(m.rol)" />
+            <!--
+              Cuando no se puede, el botón queda visible y deshabilitado con el
+              motivo en el tooltip: esconderlo dejaría al usuario preguntándose
+              si la función existe.
+            -->
+            <Button
+              icon="pi pi-user-edit"
+              text
+              rounded
+              size="small"
+              :disabled="motivoNoPuedeCambiar(m) !== null"
+              :aria-label="`Cambiar el rol de ${m.nombre}`"
+              v-tooltip.top="motivoNoPuedeCambiar(m) ?? 'Cambiar rol'"
+              @click="abrirCambioRol(m)"
+            />
+          </div>
         </li>
       </ul>
 
@@ -133,28 +235,102 @@ function onSalir() {
         <FormInvitacion ref="formulario" :cargando="invitar.isPending.value" @invitar="onInvitar" />
       </div>
 
-      <div v-if="pendientes.length" class="mt-5">
-        <h3 class="text-sm font-semibold mb-2">Invitaciones pendientes</h3>
-        <ul class="flex flex-col gap-1.5">
+      <div v-if="historialInvitaciones.length" class="mt-5">
+        <h3 class="text-sm font-semibold mb-2">Invitaciones enviadas</h3>
+        <ul class="flex flex-col gap-2">
+          <!--
+            Las ya resueltas se atenúan: la lista es historial, no cola de
+            trabajo. Una aceptada además ya aparece arriba como miembro.
+          -->
           <li
-            v-for="i in pendientes"
+            v-for="i in historialInvitaciones"
             :key="i.id"
             class="flex items-center justify-between gap-3 text-sm"
+            :class="i.estado === 'PENDIENTE' ? '' : 'opacity-60'"
           >
-            <span class="truncate text-surface-600 dark:text-surface-300">
-              {{ i.usuarioInvitadoEmail }}
+            <span class="min-w-0">
+              <span class="block truncate text-surface-600 dark:text-surface-300">
+                {{ i.usuarioInvitadoEmail }}
+              </span>
+              <span class="block text-xs text-surface-500">
+                {{ ETIQUETA_ROL_PROYECTO[i.rolPropuesto] }} ·
+                {{ formatearFecha(i.respondidoEn ?? i.creadoEn) }}
+              </span>
             </span>
-            <span class="flex items-center gap-2 shrink-0">
-              <Tag
-                :value="ETIQUETA_ROL_PROYECTO[i.rolPropuesto]"
-                severity="secondary"
-                class="text-xs"
-              />
-              <span class="text-xs text-surface-500">{{ formatearFecha(i.creadoEn) }}</span>
-            </span>
+            <Tag
+              :value="ETIQUETA_ESTADO_INVITACION[i.estado]"
+              :severity="SEVERIDAD_ESTADO_INVITACION[i.estado]"
+              class="text-xs shrink-0"
+            />
           </li>
         </ul>
+        <!--
+          El backend no expone forma de cancelar una invitación PENDIENTE (solo
+          existen aceptar/rechazar, del lado del invitado). Se dice, en vez de
+          dejar buscando un botón que no está.
+        -->
+        <p v-if="hayPendientes" class="text-xs text-surface-500 mt-2">
+          Una invitación pendiente solo la puede resolver la persona invitada, aceptándola o
+          rechazándola.
+        </p>
       </div>
     </template>
   </Card>
+
+  <Dialog
+    :visible="editandoRol !== null"
+    modal
+    :header="editandoRol ? `Rol de ${editandoRol.nombre}` : 'Rol'"
+    class="w-[min(26rem,94vw)]"
+    @update:visible="editandoRol = null"
+  >
+    <form class="flex flex-col gap-4 pt-1" @submit.prevent="guardarRol">
+      <Message v-if="errorRol" severity="error" size="small">{{ errorRol }}</Message>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="nuevoRol" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+          Rol en el proyecto
+        </label>
+        <Select
+          input-id="nuevoRol"
+          v-model="rolElegido"
+          :options="opcionesRol"
+          option-label="etiqueta"
+          option-value="valor"
+          option-disabled="deshabilitado"
+          fluid
+        >
+          <template #option="{ option }">
+            <div class="flex flex-col">
+              <span>{{ option.etiqueta }}</span>
+              <small v-if="option.motivo" class="text-xs text-surface-500">
+                {{ option.motivo }}
+              </small>
+            </div>
+          </template>
+        </Select>
+      </div>
+
+      <p class="text-xs text-surface-500">
+        Los roles de revisión (gerente y supervisor) aprueban y observan fases; los operativos
+        (senior y junior) las preparan.
+      </p>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <Button
+          type="button"
+          label="Cancelar"
+          text
+          :disabled="cambiarRol.isPending.value"
+          @click="editandoRol = null"
+        />
+        <Button
+          type="submit"
+          label="Guardar rol"
+          :loading="cambiarRol.isPending.value"
+          :disabled="rolElegido === editandoRol?.rol"
+        />
+      </div>
+    </form>
+  </Dialog>
 </template>

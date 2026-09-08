@@ -153,6 +153,29 @@ export function listarMiembros(proyectoId: number) {
 }
 
 /**
+ * Cambia el rol de un miembro que ya está en el proyecto.
+ *
+ * 409 si el cambio dejaría al proyecto **sin ningún revisor** o **sin ningún
+ * operativo** (`validarBalanceMinimo` del backend): sin uno de los dos, nadie
+ * salvo un SUPERADMIN podría preparar o aprobar fases. El `detail` dice cuál de
+ * los dos grupos quedaría vacío.
+ *
+ * ⚠️ **El backend solo exige ser miembro para llamar a esto.** No pide rol
+ * revisor ni impide que alguien se cambie el rol a sí mismo: un JUNIOR puede
+ * ascenderse a GERENTE y pasar a aprobar su propio trabajo. En un sistema donde
+ * los roles de proyecto los tienen estudiantes, eso vacía la supervisión
+ * docente. Quien decide si la acción se ofrece es `lib/proyectos` →
+ * `motivoBloqueoCambiarRol`, y **es una guarda de UI, no una protección**:
+ * cualquiera con la sesión abierta puede saltearla llamando a la API. Está
+ * reportado al backend.
+ */
+export function cambiarRolMiembro(proyectoId: number, usuarioId: number, rol: RolProyecto) {
+  return http
+    .put<Miembro>(`/proyectos/${proyectoId}/miembros/${usuarioId}`, { rol })
+    .then((r) => r.data)
+}
+
+/**
  * Quita a un miembro. Llamado con el propio `usuarioId` es "Salir del proyecto".
  * 409 si dejaría el proyecto sin miembros, o sin ningún revisor / operativo.
  */
