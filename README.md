@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **385 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **392 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -65,7 +65,8 @@ contrato con el backend para que una refactorización no pierda un parámetro po
 src/
 ├── api/            Cliente HTTP y llamadas al backend
 │   ├── http.ts       Instancia axios: adjunta el JWT, refresca 1 vez ante 401
-│   │                 (el refresh es rotativo), normaliza errores ProblemDetail
+│   │                 (el refresh es rotativo), normaliza errores ProblemDetail.
+│   │                 Dos topes de tiempo: 30 s general y 5 min para archivos
 │   ├── session.ts    Almacenamiento de tokens (localStorage), sin dependencias
 │   ├── descargas.ts  Descarga de archivos con header Authorization (fetch → Blob)
 │   ├── auth.ts / dashboard.ts / notificaciones.ts   Sesión, panel, notificaciones

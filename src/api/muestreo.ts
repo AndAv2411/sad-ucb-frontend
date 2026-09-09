@@ -1,4 +1,4 @@
-import { http } from '@/api/http'
+import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 import type { PageQuery } from '@/types/api'
 import type { NivelRiesgo, TipoElementoMuestra } from '@/types/domain'
 import type { FilaPreview, MapeoColumnas } from '@/lib/muestreo'
@@ -76,7 +76,9 @@ export function vistaPreviaPoblacion(faseId: number, archivo: File) {
   const form = new FormData()
   form.append('archivo', archivo)
   return http
-    .post<{ filas: FilaPreview[] }>(`/fases/${faseId}/muestreo/poblacion/vista-previa`, form)
+    .post<{ filas: FilaPreview[] }>(`/fases/${faseId}/muestreo/poblacion/vista-previa`, form, {
+      timeout: TIMEOUT_ARCHIVOS_MS,
+    })
     .then((r) => r.data.filas)
 }
 
@@ -108,6 +110,9 @@ export function importarPoblacion(faseId: number, args: ImportarPoblacionArgs) {
         colSaldo: args.colSaldo,
         ...(args.nombrePoblacion ? { nombrePoblacion: args.nombrePoblacion } : {}),
       },
+      // Una población real puede traer decenas de miles de filas: subirla y
+      // parsearla no entra en el tope general.
+      timeout: TIMEOUT_ARCHIVOS_MS,
     })
     .then((r) => r.data)
 }

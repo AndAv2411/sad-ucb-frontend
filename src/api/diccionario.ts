@@ -1,4 +1,4 @@
-import { http } from '@/api/http'
+import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 import { descargarArchivo } from '@/api/descargas'
 import type { CategoriaDiccionario } from '@/types/domain'
 
@@ -78,6 +78,7 @@ export function crearDocumento({ categoria, nombre, descripcion, archivo, url }:
         ...(descripcion ? { descripcion } : {}),
         ...(url ? { url } : {}),
       },
+      timeout: TIMEOUT_ARCHIVOS_MS,
     })
     .then((r) => r.data)
 }

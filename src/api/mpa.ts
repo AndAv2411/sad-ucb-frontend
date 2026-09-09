@@ -1,4 +1,4 @@
-import { http } from '@/api/http'
+import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 import { descargarArchivo } from '@/api/descargas'
 
 /**
@@ -55,5 +55,7 @@ export function descargarBorradorMpa(faseId: number) {
 export function subirMpaFinal(faseId: number, archivo: File) {
   const form = new FormData()
   form.append('archivo', archivo)
-  return http.post<Mpa>(`/fases/${faseId}/mpa/final`, form).then((r) => r.data)
+  return http
+    .post<Mpa>(`/fases/${faseId}/mpa/final`, form, { timeout: TIMEOUT_ARCHIVOS_MS })
+    .then((r) => r.data)
 }

@@ -1,4 +1,4 @@
-import { http } from '@/api/http'
+import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 import { descargarArchivo } from '@/api/descargas'
 import type { ContextoEvidencia } from '@/types/domain'
 
@@ -44,6 +44,8 @@ export function subirEvidencia({ archivo, faseId, contexto, cicloId }: SubirEvid
   return http
     .post<Evidencia>('/evidencias', form, {
       params: { faseId, contexto, ...(cicloId ? { cicloId } : {}) },
+      // Hasta 25 MB: no entra en el tope general de 30 s.
+      timeout: TIMEOUT_ARCHIVOS_MS,
     })
     .then((r) => r.data)
 }

@@ -15,7 +15,11 @@ const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
 const post = vi.fn<(url: string, body?: unknown, config?: unknown) => Respuesta>()
 const put = vi.fn<(url: string, body?: unknown) => Respuesta>()
 
+// Los topes de tiempo también se exportan desde `@/api/http`: un mock que solo
+// devuelva `http` rompe cualquier módulo que los importe.
 vi.mock('@/api/http', () => ({
+  TIMEOUT_MS: 30_000,
+  TIMEOUT_ARCHIVOS_MS: 300_000,
   http: {
     get: (...a: [string, unknown?]) => get(...a),
     post: (...a: [string, unknown?, unknown?]) => post(...a),
@@ -46,7 +50,11 @@ describe('api/muestreo', () => {
     const [url, body, config] = post.mock.calls[0]!
     expect(url).toBe('/fases/700/muestreo/poblacion/vista-previa')
     expect(body).toBeInstanceOf(FormData)
-    expect(config).toBeUndefined()
+    // Lo que importa es que **no viaje el mapeo**: la vista previa es cruda, el
+    // usuario todavía no dijo qué es cada columna. Antes se afirmaba
+    // `config === undefined`, que era un proxy frágil — dejó de valer en cuanto
+    // la llamada sumó un `timeout`, sin que nada del contrato hubiera cambiado.
+    expect((config as { params?: unknown } | undefined)?.params).toBeUndefined()
   })
 
   it('la importación manda el mapeo como query params y el archivo en el multipart', async () => {

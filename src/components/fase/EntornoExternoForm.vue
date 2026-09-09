@@ -210,6 +210,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
                   :disabled="soloLectura"
                   placeholder="Razón social del competidor"
                   :invalid="!!errores[`competidores.${i}.razonSocial`]"
+                  :aria-label="`Competidor ${i + 1}`"
                 />
                 <Button
                   v-if="!soloLectura"

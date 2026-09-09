@@ -609,6 +609,22 @@ esquema afirmaba que las tres columnas eran `TEXT` — era falso.
       del backend). Los tres campos del equipo del encargo (2.1) quedan cubiertos por los tests de
       esquema: son el mismo patrón de lista que 1.1 y 2.2, ya verificados
 
+**Segunda tanda de arreglos de calidad (2026-09-09), los tres verificados en el navegador:**
+
+- [x] **`api/http.ts` no definía ningún `timeout`** — axios por defecto es infinito, así que una
+      petición colgada dejaba el spinner girando para siempre, sin mensaje ni salida salvo recargar.
+      Ahora hay `TIMEOUT_MS` (30 s, holgado a propósito por el arranque en frío de Cloud Run) y
+      `TIMEOUT_ARCHIVOS_MS` (5 min) para todo lo que sube o baja archivos: evidencias, diccionario,
+      MPA, población del muestreo y descargas. El mensaje del timeout se traduce a algo legible —
+      el de axios es "timeout of 30000ms exceeded"
+- [x] **El input de competidores (1.1) no tenía `aria-label`**, a diferencia de sus dos hermanos:
+      2.1 (equipo) y 2.2 (sucursales) sí lo tienen. Solo llevaba `placeholder`, que desaparece al
+      escribir y no cuenta como etiqueta para un lector de pantalla
+- [x] **Quedaban tres `InputNumber` con `:min="0"`** (presupuesto en 2.2, horas presupuestadas al
+      crear y al editar proyecto). Mismo recorte silencioso que ya se había quitado en 4.1 y 4.2;
+      dejarlos hacía a la app inconsistente consigo misma. Verificado: escribir `-5` ahora lo deja
+      escrito y avisa "No puede ser negativo", en vez de convertirlo en 0 sin decir nada
+
 Pendiente de la tanda B:
 
 - [ ] **Desborde horizontal en `/proyectos/:id` a 390 px** — es la **única** pantalla que desborda;
@@ -740,6 +756,7 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-08 | El panel de invitaciones muestra **el historial completo**, con las resueltas atenuadas, en vez de solo las pendientes | Saber que a alguien lo invitaron y dijo que no es lo que evita volver a invitarlo. Atenuarlas deja claro que es historial y no cola de trabajo |
 | 2026-09-09 | **Los largos de columna de la base viven en `schemas/limites.ts`**, en un solo lugar y no repartidos por los esquemas | Es un acoplamiento con el esquema de la base, no una regla de negocio: conviene que se vea como tal y que se pueda auditar contra `V1__baseline.sql` de un vistazo. Estaban implícitos —o mal: 5000 permitidos para una columna de 60— y nadie lo notó hasta sembrar datos realistas |
 | 2026-09-09 | **Ningún `InputNumber` usa `:min`/`:max`**; el rango lo valida el esquema | PrimeVue recorta al límite **en silencio** al perder el foco. Ya había mordido en el campo de nota de F8 (escribir "87.5" guardaba 100); en 4.1 y 4.2 estaba el mismo patrón esperando. Un error visible es mejor que un valor cambiado a escondidas |
+| 2026-09-09 | **Dos topes de tiempo en `api/http.ts`**: 30 s general y 5 min para archivos | Axios no trae ninguno y un cuelgue mudo es de lo peor que le puede pasar a una UI. Son dos porque un archivo de 25 MB en conexión lenta no entra en 30 s: cortar una subida que iba bien sería peor que esperar. El general se dejó holgado por el arranque en frío de Cloud Run, donde la primera petición del día tarda segundos |
 
 ## Deuda técnica y pendientes
 
@@ -1483,3 +1500,24 @@ fecha en vez de al campo de la lista. El primer intento en 2.2 dio un falso nega
 De paso quedó anotado: el backend no estaba corriendo aunque Docker sí; los dos procesos `java` que
 se veían eran el servidor de lenguaje de VS Code. Se levanta con
 `mvn spring-boot:run -Dspring-boot.run.profiles=dev` desde el repo del backend.
+
+**Sesión 9 de septiembre (cierre) — tres arreglos de calidad:** salieron de revisar el código con lo
+aprendido en la auditoría, y los tres apuntan a lo mismo: que el sistema falle de forma visible y
+coherente.
+
+El más valioso es el **timeout**: `api/http.ts` no definía ninguno, así que una petición que no
+volviera dejaba al usuario mirando un spinner eterno. Hoy en local no se nota porque el backend
+responde en milisegundos; con la red del campus o después del despliegue, sí.
+
+Los otros dos son de consistencia: un `aria-label` que faltaba solo en 1.1 (2.1 y 2.2 lo tenían), y
+los últimos tres `InputNumber` que seguían recortando en silencio.
+
+Un detalle del arnés de tests que conviene recordar: **agregar un export a `api/http.ts` rompe todos
+los specs que lo mockean** con un factory parcial. Aparecieron siete fallos de golpe por eso, todos
+del mismo tipo. También se corrigió un test de muestreo que afirmaba `config === undefined` como
+proxy de "no lleva mapeo": era frágil y dejó de valer en cuanto la llamada sumó un `timeout`, sin que
+el contrato hubiera cambiado. Ahora comprueba lo que de verdad importa, que no viajen `params`.
+
+`type-check` + lint + build en verde, **392 tests**. Verificado contra el backend real: el uso normal
+no se corta, una subida de archivo pasa por el tope largo, el competidor guarda con su etiqueta, y el
+presupuesto negativo avisa en vez de convertirse en cero.

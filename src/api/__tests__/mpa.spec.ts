@@ -10,7 +10,11 @@ const get = vi.fn<(url: string) => Respuesta>()
 const post = vi.fn<(url: string, body?: unknown) => Respuesta>()
 const descargar = vi.fn<(url: string, nombre?: string) => Promise<void>>()
 
+// Los topes de tiempo también se exportan desde `@/api/http`: un mock que solo
+// devuelva `http` rompe cualquier módulo que los importe.
 vi.mock('@/api/http', () => ({
+  TIMEOUT_MS: 30_000,
+  TIMEOUT_ARCHIVOS_MS: 300_000,
   http: { get: (...a: [string]) => get(...a), post: (...a: [string, unknown?]) => post(...a) },
 }))
 vi.mock('@/api/descargas', () => ({

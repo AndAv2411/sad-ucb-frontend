@@ -10,16 +10,41 @@ import { getAccessToken, getRefreshToken, setTokens, notificarSesionExpirada } f
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
+/**
+ * Cuánto se espera antes de dar una petición por perdida.
+ *
+ * Axios **no trae timeout por defecto**: una petición que nunca responde deja
+ * el spinner girando para siempre, sin mensaje ni forma de salir salvo recargar
+ * la página. Poner un tope convierte ese cuelgue mudo en un error que se puede
+ * mostrar y reintentar.
+ *
+ * 30 segundos es holgado a propósito. En local el backend contesta en
+ * milisegundos, pero está pensado para dos casos peores reales: la red del
+ * campus, y el **arranque en frío de Cloud Run** —escala a cero y Spring Boot
+ * tarda en levantar—, donde la primera petición del día puede irse a varios
+ * segundos. Un tope corto convertiría eso en un error falso.
+ */
+export const TIMEOUT_MS = 30_000
+
+/**
+ * Tope para subir y bajar archivos. Las evidencias llegan hasta 25 MB y en una
+ * conexión lenta eso no entra en 30 segundos ni de cerca; cortar a la mitad una
+ * subida que iba bien es peor que esperar.
+ */
+export const TIMEOUT_ARCHIVOS_MS = 5 * 60_000
+
 /** Cliente principal: lleva el Authorization y reintenta tras refrescar. */
 export const http: AxiosInstance = axios.create({
   baseURL: BASE_URL,
   headers: { Accept: 'application/json' },
+  timeout: TIMEOUT_MS,
 })
 
 /** Cliente sin interceptores, para /auth (login, register, refresh, logout). */
 export const httpAuth: AxiosInstance = axios.create({
   baseURL: BASE_URL,
   headers: { Accept: 'application/json' },
+  timeout: TIMEOUT_MS,
 })
 
 // --- Request: adjunta el access token -------------------------------------
@@ -118,6 +143,11 @@ export function normalizarError(error: unknown): ErrorApi {
     if (!detail) {
       if (error.code === 'ERR_NETWORK')
         detail = 'No se pudo conectar con el servidor. ¿El backend está corriendo en :8080?'
+      // Axios marca el timeout así; su `message` es "timeout of 30000ms
+      // exceeded", en inglés y sin decirle nada útil a nadie.
+      else if (esTimeout(error))
+        detail =
+          'El servidor tardó demasiado en responder. Puede ser la conexión, o que el servidor esté arrancando: vuelve a intentarlo en un momento.'
       else if (status === 401) detail = 'Tu sesión expiró o no estás autenticado.'
       else if (status === 403) detail = 'No tienes permiso para esta acción.'
       else detail = error.message
@@ -125,7 +155,7 @@ export function normalizarError(error: unknown): ErrorApi {
 
     return {
       status,
-      title: problem?.title ?? tituloPorStatus(status) ?? 'Error',
+      title: problem?.title ?? tituloPorStatus(status) ?? (esTimeout(error) ? 'Sin respuesta' : 'Error'),
       detail,
       errores,
       problem,
@@ -136,6 +166,17 @@ export function normalizarError(error: unknown): ErrorApi {
     title: 'Error',
     detail: error instanceof Error ? error.message : String(error),
   }
+}
+
+/**
+ * ¿El error es por haberse agotado el tiempo de espera?
+ *
+ * Axios usa `ECONNABORTED` en el navegador y `ETIMEDOUT` en Node (los tests),
+ * así que se contemplan los dos: si no, el mismo error se vería distinto según
+ * dónde corra.
+ */
+function esTimeout(error: AxiosError): boolean {
+  return error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
 }
 
 function tituloPorStatus(status: number): string | undefined {

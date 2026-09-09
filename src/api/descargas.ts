@@ -1,4 +1,4 @@
-import { http } from '@/api/http'
+import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 
 /**
  * Descarga un archivo desde un endpoint que exige el header Authorization.
@@ -10,7 +10,12 @@ import { http } from '@/api/http'
  * Aplica a: evidencias, documentos del diccionario y el borrador del MPA (.docx).
  */
 export async function descargarArchivo(url: string, nombrePorDefecto = 'archivo'): Promise<void> {
-  const respuesta = await http.get(url, { responseType: 'blob' })
+  // Timeout largo: un archivo de 25 MB en una conexión lenta no baja en los 30
+  // segundos del tope general, y cortarlo a la mitad sería peor que esperar.
+  const respuesta = await http.get(url, {
+    responseType: 'blob',
+    timeout: TIMEOUT_ARCHIVOS_MS,
+  })
   const blob = respuesta.data as Blob
 
   const nombre = conExtension(

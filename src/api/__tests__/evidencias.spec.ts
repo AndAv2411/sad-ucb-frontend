@@ -14,6 +14,8 @@ const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
 const del = vi.fn<(url: string) => Respuesta>()
 
 vi.mock('@/api/http', () => ({
+  TIMEOUT_MS: 30_000,
+  TIMEOUT_ARCHIVOS_MS: 300_000,
   http: {
     get: (...args: [string, unknown?]) => get(...args),
     post: (...args: [string, unknown?, unknown?]) => post(...args),
@@ -126,5 +128,18 @@ describe('api/evidencias', () => {
     del.mockResolvedValue({ data: null })
     await borrarEvidencia(17)
     expect(del).toHaveBeenCalledWith('/evidencias/17')
+  })
+
+  /** Hasta 25 MB: el tope general de 30 s cortaría subidas legítimas. */
+  it('sube con el timeout largo, no con el general', async () => {
+    post.mockResolvedValue({ data: {} })
+    await subirEvidencia({
+      archivo: new File(['x'], 'a.pdf', { type: 'application/pdf' }),
+      faseId: 1,
+      contexto: 'OTRO',
+    })
+    const config = post.mock.calls[0]![2] as { timeout?: number }
+    // Ídem: importa que sea largo, no cuánto exactamente.
+    expect(config.timeout).toBeGreaterThan(60_000)
   })
 })

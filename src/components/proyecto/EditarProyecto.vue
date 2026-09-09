@@ -179,7 +179,6 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <InputNumber
             input-id="editHoras"
             v-model="form.horasPresupuestadas"
-            :min="0"
             :max-fraction-digits="2"
             fluid
             placeholder="Opcional"

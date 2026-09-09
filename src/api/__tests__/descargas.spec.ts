@@ -15,6 +15,10 @@ const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
 
 vi.mock('@/api/http', () => ({
   http: { get: (...a: [string, unknown?]) => get(...a) },
+  // El mock refleja la forma real del módulo: `descargarArchivo` importa el
+  // tope de archivos desde acá.
+  TIMEOUT_MS: 30_000,
+  TIMEOUT_ARCHIVOS_MS: 300_000,
 }))
 
 const { descargarArchivo } = await import('@/api/descargas')
@@ -101,5 +105,24 @@ describe('api/descargas', () => {
         'application/octet-stream',
       ),
     ).toBe('Sin tipo')
+  })
+
+  /**
+   * Un archivo de 25 MB no baja en los 30 s del tope general. Si alguien quita
+   * este `timeout` en una refactorización, las descargas grandes empiezan a
+   * cortarse a la mitad y el síntoma no apunta para nada a la causa.
+   */
+  it('pide la descarga con el timeout largo, no con el general', async () => {
+    get.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      await descargarArchivo('/evidencias/1/download')
+    } finally {
+      click.mockRestore()
+    }
+    const config = get.mock.calls[0]![1] as { timeout?: number }
+    // Se afirma "un tope largo", no un número exacto: el valor puede subir o
+    // bajar legítimamente, lo que no puede es quedarse en el general de 30 s.
+    expect(config.timeout).toBeGreaterThan(60_000)
   })
 })

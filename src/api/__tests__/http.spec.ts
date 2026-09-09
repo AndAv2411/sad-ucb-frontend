@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from 'axios'
-import { http, httpAuth, normalizarError } from '@/api/http'
+import { http, httpAuth, normalizarError, TIMEOUT_MS, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 import * as session from '@/api/session'
 
 /**
@@ -155,5 +155,42 @@ describe('normalizarError', () => {
   it('da un mensaje claro ante error de red', () => {
     const err = new AxiosError('Network Error', 'ERR_NETWORK', cfg)
     expect(normalizarError(err).detail).toMatch(/no se pudo conectar/i)
+  })
+})
+
+describe('timeout', () => {
+  /**
+   * Axios **no trae timeout por defecto**: sin esto, una petición que nunca
+   * responde deja el spinner girando para siempre y la única salida es
+   * recargar. Es el motivo de que exista `TIMEOUT_MS`.
+   */
+  it('las dos instancias tienen un tope de espera', () => {
+    expect(http.defaults.timeout).toBe(TIMEOUT_MS)
+    expect(httpAuth.defaults.timeout).toBe(TIMEOUT_MS)
+  })
+
+  /** Holgado a propósito: el arranque en frío de Cloud Run tarda segundos. */
+  it('el tope general es holgado, y el de archivos mucho mayor', () => {
+    expect(TIMEOUT_MS).toBeGreaterThanOrEqual(20_000)
+    expect(TIMEOUT_ARCHIVOS_MS).toBeGreaterThan(TIMEOUT_MS * 4)
+  })
+
+  /**
+   * El `message` de axios es "timeout of 30000ms exceeded": en inglés y sin
+   * decirle nada al usuario. Estos dos códigos son el mismo caso — uno lo usa
+   * el navegador y el otro Node.
+   */
+  it.each(['ECONNABORTED', 'ETIMEDOUT'])('traduce el timeout %s a algo legible', (code) => {
+    const e = new AxiosError('timeout of 30000ms exceeded', code)
+    const n = normalizarError(e)
+    expect(n.title).toBe('Sin respuesta')
+    expect(n.detail).toMatch(/tardó demasiado/i)
+    expect(n.detail).not.toMatch(/timeout/i)
+  })
+
+  /** Un error de red no es un timeout: cada uno dice lo suyo. */
+  it('no confunde un timeout con una caída de red', () => {
+    const n = normalizarError(new AxiosError('Network Error', 'ERR_NETWORK'))
+    expect(n.detail).toMatch(/No se pudo conectar/i)
   })
 })

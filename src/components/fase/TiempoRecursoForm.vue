@@ -173,7 +173,6 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
               <InputNumber
                 input-id="presupuesto"
                 v-model="form.presupuesto"
-                :min="0"
                 :max-fraction-digits="2"
                 fluid
                 placeholder="Opcional"
