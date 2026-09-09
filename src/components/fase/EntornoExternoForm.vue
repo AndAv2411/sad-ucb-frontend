@@ -11,6 +11,7 @@ import { entornoExternoSchema } from '@/schemas/entornoExterno'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { EntornoExterno } from '@/api/entornoExterno'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Sub-fase 1.1 — Entorno externo (Figura 21).
@@ -115,11 +116,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
   <Card>
     <template #title>Entorno externo</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudo cargar el contenido de la fase.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
       <!-- El aviso de conflicto va dentro del mismo `v-else`: si quedara suelto,
            rompería la cadena y el formulario se mostraría también mientras carga
@@ -197,13 +196,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               />
             </div>
 
-            <p v-if="!form.competidores.length" class="text-sm text-surface-500">
+            <p v-if="!form.competidores.length" class="text-sm text-surface-600 dark:text-surface-400">
               Sin competidores registrados.
             </p>
 
             <div v-for="(competidor, i) in form.competidores" :key="i" class="flex flex-col gap-1">
               <div class="flex items-center gap-2">
-                <span class="text-sm text-surface-500 w-6 shrink-0">{{ i + 1 }}.</span>
+                <span class="text-sm text-surface-600 dark:text-surface-400 w-6 shrink-0">{{ i + 1 }}.</span>
                 <InputText
                   v-model="competidor.razonSocial"
                   fluid

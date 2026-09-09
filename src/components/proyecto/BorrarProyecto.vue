@@ -76,7 +76,7 @@ async function confirmar() {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <h2 class="text-sm font-medium text-red-700 dark:text-red-400">Borrar este proyecto</h2>
-        <p class="text-xs text-surface-500 mt-1">
+        <p class="text-xs text-surface-600 dark:text-surface-400 mt-1">
           Elimina el proyecto y todo su contenido de forma permanente. No se puede deshacer.
         </p>
       </div>
@@ -111,8 +111,8 @@ async function confirmar() {
           Vas a borrar <strong>{{ nombre }}</strong> de forma permanente, junto con sus 11
           sub-fases, los archivos subidos, el historial de aprobaciones y el equipo.
         </p>
-        <p class="text-surface-500">{{ resumen }}</p>
-        <p class="text-surface-500">No hay papelera: esto no se puede deshacer.</p>
+        <p class="text-surface-600 dark:text-surface-400">{{ resumen }}</p>
+        <p class="text-surface-600 dark:text-surface-400">No hay papelera: esto no se puede deshacer.</p>
       </div>
 
       <div class="flex flex-col gap-1.5">

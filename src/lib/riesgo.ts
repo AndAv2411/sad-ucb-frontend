@@ -50,6 +50,26 @@ export const CLASES_BANDA: Record<BandaRiesgo, string> = {
   ALTO: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
 }
 
+/**
+ * Lo mismo, para las celdas **sin riesgos**.
+ *
+ * Estas celdas tienen que verse apagadas —si no, el mapa se lee como un
+ * degradado y no se distingue dónde caen los riesgos—, pero la atenuación va
+ * en **el fondo y no en el texto**.
+ *
+ * Antes se resolvía con un `opacity-35` sobre la celda entera, que además se
+ * multiplicaba con el `opacity-70` de la puntuación: el número terminaba al
+ * 24 % de opacidad, con 1,5:1 de contraste. O sea que la celda contradecía al
+ * comentario de arriba — los números estaban ahí "para quien no distinga rojo
+ * de verde" y no se podían leer. Bajando solo el fondo, la celda se sigue
+ * viendo apagada y los dos números se leen.
+ */
+export const CLASES_BANDA_VACIA: Record<BandaRiesgo, string> = {
+  BAJO: 'bg-green-100/40 text-green-900 dark:bg-green-950/40 dark:text-green-200',
+  MODERADO: 'bg-amber-100/40 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
+  ALTO: 'bg-red-100/40 text-red-900 dark:bg-red-950/40 dark:text-red-200',
+}
+
 /** Severidad de `Tag` de PrimeVue equivalente, para listados y badges. */
 export const SEVERIDAD_BANDA: Record<BandaRiesgo, string> = {
   BAJO: 'success',

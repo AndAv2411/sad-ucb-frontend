@@ -50,21 +50,43 @@ function abrir(n: Notificacion) {
 
   <QueryState :query="query" :vacio="(d) => d.content.length === 0">
     <template #empty>
-      <p class="text-sm text-surface-500 py-8 text-center">No tienes notificaciones.</p>
+      <p class="text-sm text-surface-600 dark:text-surface-400 py-8 text-center">No tienes notificaciones.</p>
     </template>
     <template #default="{ data }">
       <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+        <!--
+          Las leídas **no se atenúan**. Se intentó con `opacity`, y atenuar la
+          fila entera atenúa también el nombre del proyecto y la fecha, que
+          caían a 3,5:1 y 4,4:1 — por debajo del mínimo legible. Y no hacía
+          falta: que esté sin leer ya se ve en el mensaje en negrita y en el
+          botón "Marcar leída", que solo aparece en esas. La opacidad era un
+          tercer indicio que costaba legibilidad sin agregar información.
+        -->
         <li
           v-for="n in data.content"
           :key="n.id"
           class="flex items-start justify-between gap-4 py-3 -mx-2 px-2 rounded"
-          :class="[
-            n.leido ? 'opacity-60' : '',
-            destino(n) ? 'cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-800/50' : '',
-          ]"
-          @click="abrir(n)"
         >
-          <div class="min-w-0">
+          <!--
+            Lo clicable es el texto, no la fila entera: la fila ya contiene el
+            botón "Marcar leída", y un botón dentro de otro botón no es marcado
+            válido ni funciona con teclado. Así cada acción es un control propio
+            y el tabulador llega a las dos.
+
+            Queda deshabilitado en el único caso en que no haría nada: una
+            notificación ya leída y sin proyecto al que ir. Hoy el backend
+            siempre manda `proyectoId`, pero `destino()` admite el nulo y el
+            control no debería mentir si algún día llega uno.
+          -->
+          <button
+            type="button"
+            class="min-w-0 text-left rounded"
+            :class="
+              destino(n) || !n.leido ? 'hover:bg-surface-100 dark:hover:bg-surface-800/50' : ''
+            "
+            :disabled="!destino(n) && n.leido"
+            @click="abrir(n)"
+          >
             <p
               v-if="nombreProyecto(n.proyectoId)"
               class="text-xs text-primary-600 dark:text-primary-400 font-medium truncate flex items-center gap-1.5"
@@ -73,15 +95,15 @@ function abrir(n: Notificacion) {
               {{ nombreProyecto(n.proyectoId) }}
             </p>
             <p class="text-sm mt-0.5" :class="{ 'font-medium': !n.leido }">{{ n.mensaje }}</p>
-            <p class="text-xs text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
-          </div>
+            <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
+          </button>
           <Button
             v-if="!n.leido"
             size="small"
             text
             label="Marcar leída"
             :loading="marcar.isPending.value"
-            @click.stop="marcar.mutate(n.id)"
+            @click="marcar.mutate(n.id)"
           />
         </li>
       </ul>

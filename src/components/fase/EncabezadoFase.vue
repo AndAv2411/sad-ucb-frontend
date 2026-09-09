@@ -96,7 +96,7 @@ const historial = useHistorialFase(
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div>
-            <p class="text-xs uppercase tracking-wide text-surface-500">Estado de la sub-fase</p>
+            <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">Estado de la sub-fase</p>
             <div class="mt-1 flex items-center gap-2">
               <EstadoFaseTag :estado="estado" />
               <Button
@@ -214,8 +214,8 @@ const historial = useHistorialFase(
     header="Historial de la fase"
     class="w-full max-w-lg mx-4"
   >
-    <p v-if="historial.isPending.value" class="text-sm text-surface-500">Cargando…</p>
-    <p v-else-if="!historial.data.value?.length" class="text-sm text-surface-500">
+    <p v-if="historial.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+    <p v-else-if="!historial.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400">
       Todavía no hay movimientos registrados.
     </p>
     <ul v-else class="flex flex-col gap-3">
@@ -225,14 +225,14 @@ const historial = useHistorialFase(
         class="border-l-2 border-surface-200 dark:border-surface-700 pl-3"
       >
         <p class="text-sm">
-          <span class="text-surface-500">{{ etiquetaEstadoFase(h.estadoAnterior) }}</span>
-          <i class="pi pi-arrow-right text-xs mx-2 text-surface-400" />
+          <span class="text-surface-600 dark:text-surface-400">{{ etiquetaEstadoFase(h.estadoAnterior) }}</span>
+          <i class="pi pi-arrow-right text-xs mx-2 text-surface-600 dark:text-surface-400" />
           <span class="font-medium">{{ etiquetaEstadoFase(h.estadoNuevo) }}</span>
         </p>
         <p v-if="h.comentario" class="text-sm text-surface-600 dark:text-surface-300 mt-0.5">
           {{ h.comentario }}
         </p>
-        <p class="text-xs text-surface-500 mt-0.5">{{ formatearFechaHora(h.creadoEn) }}</p>
+        <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(h.creadoEn) }}</p>
       </li>
     </ul>
   </Dialog>

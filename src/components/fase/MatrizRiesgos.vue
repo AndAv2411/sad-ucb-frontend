@@ -23,6 +23,7 @@ import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { ETIQUETA_MANEJO_RIESGO, type ManejoRiesgo } from '@/types/domain'
 import type { Riesgo, RiesgoCreate } from '@/api/riesgos'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Matriz de riesgos (sub-fase 4.3, Figura 29).
@@ -180,13 +181,11 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     </template>
 
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudieron cargar los riesgos.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudieron cargar los riesgos." />
 
-      <p v-else-if="!filas.length" class="text-sm text-surface-500 py-4">
+      <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-4">
         Todavía no se registró ningún riesgo.
       </p>
 
@@ -198,7 +197,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               <!-- Hoy nunca llega en true; se deja listo para el sprint de IA. -->
               <Tag v-if="data.sugeridoPorIa" value="IA" severity="info" class="text-xs shrink-0" />
             </div>
-            <span v-if="data.referenciaNia" class="block text-xs text-surface-500 mt-0.5">
+            <span v-if="data.referenciaNia" class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5">
               {{ data.referenciaNia }}
             </span>
           </template>
@@ -206,7 +205,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <Column field="categoria" header="Categoría" class="w-40">
           <template #body="{ data }">
-            <span :class="data.categoria ? '' : 'text-surface-400'">
+            <span :class="data.categoria ? '' : 'text-surface-600 dark:text-surface-400'">
               {{ data.categoria ?? '—' }}
             </span>
           </template>
@@ -217,7 +216,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <span v-if="data.impacto && data.probabilidad" class="tabular-nums">
               {{ data.impacto }} × {{ data.probabilidad }}
             </span>
-            <span v-else class="text-surface-400">Sin evaluar</span>
+            <span v-else class="text-surface-600 dark:text-surface-400">Sin evaluar</span>
           </template>
         </Column>
 
@@ -229,13 +228,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               :value="`${data.puntuacion} · ${ETIQUETA_BANDA[bandaDeRiesgo(data.puntuacion)]}`"
               :severity="SEVERIDAD_BANDA[bandaDeRiesgo(data.puntuacion)]"
             />
-            <span v-else class="text-surface-400">—</span>
+            <span v-else class="text-surface-600 dark:text-surface-400">—</span>
           </template>
         </Column>
 
         <Column field="manejoRiesgo" header="Manejo" class="w-32">
           <template #body="{ data }">
-            <span :class="data.manejoRiesgo ? '' : 'text-surface-400'">
+            <span :class="data.manejoRiesgo ? '' : 'text-surface-600 dark:text-surface-400'">
               {{
                 data.manejoRiesgo ? ETIQUETA_MANEJO_RIESGO[data.manejoRiesgo as ManejoRiesgo] : '—'
               }}

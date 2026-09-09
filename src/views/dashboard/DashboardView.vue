@@ -68,16 +68,16 @@ const severidad = SEVERIDAD_ESTADO_PROYECTO
               -->
               <RouterLink
                 :to="{ name: 'proyecto-detalle', params: { id: p.id } }"
-                class="inline-block py-1 -my-1 text-primary-600 hover:underline"
+                class="inline-block py-1 -my-1 text-primary-600 dark:text-primary-400 hover:underline"
               >
                 {{ p.nombre }}
               </RouterLink>
             </li>
           </ul>
-          <p v-else class="text-sm text-surface-500">Sin proyectos todavía.</p>
+          <p v-else class="text-sm text-surface-600 dark:text-surface-400">Sin proyectos todavía.</p>
           <RouterLink
             :to="{ name: 'proyectos' }"
-            class="block mt-3 py-1 text-sm text-primary-600 hover:underline"
+            class="block mt-3 py-1 text-sm text-primary-600 dark:text-primary-400 hover:underline"
           >
             Ver todos los proyectos
           </RouterLink>

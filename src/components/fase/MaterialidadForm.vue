@@ -21,6 +21,7 @@ import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MaterialidadCampos } from '@/api/materialidad'
 import { LOCALE_NUMEROS } from '@/lib/formato'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Sub-fase 4.1 — Materialidad (Figura 30). Dos pasos encadenados:
@@ -165,11 +166,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
   <Card>
     <template #title>Cálculo de materialidad</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudo cargar el contenido de la fase.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
       <template v-else>
         <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
@@ -188,7 +187,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               />
               <label for="empresaPie" class="text-sm">
                 Empresa PIE o listada en bolsa
-                <span class="text-surface-500">— cambia el rango de criterio aplicable</span>
+                <span class="text-surface-600 dark:text-surface-400">— cambia el rango de criterio aplicable</span>
               </label>
             </div>
 
@@ -246,7 +245,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     aria-label="Rango PIE, mínimo"
                     :disabled="soloLectura"
                   />
-                  <span class="text-surface-400">–</span>
+                  <span class="text-surface-600 dark:text-surface-400">–</span>
                   <InputNumber
                     :locale="LOCALE_NUMEROS"
                     input-id="rangoPieMax"
@@ -303,9 +302,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <p class="text-sm">
                 Valor calculado:
                 <strong class="tabular-nums">{{ monto(calculado) }}</strong>
-                <span class="text-surface-500"> = valor base × % seleccionado</span>
+                <span class="text-surface-600 dark:text-surface-400"> = valor base × % seleccionado</span>
               </p>
-              <p v-if="criterioMin != null || criterioMax != null" class="text-xs text-surface-500">
+              <p v-if="criterioMin != null || criterioMax != null" class="text-xs text-surface-600 dark:text-surface-400">
                 Criterio min–max: {{ monto(criterioMin) }} — {{ monto(criterioMax) }}
               </p>
             </div>
@@ -328,7 +327,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               >
                 {{ errores.valorRedondeado }}
               </Message>
-              <p class="text-xs text-surface-500">
+              <p class="text-xs text-surface-600 dark:text-surface-400">
                 Lo defines tú: el redondeo es criterio profesional, no una fórmula.
                 <span v-if="difGlobal" class="block">
                   Diferencia con lo calculado: {{ monto(difGlobal) }}
@@ -347,7 +346,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5"
           >
             <h3 class="text-sm font-semibold">Materialidad de desempeño</h3>
-            <p class="text-xs text-surface-500 -mt-2">
+            <p class="text-xs text-surface-600 dark:text-surface-400 -mt-2">
               Se calcula sobre la materialidad global <strong>ya redondeada</strong>, no sobre el
               valor calculado.
             </p>
@@ -371,7 +370,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               >
                 {{ errores.porcentajeDesempeno }}
               </Message>
-              <p class="text-xs text-surface-500">Rango sugerido: 70 % – 80 %.</p>
+              <p class="text-xs text-surface-600 dark:text-surface-400">Rango sugerido: 70 % – 80 %.</p>
             </div>
 
             <Message v-if="desempenoFueraDeRango" severity="warn" size="small" :closable="false">
@@ -404,7 +403,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               >
                 {{ errores.valorDesempenoRedondeado }}
               </Message>
-              <p v-if="difDesempeno" class="text-xs text-surface-500">
+              <p v-if="difDesempeno" class="text-xs text-surface-600 dark:text-surface-400">
                 Diferencia con lo calculado: {{ monto(difDesempeno) }}
               </p>
             </div>

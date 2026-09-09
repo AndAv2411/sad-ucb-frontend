@@ -129,7 +129,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <div v-if="!editando" class="flex flex-col gap-1.5">
       <div class="flex items-baseline justify-between gap-3">
         <label for="usuarioPassword" :class="claseLabel">Contraseña</label>
-        <span class="text-xs text-surface-500 whitespace-nowrap">
+        <span class="text-xs text-surface-600 dark:text-surface-400 whitespace-nowrap">
           8+ caracteres · una letra · un número
         </span>
       </div>
@@ -145,7 +145,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       <Message v-if="errores.password" severity="error" size="small" variant="simple">
         {{ errores.password }}
       </Message>
-      <p v-else class="text-xs text-surface-500">
+      <p v-else class="text-xs text-surface-600 dark:text-surface-400">
         Comunícasela a la persona: después no se puede consultar ni restablecer desde el sistema.
       </p>
     </div>
@@ -165,7 +165,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <template #option="{ option }">
           <div class="flex flex-col">
             <span>{{ option.etiqueta }}</span>
-            <span class="text-xs text-surface-500">{{ option.ayuda }}</span>
+            <span class="text-xs text-surface-600 dark:text-surface-400">{{ option.ayuda }}</span>
           </div>
         </template>
       </Select>
@@ -184,7 +184,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       />
       <label for="usuarioActivo" class="text-sm">
         {{ form.activo ? 'Activo' : 'Inactivo' }}
-        <span class="text-surface-500">
+        <span class="text-surface-600 dark:text-surface-400">
           — {{ form.activo ? 'puede iniciar sesión' : 'no puede iniciar sesión' }}
         </span>
       </label>

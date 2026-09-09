@@ -206,7 +206,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <label for="editConPeriodo" class="text-sm">Asignar un período académico</label>
         </div>
         <SelectorPeriodo v-if="conPeriodo" v-model="form.periodo" :invalid="!!errores.periodo" />
-        <p v-else class="text-xs text-surface-500">
+        <p v-else class="text-xs text-surface-600 dark:text-surface-400">
           El proyecto quedará sin cohorte y aparecerá bajo "Sin período asignado" en la lista.
         </p>
         <Message v-if="errores.periodo" severity="error" size="small" variant="simple">

@@ -211,17 +211,17 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
     >
       <span>
-        <span class="text-surface-500">Población:</span>
+        <span class="text-surface-600 dark:text-surface-400">Población:</span>
         <strong> {{ poblacion.data.value?.poblacionNombre ?? '—' }}</strong>
       </span>
       <span>
-        <span class="text-surface-500">Registros:</span>
+        <span class="text-surface-600 dark:text-surface-400">Registros:</span>
         <strong class="tabular-nums">
           {{ poblacion.data.value?.totalRegistrosPoblacion ?? 0 }}</strong
         >
       </span>
       <span>
-        <span class="text-surface-500">Monto total:</span>
+        <span class="text-surface-600 dark:text-surface-400">Monto total:</span>
         <strong class="tabular-nums">
           {{ formatearMonto(poblacion.data.value?.totalMontoPoblacion ?? 0) }}</strong
         >
@@ -245,7 +245,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           :loading="vistaPrevia.isPending.value"
           @click="inputArchivo?.click()"
         />
-        <span v-if="archivo" class="text-sm text-surface-500">{{ archivo.name }}</span>
+        <span v-if="archivo" class="text-sm text-surface-600 dark:text-surface-400">{{ archivo.name }}</span>
       </div>
 
       <Message v-if="errorArchivo" severity="error" size="small" @close="errorArchivo = ''">
@@ -267,7 +267,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <section v-if="filas.length" class="flex flex-col gap-4">
       <div>
         <h3 :class="claseLabel">Vista previa del archivo</h3>
-        <p class="text-xs text-surface-500 mt-0.5">
+        <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
           Todavía no se importó nada. Indica dónde está la cabecera y qué significa cada columna.
         </p>
       </div>
@@ -285,7 +285,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               "
             >
               <td
-                class="px-2 py-1 text-surface-400 tabular-nums border-r border-surface-200 dark:border-surface-700"
+                class="px-2 py-1 text-surface-600 dark:text-surface-400 tabular-nums border-r border-surface-200 dark:border-surface-700"
               >
                 {{ f.numeroFilaExcel }}
               </td>
@@ -308,7 +308,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             option-value="valor"
             fluid
           />
-          <p class="text-xs text-surface-500">Los datos empiezan en la fila siguiente.</p>
+          <p class="text-xs text-surface-600 dark:text-surface-400">Los datos empiezan en la fila siguiente.</p>
         </div>
 
         <div class="flex flex-col gap-1.5">
@@ -348,7 +348,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-3">
-        <span v-if="motivoInvalido" class="text-xs text-surface-500">{{ motivoInvalido }}</span>
+        <span v-if="motivoInvalido" class="text-xs text-surface-600 dark:text-surface-400">{{ motivoInvalido }}</span>
         <Button label="Cancelar" text size="small" @click="filas = []" />
         <Button
           label="Importar población"
@@ -366,7 +366,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 :class="claseLabel">Partidas específicas</h3>
-          <p class="text-xs text-surface-500 mt-0.5">
+          <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
             Marca los saldos que quieras incluir sí o sí, por anómalos o por su tamaño.
           </p>
         </div>
@@ -425,7 +425,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </DataTable>
     </section>
 
-    <p v-else-if="!filas.length" class="text-sm text-surface-500 py-2">
+    <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
       Todavía no se cargó ninguna población.
     </p>
   </div>

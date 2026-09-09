@@ -10,6 +10,7 @@ import {
   setTokens,
 } from '@/api/session'
 import { toastAdvertencia } from '@/lib/toast'
+import { sesionRechazada } from '@/lib/errores'
 import { queryClient } from '@/lib/query'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -46,14 +47,27 @@ export const useAuthStore = defineStore('auth', () => {
     await login(email, password)
   }
 
-  /** Rehidrata el perfil al recargar la pagina si hay tokens guardados. */
+  /**
+   * Rehidrata el perfil al recargar la página si hay tokens guardados.
+   *
+   * **Solo cierra la sesión si el servidor dice que la sesión no vale** (401 o
+   * 403). Antes cerraba ante cualquier fallo, y eso incluía los que no dicen
+   * nada sobre la sesión: el backend apagado, un corte de red, un 500. El
+   * efecto era que con el backend caído la aplicación te expulsaba al login y
+   * **te borraba los tokens**, que seguían siendo perfectamente válidos; al
+   * volver el servidor había que iniciar sesión otra vez sin motivo.
+   *
+   * Es el mismo criterio que ya aplicaba `refrescarPerfil()` acá abajo: un
+   * refresco fallido no es motivo para cerrar la sesión. Solo que `restaurar()`
+   * no lo seguía.
+   */
   async function restaurar() {
     if (!haySesion() || usuario.value) return
     cargandoPerfil.value = true
     try {
       usuario.value = await authApi.me()
-    } catch {
-      limpiar()
+    } catch (e) {
+      if (sesionRechazada(e)) limpiar()
     } finally {
       cargandoPerfil.value = false
     }

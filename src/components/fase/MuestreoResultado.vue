@@ -4,11 +4,11 @@ import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Tag from 'primevue/tag'
-import Message from 'primevue/message'
 import { useResultadoMuestreo, useConfirmarMuestreo } from '@/composables/useMuestreo'
 import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearMonto } from '@/lib/formato'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Paso C del muestreo (4.2): la muestra seleccionada.
@@ -49,13 +49,11 @@ async function onConfirmar() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+    <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-    <Message v-else-if="query.isError.value" severity="error" :closable="false">
-      No se pudo cargar el resultado.
-    </Message>
+    <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el resultado." />
 
-    <p v-else-if="!elementos.length" class="text-sm text-surface-500 py-2">
+    <p v-else-if="!elementos.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
       Todavía no se ejecutó el muestreo, así que no hay elementos seleccionados.
     </p>
 
@@ -64,19 +62,19 @@ async function onConfirmar() {
         class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
       >
         <span>
-          <span class="text-surface-500">Elementos:</span>
+          <span class="text-surface-600 dark:text-surface-400">Elementos:</span>
           <strong class="tabular-nums"> {{ elementos.length }}</strong>
         </span>
         <span>
-          <span class="text-surface-500">Partidas específicas:</span>
+          <span class="text-surface-600 dark:text-surface-400">Partidas específicas:</span>
           <strong class="tabular-nums"> {{ resumen.especificas }}</strong>
         </span>
         <span>
-          <span class="text-surface-500">Aleatorios:</span>
+          <span class="text-surface-600 dark:text-surface-400">Aleatorios:</span>
           <strong class="tabular-nums"> {{ resumen.aleatorios }}</strong>
         </span>
         <span>
-          <span class="text-surface-500">Monto de la muestra:</span>
+          <span class="text-surface-600 dark:text-surface-400">Monto de la muestra:</span>
           <strong class="tabular-nums"> {{ formatearMonto(resumen.total) }}</strong>
         </span>
       </div>
@@ -100,7 +98,7 @@ async function onConfirmar() {
       </DataTable>
 
       <div v-if="!soloLectura" class="flex flex-wrap items-center justify-end gap-3">
-        <span class="text-xs text-surface-500">
+        <span class="text-xs text-surface-600 dark:text-surface-400">
           Confirmar deja constancia de la muestra. No envía la fase a revisión: eso se hace con
           «Marcar preparada», arriba.
         </span>

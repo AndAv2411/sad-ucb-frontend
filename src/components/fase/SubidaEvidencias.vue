@@ -19,6 +19,7 @@ import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA, type ContextoEvidencia } from '@/types/domain'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Subida genérica de archivos de una sub-fase (Figuras 25/26 y 5.1).
@@ -210,7 +211,7 @@ function onBorrar(evidencia: Evidencia) {
     </template>
 
     <template #content>
-      <p class="text-sm text-surface-500 -mt-2 mb-4">
+      <p class="text-sm text-surface-600 dark:text-surface-400 -mt-2 mb-4">
         <span v-if="descripcion" class="block mb-1">{{ descripcion }}</span>
         PDF, imagen, Word o Excel. Hasta 25 MB por archivo.
       </p>
@@ -240,10 +241,10 @@ function onBorrar(evidencia: Evidencia) {
             @click="abrirNuevoCiclo"
           />
         </div>
-        <p v-if="cicloSeleccionado" class="text-xs text-surface-500 mt-2">
+        <p v-if="cicloSeleccionado" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
           Lo que subas quedará asociado a este ciclo.
         </p>
-        <p v-else class="text-xs text-surface-500 mt-2">
+        <p v-else class="text-xs text-surface-600 dark:text-surface-400 mt-2">
           Sin un ciclo elegido, los archivos se suben sin asociar y no se emparejan entre sub-fases.
         </p>
       </div>
@@ -256,13 +257,11 @@ function onBorrar(evidencia: Evidencia) {
         La fase está aprobada: no se pueden agregar ni eliminar archivos.
       </Message>
 
-      <p v-if="evidencias.isPending.value" class="text-sm text-surface-500">Cargando archivos…</p>
+      <p v-if="evidencias.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando archivos…</p>
 
-      <Message v-else-if="evidencias.isError.value" severity="error" :closable="false">
-        No se pudieron cargar los archivos.
-      </Message>
+      <ErrorDeCarga v-else-if="evidencias.isError.value" :consulta="evidencias" mensaje="No se pudieron cargar los archivos." />
 
-      <p v-else-if="!evidencias.data.value?.length" class="text-sm text-surface-500 py-4">
+      <p v-else-if="!evidencias.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400 py-4">
         <span v-if="conCiclo && cicloSeleccionado"> No hay archivos en este ciclo todavía. </span>
         <span v-else>Todavía no se subió ningún archivo en esta sub-fase.</span>
       </p>
@@ -271,7 +270,7 @@ function onBorrar(evidencia: Evidencia) {
         <Column field="nombreArchivo" header="Archivo">
           <template #body="{ data }">
             <span class="font-medium">{{ data.nombreArchivo }}</span>
-            <span class="block text-xs text-surface-500">{{
+            <span class="block text-xs text-surface-600 dark:text-surface-400">{{
               formatearBytes(data.tamanoBytes)
             }}</span>
           </template>
@@ -279,7 +278,7 @@ function onBorrar(evidencia: Evidencia) {
         <!-- Solo donde el ciclo significa algo; en las demás sería una columna de guiones. -->
         <Column v-if="conCiclo" header="Ciclo" class="w-40">
           <template #body="{ data }">
-            <span :class="data.cicloId ? '' : 'text-surface-400'">
+            <span :class="data.cicloId ? '' : 'text-surface-600 dark:text-surface-400'">
               {{ nombreCiclo(data.cicloId) }}
             </span>
           </template>
@@ -339,7 +338,7 @@ function onBorrar(evidencia: Evidencia) {
           placeholder="Compras, Ventas, Nómina…"
           autocomplete="off"
         />
-        <p class="text-xs text-surface-500">
+        <p class="text-xs text-surface-600 dark:text-surface-400">
           El catálogo es del proyecto: este ciclo también estará disponible en las demás sub-fases.
         </p>
       </div>

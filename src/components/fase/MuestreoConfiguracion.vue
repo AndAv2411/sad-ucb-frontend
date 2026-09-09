@@ -16,6 +16,7 @@ import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Paso B del muestreo (4.2): el cuestionario que define el tamaño de la
@@ -141,11 +142,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
 <template>
   <div class="flex flex-col gap-5">
-    <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+    <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-    <Message v-else-if="query.isError.value" severity="error" :closable="false">
-      No se pudo cargar la configuración.
-    </Message>
+    <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar la configuración." />
 
     <template v-else>
       <Message v-if="!hayPoblacion" severity="warn" :closable="false">
@@ -192,7 +191,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             >
               {{ errores.materialidadEjecucion }}
             </Message>
-            <p class="text-xs text-surface-500">Viene de la sub-fase 4.1.</p>
+            <p class="text-xs text-surface-600 dark:text-surface-400">Viene de la sub-fase 4.1.</p>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -206,7 +205,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <Message v-if="errores.factorConfianza" severity="error" size="small" variant="simple">
               {{ errores.factorConfianza }}
             </Message>
-            <p class="text-xs text-surface-500">
+            <p class="text-xs text-surface-600 dark:text-surface-400">
               Tiene que ser un número: el servidor lo usa para dividir.
             </p>
           </div>
@@ -315,13 +314,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
         >
           <span>
-            <span class="text-surface-500">Intervalo de muestreo:</span>
+            <span class="text-surface-600 dark:text-surface-400">Intervalo de muestreo:</span>
             <strong class="tabular-nums">
               {{ formatearMonto(query.data.value?.intervaloMuestreoCalculado ?? 0) }}</strong
             >
           </span>
           <span>
-            <span class="text-surface-500">Tamaño de la muestra:</span>
+            <span class="text-surface-600 dark:text-surface-400">Tamaño de la muestra:</span>
             <strong class="tabular-nums"> {{ query.data.value?.tamanoMuestra }}</strong>
           </span>
         </div>

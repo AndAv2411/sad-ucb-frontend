@@ -28,6 +28,7 @@ import {
   type RolProyecto,
 } from '@/types/domain'
 import type { Miembro } from '@/api/proyectos'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Equipo del proyecto: miembros actuales con su rol, historial de invitaciones y
@@ -217,11 +218,9 @@ function onSalir() {
     </template>
 
     <template #content>
-      <p v-if="miembros.isPending.value" class="text-sm text-surface-500">Cargando equipo…</p>
+      <p v-if="miembros.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando equipo…</p>
 
-      <Message v-else-if="miembros.isError.value" severity="error" :closable="false">
-        No se pudo cargar el equipo.
-      </Message>
+      <ErrorDeCarga v-else-if="miembros.isError.value" :consulta="miembros" mensaje="No se pudo cargar el equipo." />
 
       <ul v-else class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
         <li
@@ -232,11 +231,11 @@ function onSalir() {
           <div class="min-w-0 flex-1">
             <p class="text-sm font-medium truncate">
               {{ m.nombre }}
-              <span v-if="m.usuarioId === auth.usuario?.id" class="text-surface-500 font-normal">
+              <span v-if="m.usuarioId === auth.usuario?.id" class="text-surface-600 dark:text-surface-400 font-normal">
                 (tú)
               </span>
             </p>
-            <p class="text-xs text-surface-500 truncate">{{ m.email }}</p>
+            <p class="text-xs text-surface-600 dark:text-surface-400 truncate">{{ m.email }}</p>
           </div>
 
           <div class="flex items-center gap-1 shrink-0">
@@ -269,20 +268,23 @@ function onSalir() {
         <h3 class="text-sm font-semibold mb-2">Invitaciones enviadas</h3>
         <ul class="flex flex-col gap-2">
           <!--
-            Las ya resueltas se atenúan: la lista es historial, no cola de
-            trabajo. Una aceptada además ya aparece arriba como miembro.
+            La lista es historial, no cola de trabajo, pero las ya resueltas
+            **no se atenúan con `opacity`**: la atenuación se multiplica con el
+            color de todo lo que hay dentro, y hundía tanto el texto secundario
+            como la etiqueta de estado por debajo del mínimo legible (2,3:1 al
+            60 %, y todavía 3,2:1 al 80 %). Cuál es el estado lo dice el `Tag`
+            de al lado con todas las letras, que es más claro que un matiz.
           -->
           <li
             v-for="i in historialInvitaciones"
             :key="i.id"
             class="flex items-center justify-between gap-3 text-sm"
-            :class="i.estado === 'PENDIENTE' ? '' : 'opacity-60'"
           >
             <span class="min-w-0 flex-1">
               <span class="block truncate text-surface-600 dark:text-surface-300">
                 {{ i.usuarioInvitadoEmail }}
               </span>
-              <span class="block truncate text-xs text-surface-500">
+              <span class="block truncate text-xs text-surface-600 dark:text-surface-400">
                 {{ ETIQUETA_ROL_PROYECTO[i.rolPropuesto] }} ·
                 {{ formatearFecha(i.respondidoEn ?? i.creadoEn) }}
               </span>
@@ -311,7 +313,7 @@ function onSalir() {
             </span>
           </li>
         </ul>
-        <p v-if="hayPendientes" class="text-xs text-surface-500 mt-2">
+        <p v-if="hayPendientes" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
           Una invitación pendiente la resuelve la persona invitada, aceptándola o rechazándola.
           Desde acá solo se puede cancelar.
         </p>
@@ -345,7 +347,7 @@ function onSalir() {
           <template #option="{ option }">
             <div class="flex flex-col">
               <span>{{ option.etiqueta }}</span>
-              <small v-if="option.motivo" class="text-xs text-surface-500">
+              <small v-if="option.motivo" class="text-xs text-surface-600 dark:text-surface-400">
                 {{ option.motivo }}
               </small>
             </div>
@@ -353,7 +355,7 @@ function onSalir() {
         </Select>
       </div>
 
-      <p class="text-xs text-surface-500">
+      <p class="text-xs text-surface-600 dark:text-surface-400">
         Los roles de revisión (gerente y supervisor) aprueban y observan fases; los operativos
         (senior y junior) las preparan.
       </p>

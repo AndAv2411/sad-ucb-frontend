@@ -131,7 +131,7 @@ const claseLinkActivo =
               <p class="text-sm font-medium text-surface-900 dark:text-surface-0 truncate">
                 {{ auth.usuario?.nombre ?? 'Sin sesión' }}
               </p>
-              <p class="text-xs text-surface-500 truncate">{{ auth.usuario?.email }}</p>
+              <p class="text-xs text-surface-600 dark:text-surface-400 truncate">{{ auth.usuario?.email }}</p>
               <Tag
                 v-if="auth.esSuperadmin"
                 value="Superadmin"

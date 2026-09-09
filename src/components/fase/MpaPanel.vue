@@ -12,11 +12,12 @@ import { useEvidencias, useBorrarEvidencia } from '@/composables/useEvidencias'
 import { useMiembros } from '@/composables/useProyectos'
 import { descargarBorradorMpa } from '@/api/mpa'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
-import { mensajeError, mostrarError } from '@/lib/errores'
+import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA } from '@/types/domain'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Sub-fase 5.2 — Memorándum de Planificación de Auditoría (Figura 31).
@@ -170,11 +171,9 @@ function onBorrar(evidencia: Evidencia) {
     </template>
 
     <template #content>
-      <p v-if="mpa.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="mpa.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="mpa.isError.value" severity="error" :closable="false">
-        {{ mensajeError(mpa.error.value) }}
-      </Message>
+      <ErrorDeCarga v-else-if="mpa.isError.value" :consulta="mpa" />
 
       <div v-else class="flex flex-col gap-5">
         <!-- Paso 1: el borrador generado -->
@@ -182,7 +181,7 @@ function onBorrar(evidencia: Evidencia) {
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             1 · Descargar el borrador
           </h3>
-          <p class="text-sm text-surface-500">
+          <p class="text-sm text-surface-600 dark:text-surface-400">
             El sistema arma un <code>.docx</code> con lo que ya esté cargado en las fases
             anteriores: antecedentes, objetivos, equipo, materialidad y riesgos. Lo que todavía no
             se llenó aparece como <em>(pendiente)</em>, así que se puede descargar en cualquier
@@ -207,7 +206,7 @@ function onBorrar(evidencia: Evidencia) {
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             2 · Subir la versión final
           </h3>
-          <p class="text-sm text-surface-500">
+          <p class="text-sm text-surface-600 dark:text-surface-400">
             El documento revisado y firmado, ya editado fuera del sistema. Al subirlo el MPA queda
             marcado como bloqueado.
           </p>
@@ -246,11 +245,11 @@ function onBorrar(evidencia: Evidencia) {
             />
           </div>
 
-          <p v-if="versiones.isPending.value" class="text-sm text-surface-500 mt-2">
+          <p v-if="versiones.isPending.value" class="text-sm text-surface-600 dark:text-surface-400 mt-2">
             Cargando versiones…
           </p>
 
-          <p v-else-if="!versiones.data.value?.length" class="text-sm text-surface-500 mt-2">
+          <p v-else-if="!versiones.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400 mt-2">
             Todavía no se subió ninguna versión final.
           </p>
 
@@ -272,7 +271,7 @@ function onBorrar(evidencia: Evidencia) {
             <Column header="Subido por" class="w-52">
               <template #body="{ data }">
                 {{ nombreDe(data.subidoPor) }}
-                <span class="block text-xs text-surface-500">
+                <span class="block text-xs text-surface-600 dark:text-surface-400">
                   {{ formatearFechaHora(data.subidoEn) }}
                 </span>
               </template>

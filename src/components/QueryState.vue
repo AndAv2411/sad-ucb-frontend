@@ -2,9 +2,7 @@
 import { computed } from 'vue'
 import type { UseQueryReturnType } from '@tanstack/vue-query'
 import ProgressSpinner from 'primevue/progressspinner'
-import Message from 'primevue/message'
-import Button from 'primevue/button'
-import { mensajeError } from '@/lib/errores'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Envuelve el resultado de un `useQuery` de TanStack Query y renderiza el
@@ -35,16 +33,13 @@ const estaVacio = computed(
 
   <div v-else-if="conError">
     <slot name="error" :error="query.error.value" :retry="query.refetch">
-      <Message severity="error" class="flex items-center justify-between gap-4">
-        <span>{{ mensajeError(query.error.value) }}</span>
-        <Button size="small" text label="Reintentar" @click="query.refetch()" />
-      </Message>
+      <ErrorDeCarga :consulta="query" />
     </slot>
   </div>
 
   <div v-else-if="estaVacio">
     <slot name="empty">
-      <p class="text-sm text-surface-500 py-8 text-center">Sin datos todavía.</p>
+      <p class="text-sm text-surface-600 dark:text-surface-400 py-8 text-center">Sin datos todavía.</p>
     </slot>
   </div>
 

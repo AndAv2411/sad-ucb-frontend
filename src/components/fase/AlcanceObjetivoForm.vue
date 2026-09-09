@@ -13,6 +13,7 @@ import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/err
 import { toastExito, toastInfo } from '@/lib/toast'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
 import type { AlcanceObjetivo } from '@/api/alcanceObjetivo'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Sub-fase 2.1 — Alcance y objetivos (Figura 23).
@@ -176,11 +177,9 @@ const TEXTOS = [
   <Card>
     <template #title>Alcance y objetivos</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudo cargar el contenido de la fase.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
       <!-- El aviso de conflicto va dentro del mismo `v-else`: si quedara suelto,
            rompería la cadena y el formulario se mostraría también mientras carga
@@ -203,14 +202,14 @@ const TEXTOS = [
             <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
               {{ errores[campo.id] }}
             </Message>
-            <p v-else class="text-xs text-surface-500">{{ campo.ayuda }}</p>
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
           </div>
 
           <section class="flex flex-col gap-3">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 :class="claseLabel">Equipo del encargo</h3>
-                <p class="text-xs text-surface-500 mt-0.5">
+                <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
                   Es la descripción que va en el papel de trabajo, no los permisos del sistema.
                 </p>
               </div>
@@ -226,7 +225,7 @@ const TEXTOS = [
               />
             </div>
 
-            <p v-if="!form.equipo.length" class="text-sm text-surface-500">
+            <p v-if="!form.equipo.length" class="text-sm text-surface-600 dark:text-surface-400">
               Todavía no hay integrantes.
             </p>
 

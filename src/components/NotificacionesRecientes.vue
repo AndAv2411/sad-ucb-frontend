@@ -64,25 +64,32 @@ function abrir(n: Notificacion) {
 </script>
 
 <template>
-  <p v-if="!totalNoLeidas" class="text-sm text-surface-500">Nada pendiente.</p>
+  <p v-if="!totalNoLeidas" class="text-sm text-surface-600 dark:text-surface-400">Nada pendiente.</p>
 
   <div v-else class="flex flex-col gap-2">
     <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 -my-1">
-      <li
-        v-for="n in noLeidas"
-        :key="n.id"
-        class="py-2 -mx-2 px-2 rounded cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-800/50"
-        @click="abrir(n)"
-      >
-        <p
-          v-if="nombreProyecto(n.proyectoId)"
-          class="text-xs text-primary-600 dark:text-primary-400 font-medium truncate flex items-center gap-1.5"
+      <li v-for="n in noLeidas" :key="n.id">
+        <!--
+          Un `<button>` y no un `<li>` con `@click`: abrir una notificación no es
+          navegación pura —además la marca como leída, y las que no tienen
+          proyecto no llevan a ninguna parte—, así que el control honesto es un
+          botón. De paso lo alcanza el teclado, que con el `<li>` no pasaba.
+        -->
+        <button
+          type="button"
+          class="w-full text-left py-2 -mx-2 px-2 rounded hover:bg-surface-100 dark:hover:bg-surface-800/50"
+          @click="abrir(n)"
         >
-          <i class="pi pi-folder text-[0.7rem]" />
-          {{ nombreProyecto(n.proyectoId) }}
-        </p>
-        <p class="text-sm font-medium">{{ n.mensaje }}</p>
-        <p class="text-xs text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
+          <p
+            v-if="nombreProyecto(n.proyectoId)"
+            class="text-xs text-primary-600 dark:text-primary-400 font-medium truncate flex items-center gap-1.5"
+          >
+            <i class="pi pi-folder text-[0.7rem]" />
+            {{ nombreProyecto(n.proyectoId) }}
+          </p>
+          <p class="text-sm font-medium">{{ n.mensaje }}</p>
+          <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
+        </button>
       </li>
     </ul>
 

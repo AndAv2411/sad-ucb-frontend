@@ -104,7 +104,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <div class="flex flex-col gap-1.5">
           <div class="flex items-baseline justify-between gap-3">
             <label for="passwordNueva" :class="claseLabel">Contraseña nueva</label>
-            <span class="text-xs text-surface-500 whitespace-nowrap">
+            <span class="text-xs text-surface-600 dark:text-surface-400 whitespace-nowrap">
               8+ caracteres · una letra · un número
             </span>
           </div>
@@ -138,7 +138,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </Message>
         </div>
 
-        <p class="text-xs text-surface-500">
+        <p class="text-xs text-surface-600 dark:text-surface-400">
           Al cambiarla se cerrarán tus sesiones en otros navegadores y dispositivos. En este
           seguirás conectado.
         </p>

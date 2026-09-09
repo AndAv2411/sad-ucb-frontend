@@ -46,13 +46,13 @@ async function onDescargar() {
   >
     <i
       :class="esVideo ? 'pi pi-video' : 'pi pi-file'"
-      class="text-surface-400 mt-0.5 shrink-0"
+      class="text-surface-600 dark:text-surface-400 mt-0.5 shrink-0"
       aria-hidden="true"
     />
 
     <div class="min-w-0 flex-1">
       <p class="text-sm font-medium break-words">{{ documento.nombre }}</p>
-      <p class="text-xs text-surface-500 mt-0.5">
+      <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
         {{ esVideo ? 'Video' : 'Documento' }} · {{ formatearFecha(documento.subidoEn) }}
       </p>
     </div>
@@ -79,7 +79,7 @@ async function onDescargar() {
         >
           <Button label="Abrir" icon="pi pi-external-link" size="small" outlined />
         </a>
-        <span v-else class="text-xs text-surface-400">Enlace inválido</span>
+        <span v-else class="text-xs text-surface-600 dark:text-surface-400">Enlace inválido</span>
       </template>
 
       <Button

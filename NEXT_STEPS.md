@@ -20,40 +20,70 @@
 
 ## Estado actual
 
-**Última actualización:** 8 de septiembre de 2026 (noche)
+**Última actualización:** 9 de septiembre de 2026
 
-**Hecho hasta ahora:** F0, F1, F1b, F1c, FV (vertical slice), **F2** (usuarios), **F3 en su mayor
-parte**, **F5**, **F6**, **F7** y **F8**. Commiteado hasta `9c9f447` ("Editar proyecto"); **todo lo
-de F5 en adelante está sin commitear** (ver `git status`).
+**El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
+**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A y B completas**. Último commit:
+`d5049fb`; encima de eso está sin commitear el cierre de la tanda B (contraste, teclado y estados de
+error).
 
-**Con F8 cerrado, las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.**
-Formulario propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
-con selector de ciclo); el flujo de muestreo en tres pasos en 4.2; y el panel del MPA en 5.2. Todas
-tienen además el bloque genérico de documentos de respaldo y la máquina de estados funcionando.
-Fuera de las fases quedaron conectados los hallazgos y la evaluación del equipo (en la pantalla del
-proyecto) y el diccionario, que era la última vista con `ViewPendiente`.
+**Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
+propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con
+selector de ciclo); el muestreo en tres pasos en 4.2; el panel del MPA en 5.2. Fuera de las fases:
+hallazgos y evaluación del equipo en la pantalla del proyecto, y el diccionario completo. Todas las
+sub-fases tienen además documentos de respaldo y la máquina de estados funcionando.
 
-**Corrección de una afirmación anterior:** las notas de F7 decían que "las 11 sub-fases tienen
-pantalla propia". Eran **10 de 11** — a 5.2 (Elaboración del MPA) le faltaba la suya, que es
-justamente lo que entregó F8. Ahora sí son las 11.
+**Lo que queda NO son defectos, es trabajo pendiente:**
 
-**Sprint F9 en curso, tanda A completa (2026-09-08).** Con eso **no queda ningún hueco funcional**:
-se cerraron los tres pendientes que F3 había movido al final. Dos de los tres ya estaban hechos sin
-que este archivo lo registrara —"salir del proyecto" entero, y las invitaciones a medias (solo se
-listaban las PENDIENTE)—, así que el trabajo real fue el historial completo de invitaciones y el
-cambio de rol de un miembro.
+- **Tanda C — manual de usuario y capturas.** No empezó, y **es un entregable de la tesis**, no
+  pulido opcional. Hay un proyecto sembrado listo para eso: el **99, "Auditoría Industrias Altiplano
+  S.A."**, con las 11 sub-fases llenas, equipo, hallazgos, evaluaciones y estados variados. Ojo: ya
+  no se puede borrar por UI porque tiene fases aprobadas, y su materialidad se revisó (usa 1 %
+  entero, no arrastra el truncado viejo de porcentajes)
+- **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
+  Gemini). Ninguna depende del frontend para arrancar
 
-**Próximo:** el resto de F9 — pulido visual y accesibilidad (tanda B), manual de usuario y capturas
-para la tesis (tanda C), y las dos tandas condicionadas: despliegue si sale GCP (D) y cableado de la
-IA si sale el pago de Gemini (E). El plan completo vive en el archivo de planes de Claude Code
-(`~/.claude/plans/async-yawning-pie.md`) y su contenido está resumido más abajo, en el sprint F9.
+**Calidad medida:** `type-check` + lint + build en verde, **415 tests**. Tres auditorías automáticas,
+todas en cero:
 
-**Backend:** Sprints 0–7B completos + Sprint 8 parcial + módulo de invitaciones. **Sin IA** (Sprint 9,
-bloqueado por el pago de Gemini) y **sin despliegue real**. Corre en local con `docker compose up -d`
-+ `mvn spring-boot:run -Dspring-boot.run.profiles=dev`. Durante las sesiones del 7 y 8 de septiembre
-el backend cerró: el guard de auto-bloqueo de SUPERADMIN, el arreglo de las FK que impedía borrar
-proyectos, la contraseña por bytes, el filtro `SIN_PERIODO`, el break-glass del bootstrap, el
-endpoint de cambio de contraseña y el bloqueo optimista con `version`.
+- **Visual** — 21 pantallas × 2 anchos × 2 temas: sin desbordes, sin blancos de clic bajo 24 px, sin
+  texto bajo 11 px, consola limpia (`scratchpad/auditar.mjs`)
+- **Contraste** — los ~1.100 textos de las 21 pantallas en los dos temas, contra WCAG AA. Partió de
+  **464 incumplimientos** y quedó en **0** (`scratchpad/contraste.mjs`)
+- **Teclado** — 123 paradas de tabulación con indicador de foco, y los 5 diálogos atrapando el foco
+  y cerrando con Escape (`scratchpad/teclado.mjs`)
+
+**Guardas automáticas que conviene conocer antes de tocar plantillas**
+(`src/components/__tests__/invariantesDeFormulario.spec.ts`): fallan si aparece un campo sin `id` ni
+`aria-label`, un `InputNumber` sin `:locale="LOCALE_NUMEROS"` o con `:min`/`:max` (recortan en
+silencio), un `target="_blank"` sin `rel="noopener"`, **un `<div>`/`<li>` con `@click` que el teclado
+no alcanza**, o **un componente usado en la plantilla sin importar** — esta última atrapa algo que ni
+ESLint ni `vue-tsc` ven, y que ya se coló una vez. Y `src/schemas/limites.ts` concentra los largos de
+columna de la base: **varias son `VARCHAR(n)` con `n` chico y el backend no siempre valida, así que
+pasarse da un 500 opaco.**
+
+**Tres reglas de estilo que salieron de medir y conviene no deshacer:**
+
+1. **El texto secundario es `text-surface-600 dark:text-surface-400`**, y no `surface-500` ni
+   `surface-400` sueltos: los dos fallan AA en uno de los dos temas (`surface-500` da 3,75:1 en
+   oscuro, `surface-400` da 2,56:1 en claro).
+2. **No se atenúa texto con `opacity`.** Se usaba para marcar lo ya atendido —notificaciones leídas,
+   invitaciones resueltas, usuarios desactivados— y hundía el texto secundario hasta 2,3:1. En los
+   tres casos el estado ya lo dice una etiqueta con todas las letras.
+3. **Los errores de carga van con `<ErrorDeCarga>`**, que siempre trae botón de reintentar.
+
+**Backend:** Sprints 0–7B completos + Sprint 8 parcial + módulo de invitaciones, hasta la migración
+**V16**. **Sin IA** (Sprint 9, bloqueado por el pago de Gemini) y **sin despliegue real** (bloqueado
+por la cuenta de GCP). Corre en local con `docker compose up -d` +
+`mvn spring-boot:run -Dspring-boot.run.profiles=dev`; **Docker solo levanta la base, Spring hay que
+arrancarlo aparte**.
+
+Entre el 7 y el 9 de septiembre el backend cerró, a pedido de este repo: auto-bloqueo de SUPERADMIN,
+FK que impedían borrar proyectos, contraseña por bytes, filtro `SIN_PERIODO`, break-glass del
+bootstrap, cambio de contraseña, bloqueo optimista con `version`, privacidad de `GET /evaluaciones`,
+500 → 400 en el diccionario, extensión en su descarga (V14), `PUT /miembros` restringido a revisor
+con 409 sobre el rol propio, `DELETE /invitaciones/{id}`, precisión de los porcentajes de
+materialidad (**V15**) y `estructura_propiedad` a `TEXT` (**V16**).
 
 **Lo único del flujo que no verifiqué yo:** la descarga de una evidencia — confirmada por el usuario
 el 2026-09-06 (el navegador headless cancela la escritura del archivo, es limitación del entorno).
@@ -564,7 +594,7 @@ invitaciones, el revisor puede con los demás pero no consigo mismo, el SUPERADM
 propia fila, la cancelación desaparece del backend y de la pantalla, y salir del proyecto redirige y
 quita la membresía. Consola limpia y sin peticiones fallidas en los tres roles.
 
-#### Tanda B — Auditoría, validación y pulido 🔶 EN CURSO
+#### Tanda B — Auditoría, validación y pulido ✅
 
 **Auditoría hecha el 2026-09-08/09**: 21 pantallas × 2 anchos (390 / 1440) × 2 temas = 84
 combinaciones, sobre un proyecto sembrado con las 11 sub-fases llenas, equipo, hallazgos y estados
@@ -649,11 +679,70 @@ esquema afirmaba que las tres columnas eran `TEXT` — era falso.
 móviles miden exactamente 390 px (la del detalle de proyecto medía 543). Ningún desborde, ningún
 blanco de clic chico, ningún texto diminuto, consola limpia.
 
-Pendiente de la tanda B (lo que no salió de la medición automática):
+**Cierre de la tanda B (2026-09-09, tarde): los tres puntos que no salían de la medición visual.**
 
-- [ ] Repaso de **dark mode** pantalla por pantalla: lo revisado se ve sólido, falta el resto
-- [ ] **Accesibilidad** más allá de los blancos de clic: foco visible, roles ARIA, teclado en diálogos
-- [ ] Estados vacíos y de error consistentes en todo el sistema
+La lección de esta tanda es que las tres cosas que faltaban **no se ven mirando capturas**, y por eso
+habían sobrevivido a una auditoría de 84 combinaciones sin un solo hallazgo. Hubo que medirlas.
+
+**1 · Dark mode → contraste.** El barrido de clases dio cero: no quedaba ni una clase clara sin su
+pareja `dark:`. Pero midiendo el contraste real de cada texto contra su fondo aparecieron **464
+incumplimientos de WCAG AA**, 293 de ellos en oscuro. La causa era una sola y estaba en todas partes:
+
+- `text-surface-500`, el gris del texto secundario de la aplicación, da **3,75:1 en oscuro** (203
+  casos). Y `text-surface-400` da **2,56:1 en claro**. Se unificaron en
+  `text-surface-600 dark:text-surface-400`, que pasa en los dos temas (7,58 y 6,96)
+- **La atenuación por `opacity` multiplicaba el problema.** Notificaciones leídas al 60 %,
+  invitaciones resueltas al 60 %, usuarios desactivados al 55 %: el texto secundario de esas filas
+  caía a 2,3:1. Se quitó en los tres — el estado ya lo dice una etiqueta, que se lee mejor que un
+  matiz
+- **El mapa de calor se contradecía a sí mismo.** Su comentario decía que los números van siempre
+  "para quien no distinga rojo de verde", y la celda vacía los dibujaba al **24 % de opacidad**
+  (0,35 de la celda × 0,7 del número), a 1,5:1. La atenuación pasó al fondo (`CLASES_BANDA_VACIA`):
+  la celda se sigue viendo apagada y los números se leen
+- **Aura pinta varias severidades con el escalón 500, que no llega a 4,5:1.** El peor era el botón
+  **"Aprobar"** —la acción principal del revisor— a **2,28:1**. Corregido en `assets/theme.ts` junto
+  con el badge de notificaciones, "Observar", los avisos de fase y el filtro del diccionario
+
+**2 · Accesibilidad.** Tres `<div>`/`<li>` con `@click` que **el teclado no alcanzaba**, y el peor
+era el índice de sub-fases del proyecto: *la única puerta de entrada a las 11 pantallas de trabajo*.
+Ahora es un `<RouterLink>` de verdad (teclado, Enter, y abrir en otra pestaña para comparar dos
+sub-fases). Las notificaciones pasaron a `<button>`.
+
+También: **Escape no cerraba los diálogos** cuando el foco estaba en un `Select` — PrimeVue detiene
+la tecla aunque su desplegable esté cerrado, y el `Dialog`, que escucha en burbuja, nunca se entera.
+Afectaba a casi todos los diálogos, porque casi todos tienen un `Select`. Se corrige desde fuera en
+`lib/escapeEnDialogos.ts`, y **solo cuando la tecla se tragó de verdad**, para no competir con el
+comportamiento normal. Y se tradujeron los textos ARIA de PrimeVue: el botón de cerrar de todos los
+diálogos se anunciaba como *"Close"* en una aplicación entera en español.
+
+Lo que **no** hizo falta tocar: el foco es visible en las 123 paradas de tabulación. Los campos de
+Aura lo señalan tiñendo el borde (3,16:1 contra el estado en reposo, por encima del 3:1 que pide
+WCAG 2.4.11), no con anillo — es un indicador válido, solo distinto.
+
+**3 · Estados de error.** Existía `QueryState` con su botón "Reintentar"… y **solo lo usaban dos
+vistas**. Los otros dieciocho componentes escribían a mano un `<Message severity="error">` sin
+salida: ante un fallo de red el usuario quedaba mirando "No se pudo cargar el contenido de la fase."
+con la única opción de recargar la página. Se unificaron todos en `components/ErrorDeCarga.vue`, que
+`QueryState` también usa, así que ahora hay **una sola implementación y un solo aspecto**.
+
+Y de paso apareció algo peor, cortando la API con el navegador para probarlo: **el backend caído te
+cerraba la sesión.** `restaurar()` trataba cualquier fallo de `/auth/me` como sesión inválida y
+**borraba los tokens**, que seguían siendo válidos; al volver el servidor había que iniciar sesión de
+nuevo. Ahora solo cierra ante un 401/403 —lo que el servidor dice sobre la sesión— y no ante un
+timeout, un corte de red o un 500. Es el criterio que el propio archivo ya enunciaba tres líneas más
+abajo, para `refrescarPerfil()`, y que `restaurar()` no seguía.
+
+**Dos veces la herramienta acusó a la aplicación y estaba equivocada ella**, y las dos veces valió la
+pena comprobarlo antes de "arreglar" nada:
+
+- Los primeros 1.005 hallazgos de contraste, con ratios de 1:1, salían de leer los `oklch()` de
+  Tailwind 4 con un regex de números. Se pasó a convertir el color con un canvas
+- Los `Message` "invisibles" eran la ventana de Edge tapada: **con la página oculta el navegador
+  congela las animaciones**, la transición de entrada no termina, Vue no retira la clase
+  `enter-from` y todo lo que entra con un fundido se queda en `opacity: 0`
+
+Las tres herramientas llevan ahora **anclas de cordura** que abortan la corrida si el medidor no es
+de fiar (blanco que no da blanco, `oklch` que da negro, texto del `body` bajo 7:1, ventana oculta).
 
 #### Tanda C — Manual de usuario y capturas ⬜
 
@@ -1621,3 +1710,39 @@ Verificado en el navegador: 1,5 % se escribe, se guarda y se sigue mostrando com
 truncado viejo — usaba 1 % entero, así que estaba sano.
 
 `type-check` + lint + build en verde, **400 tests**.
+
+**Sesión 9 de septiembre (noche) — cierre de la tanda B: contraste, teclado y estados de error.**
+
+Los tres puntos que quedaban tenían algo en común: **no se ven mirando capturas**, y por eso habían
+sobrevivido a una auditoría visual de 84 combinaciones sin un solo hallazgo. El detalle está arriba,
+en la tanda B; acá va lo que conviene recordar como método.
+
+**Medir en vez de mirar cambia el resultado por completo.** El barrido de clases de dark mode dio
+cero problemas; midiendo el contraste real de cada texto contra su fondo salieron 464. El barrido de
+accesibilidad dio cero botones sin nombre; pulsando Tab de verdad salió que el índice de sub-fases
+—la única entrada a las 11 pantallas de trabajo— no se alcanzaba con el teclado.
+
+**Y hay que medir al medidor.** Dos veces la herramienta acusó a la aplicación y la equivocada era
+ella: los `oklch()` de Tailwind 4 leídos con un regex de números daban ratios de 1:1 en toda la app,
+y los avisos "invisibles" eran la ventana del navegador tapada (**con la página oculta el navegador
+congela las animaciones**, la transición de entrada nunca termina y todo lo que entra con un fundido
+se queda en `opacity: 0`). Las tres herramientas llevan ahora anclas que abortan la corrida si el
+medidor no es de fiar.
+
+**Tres codemods, tres formas de fallar** — vale la pena tenerlas en cuenta antes del siguiente:
+
+1. Un regex de atributos que se desalineaba con los apóstrofos del texto y se saltaba casos en
+   silencio. Se rehízo a nivel de token, idempotente.
+2. Una comprobación final que buscaba `text-surface-400` y matcheaba dentro de
+   `dark:text-surface-400`, con lo que informaba 160 "sueltos" que no existían.
+3. El peor: al migrar los errores **se perdió el `v-else-if`** (el error se habría dibujado siempre,
+   rompiendo la cadena `v-if`/`v-else` de al lado) y el `import` se insertó **dentro** de otro import
+   multilínea. Ni ESLint ni `vue-tsc` atraparon el uso de `<ErrorDeCarga>` sin importar en
+   `FaseView`, que solo habría fallado el día que algo fallara. De ahí salió la guarda nueva.
+
+**Dos guardas nuevas** en `invariantesDeFormulario.spec.ts`, las dos probadas inyectando la
+violación: nada clicable fuera del alcance del teclado, y ningún componente usado en una plantilla
+sin importar.
+
+`type-check` + lint + build en verde, **415 tests**. Contraste: 0 incumplimientos AA en 21 pantallas
+× 2 temas. Teclado: 123 paradas con foco visible y los 5 diálogos cerrando con Escape.

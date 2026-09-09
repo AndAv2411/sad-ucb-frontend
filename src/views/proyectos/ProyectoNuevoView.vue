@@ -241,13 +241,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex flex-col gap-1.5 sm:col-span-2">
             <div class="flex items-baseline justify-between gap-3">
               <label for="periodoAnio" :class="claseLabel">Período académico</label>
-              <span class="text-xs text-surface-500">La cohorte a la que pertenece</span>
+              <span class="text-xs text-surface-600 dark:text-surface-400">La cohorte a la que pertenece</span>
             </div>
             <SelectorPeriodo v-model="form.periodo" :invalid="!!errores.periodo" />
             <Message v-if="errores.periodo" severity="error" size="small" variant="simple">
               {{ errores.periodo }}
             </Message>
-            <p v-else class="text-xs text-surface-500">
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">
               Sirve para agrupar los proyectos por semestre y encontrarlos después.
             </p>
           </div>
@@ -255,7 +255,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex flex-col gap-1.5 sm:col-span-2">
             <div class="flex items-baseline justify-between gap-3">
               <label for="rolCreador" :class="claseLabel">Tu rol en este proyecto</label>
-              <span class="text-xs text-surface-500"> Revisor aprueba · Operativo prepara </span>
+              <span class="text-xs text-surface-600 dark:text-surface-400"> Revisor aprueba · Operativo prepara </span>
             </div>
             <Select
               input-id="rolCreador"
@@ -270,14 +270,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               <template #option="{ option }">
                 <div class="flex items-center justify-between gap-3 w-full">
                   <span>{{ option.etiqueta }}</span>
-                  <span class="text-xs text-surface-500">{{ option.grupo }}</span>
+                  <span class="text-xs text-surface-600 dark:text-surface-400">{{ option.grupo }}</span>
                 </div>
               </template>
             </Select>
             <Message v-if="errores.rolCreador" severity="error" size="small" variant="simple">
               {{ errores.rolCreador }}
             </Message>
-            <p v-else class="text-xs text-surface-500">
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">
               El rol es por proyecto: puedes tener uno distinto en cada encargo.
             </p>
           </div>
@@ -288,7 +288,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <Card>
       <template #title>Invitar al equipo</template>
       <template #content>
-        <p class="text-sm text-surface-500 -mt-2 mb-4">
+        <p class="text-sm text-surface-600 dark:text-surface-400 -mt-2 mb-4">
           Opcional. Las invitaciones se envían recién después de crear el proyecto; quien las reciba
           decide si acepta.
         </p>

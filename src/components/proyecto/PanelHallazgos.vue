@@ -18,6 +18,7 @@ import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import type { Hallazgo } from '@/api/hallazgos'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Hallazgos del proyecto (botón "Nuevo Hallazgo" de la Figura 17).
@@ -147,13 +148,11 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     </template>
 
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        {{ mensajeError(query.error.value) }}
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" />
 
-      <p v-else-if="!filas.length" class="text-sm text-surface-500 py-2">
+      <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
         Todavía no se registró ningún hallazgo. Se anotan acá las situaciones observadas durante la
         planificación, con su criterio, causa, efecto y recomendación.
       </p>
@@ -165,7 +164,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           class="rounded-lg border border-surface-200 dark:border-surface-800 p-4"
         >
           <div class="flex items-start justify-between gap-3">
-            <p class="text-xs text-surface-500">
+            <p class="text-xs text-surface-600 dark:text-surface-400">
               {{ nombreDe(hallazgo.creadoPor) }} · {{ formatearFechaHora(hallazgo.creadoEn) }}
             </p>
             <div v-if="puedeEditar" class="flex items-center gap-1 shrink-0 -mt-1.5 -mr-1.5">
@@ -193,7 +192,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
           <dl class="mt-2 flex flex-col gap-2">
             <div v-for="campo in camposLlenos(hallazgo)" :key="campo.clave">
-              <dt class="text-xs font-semibold text-surface-500 uppercase tracking-wide">
+              <dt class="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
                 {{ campo.etiqueta }}
               </dt>
               <dd class="text-sm whitespace-pre-line">{{ hallazgo[campo.clave] }}</dd>
@@ -223,7 +222,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           fluid
           :invalid="!!errores[campo.clave]"
         />
-        <small class="text-xs text-surface-500">{{ campo.ayuda }}</small>
+        <small class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</small>
         <Message v-if="errores[campo.clave]" severity="error" size="small" variant="simple">
           {{ errores[campo.clave] }}
         </Message>

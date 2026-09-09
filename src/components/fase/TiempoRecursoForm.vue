@@ -18,6 +18,7 @@ import { toastExito } from '@/lib/toast'
 import { ETIQUETA_ENTREGABLE, type TipoEntregable } from '@/types/domain'
 import type { TiempoRecurso } from '@/api/tiempoRecurso'
 import { LOCALE_NUMEROS } from '@/lib/formato'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Sub-fase 2.2 — Tiempo y recursos (Figura 24).
@@ -155,11 +156,9 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
   <Card>
     <template #title>Tiempo y recursos</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudo cargar el contenido de la fase.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
       <!-- El aviso de conflicto va dentro del mismo `v-else`: si quedara suelto,
            rompería la cadena y el formulario se mostraría también mientras carga
@@ -222,7 +221,7 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
           <section class="flex flex-col gap-3">
             <h3 :class="claseLabel">Sucursales a visitar</h3>
 
-            <p v-if="!form.sucursales.length" class="text-sm text-surface-500">
+            <p v-if="!form.sucursales.length" class="text-sm text-surface-600 dark:text-surface-400">
               No se registraron sucursales.
             </p>
 

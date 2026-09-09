@@ -14,8 +14,10 @@ import router from './router'
 import { SadUcbPreset } from '@/assets/theme'
 import { vueQueryOptions } from '@/lib/query'
 import { aplicarTemaGuardado } from '@/composables/useTema'
+import { instalarEscapeEnDialogos } from '@/lib/escapeEnDialogos'
 
 aplicarTemaGuardado()
+instalarEscapeEnDialogos()
 
 const app = createApp(App)
 
@@ -75,6 +77,42 @@ app.use(PrimeVue, {
     clear: 'Limpiar',
     emptyMessage: 'Sin resultados',
     emptySearchMessage: 'Sin resultados',
+    /**
+     * Textos que **solo lee un lector de pantalla**. PrimeVue los trae en
+     * inglés y no se ven en la interfaz, así que pasan desapercibidos: el botón
+     * de cerrar de todos los diálogos se anunciaba como "Close" en una
+     * aplicación entera en español.
+     *
+     * Se traducen los de los componentes que esta aplicación usa de verdad
+     * —diálogo, paginador de tablas, calendario y selectores—, no la lista
+     * completa de PrimeVue.
+     */
+    aria: {
+      close: 'Cerrar',
+      previous: 'Anterior',
+      next: 'Siguiente',
+      navigation: 'Navegación',
+      trueLabel: 'Sí',
+      falseLabel: 'No',
+      nullLabel: 'Sin seleccionar',
+      selectAll: 'Seleccionar todo',
+      unselectAll: 'Quitar la selección',
+      pageLabel: 'Página {page}',
+      firstPageLabel: 'Primera página',
+      lastPageLabel: 'Última página',
+      nextPageLabel: 'Página siguiente',
+      prevPageLabel: 'Página anterior',
+      rowsPerPageLabel: 'Filas por página',
+      jumpToPageDropdownLabel: 'Ir a la página',
+      jumpToPageInputLabel: 'Ir a la página',
+      selectRow: 'Fila seleccionada',
+      unselectRow: 'Fila sin seleccionar',
+      expandRow: 'Fila desplegada',
+      collapseRow: 'Fila plegada',
+      showFilterMenu: 'Mostrar el menú de filtros',
+      hideFilterMenu: 'Ocultar el menú de filtros',
+      scrollTop: 'Ir arriba',
+    },
   },
 })
 app.use(ToastService)

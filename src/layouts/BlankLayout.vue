@@ -24,7 +24,7 @@ const { tema, alternar } = useTema()
     <div class="w-full max-w-md">
       <div class="mb-6 text-center">
         <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0">SAD-UCB</h1>
-        <p class="text-sm text-surface-500">Sistema de Auditoría Digital · UCB</p>
+        <p class="text-sm text-surface-600 dark:text-surface-400">Sistema de Auditoría Digital · UCB</p>
       </div>
       <!-- El <div> envolvente le da a la transición un único elemento raíz. Ver AppLayout. -->
       <RouterView v-slot="{ Component, route }">

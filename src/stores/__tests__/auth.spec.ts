@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AxiosError, AxiosHeaders } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import * as authApi from '@/api/auth'
@@ -23,6 +24,24 @@ const USUARIO: UsuarioActual = {
   activo: true,
 }
 const TOKENS = { accessToken: 'acc', refreshToken: 'ref', tokenType: 'Bearer' }
+
+/**
+ * Un error **con respuesta del servidor**, que es lo que distingue "la sesión
+ * no vale" de "no pude preguntar". Un `new Error()` pelado no sirve para esto:
+ * no lleva status, así que se parece más a un corte de red que a un 401.
+ */
+function respuesta(status: number): AxiosError {
+  const e = new AxiosError('fallo', String(status))
+  e.response = {
+    status,
+    data: { status, title: 'Error', detail: 'error' },
+    statusText: '',
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  }
+  return e
+}
+const error401 = () => respuesta(401)
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -138,15 +157,44 @@ describe('stores/auth', () => {
    * revocados, o el usuario fue desactivado), hay que descartarlos en vez de
    * dejar la app intentando con credenciales muertas en cada request.
    */
-  it('restaurar limpia la sesión si /me falla', async () => {
+  it('restaurar limpia la sesión si el servidor la rechaza con 401', async () => {
     session.setTokens({ accessToken: 'x', refreshToken: 'y' })
-    vi.mocked(authApi.me).mockRejectedValueOnce(new Error('401'))
+    vi.mocked(authApi.me).mockRejectedValueOnce(error401())
     const store = useAuthStore()
 
     await store.restaurar()
 
     expect(store.usuario).toBeNull()
     expect(session.haySesion()).toBe(false)
+  })
+
+  /**
+   * **Y el caso que antes se trataba igual y no lo es.**
+   *
+   * Si `/me` no contesta —backend apagado, corte de red, un 500— eso no dice
+   * nada sobre la sesión: los tokens siguen valiendo. Borrarlos expulsaba al
+   * usuario al login y le hacía volver a entrar cuando el servidor revivía,
+   * sin ningún motivo. Verificado en el navegador el 2026-09-09 cortando la
+   * API: la aplicación se iba al login sola.
+   */
+  it('restaurar NO cierra la sesión si el servidor no contesta', async () => {
+    session.setTokens({ accessToken: 'x', refreshToken: 'y' })
+    vi.mocked(authApi.me).mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+    const store = useAuthStore()
+
+    await store.restaurar()
+
+    expect(session.haySesion(), 'los tokens siguen siendo válidos').toBe(true)
+  })
+
+  it('restaurar tampoco cierra la sesión ante un 500', async () => {
+    session.setTokens({ accessToken: 'x', refreshToken: 'y' })
+    vi.mocked(authApi.me).mockRejectedValueOnce(respuesta(500))
+    const store = useAuthStore()
+
+    await store.restaurar()
+
+    expect(session.haySesion()).toBe(true)
   })
 
   /**

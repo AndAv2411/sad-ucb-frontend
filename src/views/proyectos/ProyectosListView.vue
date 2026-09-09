@@ -159,7 +159,7 @@ function abrir(proyecto: ProyectoListItem) {
         @click="limpiarFiltros"
       />
     </div>
-    <p v-if="busqueda.trim()" class="text-xs text-surface-500 mt-2">
+    <p v-if="busqueda.trim()" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
       La búsqueda distingue acentos: prueba escribiéndolos tal como estén guardados.
     </p>
   </div>
@@ -181,7 +181,7 @@ function abrir(proyecto: ProyectoListItem) {
     v-else-if="!total && hayFiltros"
     class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
   >
-    <i class="pi pi-search text-3xl text-surface-400" />
+    <i class="pi pi-search text-3xl text-surface-600 dark:text-surface-400" />
     <p class="mt-3 text-surface-600 dark:text-surface-300">
       Ningún proyecto coincide con la búsqueda.
     </p>
@@ -192,11 +192,11 @@ function abrir(proyecto: ProyectoListItem) {
     v-else-if="!total"
     class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
   >
-    <i class="pi pi-folder-open text-3xl text-surface-400" />
+    <i class="pi pi-folder-open text-3xl text-surface-600 dark:text-surface-400" />
     <p class="mt-3 text-surface-600 dark:text-surface-300">
       Todavía no participas en ningún proyecto.
     </p>
-    <p class="text-sm text-surface-500 mt-1">
+    <p class="text-sm text-surface-600 dark:text-surface-400 mt-1">
       Crea uno o espera a que un colega te invite a su equipo.
     </p>
     <Button
@@ -235,7 +235,7 @@ function abrir(proyecto: ProyectoListItem) {
         </span>
         <!-- Proyectos anteriores al campo: se marcan en vez de dejar la celda
              en blanco, que se lee como un dato que falta por error. -->
-        <span v-else class="text-xs text-surface-400 italic">Sin período</span>
+        <span v-else class="text-xs text-surface-600 dark:text-surface-400 italic">Sin período</span>
       </template>
     </Column>
     <Column field="estado" header="Estado" class="w-40">
@@ -248,7 +248,7 @@ function abrir(proyecto: ProyectoListItem) {
     </Column>
     <Column class="w-12">
       <template #body>
-        <i class="pi pi-chevron-right text-xs text-surface-400" />
+        <i class="pi pi-chevron-right text-xs text-surface-600 dark:text-surface-400" />
       </template>
     </Column>
   </DataTable>

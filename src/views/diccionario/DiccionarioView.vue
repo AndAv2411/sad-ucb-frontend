@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import Card from 'primevue/card'
-import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import InputText from 'primevue/inputtext'
 import IconField from 'primevue/iconfield'
@@ -15,10 +14,11 @@ import TarjetaDocumento from '@/components/diccionario/TarjetaDocumento.vue'
 import { useDiccionario, useBorrarDocumento } from '@/composables/useDiccionario'
 import { useAuthStore } from '@/stores/auth'
 import { agruparPorDescripcion } from '@/lib/diccionario'
-import { mensajeError, mostrarError } from '@/lib/errores'
+import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { DocumentoDiccionario } from '@/api/diccionario'
 import type { CategoriaDiccionario } from '@/types/domain'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Figura 18 — Diccionario de documentos: plantillas, normativa y videos de
@@ -125,11 +125,9 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
         <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
       </div>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        {{ mensajeError(query.error.value) }}
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" />
 
-      <div v-else-if="!grupos.length" class="text-sm text-surface-500 py-6 text-center">
+      <div v-else-if="!grupos.length" class="text-sm text-surface-600 dark:text-surface-400 py-6 text-center">
         <template v-if="hayFiltros">
           No hay resultados para esa búsqueda.
           <Button
@@ -154,7 +152,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
         <section v-for="grupo in grupos" :key="grupo.titulo">
           <h2 class="text-sm font-semibold text-surface-900 dark:text-surface-0 mb-2">
             {{ grupo.titulo }}
-            <span class="text-xs font-normal text-surface-500">
+            <span class="text-xs font-normal text-surface-600 dark:text-surface-400">
               ({{ grupo.documentos.length }})
             </span>
           </h2>

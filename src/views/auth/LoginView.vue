@@ -87,11 +87,11 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
 
         <Button type="submit" label="Entrar" :loading="cargando" size="large" fluid class="mt-1" />
 
-        <p class="text-sm text-center text-surface-500">
+        <p class="text-sm text-center text-surface-600 dark:text-surface-400">
           ¿No tienes cuenta?
           <RouterLink
             :to="{ name: 'registro' }"
-            class="inline-block py-1 -my-1 text-primary-600 font-medium"
+            class="inline-block py-1 -my-1 text-primary-600 dark:text-primary-400 font-medium"
           >
             Regístrate
           </RouterLink>

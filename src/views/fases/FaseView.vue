@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import PageHeader from '@/components/PageHeader.vue'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EncabezadoFase from '@/components/fase/EncabezadoFase.vue'
 import EntornoExternoForm from '@/components/fase/EntornoExternoForm.vue'
 import NaturalezaEntidadForm from '@/components/fase/NaturalezaEntidadForm.vue'
@@ -19,7 +20,6 @@ import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
 import { useFase } from '@/composables/useFases'
 import { useRolEnProyecto } from '@/composables/useProyectos'
 import { contenidoBloqueado, contenidoDe } from '@/lib/fases'
-import { mensajeError } from '@/lib/errores'
 import { FASES_PADRE } from '@/types/domain'
 
 /**
@@ -52,15 +52,15 @@ const subtitulo = computed(() => {
     <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
   </div>
 
-  <Message v-else-if="fase.isError.value" severity="error" class="flex items-center gap-4">
-    <span>{{ mensajeError(fase.error.value) }}</span>
+  <ErrorDeCarga v-else-if="fase.isError.value" :consulta="fase">
     <Button
       size="small"
       text
+      severity="secondary"
       label="Volver al proyecto"
       @click="router.push({ name: 'proyecto-detalle', params: { id } })"
     />
-  </Message>
+  </ErrorDeCarga>
 
   <template v-else-if="fase.data.value">
     <Button

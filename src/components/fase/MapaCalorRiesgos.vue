@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Card from 'primevue/card'
-import Message from 'primevue/message'
 import { useMapaCalor } from '@/composables/useRiesgos'
 import {
   CLASES_BANDA,
+  CLASES_BANDA_VACIA,
   ETIQUETA_BANDA,
   NIVELES,
   RANGO_BANDA,
   construirGrilla,
   type BandaRiesgo,
 } from '@/lib/riesgo'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Mapa de calor de la matriz de riesgos (sub-fase 4.3).
@@ -41,14 +42,12 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
   <Card>
     <template #title>Mapa de calor</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudo cargar el mapa de calor.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el mapa de calor." />
 
       <div v-else class="flex flex-col gap-4 mt-2">
-        <p class="text-sm text-surface-500">
+        <p class="text-sm text-surface-600 dark:text-surface-400">
           Impacto × probabilidad. Cada celda muestra la puntuación y, si los hay, cuántos riesgos
           caen en ella.
         </p>
@@ -65,7 +64,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                   v-for="p in NIVELES"
                   :key="p"
                   scope="col"
-                  class="w-20 pb-1 text-xs font-medium text-surface-500"
+                  class="w-20 pb-1 text-xs font-medium text-surface-600 dark:text-surface-400"
                 >
                   {{ p }}
                 </th>
@@ -75,27 +74,30 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
               <tr v-for="fila in grilla" :key="fila[0]!.impacto">
                 <th
                   scope="row"
-                  class="pr-2 text-right text-xs font-medium text-surface-500 whitespace-nowrap"
+                  class="pr-2 text-right text-xs font-medium text-surface-600 dark:text-surface-400 whitespace-nowrap"
                 >
                   {{ fila[0]!.impacto }}
                 </th>
                 <!--
-                  Las celdas **vacías se atenúan enteras**, no solo su número.
-                  Antes todas iban a plena saturación y el mapa se leía como un
-                  degradado de colores donde no se distinguía dónde estaban los
-                  riesgos — que es lo único que un mapa de calor tiene que
-                  contestar de un vistazo. El color de banda igual se ve, para
-                  que la escala siga entendiéndose en las 25 posiciones.
+                  Las celdas **vacías se ven apagadas**, para que el mapa no se
+                  lea como un degradado donde no se distingue dónde caen los
+                  riesgos — lo único que un mapa de calor tiene que contestar de
+                  un vistazo. El color de banda se conserva en las 25 posiciones
+                  para que la escala se siga entendiendo.
+
+                  La diferencia se hace con el **fondo** (`CLASES_BANDA_VACIA`)
+                  y un anillo en las que sí tienen riesgos, nunca atenuando la
+                  celda entera: eso apagaba también los números, que son
+                  justamente la alternativa al color.
                 -->
                 <td
                   v-for="celda in fila"
                   :key="celda.probabilidad"
-                  class="rounded text-center align-middle h-14 w-20 transition-opacity"
+                  class="rounded text-center align-middle h-14 w-20"
                   :class="[
-                    CLASES_BANDA[celda.banda],
                     celda.cantidadRiesgos
-                      ? 'ring-1 ring-inset ring-black/15 dark:ring-white/25'
-                      : 'opacity-35',
+                      ? [CLASES_BANDA[celda.banda], 'ring-1 ring-inset ring-black/15 dark:ring-white/25']
+                      : CLASES_BANDA_VACIA[celda.banda],
                   ]"
                 >
                   <!--
@@ -104,7 +106,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                     el mapa igual.
                   -->
                   <span class="block font-semibold text-base">{{ celda.cantidadRiesgos }}</span>
-                  <span class="block text-[0.7rem] opacity-70">{{ celda.puntuacion }}</span>
+                  <span class="block text-[0.7rem]">{{ celda.puntuacion }}</span>
                   <span class="sr-only">
                     {{ ETIQUETA_BANDA[celda.banda] }} — impacto {{ celda.impacto }}, probabilidad
                     {{ celda.probabilidad }}.
@@ -121,21 +123,21 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
         </div>
 
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-          <span class="text-surface-500">Puntuación = impacto × probabilidad:</span>
+          <span class="text-surface-600 dark:text-surface-400">Puntuación = impacto × probabilidad:</span>
           <span v-for="banda in BANDAS" :key="banda" class="flex items-center gap-1.5">
             <span class="inline-block w-3 h-3 rounded-sm" :class="CLASES_BANDA[banda]" />
             <span class="font-medium">{{ ETIQUETA_BANDA[banda] }}</span>
-            <span class="text-surface-500 tabular-nums">{{ RANGO_BANDA[banda] }}</span>
+            <span class="text-surface-600 dark:text-surface-400 tabular-nums">{{ RANGO_BANDA[banda] }}</span>
           </span>
         </div>
 
-        <p class="text-xs text-surface-400">
+        <p class="text-xs text-surface-600 dark:text-surface-400">
           Los cortes entre bandas los define esta aplicación: no hay una norma que los fije. Se
           eligió el criterio prudente — un riesgo de impacto máximo con probabilidad media (5 × 3 =
           15) ya cuenta como alto.
         </p>
 
-        <p v-if="!total" class="text-sm text-surface-500">
+        <p v-if="!total" class="text-sm text-surface-600 dark:text-surface-400">
           Todavía no se registró ningún riesgo, así que el mapa está vacío.
         </p>
       </div>

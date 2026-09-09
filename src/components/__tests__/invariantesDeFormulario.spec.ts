@@ -130,6 +130,81 @@ describe('invariantes de formulario en todo src/', () => {
   })
 
   /**
+   * **Nada que se pueda clickear queda fuera del alcance del teclado.**
+   *
+   * Un `<div>` o un `<li>` con `@click` no recibe foco, no responde a Enter y no
+   * se anuncia como control: con teclado, sencillamente no existe. Se encontró
+   * en tres lugares a la vez (2026-09-09), y el peor era el índice de sub-fases
+   * del proyecto — **la única puerta de entrada a las 11 pantallas de trabajo**,
+   * inalcanzable sin ratón.
+   *
+   * La salida no es agregar `role="button" tabindex="0" @keydown`, que es
+   * reimplementar a mano lo que el navegador ya hace: es usar el elemento que
+   * corresponde. `<RouterLink>` si navega, `<button>` si ejecuta una acción.
+   */
+  it('nada clicable se queda fuera del teclado', () => {
+    const inalcanzables: string[] = []
+    for (const { ruta, texto } of VUES) {
+      for (const m of texto.matchAll(/<(div|li|span|tr|td)\b([^>]*)>/gs)) {
+        const attrs = m[2] ?? ''
+        if (!/@click|v-on:click/.test(attrs)) continue
+        const completo =
+          /(^|\s):?role\s*=/.test(attrs) &&
+          /(^|\s):?tabindex\s*=/.test(attrs) &&
+          /@keydown|@keyup|v-on:key/.test(attrs)
+        if (!completo) {
+          const linea = texto.slice(0, m.index).split('\n').length
+          inalcanzables.push(`${ruta}:${linea} <${m[1]}>`)
+        }
+      }
+    }
+    expect(inalcanzables, 'clicables que el teclado no alcanza — usá <button> o <RouterLink>').toEqual(
+      [],
+    )
+  })
+
+  /**
+   * **Todo componente que aparece en una plantilla está importado.**
+   *
+   * Ni ESLint ni `vue-tsc` lo comprueban: un componente sin resolver no es un
+   * error de tipos ni de estilo, es un aviso en la consola del navegador y un
+   * hueco donde tendría que haber algo. Se coló así (2026-09-09), migrando los
+   * mensajes de error a `<ErrorDeCarga>`: en `FaseView` quedó el uso sin el
+   * import y las dos herramientas dieron el visto bueno.
+   *
+   * Justo el caso peor: el hueco estaba **en la pantalla de error**, o sea que
+   * solo se habría visto el día que algo fallara.
+   */
+  it('ninguna plantilla usa un componente que no importó', () => {
+    /** Los que Vue resuelve solo. */
+    const GLOBALES = [
+      'RouterLink',
+      'RouterView',
+      'Transition',
+      'TransitionGroup',
+      'Suspense',
+      'Teleport',
+      'KeepAlive',
+      'Component',
+    ]
+
+    const faltan: string[] = []
+    for (const { ruta, texto } of VUES) {
+      const corte = texto.indexOf('<template>')
+      if (corte < 0) continue
+      const script = texto.slice(0, corte)
+      const plantilla = texto.slice(corte)
+      const usados = new Set([...plantilla.matchAll(/<([A-Z][A-Za-z0-9]*)/g)].map((m) => m[1]!))
+      for (const componente of usados) {
+        if (GLOBALES.includes(componente)) continue
+        if (new RegExp(`\\b${componente}\\b`).test(script)) continue
+        faltan.push(`${ruta}: <${componente}>`)
+      }
+    }
+    expect(faltan, 'componentes usados en la plantilla sin importar').toEqual([])
+  })
+
+  /**
    * **Todo `target="_blank"` lleva `rel="noopener"`.** Sin eso, la pestaña que
    * se abre puede tocar `window.opener`.
    */

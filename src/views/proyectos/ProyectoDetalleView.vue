@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
 import Tag from 'primevue/tag'
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
 import ProgressSpinner from 'primevue/progressspinner'
 import PageHeader from '@/components/PageHeader.vue'
@@ -17,7 +16,6 @@ import PanelEvaluaciones from '@/components/proyecto/PanelEvaluaciones.vue'
 import { useProyecto, useRolEnProyecto } from '@/composables/useProyectos'
 import { useIndiceFases } from '@/composables/useFases'
 import { usePermisos } from '@/composables/usePermisos'
-import { mensajeError } from '@/lib/errores'
 import { formatearFecha } from '@/lib/fecha'
 import { sinImplementar } from '@/lib/fases'
 import {
@@ -25,6 +23,7 @@ import {
   ETIQUETA_MONEDA,
   SEVERIDAD_ESTADO_PROYECTO,
 } from '@/types/domain'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Figura 17 — Página principal del proyecto: datos generales, índice de las 11
@@ -52,10 +51,6 @@ const { esMiembro, puedeRevisar } = usePermisos(rol)
  */
 /** El índice viene agrupado por fase padre; la regla de borrado necesita las 11 sueltas. */
 const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
-
-function abrirFase(faseId: number) {
-  router.push({ name: 'fase', params: { id: props.id, faseId } })
-}
 </script>
 
 <template>
@@ -63,10 +58,15 @@ function abrirFase(faseId: number) {
     <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
   </div>
 
-  <Message v-else-if="proyecto.isError.value" severity="error" class="flex items-center gap-4">
-    <span>{{ mensajeError(proyecto.error.value) }}</span>
-    <Button size="small" text label="Volver" @click="router.push({ name: 'proyectos' })" />
-  </Message>
+  <ErrorDeCarga v-else-if="proyecto.isError.value" :consulta="proyecto">
+    <Button
+      size="small"
+      text
+      severity="secondary"
+      label="Volver"
+      @click="router.push({ name: 'proyectos' })"
+    />
+  </ErrorDeCarga>
 
   <template v-else-if="proyecto.data.value">
     <PageHeader :titulo="proyecto.data.value.nombre" :subtitulo="proyecto.data.value.razonSocial">
@@ -94,19 +94,19 @@ function abrirFase(faseId: number) {
           <template #content>
             <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mt-2">
               <div>
-                <dt class="text-surface-500 text-xs">Inicio</dt>
+                <dt class="text-surface-600 dark:text-surface-400 text-xs">Inicio</dt>
                 <dd class="font-medium">{{ formatearFecha(proyecto.data.value.fechaInicio) }}</dd>
               </div>
               <div>
-                <dt class="text-surface-500 text-xs">Fin</dt>
+                <dt class="text-surface-600 dark:text-surface-400 text-xs">Fin</dt>
                 <dd class="font-medium">{{ formatearFecha(proyecto.data.value.fechaFin) }}</dd>
               </div>
               <div>
-                <dt class="text-surface-500 text-xs">Horas presupuestadas</dt>
+                <dt class="text-surface-600 dark:text-surface-400 text-xs">Horas presupuestadas</dt>
                 <dd class="font-medium">{{ proyecto.data.value.horasPresupuestadas ?? '—' }}</dd>
               </div>
               <div>
-                <dt class="text-surface-500 text-xs">Moneda</dt>
+                <dt class="text-surface-600 dark:text-surface-400 text-xs">Moneda</dt>
                 <dd class="font-medium">
                   {{ ETIQUETA_MONEDA[proyecto.data.value.moneda] }}
                   ({{ proyecto.data.value.moneda }})
@@ -119,11 +119,9 @@ function abrirFase(faseId: number) {
         <Card>
           <template #title>Fases de la planificación</template>
           <template #content>
-            <p v-if="indice.isPending.value" class="text-sm text-surface-500">Cargando fases…</p>
+            <p v-if="indice.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando fases…</p>
 
-            <Message v-else-if="indice.isError.value" severity="error" :closable="false">
-              {{ mensajeError(indice.error.value) }}
-            </Message>
+            <ErrorDeCarga v-else-if="indice.isError.value" :consulta="indice" />
 
             <div v-else class="flex flex-col gap-6 mt-1">
               <section v-for="grupo in indice.data.value" :key="grupo.fasePadre">
@@ -131,7 +129,7 @@ function abrirFase(faseId: number) {
                   <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
                     {{ grupo.fasePadre }}. {{ grupo.nombreFasePadre }}
                   </h3>
-                  <span class="text-xs text-surface-500 shrink-0">
+                  <span class="text-xs text-surface-600 dark:text-surface-400 shrink-0">
                     {{ grupo.progresoPorcentaje }}% iniciado
                   </span>
                 </div>
@@ -144,27 +142,33 @@ function abrirFase(faseId: number) {
                 />
 
                 <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
-                  <li
-                    v-for="fase in grupo.fases"
-                    :key="fase.id"
-                    class="flex items-center justify-between gap-3 py-2.5 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800/50 -mx-2 px-2 rounded"
-                    @click="abrirFase(fase.id)"
-                  >
-                    <div class="min-w-0 flex items-center gap-2">
-                      <span class="text-xs text-surface-500 tabular-nums shrink-0">
-                        {{ fase.codigo }}
-                      </span>
-                      <span class="text-sm truncate">{{ fase.nombre }}</span>
-                      <i
-                        v-if="sinImplementar(fase.codigo)"
-                        class="pi pi-clock text-xs text-surface-400 shrink-0"
-                        v-tooltip.top="'Pantalla pendiente de construir'"
-                      />
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <EstadoFaseTag :estado="fase.estado" />
-                      <i class="pi pi-chevron-right text-xs text-surface-400" />
-                    </div>
+                  <li v-for="fase in grupo.fases" :key="fase.id">
+                    <!--
+                      Enlace de verdad, no un `<li>` con `@click`: entrar a una
+                      sub-fase es la navegación principal del proyecto, y siendo
+                      un `<a>` funciona con teclado, se anuncia como enlace y se
+                      puede abrir en otra pestaña para comparar dos sub-fases.
+                    -->
+                    <RouterLink
+                      :to="{ name: 'fase', params: { id: props.id, faseId: fase.id } }"
+                      class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-50 dark:hover:bg-surface-800/50 -mx-2 px-2 rounded no-underline text-inherit"
+                    >
+                      <div class="min-w-0 flex items-center gap-2">
+                        <span class="text-xs text-surface-600 dark:text-surface-400 tabular-nums shrink-0">
+                          {{ fase.codigo }}
+                        </span>
+                        <span class="text-sm truncate">{{ fase.nombre }}</span>
+                        <i
+                          v-if="sinImplementar(fase.codigo)"
+                          class="pi pi-clock text-xs text-surface-600 dark:text-surface-400 shrink-0"
+                          v-tooltip.top="'Pantalla pendiente de construir'"
+                        />
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <EstadoFaseTag :estado="fase.estado" />
+                        <i class="pi pi-chevron-right text-xs text-surface-600 dark:text-surface-400" />
+                      </div>
+                    </RouterLink>
                   </li>
                 </ul>
               </section>

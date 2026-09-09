@@ -46,6 +46,23 @@ export function esConflictoDeEdicion(error: unknown): boolean {
 }
 
 /**
+ * ¿El servidor **rechazó la sesión**, o simplemente no se pudo preguntar?
+ *
+ * Son cosas distintas y conviene no confundirlas: un 401/403 dice que las
+ * credenciales no valen y toca volver a entrar; un error de red, un timeout o
+ * un 500 no dicen nada sobre la sesión — el token sigue siendo bueno y lo
+ * único que pasó es que el servidor no contestó.
+ *
+ * Tratarlos igual tenía una consecuencia concreta: con el backend apagado, la
+ * aplicación **borraba los tokens** y mandaba al login (verificado el
+ * 2026-09-09, cortando la API con el navegador).
+ */
+export function sesionRechazada(error: unknown): boolean {
+  const status = normalizarError(error).status
+  return status === 401 || status === 403
+}
+
+/**
  * Quita del mapa de errores los de una lista dinámica, dejando intactos los de
  * los demás campos.
  *

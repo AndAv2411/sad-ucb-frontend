@@ -13,6 +13,7 @@ import { naturalezaEntidadSchema } from '@/schemas/naturalezaEntidad'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { NaturalezaEntidad } from '@/api/naturalezaEntidad'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
  * Sub-fase 1.2 — Naturaleza de la entidad (Figura 22).
@@ -146,11 +147,9 @@ const CAMPOS = [
   <Card>
     <template #title>Naturaleza de la entidad</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-500">Cargando…</p>
+      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
 
-      <Message v-else-if="query.isError.value" severity="error" :closable="false">
-        No se pudo cargar el contenido de la fase.
-      </Message>
+      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
       <!-- El aviso de conflicto va dentro del mismo `v-else`: si quedara suelto,
            rompería la cadena y el formulario se mostraría también mientras carga
@@ -173,7 +172,7 @@ const CAMPOS = [
             <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
               {{ errores[campo.id] }}
             </Message>
-            <p v-else class="text-xs text-surface-500">{{ campo.ayuda }}</p>
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
           </div>
 
           <div v-if="!soloLectura" class="flex justify-end">

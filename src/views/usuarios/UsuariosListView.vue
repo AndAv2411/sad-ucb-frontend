@@ -216,7 +216,7 @@ function esMiFila(usuario: Usuario) {
       encuentra a "Pérez"): decisión asumida allá, así que se avisa acá en vez
       de dejar que parezca un resultado incompleto.
     -->
-    <p v-if="busqueda.trim()" class="text-xs text-surface-500 mt-2">
+    <p v-if="busqueda.trim()" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
       La búsqueda distingue acentos: prueba escribiéndolos tal como estén guardados.
     </p>
   </div>
@@ -238,7 +238,7 @@ function esMiFila(usuario: Usuario) {
     v-else-if="!total"
     class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
   >
-    <i class="pi pi-search text-3xl text-surface-400" />
+    <i class="pi pi-search text-3xl text-surface-600 dark:text-surface-400" />
     <template v-if="hayFiltros">
       <p class="mt-3 text-surface-600 dark:text-surface-300">
         Ningún usuario coincide con la búsqueda.
@@ -248,6 +248,13 @@ function esMiFila(usuario: Usuario) {
     <p v-else class="mt-3 text-surface-600 dark:text-surface-300">Todavía no hay usuarios.</p>
   </div>
 
+  <!--
+    Las filas de usuarios desactivados **no se atenúan con `opacity`**: la
+    atenuación se multiplica con el color de todo lo que hay dentro y bajaba
+    tanto el texto secundario como la etiqueta de estado por debajo del mínimo
+    legible. Que la cuenta esté desactivada ya lo dice su etiqueta, con todas
+    las letras.
+  -->
   <DataTable
     v-else
     :value="filas"
@@ -259,7 +266,6 @@ function esMiFila(usuario: Usuario) {
     :loading="query.isFetching.value"
     data-key="id"
     class="text-sm"
-    :row-class="(data: Usuario) => (data.activo ? '' : 'opacity-55')"
     @page="onPagina"
   >
     <Column field="nombre" header="Nombre">

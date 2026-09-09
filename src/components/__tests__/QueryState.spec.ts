@@ -22,6 +22,11 @@ function fakeQuery(overrides: Record<string, unknown> = {}) {
   return {
     isPending: ref(false),
     isError: ref(false),
+    // `isFetching` la usa el botón "Reintentar" de `<ErrorDeCarga>` para
+    // mostrarse cargando mientras repite la petición. Un `useQuery` de verdad
+    // siempre la trae; este doble se olvidaba de ella y el test reventaba al
+    // renderizar el error — el doble incompleto, no el componente.
+    isFetching: ref(false),
     error: ref<unknown>(null),
     data: ref<unknown>(undefined),
     refetch: vi.fn<() => void>(),
