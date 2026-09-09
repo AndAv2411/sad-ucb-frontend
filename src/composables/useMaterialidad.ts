@@ -12,14 +12,32 @@ export function useMaterialidad(faseId: MaybeRefOrGetter<number>) {
   })
 }
 
+/**
+ * Guarda la materialidad y **relee del servidor**, en vez de sembrar la caché
+ * con la respuesta del `PUT`.
+ *
+ * Cuesta una petición más y vale la pena: **el `PUT` no devuelve lo que quedó
+ * guardado**, devuelve el objeto que el backend tenía en memoria antes de que
+ * la base recortara nada. Y acá la base recorta de verdad —
+ * `porcentaje_seleccionado` y `porcentaje_desempeno` son `NUMERIC(5,2)` sobre un
+ * valor que viaja en **fracción**, así que solo entran porcentajes enteros:
+ * 1,5 % se guarda como 0.02, o sea 2 %.
+ *
+ * Verificado el 2026-09-09 releyendo con `GET`: 1,5 → 2 · 0,5 → 1 · 2,5 → 3 ·
+ * 0,75 → 1. Sembrando la caché con el eco, la pantalla seguía mostrando 1,5 %
+ * después de guardar y el desvío solo aparecía al recargar la página, en otra
+ * sesión, o en el documento del MPA. Ahora el número que se ve es el que está.
+ *
+ * **El arreglo de fondo es del backend** (esas columnas necesitan `NUMERIC(5,4)`,
+ * o guardar puntos en vez de fracción) y está pedido. Mientras tanto, al menos
+ * no se miente sobre lo que se guardó.
+ */
 export function useGuardarMaterialidad(faseId: MaybeRefOrGetter<number>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: MaterialidadCampos) => guardarMaterialidad(toValue(faseId), body),
-    onSuccess: (data) => {
-      // El PUT devuelve los calculados ya recalculados por el backend: se
-      // siembra la caché con eso en vez de pedir el GET otra vez.
-      qc.setQueryData([...CLAVE_MATERIALIDAD, toValue(faseId)], data)
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...CLAVE_MATERIALIDAD, toValue(faseId)] })
     },
   })
 }

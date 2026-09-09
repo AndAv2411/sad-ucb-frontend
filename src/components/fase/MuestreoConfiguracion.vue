@@ -14,7 +14,7 @@ import {
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
-import { formatearMonto } from '@/lib/formato'
+import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
 
 /**
@@ -157,6 +157,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex flex-col gap-1.5">
             <label for="valorMonetario" :class="claseLabel">Valor monetario de la población</label>
             <InputNumber
+              :locale="LOCALE_NUMEROS"
               input-id="valorMonetario"
               v-model="form.valorMonetarioPoblacion"
               :max-fraction-digits="2"
@@ -176,6 +177,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex flex-col gap-1.5">
             <label for="materialidadEjecucion" :class="claseLabel">Materialidad de ejecución</label>
             <InputNumber
+              :locale="LOCALE_NUMEROS"
               input-id="materialidadEjecucion"
               v-model="form.materialidadEjecucion"
               :max-fraction-digits="2"

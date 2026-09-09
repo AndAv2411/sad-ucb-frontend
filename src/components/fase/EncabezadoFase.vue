@@ -176,14 +176,24 @@ const historial = useHistorialFase(
     header="Observar la fase"
     class="w-full max-w-lg mx-4"
   >
-    <p class="text-sm text-surface-600 dark:text-surface-300 mb-3">
+    <p id="ayudaObservacion" class="text-sm text-surface-600 dark:text-surface-300 mb-3">
       El comentario es obligatorio: es lo que el equipo operativo va a leer para saber qué corregir.
     </p>
+    <!--
+      Etiqueta de verdad, no solo `placeholder`: el placeholder desaparece al
+      escribir y un lector de pantalla no lo anuncia como nombre del campo. Era
+      el único campo del sistema sin etiqueta, y encima uno obligatorio.
+      `aria-describedby` engancha además la frase de arriba, que explica para
+      qué sirve.
+    -->
+    <label for="comentarioObservacion" class="sr-only">Comentario de la observación</label>
     <Textarea
+      id="comentarioObservacion"
       v-model="comentario"
       rows="4"
       fluid
       autofocus
+      aria-describedby="ayudaObservacion"
       placeholder="Qué falta o qué hay que corregir…"
     />
     <template #footer>

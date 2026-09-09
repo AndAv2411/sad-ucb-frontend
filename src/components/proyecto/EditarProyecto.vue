@@ -17,6 +17,7 @@ import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { Proyecto } from '@/api/proyectos'
 import type { Moneda } from '@/types/domain'
+import { LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Edición de los datos generales del proyecto (Figura 17).
@@ -177,6 +178,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <div class="flex flex-col gap-1.5">
           <label for="editHoras" :class="claseLabel">Horas presupuestadas</label>
           <InputNumber
+            :locale="LOCALE_NUMEROS"
             input-id="editHoras"
             v-model="form.horasPresupuestadas"
             :max-fraction-digits="2"

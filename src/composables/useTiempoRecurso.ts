@@ -17,6 +17,10 @@ export function useGuardarTiempoRecurso(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
     mutationFn: (body: TiempoRecurso) => guardarTiempoRecurso(toValue(faseId), body),
     onSuccess: (data) => {
+      // Ojo: el `PUT` **no** devuelve lo persistido, devuelve el objeto que el
+      // backend tenía en memoria. Coincide mientras la base no recorte nada —
+      // acá son campos de texto, así que coincide—, pero no es lo mismo. En
+      // materialidad sí difiere y por eso ahí se relee (ver `useMaterialidad`).
       qc.setQueryData([...CLAVE_TIEMPO_RECURSO, toValue(faseId)], data)
     },
   })

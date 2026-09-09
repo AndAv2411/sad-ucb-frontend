@@ -230,7 +230,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
 
       <div class="flex justify-end gap-2 pt-1">
-        <Button type="button" label="Cancelar" text :disabled="guardando" @click="abierto = false" />
+        <Button
+          type="button"
+          label="Cancelar"
+          text
+          :disabled="guardando"
+          @click="abierto = false"
+        />
         <Button
           type="submit"
           :label="enEdicion ? 'Guardar cambios' : 'Agregar'"

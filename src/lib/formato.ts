@@ -1,5 +1,25 @@
 import { ETIQUETA_MONEDA, type Moneda } from '@/types/domain'
 
+/**
+ * **El idioma con el que este sistema escribe y lee números.**
+ *
+ * Está fijo a propósito, y es una sola constante por una razón concreta: hasta
+ * el 2026-09-09 la app **mostraba** los montos con `'es-BO'` escrito a mano pero
+ * los **leía** con el locale del navegador, porque el `InputNumber` de PrimeVue
+ * no declaraba ninguno. En una máquina en español coinciden por casualidad; en
+ * una con Windows en inglés la pantalla muestra `Bs. 1.234,50` y el campo de al
+ * lado espera `1234.50`. Lectura y escritura discrepaban y nada las mantenía
+ * sincronizadas.
+ *
+ * Se fija al del dominio y no al del navegador porque los montos de una
+ * auditoría boliviana son institucionales: deben verse igual en la laptop del
+ * estudiante, en la del docente y en la captura que va al documento de tesis.
+ *
+ * **Todo `InputNumber` de la app debe recibir `:locale="LOCALE_NUMEROS"`.** Sin
+ * eso vuelve a leer con el del navegador y el desfase reaparece.
+ */
+export const LOCALE_NUMEROS = 'es-BO'
+
 /** "1,2 MB" — tamaños de archivo legibles (base 1024). */
 export function formatearBytes(bytes: number | null | undefined): string {
   if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '—'
@@ -11,30 +31,32 @@ export function formatearBytes(bytes: number | null | undefined): string {
     valor /= 1024
     i++
   }
-  return `${valor.toLocaleString('es-BO', { maximumFractionDigits: 1 })} ${unidades[i]}`
+  return `${valor.toLocaleString(LOCALE_NUMEROS, { maximumFractionDigits: 1 })} ${unidades[i]}`
 }
 
 /**
- * El carácter que este navegador espera como separador decimal.
+ * El carácter que separa los decimales, según `LOCALE_NUMEROS`.
  *
- * `InputNumber` de PrimeVue no fija `locale`: usa el del navegador, y con
- * `es-419` o `es-BO` eso significa **coma**. Escribir "87.5" ahí no da 87,5:
- * el punto se descarta como separador de miles y queda 875.
+ * Se usa para decirle al usuario qué tecla corresponde en vez de dejar que lo
+ * descubra al ver una nota equivocada: con coma decimal, escribir "87.5"
+ * descarta el punto como separador de miles y queda 875.
  *
- * Se usa para decirle al usuario qué tecla corresponde, en vez de dejar que lo
- * descubra al ver una nota equivocada. Se lee del mismo `Intl` que usa el
- * componente, así que no pueden discrepar.
+ * Sale de la **misma** constante que usan los `InputNumber` y los formateadores,
+ * así que el cartel no puede contradecir ni a lo que se muestra ni a lo que el
+ * campo acepta. Antes lo leía del `Intl` por defecto —el del navegador— que era
+ * justamente la mitad que podía desincronizarse.
  */
 export function separadorDecimal(): string {
   return (
-    new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.'
+    new Intl.NumberFormat(LOCALE_NUMEROS).formatToParts(1.5).find((p) => p.type === 'decimal')
+      ?.value ?? '.'
   )
 }
 
 /** "Bs. 1.234,50". El backend guarda el código de moneda aparte del monto. */
 export function formatearMonto(monto: number | null | undefined, moneda?: Moneda): string {
   if (monto == null || !Number.isFinite(monto)) return '—'
-  const numero = monto.toLocaleString('es-BO', {
+  const numero = monto.toLocaleString(LOCALE_NUMEROS, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })

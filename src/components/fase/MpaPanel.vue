@@ -201,7 +201,9 @@ function onBorrar(evidencia: Evidencia) {
         </section>
 
         <!-- Paso 2: la versión final -->
-        <section class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-800 pt-5">
+        <section
+          class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-800 pt-5"
+        >
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             2 · Subir la versión final
           </h3>
@@ -248,10 +250,7 @@ function onBorrar(evidencia: Evidencia) {
             Cargando versiones…
           </p>
 
-          <p
-            v-else-if="!versiones.data.value?.length"
-            class="text-sm text-surface-500 mt-2"
-          >
+          <p v-else-if="!versiones.data.value?.length" class="text-sm text-surface-500 mt-2">
             Todavía no se subió ninguna versión final.
           </p>
 

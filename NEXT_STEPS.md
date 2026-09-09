@@ -782,6 +782,18 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 - [x] ~~**Pedir un endpoint para cancelar una invitación pendiente**~~ — **implementado y verificado
       el 2026-09-08.** `DELETE /invitaciones/{id}`, cualquier miembro del proyecto, 409 si ya fue
       respondida. Es un borrado: la invitación desaparece del historial
+- [ ] 🔴 **Pedirle al backend que ensanche los porcentajes de materialidad.**
+      `materialidad.porcentaje_seleccionado` y `.porcentaje_desempeno` son `NUMERIC(5,2)` sobre un
+      valor que viaja en **fracción**, así que **solo entran porcentajes enteros**: 1,5 % se guarda
+      como `0.02` (= 2 %), 0,5 % como 1 %, 2,5 % como 3 %. Verificado releyendo con `GET` el
+      2026-09-09. Es la pantalla más sensible del sistema —la materialidad decide el tamaño de la
+      muestra y qué cuenta como incorrección—, y 1,5 % es un porcentaje de materialidad
+      perfectamente estándar. Peor: el `valor_calculado` sí se guarda con el porcentaje **sin**
+      redondear, así que el registro queda **internamente contradictorio** (dice "2 % de 48.750.000
+      = 731.250"). Arreglo: `NUMERIC(5,4)`, o guardar puntos en vez de fracción
+- [ ] **Que `estructura_propiedad` sea `TEXT`** como sus dos hermanas de la misma tabla. 60
+      caracteres no alcanzan para describir la estructura de propiedad de una sociedad; el frontend
+      ya adaptó el control, pero es un parche sobre una columna mal dimensionada
 - [ ] **Pedirle al backend `@Size` en los DTO de las fases 1 y 2.** Hoy pasarse del largo de columna
       en `estructuraPropiedad`, `competidor.razonSocial`, `equipo.nombre|cargo|responsabilidad` o
       `sucursal.nombreSucursal` da un **500 opaco**; los DTO de la fase 4 sí lo tienen y por eso
@@ -1556,3 +1568,34 @@ sesión termina en `/auth/`**, marcándolo como fallo del arnés en vez de conta
 clase de error que hace que una verificación mienta a favor.
 
 `type-check` + lint + build en verde, **392 tests**.
+
+**Sesión 9 de septiembre (noche) — cuatro correcciones de calidad:** salieron de un barrido por
+clases de defecto, no de mirar pantallas.
+
+1. **Un campo que pedía más de lo que aceptaba.** `estructuraPropiedad` (1.2) se dibujaba como un
+   `Textarea` de tres líneas con una ayuda de 67 caracteres que pedía dos cosas, sobre una columna
+   de **60**. El enunciado era más largo que la respuesta posible. Ahora es de una línea, con
+   contador `n/60` y una ayuda de 42 caracteres.
+2. **La app mostraba números en un idioma y los leía en otro.** `formatearMonto` tenía `'es-BO'`
+   escrito a mano; los `InputNumber` no declaraban locale, así que parseaban con el del navegador.
+   En una máquina en inglés la pantalla mostraría `1.234,50` y el campo esperaría `1234.50`. Se
+   creó `LOCALE_NUMEROS` en `lib/formato.ts` como fuente única, se pasó a los 13 `InputNumber` y
+   `separadorDecimal()` ahora sale de ahí en vez del navegador.
+3. **Un campo obligatorio sin etiqueta**: el comentario al observar una fase
+   (`EncabezadoFase.vue`) tenía solo `placeholder`. Ahora tiene `<label>` y `aria-describedby`.
+4. **La materialidad se guardaba con un porcentaje distinto del que el auditor escribía** — ver
+   abajo, es la más grave y apareció verificando la 2.
+
+**Guardas nuevas** (`components/__tests__/invariantesDeFormulario.spec.ts`): escanean todos los
+`.vue` y fallan si aparece un campo sin identificar, un `InputNumber` sin `:locale`, uno con
+`:min`/`:max` (recorte silencioso) o un `target="_blank"` sin `rel="noopener"`. Son reglas de
+codebase, no de componente: lo que falla es que un archivo nuevo se olvide, y eso solo se ve
+mirando todos.
+
+**Un error propio, encontrado al probar que las guardas sirvieran:** la primera versión buscaba la
+subcadena `'id="'`, que **también matchea `:invalid="`**. O sea que daba por identificado a casi
+cualquier campo. Se comprobó inyectando violaciones a propósito y viendo que el test las atrapara —
+sin eso habría quedado un guard que no podía fallar. Corregido a comparar nombres de atributo
+completos; reescaneado, el resto del código estaba limpio.
+
+`type-check` + lint + build en verde, **400 tests**.

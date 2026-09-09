@@ -19,6 +19,7 @@ import { materialidadSchema } from '@/schemas/materialidad'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MaterialidadCampos } from '@/api/materialidad'
+import { LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Sub-fase 4.1 — Materialidad (Figura 30). Dos pasos encadenados:
@@ -149,7 +150,13 @@ async function recargar() {
 }
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
-const fmt = new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+// Misma constante que usan los InputNumber de este formulario: si el formateo
+// de salida y el parseo de entrada usaran locales distintos, el monto calculado
+// se mostraría con un separador y habría que escribirlo con otro.
+const fmt = new Intl.NumberFormat(LOCALE_NUMEROS, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
 const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 </script>
 
@@ -207,6 +214,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <div class="flex flex-col gap-1.5">
                 <label for="valorBase" :class="claseLabel">Valor base</label>
                 <InputNumber
+                  :locale="LOCALE_NUMEROS"
                   input-id="valorBase"
                   v-model="form.valorBase"
                   :max-fraction-digits="2"
@@ -228,6 +236,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 <span :class="claseLabel">Rango PIE % (min–max)</span>
                 <div class="flex items-center gap-2">
                   <InputNumber
+                    :locale="LOCALE_NUMEROS"
                     input-id="rangoPieMin"
                     v-model="form.rangoPieMin"
                     :max-fraction-digits="2"
@@ -238,6 +247,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   />
                   <span class="text-surface-400">–</span>
                   <InputNumber
+                    :locale="LOCALE_NUMEROS"
                     input-id="rangoPieMax"
                     v-model="form.rangoPieMax"
                     :max-fraction-digits="2"
@@ -265,6 +275,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <div class="flex flex-col gap-1.5">
                 <label for="porcentajeSeleccionado" :class="claseLabel">% seleccionado</label>
                 <InputNumber
+                  :locale="LOCALE_NUMEROS"
                   input-id="porcentajeSeleccionado"
                   v-model="form.porcentajeSeleccionado"
                   :max-fraction-digits="4"
@@ -301,6 +312,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="valorRedondeado" :class="claseLabel">Redondeo</label>
               <InputNumber
+                :locale="LOCALE_NUMEROS"
                 input-id="valorRedondeado"
                 v-model="form.valorRedondeado"
                 :max-fraction-digits="2"
@@ -342,6 +354,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="porcentajeDesempeno" :class="claseLabel">% desempeño</label>
               <InputNumber
+                :locale="LOCALE_NUMEROS"
                 input-id="porcentajeDesempeno"
                 v-model="form.porcentajeDesempeno"
                 :max-fraction-digits="2"
@@ -375,6 +388,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="valorDesempenoRedondeado" :class="claseLabel">Redondeo</label>
               <InputNumber
+                :locale="LOCALE_NUMEROS"
                 input-id="valorDesempenoRedondeado"
                 v-model="form.valorDesempenoRedondeado"
                 :max-fraction-digits="2"

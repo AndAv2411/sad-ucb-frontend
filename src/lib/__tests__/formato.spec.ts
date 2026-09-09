@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatearBytes, separadorDecimal, formatearMonto } from '@/lib/formato'
+import { formatearBytes, separadorDecimal, formatearMonto, LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Formateo de tamaños de archivo y montos para mostrar en pantalla.
@@ -67,17 +67,35 @@ describe('lib/formato', () => {
 
 describe('lib/formato · separadorDecimal', () => {
   /**
-   * Es lo que se le muestra al usuario en el campo de la nota. Tiene que salir
-   * del mismo `Intl` que usa `InputNumber`, o el ejemplo diría una cosa y el
-   * componente esperaría otra.
+   * El corazón del arreglo del 2026-09-09: **lectura y escritura tienen que
+   * salir de la misma constante**. Antes esta función leía el locale del
+   * navegador mientras `formatearMonto` tenía `'es-BO'` escrito a mano; en una
+   * máquina en inglés la pantalla mostraba `1.234,50` y el campo de al lado
+   * esperaba `1234.50`. Si alguien vuelve a separar las dos mitades, falla acá.
    */
-  it('coincide con lo que Intl usa por defecto en este entorno', () => {
-    const esperado = new Intl.NumberFormat().formatToParts(1.5).find((p) => p.type === 'decimal')!
-      .value
-    expect(separadorDecimal()).toBe(esperado)
+  it('sale de LOCALE_NUMEROS, no del locale del navegador', () => {
+    const delDominio = new Intl.NumberFormat(LOCALE_NUMEROS)
+      .formatToParts(1.5)
+      .find((p) => p.type === 'decimal')!.value
+    expect(separadorDecimal()).toBe(delDominio)
   })
 
-  it('devuelve un solo carácter, coma o punto', () => {
-    expect([',', '.']).toContain(separadorDecimal())
+  /** En es-BO los decimales van con coma; es lo que el usuario debe teclear. */
+  it('en el locale del sistema es la coma', () => {
+    expect(separadorDecimal()).toBe(',')
+  })
+
+  /**
+   * No basta con que el separador coincida: lo que se **muestra** tiene que
+   * usar el mismo carácter que lo que se **escribe**, o el cartel de ayuda
+   * contradice al monto que está tres centímetros más arriba.
+   */
+  it('formatearMonto usa ese mismo separador', () => {
+    const texto = formatearMonto(1234.5)
+    expect(texto).toContain(`234${separadorDecimal()}50`)
+  })
+
+  it('formatearBytes también', () => {
+    expect(formatearBytes(1536)).toBe(`1${separadorDecimal()}5 KB`)
   })
 })

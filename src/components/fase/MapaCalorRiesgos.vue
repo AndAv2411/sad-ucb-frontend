@@ -93,7 +93,9 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                   class="rounded text-center align-middle h-14 w-20 transition-opacity"
                   :class="[
                     CLASES_BANDA[celda.banda],
-                    celda.cantidadRiesgos ? 'ring-1 ring-inset ring-black/15 dark:ring-white/25' : 'opacity-35',
+                    celda.cantidadRiesgos
+                      ? 'ring-1 ring-inset ring-black/15 dark:ring-white/25'
+                      : 'opacity-35',
                   ]"
                 >
                   <!--

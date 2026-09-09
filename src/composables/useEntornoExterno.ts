@@ -17,8 +17,10 @@ export function useGuardarEntornoExterno(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
     mutationFn: (body: EntornoExterno) => guardarEntornoExterno(toValue(faseId), body),
     onSuccess: (data) => {
-      // El PUT devuelve el estado ya persistido: se siembra la caché con eso
-      // en vez de pedir el GET otra vez.
+      // Ojo: el `PUT` **no** devuelve lo persistido, devuelve el objeto que el
+      // backend tenía en memoria. Coincide mientras la base no recorte nada —
+      // acá son campos de texto, así que coincide—, pero no es lo mismo. En
+      // materialidad sí difiere y por eso ahí se relee (ver `useMaterialidad`).
       qc.setQueryData([...CLAVE_ENTORNO_EXTERNO, toValue(faseId)], data)
     },
   })

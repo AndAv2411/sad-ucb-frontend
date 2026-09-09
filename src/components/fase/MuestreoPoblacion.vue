@@ -313,7 +313,12 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <div class="flex flex-col gap-1.5">
           <label for="nombrePoblacion" :class="claseLabel">Nombre de la población</label>
-          <InputText id="nombrePoblacion" v-model="nombrePoblacion" fluid :invalid="!!errorNombre" />
+          <InputText
+            id="nombrePoblacion"
+            v-model="nombrePoblacion"
+            fluid
+            :invalid="!!errorNombre"
+          />
           <Message v-if="errorNombre" severity="error" size="small" variant="simple">
             {{ errorNombre }}
           </Message>

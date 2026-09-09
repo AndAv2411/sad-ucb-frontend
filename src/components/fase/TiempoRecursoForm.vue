@@ -17,6 +17,7 @@ import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/err
 import { toastExito } from '@/lib/toast'
 import { ETIQUETA_ENTREGABLE, type TipoEntregable } from '@/types/domain'
 import type { TiempoRecurso } from '@/api/tiempoRecurso'
+import { LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Sub-fase 2.2 — Tiempo y recursos (Figura 24).
@@ -171,6 +172,7 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
             <div class="flex flex-col gap-1.5">
               <label for="presupuesto" :class="claseLabel">Presupuesto</label>
               <InputNumber
+                :locale="LOCALE_NUMEROS"
                 input-id="presupuesto"
                 v-model="form.presupuesto"
                 :max-fraction-digits="2"

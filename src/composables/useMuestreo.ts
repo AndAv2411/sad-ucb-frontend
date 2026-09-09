@@ -84,6 +84,9 @@ export function useGuardarConfiguracionMuestreo(faseId: MaybeRefOrGetter<number>
   return useMutation({
     mutationFn: (body: ConfiguracionMuestreo) => guardarConfiguracion(toValue(faseId), body),
     onSuccess: (data) => {
+      // El `PUT` devuelve el objeto en memoria, no lo persistido. Acá coincide
+      // porque los montos son `NUMERIC(_,2)` y ya se mandan con dos decimales;
+      // donde no coincidía era en materialidad, que por eso relee.
       qc.setQueryData([...CLAVE_MUESTREO, toValue(faseId), 'configuracion'], data)
     },
   })

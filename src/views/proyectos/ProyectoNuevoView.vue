@@ -20,6 +20,7 @@ import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { aFechaIso } from '@/lib/fecha'
 import { periodoActual } from '@/lib/periodo'
 import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/domain'
+import { LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Figura 16 — Nuevo proyecto.
@@ -203,6 +204,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex flex-col gap-1.5">
             <label for="horas" :class="claseLabel">Horas presupuestadas</label>
             <InputNumber
+              :locale="LOCALE_NUMEROS"
               input-id="horas"
               v-model="form.horasPresupuestadas"
               :max-fraction-digits="2"

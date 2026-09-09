@@ -172,11 +172,7 @@ function abrirFase(faseId: number) {
           </template>
         </Card>
 
-        <PanelHallazgos
-          v-if="esMiembro"
-          :proyecto-id="proyectoId"
-          :puede-editar="esMiembro"
-        />
+        <PanelHallazgos v-if="esMiembro" :proyecto-id="proyectoId" :puede-editar="esMiembro" />
       </div>
 
       <div class="lg:col-span-1 min-w-0 flex flex-col gap-5">

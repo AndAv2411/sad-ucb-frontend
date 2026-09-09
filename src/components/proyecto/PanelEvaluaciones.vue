@@ -13,7 +13,7 @@ import { evaluacionSchema } from '@/schemas/evaluacion'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
-import { separadorDecimal } from '@/lib/formato'
+import { LOCALE_NUMEROS, separadorDecimal } from '@/lib/formato'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
 import type { Miembro } from '@/api/proyectos'
 
@@ -102,9 +102,14 @@ async function enviar() {
 }
 
 /**
- * Ejemplo con el separador que este navegador espera de verdad. Sin esto,
- * escribir "87.5" donde va coma da 875 —el punto se descarta— y la nota termina
- * siendo otra.
+ * Ejemplo con el separador que el campo espera de verdad. Sin esto, escribir
+ * "87.5" donde va coma da 875 —el punto se descarta— y la nota termina siendo
+ * otra.
+ *
+ * Sale de `LOCALE_NUMEROS`, la misma constante que recibe el `InputNumber`, así
+ * que el ejemplo no puede contradecir a lo que el campo acepta. Antes se leía
+ * del locale del navegador mientras los montos se formateaban con `es-BO` fijo:
+ * en una máquina en inglés, el cartel y la pantalla decían cosas distintas.
  */
 const ejemploNota = computed(() => `87${separadorDecimal()}5`)
 
@@ -197,6 +202,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           rechaza el esquema, con el motivo a la vista.
         -->
         <InputNumber
+          :locale="LOCALE_NUMEROS"
           input-id="evaluacionNota"
           v-model="nota"
           :max-fraction-digits="2"
