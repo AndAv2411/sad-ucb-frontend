@@ -61,9 +61,14 @@ const severidad = SEVERIDAD_ESTADO_PROYECTO
         <template #content>
           <ul v-if="data.proyectosRecientes.length" class="flex flex-col gap-2">
             <li v-for="p in data.proyectosRecientes" :key="p.id">
+              <!--
+                `py-1 -my-1` agranda el blanco de clic a los 24 px mínimos sin
+                mover nada de sitio: el enlace medía 20 px de alto, incómodo de
+                acertar con el dedo.
+              -->
               <RouterLink
                 :to="{ name: 'proyecto-detalle', params: { id: p.id } }"
-                class="text-primary-600 hover:underline"
+                class="inline-block py-1 -my-1 text-primary-600 hover:underline"
               >
                 {{ p.nombre }}
               </RouterLink>
@@ -72,7 +77,7 @@ const severidad = SEVERIDAD_ESTADO_PROYECTO
           <p v-else class="text-sm text-surface-500">Sin proyectos todavía.</p>
           <RouterLink
             :to="{ name: 'proyectos' }"
-            class="block mt-3 text-sm text-primary-600 hover:underline"
+            class="block mt-3 py-1 text-sm text-primary-600 hover:underline"
           >
             Ver todos los proyectos
           </RouterLink>

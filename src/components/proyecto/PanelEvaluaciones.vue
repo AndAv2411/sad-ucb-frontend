@@ -142,7 +142,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           :key="fila.miembro.usuarioId"
           class="flex items-center justify-between gap-3 py-3"
         >
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <p class="text-sm font-medium truncate">{{ fila.miembro.nombre }}</p>
             <p class="text-xs text-surface-500 truncate">
               {{ ETIQUETA_ROL_PROYECTO[fila.miembro.rol] }}

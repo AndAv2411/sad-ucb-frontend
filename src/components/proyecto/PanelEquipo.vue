@@ -229,7 +229,7 @@ function onSalir() {
           :key="m.usuarioId"
           class="flex items-center justify-between gap-3 py-2.5"
         >
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <p class="text-sm font-medium truncate">
               {{ m.nombre }}
               <span v-if="m.usuarioId === auth.usuario?.id" class="text-surface-500 font-normal">
@@ -278,11 +278,11 @@ function onSalir() {
             class="flex items-center justify-between gap-3 text-sm"
             :class="i.estado === 'PENDIENTE' ? '' : 'opacity-60'"
           >
-            <span class="min-w-0">
+            <span class="min-w-0 flex-1">
               <span class="block truncate text-surface-600 dark:text-surface-300">
                 {{ i.usuarioInvitadoEmail }}
               </span>
-              <span class="block text-xs text-surface-500">
+              <span class="block truncate text-xs text-surface-500">
                 {{ ETIQUETA_ROL_PROYECTO[i.rolPropuesto] }} ·
                 {{ formatearFecha(i.respondidoEn ?? i.creadoEn) }}
               </span>

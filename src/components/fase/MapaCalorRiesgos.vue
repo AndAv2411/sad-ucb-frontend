@@ -79,27 +79,38 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                 >
                   {{ fila[0]!.impacto }}
                 </th>
+                <!--
+                  Las celdas **vacías se atenúan enteras**, no solo su número.
+                  Antes todas iban a plena saturación y el mapa se leía como un
+                  degradado de colores donde no se distinguía dónde estaban los
+                  riesgos — que es lo único que un mapa de calor tiene que
+                  contestar de un vistazo. El color de banda igual se ve, para
+                  que la escala siga entendiéndose en las 25 posiciones.
+                -->
                 <td
                   v-for="celda in fila"
                   :key="celda.probabilidad"
-                  class="rounded text-center align-middle h-14 w-20"
-                  :class="CLASES_BANDA[celda.banda]"
+                  class="rounded text-center align-middle h-14 w-20 transition-opacity"
+                  :class="[
+                    CLASES_BANDA[celda.banda],
+                    celda.cantidadRiesgos ? 'ring-1 ring-inset ring-black/15 dark:ring-white/25' : 'opacity-35',
+                  ]"
                 >
                   <!--
                     El número de riesgos y la puntuación van SIEMPRE, no solo el
                     color: quien no distinga rojo de verde tiene que poder leer
                     el mapa igual.
                   -->
-                  <span
-                    class="block font-semibold text-base"
-                    :class="celda.cantidadRiesgos ? '' : 'opacity-40'"
-                  >
-                    {{ celda.cantidadRiesgos }}
-                  </span>
+                  <span class="block font-semibold text-base">{{ celda.cantidadRiesgos }}</span>
                   <span class="block text-[0.7rem] opacity-70">{{ celda.puntuacion }}</span>
                   <span class="sr-only">
                     {{ ETIQUETA_BANDA[celda.banda] }} — impacto {{ celda.impacto }}, probabilidad
-                    {{ celda.probabilidad }}
+                    {{ celda.probabilidad }}.
+                    {{
+                      celda.cantidadRiesgos
+                        ? `${celda.cantidadRiesgos} riesgo${celda.cantidadRiesgos === 1 ? '' : 's'}`
+                        : 'Sin riesgos'
+                    }}
                   </span>
                 </td>
               </tr>

@@ -79,8 +79,16 @@ function abrirFase(faseId: number) {
       </template>
     </PageHeader>
 
+    <!--
+      `min-w-0` en las dos columnas no es decorativo: un item de grid tiene
+      `min-width: auto`, o sea que **no puede encoger por debajo del ancho
+      mínimo de su contenido**. Sin esto, un correo largo en el panel de equipo
+      estira la columna entera y la página termina desbordando en móvil (medido:
+      153 px de más). El `truncate` de adentro no alcanza por sí solo, porque
+      necesita que el contenedor tenga un ancho definido.
+    -->
     <div class="grid gap-5 lg:grid-cols-3">
-      <div class="lg:col-span-2 flex flex-col gap-5">
+      <div class="lg:col-span-2 min-w-0 flex flex-col gap-5">
         <Card>
           <template #title>Datos del encargo</template>
           <template #content>
@@ -171,7 +179,7 @@ function abrirFase(faseId: number) {
         />
       </div>
 
-      <div class="lg:col-span-1 flex flex-col gap-5">
+      <div class="lg:col-span-1 min-w-0 flex flex-col gap-5">
         <PanelEquipo :proyecto-id="proyectoId" />
         <PanelEvaluaciones v-if="puedeRevisar" :proyecto-id="proyectoId" />
       </div>

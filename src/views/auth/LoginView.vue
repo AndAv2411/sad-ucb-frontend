@@ -89,7 +89,10 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
 
         <p class="text-sm text-center text-surface-500">
           ¿No tienes cuenta?
-          <RouterLink :to="{ name: 'registro' }" class="text-primary-600 font-medium">
+          <RouterLink
+            :to="{ name: 'registro' }"
+            class="inline-block py-1 -my-1 text-primary-600 font-medium"
+          >
             Regístrate
           </RouterLink>
         </p>

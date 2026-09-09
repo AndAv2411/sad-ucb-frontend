@@ -135,7 +135,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <p class="text-sm text-center text-surface-500">
           ¿Ya tienes cuenta?
-          <RouterLink :to="{ name: 'login' }" class="text-primary-600 font-medium">
+          <RouterLink
+            :to="{ name: 'login' }"
+            class="inline-block py-1 -my-1 text-primary-600 font-medium"
+          >
             Inicia sesión
           </RouterLink>
         </p>

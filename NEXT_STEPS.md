@@ -625,20 +625,35 @@ esquema afirmaba que las tres columnas eran `TEXT` — era falso.
       dejarlos hacía a la app inconsistente consigo misma. Verificado: escribir `-5` ahora lo deja
       escrito y avisa "No puede ser negativo", en vez de convertirlo en 0 sin decir nada
 
-Pendiente de la tanda B:
+**Cierre de la tanda B (2026-09-09), los tres hallazgos de la auditoría:**
 
-- [ ] **Desborde horizontal en `/proyectos/:id` a 390 px** — es la **única** pantalla que desborda;
-      las otras 20 dan exactamente 390. Son 45 px con emails realistas y 153 px con emails largos.
-      La causa es la columna derecha (Equipo + Evaluación) que no encoge; además **la lista de
-      invitaciones no trunca el email y la de miembros sí**, misma tarjeta, marcado distinto
-- [ ] **Mapa de calor**: las celdas vacías tienen la misma saturación que las ocupadas, así que no se
-      ve de un golpe dónde están los riesgos
-- [ ] Blancos de clic de 17–20 px (mínimo 24) en enlaces de texto: "Regístrate", nombres de proyecto
-      del dashboard, "Ver todos los proyectos"
-- [ ] Repaso de **dark mode**: lo revisado se ve sólido, falta pasar por el resto
-- [ ] **Accesibilidad**: labels, foco visible, roles ARIA, teclado en diálogos
+- [x] **Desborde horizontal en `/proyectos/:id`** — era la única pantalla que se salía del viewport
+      (45 px con correos realistas, 153 px con correos largos). **La causa raíz estaba en el grid**,
+      no en los paneles: los dos `lg:col-span-*` no tenían `min-w-0`, y un item de grid tiene
+      `min-width: auto`, o sea que no puede encoger por debajo del ancho mínimo de su contenido. El
+      `truncate` de adentro no alcanzaba porque necesita un contenedor con ancho definido. Se agregó
+      `min-w-0` a las dos columnas y `flex-1 min-w-0` al lado del texto de cada fila (equipo,
+      invitaciones y evaluación), y de paso la lista de invitaciones ahora trunca como la de
+      miembros — antes eran la misma tarjeta con marcado distinto
+- [x] **Mapa de calor**: las celdas **vacías se atenúan enteras** (35 %) y las que tienen riesgos
+      llevan un anillo sutil. Antes todas iban a plena saturación y el mapa se leía como un degradado
+      donde no se distinguía dónde caían los riesgos — lo único que un mapa de calor debe contestar
+      de un vistazo. El color de banda se conserva en las 25 celdas para que la escala siga
+      entendiéndose, y el texto para lector de pantalla ahora dice si hay riesgos o no
+- [x] **Blancos de clic**: los cuatro enlaces de texto por debajo de 24 px ("Regístrate", "Inicia
+      sesión", los nombres de proyecto del panel y "Ver todos los proyectos") pasaron a `py-1 -my-1`,
+      que agranda el área sin mover nada de sitio
+- [x] Borrado `components/ViewPendiente.vue`, sin uso desde F8
+
+**Resultado de repetir la auditoría completa: 84 combinaciones, cero hallazgos.** Las 42 capturas
+móviles miden exactamente 390 px (la del detalle de proyecto medía 543). Ningún desborde, ningún
+blanco de clic chico, ningún texto diminuto, consola limpia.
+
+Pendiente de la tanda B (lo que no salió de la medición automática):
+
+- [ ] Repaso de **dark mode** pantalla por pantalla: lo revisado se ve sólido, falta el resto
+- [ ] **Accesibilidad** más allá de los blancos de clic: foco visible, roles ARIA, teclado en diálogos
 - [ ] Estados vacíos y de error consistentes en todo el sistema
-- [ ] Borrar `components/ViewPendiente.vue`, sin uso desde F8
 
 #### Tanda C — Manual de usuario y capturas ⬜
 
@@ -778,8 +793,8 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       `riesgoIncorreccionMaterial: "MEDIO"`, que no existe — el enum es ALTO/MODERADO/BAJO). Es la
       misma clase que los 500 del diccionario ya corregidos. No se llega desde la UI, que usa un
       `Select`
-- [ ] `components/ViewPendiente.vue` quedó **sin usar** al terminar F8 (era el placeholder de las
-      vistas sin construir). Se deja por ahora; borrarlo es tarea de limpieza de F9
+- [x] ~~`components/ViewPendiente.vue` quedó sin usar al terminar F8~~ — **borrado en la tanda B**
+      (2026-09-09), junto con su verificación de que no quedaran referencias
 - [x] ~~**Pedirle al backend cuatro cosas que salieron de la verificación de F8**~~ — **las cuatro
       implementadas y verificadas contra el backend corriendo el 2026-09-08:**
   1. `GET /proyectos/{id}/evaluaciones` **ya exige revisor**, igual que el `POST` (JUNIOR 403,
@@ -853,7 +868,7 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 - [x] ~~**El Javadoc de `PasswordSegura` quedó desactualizado**~~ — corregido en la misma sesión. Detalle original:: dice "8 a 100 caracteres" cuando el
       validador y el `message` usan 72. Menor, pero induce a error a quien lo lea
 - [x] ~~Endpoint de cambio de contraseña en el perfil~~ — **implementado el 2026-09-08**: `POST /auth/cambiar-password` sobre la cuenta autenticada. Sigue **sin haber recuperación** de contraseña olvidada: si se pierde, hace falta que un administrador cree una cuenta nueva
-- [ ] Umbrales del mapa de calor (bandas bajo/moderado/alto) — los define el frontend, decidir en F6
+- [x] ~~Umbrales del mapa de calor (bandas bajo/moderado/alto)~~ — **decididos en F6**: 1–5 bajo, 6–12 moderado, 15–25 alto (`lib/riesgo.ts`). La leyenda los muestra calculados, no escritos a mano, para que no puedan desfasarse de la lógica
       (referencia visual: `0105_Risk-Assessment-Spreadsheet.xlsm` del repo backend, hoja "Heat Map")
 - [x] ~~La tarjeta de invitación del dashboard necesita cruzar `GET /notificaciones` con
       `GET /invitaciones`~~ — **resuelto en FV**: en vez de cruzarlas, `InvitacionesPendientes.vue`
@@ -1521,3 +1536,23 @@ el contrato hubiera cambiado. Ahora comprueba lo que de verdad importa, que no v
 `type-check` + lint + build en verde, **392 tests**. Verificado contra el backend real: el uso normal
 no se corta, una subida de archivo pasa por el tope largo, el competidor guarda con su etiqueta, y el
 presupuesto negativo avisa en vez de convertirse en cero.
+
+**Sesión 9 de septiembre (tarde) — cierre de la tanda B:** se arreglaron los tres hallazgos de la
+auditoría y se repitió la auditoría entera para comprobarlo: **84 combinaciones, cero hallazgos**,
+contra las 10 con problemas de la primera pasada.
+
+Lo interesante del desborde fue que **la causa no estaba donde apuntaban los síntomas**. Todo señalaba
+a los correos largos del panel de equipo, pero el origen era el grid: un item de grid tiene
+`min-width: auto` y no puede encoger por debajo de su contenido, así que el `truncate` de adentro
+nunca llegaba a activarse. Con `min-w-0` en las dos columnas se arreglan los dos casos —el de 45 px y
+el de 153 px— de una vez.
+
+**Aviso sobre el arnés de auditoría, que casi me hace reportar un resultado falso:** la primera
+corrida dio "cero hallazgos" y era mentira. Usaba los tokens guardados en `seed.json`, de horas
+antes; el access token dura 30 minutos, así que la app redirigía a `/auth/login` y el script
+fotografió 21 veces la pantalla de login — que, naturalmente, no desborda. Se detectó al mirar una
+captura. `auditar.mjs` ahora **inicia sesión fresco** y **aborta la medición si una pantalla con
+sesión termina en `/auth/`**, marcándolo como fallo del arnés en vez de contarlo como limpio. Es la
+clase de error que hace que una verificación mienta a favor.
+
+`type-check` + lint + build en verde, **392 tests**.
