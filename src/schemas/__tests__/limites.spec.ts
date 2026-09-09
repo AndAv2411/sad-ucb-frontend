@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest'
+import { competidorSchema } from '@/schemas/entornoExterno'
+import { naturalezaEntidadSchema } from '@/schemas/naturalezaEntidad'
+import { miembroEquipoSchema } from '@/schemas/alcanceObjetivo'
+import { sucursalSchema } from '@/schemas/tiempoRecurso'
+import { materialidadSchema } from '@/schemas/materialidad'
+import { configuracionMuestreoSchema } from '@/schemas/muestreo'
+import { riesgoSchema } from '@/schemas/riesgo'
+import * as L from '@/schemas/limites'
+
+/**
+ * Los topes que impone la base de datos.
+ *
+ * Este archivo existe por un bug real: hasta el 2026-09-08 varios campos
+ * dejaban escribir mucho más de lo que la columna aguanta, y como el backend no
+ * tiene `@Size` en las fases 1 y 2, pasarse daba un **500 opaco** en vez de un
+ * mensaje. El peor era "estructura de propiedad": columna de 60 caracteres,
+ * esquema que permitía 5000.
+ *
+ * Cada caso prueba **el límite y el límite + 1**. Un test que solo probara un
+ * valor enorme pasaría aunque el número estuviera mal por poco, que es
+ * exactamente como se coló la primera vez.
+ */
+
+/** Texto de exactamente `n` caracteres. */
+const texto = (n: number) => 'A'.repeat(n)
+
+const naturaleza = (estructuraPropiedad: string) => ({
+  actividadPrincipal: 'x',
+  estructuraPropiedad,
+  principalesClientes: 'x',
+})
+const materialidad = (extra: Record<string, unknown> = {}) => ({
+  empresaPie: false,
+  puntoReferencia: '',
+  valorBase: null,
+  rangoPieMin: null,
+  rangoPieMax: null,
+  porcentajeSeleccionado: null,
+  valorRedondeado: null,
+  porcentajeDesempeno: null,
+  valorDesempenoRedondeado: null,
+  ...extra,
+})
+const muestreo = (extra: Record<string, unknown> = {}) => ({
+  valorMonetarioPoblacion: null,
+  materialidadEjecucion: null,
+  factorConfianza: '',
+  justificacionFactorConfianza: '',
+  desviacionesEsperadas: '',
+  riesgoIncorreccionMaterial: null,
+  reduccionRiesgoPruebasControles: '',
+  reduccionRiesgoOtrosProcedimientos: '',
+  ...extra,
+})
+
+describe('límites de columna: cada esquema corta donde corta la base', () => {
+  const casos: [string, number, (v: string) => { success: boolean }][] = [
+    [
+      '1.1 competidor.razonSocial',
+      L.MAX_RAZON_SOCIAL_COMPETIDOR,
+      (v) => competidorSchema.safeParse({ razonSocial: v, orden: 1 }),
+    ],
+    [
+      '1.2 estructuraPropiedad',
+      L.MAX_ESTRUCTURA_PROPIEDAD,
+      (v) => naturalezaEntidadSchema.safeParse(naturaleza(v)),
+    ],
+    [
+      '2.1 equipo.nombre',
+      L.MAX_EQUIPO_NOMBRE,
+      (v) => miembroEquipoSchema.safeParse({ nombre: v, cargo: null, responsabilidad: null, orden: 1 }),
+    ],
+    [
+      '2.1 equipo.cargo',
+      L.MAX_EQUIPO_CARGO,
+      (v) => miembroEquipoSchema.safeParse({ nombre: 'x', cargo: v, responsabilidad: null, orden: 1 }),
+    ],
+    [
+      '2.1 equipo.responsabilidad',
+      L.MAX_EQUIPO_RESPONSABILIDAD,
+      (v) => miembroEquipoSchema.safeParse({ nombre: 'x', cargo: null, responsabilidad: v, orden: 1 }),
+    ],
+    [
+      '2.2 sucursal.nombreSucursal',
+      L.MAX_NOMBRE_SUCURSAL,
+      (v) => sucursalSchema.safeParse({ nombreSucursal: v, orden: 1 }),
+    ],
+    [
+      '4.1 puntoReferencia',
+      L.MAX_PUNTO_REFERENCIA,
+      (v) => materialidadSchema.safeParse(materialidad({ puntoReferencia: v })),
+    ],
+    [
+      '4.2 factorConfianza',
+      L.MAX_FACTOR_CONFIANZA,
+      (v) => configuracionMuestreoSchema.safeParse(muestreo({ factorConfianza: v })),
+    ],
+    [
+      '4.2 desviacionesEsperadas',
+      L.MAX_DESVIACIONES_ESPERADAS,
+      (v) => configuracionMuestreoSchema.safeParse(muestreo({ desviacionesEsperadas: v })),
+    ],
+    [
+      '4.2 reduccionRiesgoPruebasControles',
+      L.MAX_REDUCCION_RIESGO,
+      (v) => configuracionMuestreoSchema.safeParse(muestreo({ reduccionRiesgoPruebasControles: v })),
+    ],
+    [
+      '4.2 reduccionRiesgoOtrosProcedimientos',
+      L.MAX_REDUCCION_RIESGO,
+      (v) =>
+        configuracionMuestreoSchema.safeParse(muestreo({ reduccionRiesgoOtrosProcedimientos: v })),
+    ],
+    [
+      '4.3 riesgo.categoria',
+      L.MAX_CATEGORIA_RIESGO,
+      (v) =>
+        riesgoSchema.safeParse({
+          descripcion: 'x',
+          categoria: v,
+          manejoRiesgo: null,
+          impacto: null,
+          probabilidad: null,
+          estrategiaControl: null,
+          comentarios: null,
+          referenciaNia: null,
+        }),
+    ],
+  ]
+
+  for (const [nombre, limite, parsear] of casos) {
+    it(`${nombre} acepta ${limite} y rechaza ${limite + 1}`, () => {
+      expect(parsear(texto(limite)).success, `debería aceptar ${limite}`).toBe(true)
+      expect(parsear(texto(limite + 1)).success, `debería rechazar ${limite + 1}`).toBe(false)
+    })
+  }
+
+  /**
+   * El caso que originó todo. Se deja explícito, además del recorrido de
+   * arriba, porque el número es sorprendentemente chico y conviene que quien
+   * lea los tests lo vea escrito.
+   */
+  it('“estructura de propiedad” no admite una frase normal: la columna es de 60', () => {
+    const frase = 'Sociedad anónima con capital dividido en acciones ordinarias y preferentes'
+    expect(frase.length).toBeGreaterThan(L.MAX_ESTRUCTURA_PROPIEDAD)
+    expect(naturalezaEntidadSchema.safeParse(naturaleza(frase)).success).toBe(false)
+  })
+})
+
+describe('schemas/materialidad', () => {
+  it('acepta el formulario vacío: una fase se puede preparar a medio llenar', () => {
+    expect(materialidadSchema.safeParse(materialidad()).success).toBe(true)
+  })
+
+  it('rechaza valores negativos', () => {
+    expect(materialidadSchema.safeParse(materialidad({ valorBase: -1 })).success).toBe(false)
+    expect(materialidadSchema.safeParse(materialidad({ valorRedondeado: -1 })).success).toBe(false)
+  })
+
+  /** Los porcentajes se validan en unidades de pantalla: 5 = 5 %, no 0.05. */
+  it('acota los porcentajes a 0–100 en unidades de pantalla', () => {
+    expect(materialidadSchema.safeParse(materialidad({ porcentajeSeleccionado: 100 })).success).toBe(
+      true,
+    )
+    expect(
+      materialidadSchema.safeParse(materialidad({ porcentajeSeleccionado: 101 })).success,
+    ).toBe(false)
+  })
+
+  it('rechaza el rango del criterio invertido', () => {
+    const r = materialidadSchema.safeParse(materialidad({ rangoPieMin: 5, rangoPieMax: 3 }))
+    expect(r.success).toBe(false)
+    expect(r.error!.issues[0]!.path).toEqual(['rangoPieMax'])
+  })
+
+  it('acepta el rango en orden, y con un solo extremo cargado', () => {
+    expect(materialidadSchema.safeParse(materialidad({ rangoPieMin: 3, rangoPieMax: 5 })).success).toBe(
+      true,
+    )
+    expect(materialidadSchema.safeParse(materialidad({ rangoPieMin: 3 })).success).toBe(true)
+  })
+})
+
+describe('schemas/muestreo', () => {
+  it('acepta la configuración vacía', () => {
+    expect(configuracionMuestreoSchema.safeParse(muestreo()).success).toBe(true)
+  })
+
+  /**
+   * El enum es ALTO | MODERADO | BAJO. "MEDIO" parece razonable y no lo es —
+   * mandarlo hace responder 500 al backend, no 400.
+   */
+  it('rechaza un nivel de riesgo que no está en el enum', () => {
+    expect(
+      configuracionMuestreoSchema.safeParse(muestreo({ riesgoIncorreccionMaterial: 'MODERADO' }))
+        .success,
+    ).toBe(true)
+    expect(
+      configuracionMuestreoSchema.safeParse(muestreo({ riesgoIncorreccionMaterial: 'MEDIO' }))
+        .success,
+    ).toBe(false)
+  })
+
+  /** Son texto aunque contengan cifras: el auditor escribe "2,31 (90 %)". */
+  it('trata el factor de confianza como texto, no como número', () => {
+    expect(
+      configuracionMuestreoSchema.safeParse(muestreo({ factorConfianza: '2,31 (90 %)' })).success,
+    ).toBe(true)
+  })
+})

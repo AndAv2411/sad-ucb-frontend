@@ -20,6 +20,7 @@ import {
   totalColumnas,
   type FilaPreview,
 } from '@/lib/muestreo'
+import { nombrePoblacionSchema } from '@/schemas/muestreo'
 import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearMonto } from '@/lib/formato'
@@ -119,8 +120,18 @@ async function onArchivoElegido(evento: Event) {
   }
 }
 
+/**
+ * El nombre se prellena con el del archivo, que puede ser larguísimo — la
+ * columna es `VARCHAR(150)`. Se valida acá porque el error tiene que salir
+ * junto al campo y no como un toast después de subir el Excel entero.
+ */
+const errorNombre = computed(() => {
+  const r = nombrePoblacionSchema.safeParse(nombrePoblacion.value)
+  return r.success ? '' : r.error.issues[0]!.message
+})
+
 async function onImportar() {
-  if (motivoInvalido.value || !archivo.value) return
+  if (motivoInvalido.value || errorNombre.value || !archivo.value) return
   try {
     const resumen = await importar.mutateAsync({
       archivo: archivo.value,
@@ -302,7 +313,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <div class="flex flex-col gap-1.5">
           <label for="nombrePoblacion" :class="claseLabel">Nombre de la población</label>
-          <InputText id="nombrePoblacion" v-model="nombrePoblacion" fluid />
+          <InputText id="nombrePoblacion" v-model="nombrePoblacion" fluid :invalid="!!errorNombre" />
+          <Message v-if="errorNombre" severity="error" size="small" variant="simple">
+            {{ errorNombre }}
+          </Message>
         </div>
 
         <div

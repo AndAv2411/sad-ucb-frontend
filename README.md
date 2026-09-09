@@ -46,7 +46,7 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **357 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **385 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -119,6 +119,8 @@ src/
 ├── layouts/        AppLayout (con sesión) y BlankLayout (auth)
 ├── router/         Rutas + guard (sesión, soloSuperadmin)
 ├── schemas/        Esquemas Zod de formularios (espejo de los *Request del backend)
+│   └── limites.ts    Largos máximos que impone la BDD. Varias columnas son VARCHAR(n)
+│                     con n chico y el backend no siempre valida: pasarse da un 500
 ├── stores/
 │   └── auth.ts      Store Pinia de sesión y perfil
 ├── test/

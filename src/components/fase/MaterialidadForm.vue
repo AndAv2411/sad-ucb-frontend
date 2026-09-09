@@ -15,6 +15,7 @@ import {
   fraccionAPorcentaje,
   porcentajeAFraccion,
 } from '@/lib/materialidad'
+import { materialidadSchema } from '@/schemas/materialidad'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MaterialidadCampos } from '@/api/materialidad'
@@ -106,8 +107,21 @@ const fueraDelCriterio = computed(() => {
   return v < criterioMin.value || v > criterioMax.value
 })
 
+/** Errores por campo del esquema. Vacío = el formulario está bien. */
+const errores = ref<Record<string, string>>({})
+
 async function onGuardar() {
   conflicto.value = false
+  errores.value = {}
+
+  // Se valida en unidades de pantalla (porcentajes como porcentaje), que es lo
+  // que el usuario escribió y sobre lo que tiene sentido hablarle.
+  const r = materialidadSchema.safeParse({ ...form })
+  if (!r.success) {
+    for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
+    return
+  }
+
   const body: MaterialidadCampos = {
     empresaPie: form.empresaPie,
     puntoReferencia: form.puntoReferencia.trim() || null,
@@ -180,6 +194,14 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   placeholder="Utilidad antes de impuestos, ingresos…"
                   :disabled="soloLectura"
                 />
+                <Message
+                  v-if="errores.puntoReferencia"
+                  severity="error"
+                  size="small"
+                  variant="simple"
+                >
+                  {{ errores.puntoReferencia }}
+                </Message>
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -187,11 +209,13 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 <InputNumber
                   input-id="valorBase"
                   v-model="form.valorBase"
-                  :min="0"
                   :max-fraction-digits="2"
                   fluid
                   :disabled="soloLectura"
                 />
+                <Message v-if="errores.valorBase" severity="error" size="small" variant="simple">
+                  {{ errores.valorBase }}
+                </Message>
               </div>
 
               <!--
@@ -206,8 +230,6 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   <InputNumber
                     input-id="rangoPieMin"
                     v-model="form.rangoPieMin"
-                    :min="0"
-                    :max="100"
                     :max-fraction-digits="2"
                     suffix=" %"
                     fluid
@@ -218,8 +240,6 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   <InputNumber
                     input-id="rangoPieMax"
                     v-model="form.rangoPieMax"
-                    :min="0"
-                    :max="100"
                     :max-fraction-digits="2"
                     suffix=" %"
                     fluid
@@ -227,6 +247,19 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     :disabled="soloLectura"
                   />
                 </div>
+                <!--
+                  Debajo de la fila y no al lado de un input: los dos campos
+                  comparten rótulo, y el error del rango invertido es de la
+                  pareja, no de uno solo.
+                -->
+                <Message
+                  v-if="errores.rangoPieMin || errores.rangoPieMax"
+                  severity="error"
+                  size="small"
+                  variant="simple"
+                >
+                  {{ errores.rangoPieMin ?? errores.rangoPieMax }}
+                </Message>
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -234,13 +267,19 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 <InputNumber
                   input-id="porcentajeSeleccionado"
                   v-model="form.porcentajeSeleccionado"
-                  :min="0"
-                  :max="100"
                   :max-fraction-digits="4"
                   suffix=" %"
                   fluid
                   :disabled="soloLectura"
                 />
+                <Message
+                  v-if="errores.porcentajeSeleccionado"
+                  severity="error"
+                  size="small"
+                  variant="simple"
+                >
+                  {{ errores.porcentajeSeleccionado }}
+                </Message>
               </div>
             </div>
 
@@ -264,11 +303,18 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <InputNumber
                 input-id="valorRedondeado"
                 v-model="form.valorRedondeado"
-                :min="0"
                 :max-fraction-digits="2"
                 fluid
                 :disabled="soloLectura"
               />
+              <Message
+                v-if="errores.valorRedondeado"
+                severity="error"
+                size="small"
+                variant="simple"
+              >
+                {{ errores.valorRedondeado }}
+              </Message>
               <p class="text-xs text-surface-500">
                 Lo defines tú: el redondeo es criterio profesional, no una fórmula.
                 <span v-if="difGlobal" class="block">
@@ -298,13 +344,19 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <InputNumber
                 input-id="porcentajeDesempeno"
                 v-model="form.porcentajeDesempeno"
-                :min="0"
-                :max="100"
                 :max-fraction-digits="2"
                 suffix=" %"
                 fluid
                 :disabled="soloLectura"
               />
+              <Message
+                v-if="errores.porcentajeDesempeno"
+                severity="error"
+                size="small"
+                variant="simple"
+              >
+                {{ errores.porcentajeDesempeno }}
+              </Message>
               <p class="text-xs text-surface-500">Rango sugerido: 70 % – 80 %.</p>
             </div>
 
@@ -325,11 +377,18 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <InputNumber
                 input-id="valorDesempenoRedondeado"
                 v-model="form.valorDesempenoRedondeado"
-                :min="0"
                 :max-fraction-digits="2"
                 fluid
                 :disabled="soloLectura"
               />
+              <Message
+                v-if="errores.valorDesempenoRedondeado"
+                severity="error"
+                size="small"
+                variant="simple"
+              >
+                {{ errores.valorDesempenoRedondeado }}
+              </Message>
               <p v-if="difDesempeno" class="text-xs text-surface-500">
                 Diferencia con lo calculado: {{ monto(difDesempeno) }}
               </p>

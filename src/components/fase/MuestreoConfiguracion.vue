@@ -11,6 +11,7 @@ import {
   useGuardarConfiguracionMuestreo,
   useEjecutarMuestreo,
 } from '@/composables/useMuestreo'
+import { configuracionMuestreoSchema } from '@/schemas/muestreo'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearMonto } from '@/lib/formato'
@@ -76,6 +77,23 @@ const RIESGOS = [
 const hayPoblacion = computed(() => (query.data.value?.totalRegistrosPoblacion ?? 0) > 0)
 const yaEjecutado = computed(() => query.data.value?.tamanoMuestra != null)
 
+/** Errores por campo del esquema. Vacío = el formulario está bien. */
+const errores = ref<Record<string, string>>({})
+
+/**
+ * Valida y devuelve `false` si algo está mal, dejando los mensajes por campo.
+ *
+ * Se corre antes de guardar **y** antes de ejecutar: ejecutar guarda primero,
+ * así que sin esto el segundo camino se saltearía la validación entera.
+ */
+function validar(): boolean {
+  errores.value = {}
+  const r = configuracionMuestreoSchema.safeParse({ ...form })
+  if (r.success) return true
+  for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
+  return false
+}
+
 function cuerpo(): ConfiguracionMuestreo {
   return {
     valorMonetarioPoblacion: form.valorMonetarioPoblacion,
@@ -91,6 +109,7 @@ function cuerpo(): ConfiguracionMuestreo {
 
 async function onGuardar() {
   errorEjecutar.value = ''
+  if (!validar()) return
   try {
     await guardar.mutateAsync(cuerpo())
     toastExito('Se guardó la configuración.', 'Muestreo')
@@ -106,6 +125,7 @@ async function onGuardar() {
  */
 async function onEjecutar() {
   errorEjecutar.value = ''
+  if (!validar()) return
   try {
     await guardar.mutateAsync(cuerpo())
     const elementos = await ejecutar.mutateAsync()
@@ -139,11 +159,18 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <InputNumber
               input-id="valorMonetario"
               v-model="form.valorMonetarioPoblacion"
-              :min="0"
               :max-fraction-digits="2"
               fluid
               :disabled="soloLectura"
             />
+            <Message
+              v-if="errores.valorMonetarioPoblacion"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.valorMonetarioPoblacion }}
+            </Message>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -151,11 +178,18 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <InputNumber
               input-id="materialidadEjecucion"
               v-model="form.materialidadEjecucion"
-              :min="0"
               :max-fraction-digits="2"
               fluid
               :disabled="soloLectura"
             />
+            <Message
+              v-if="errores.materialidadEjecucion"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.materialidadEjecucion }}
+            </Message>
             <p class="text-xs text-surface-500">Viene de la sub-fase 4.1.</p>
           </div>
 
@@ -167,6 +201,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               fluid
               :disabled="soloLectura"
             />
+            <Message v-if="errores.factorConfianza" severity="error" size="small" variant="simple">
+              {{ errores.factorConfianza }}
+            </Message>
             <p class="text-xs text-surface-500">
               Tiene que ser un número: el servidor lo usa para dividir.
             </p>
@@ -197,6 +234,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               fluid
               :disabled="soloLectura"
             />
+            <Message
+              v-if="errores.desviacionesEsperadas"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.desviacionesEsperadas }}
+            </Message>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -209,6 +254,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               fluid
               :disabled="soloLectura"
             />
+            <Message
+              v-if="errores.reduccionRiesgoPruebasControles"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.reduccionRiesgoPruebasControles }}
+            </Message>
           </div>
 
           <div class="flex flex-col gap-1.5">
@@ -221,6 +274,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               fluid
               :disabled="soloLectura"
             />
+            <Message
+              v-if="errores.reduccionRiesgoOtrosProcedimientos"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.reduccionRiesgoOtrosProcedimientos }}
+            </Message>
           </div>
         </div>
 
@@ -236,6 +297,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             fluid
             :disabled="soloLectura"
           />
+          <Message
+            v-if="errores.justificacionFactorConfianza"
+            severity="error"
+            size="small"
+            variant="simple"
+          >
+            {{ errores.justificacionFactorConfianza }}
+          </Message>
         </div>
 
         <!-- Lo que devuelve el servidor tras ejecutar; vacío hasta entonces. -->

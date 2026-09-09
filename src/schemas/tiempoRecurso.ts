@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_NOMBRE_SUCURSAL, maximo } from '@/schemas/limites'
 
 /**
  * Sub-fase 2.2 — Tiempo y recursos (Figura 24).
@@ -9,9 +10,16 @@ import { z } from 'zod'
  *
  * Las tres parejas de fechas se validan entre sí para no mandar rangos
  * imposibles: el backend no las cruza, así que este es el único control.
+ *
+ * El tope del nombre de sucursal lo impone la columna (`VARCHAR(150)`) — ver
+ * `schemas/limites`.
  */
 export const sucursalSchema = z.object({
-  nombreSucursal: z.string().trim().min(1, 'El nombre de la sucursal es obligatorio'),
+  nombreSucursal: z
+    .string()
+    .trim()
+    .min(1, 'El nombre de la sucursal es obligatorio')
+    .max(MAX_NOMBRE_SUCURSAL, maximo(MAX_NOMBRE_SUCURSAL)),
   orden: z.number().int(),
 })
 

@@ -564,11 +564,62 @@ invitaciones, el revisor puede con los demás pero no consigo mismo, el SUPERADM
 propia fila, la cancelación desaparece del backend y de la pantalla, y salir del proyecto redirige y
 quita la membresía. Consola limpia y sin peticiones fallidas en los tres roles.
 
-#### Tanda B — Pulido, accesibilidad y limpieza ⬜
+#### Tanda B — Auditoría, validación y pulido 🔶 EN CURSO
 
-- [ ] Repaso de **responsive** en todas las pantallas, con foco en lo que nunca se miró en móvil:
-      diccionario, matriz de riesgos, mapa de calor 5×5 y tablas de muestreo
-- [ ] Repaso de **dark mode** en las pantallas de F6–F8
+**Auditoría hecha el 2026-09-08/09**: 21 pantallas × 2 anchos (390 / 1440) × 2 temas = 84
+combinaciones, sobre un proyecto sembrado con las 11 sub-fases llenas, equipo, hallazgos y estados
+variados (`scratchpad/sembrar.mjs`). Medición automática de desbordes, texto diminuto y blancos de
+clic, más revisión visual de las capturas.
+
+**El hallazgo principal no fue visual.** Al sembrar datos realistas aparecieron cuatro campos donde
+**la columna de la base es mucho más corta que lo que el formulario dejaba escribir**, y el backend
+—que no tiene `@Size` en los DTO de las fases 1 y 2— responde un **500 opaco** en vez de un mensaje:
+
+| Campo | Columna | El esquema permitía |
+|---|---|---|
+| 1.2 `estructuraPropiedad` | `VARCHAR(60)` | **5000** |
+| 2.1 `equipo.cargo` | `VARCHAR(100)` | 200 |
+| 2.1 `equipo.responsabilidad` | `VARCHAR(255)` | 500 |
+| 2.1 `equipo.nombre`, 2.2 `sucursal`, 1.1 `competidor` | 150 / 150 / 200 | sin tope |
+
+El peor es `estructuraPropiedad`: **60 caracteres es menos que una frase**, y el comentario del
+esquema afirmaba que las tres columnas eran `TEXT` — era falso.
+
+- [x] **`schemas/limites.ts`**: los largos de columna en un solo lugar, comparables de un vistazo
+      contra `V1__baseline.sql`. Estaban implícitos o directamente mal, y así se coló el bug
+- [x] Corregidos los cuatro esquemas de las fases 1 y 2
+- [x] **Escritos los dos esquemas que faltaban**: `schemas/materialidad.ts` y `schemas/muestreo.ts`.
+      `MaterialidadForm` (4.1) y `MuestreoConfiguracion` (4.2) eran los **únicos formularios sin
+      ninguna validación de cliente** — mandaban lo que se escribiera
+- [x] Validación del nombre de población en el paso A de 4.2 (`VARCHAR(150)`, se prellena con el
+      nombre del archivo, que puede ser larguísimo)
+- [x] Quitados los `:min`/`:max` de los `InputNumber` de 4.1 y 4.2 — **recortan en silencio** al
+      perder el foco, el mismo defecto que ya se había corregido en el campo de nota de F8. El rango
+      lo valida el esquema, con el mensaje a la vista
+- [x] `ResizeObserver` en `test/setup.ts`: sin él no se puede montar en tests ningún componente con
+      un `Textarea` de PrimeVue
+- [x] Tests: `schemas/__tests__/limites.spec.ts` prueba **el límite y el límite + 1** de cada campo
+      (un test con un valor enorme habría pasado igual con el número mal), y
+      `components/__tests__/ValidacionFormulariosFase.spec.ts` verifica que el error salga junto al
+      campo y que ejecutar el muestreo tampoco saltee la validación
+- [x] **Verificado en el navegador contra el backend real** (2026-09-09): 1.1 competidor (200),
+      1.2 estructura de propiedad (60), 2.2 sucursal (150), 4.1 punto de referencia (60) y 4.2 factor
+      de confianza (20). En los cinco el error sale junto al campo, **no se dispara ninguna petición**
+      y no aparece ningún 500. El camino feliz sigue guardando y persistiendo (comprobado releyendo
+      del backend). Los tres campos del equipo del encargo (2.1) quedan cubiertos por los tests de
+      esquema: son el mismo patrón de lista que 1.1 y 2.2, ya verificados
+
+Pendiente de la tanda B:
+
+- [ ] **Desborde horizontal en `/proyectos/:id` a 390 px** — es la **única** pantalla que desborda;
+      las otras 20 dan exactamente 390. Son 45 px con emails realistas y 153 px con emails largos.
+      La causa es la columna derecha (Equipo + Evaluación) que no encoge; además **la lista de
+      invitaciones no trunca el email y la de miembros sí**, misma tarjeta, marcado distinto
+- [ ] **Mapa de calor**: las celdas vacías tienen la misma saturación que las ocupadas, así que no se
+      ve de un golpe dónde están los riesgos
+- [ ] Blancos de clic de 17–20 px (mínimo 24) en enlaces de texto: "Regístrate", nombres de proyecto
+      del dashboard, "Ver todos los proyectos"
+- [ ] Repaso de **dark mode**: lo revisado se ve sólido, falta pasar por el resto
 - [ ] **Accesibilidad**: labels, foco visible, roles ARIA, teclado en diálogos
 - [ ] Estados vacíos y de error consistentes en todo el sistema
 - [ ] Borrar `components/ViewPendiente.vue`, sin uso desde F8
@@ -687,6 +738,8 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-08 | **Nadie puede cambiarse el rol a sí mismo, SUPERADMIN incluido** (`lib/proyectos.ts` → `motivoBloqueoCambiarRol`), y solo los revisores reparten roles | Nació como guarda de cliente cuando el endpoint pedía solo `esMiembro` y un JUNIOR podía ascenderse a GERENTE. El backend lo cerró el mismo día (`esRevisor` + 409 `CambioRolPropioException`), así que ahora la guarda **espeja** al servidor en vez de suplirlo. Se probó exceptuar al SUPERADMIN —su poder viene del rol de sistema— pero el backend le responde 409 igual, y un botón que siempre falla es peor que ninguno |
 | 2026-09-08 | En el desplegable de rol, las opciones inviables salen **atenuadas con su motivo**, no ocultas | Si el gerente no ve que "Junior" existe, no entiende por qué no puede degradarse; si la ve deshabilitada con "es el único revisor del proyecto", sí. `motivoRolDejariaSinCobertura` espeja el `validarBalanceMinimo` del backend para poder anticiparlo en vez de comerse el 409 |
 | 2026-09-08 | El panel de invitaciones muestra **el historial completo**, con las resueltas atenuadas, en vez de solo las pendientes | Saber que a alguien lo invitaron y dijo que no es lo que evita volver a invitarlo. Atenuarlas deja claro que es historial y no cola de trabajo |
+| 2026-09-09 | **Los largos de columna de la base viven en `schemas/limites.ts`**, en un solo lugar y no repartidos por los esquemas | Es un acoplamiento con el esquema de la base, no una regla de negocio: conviene que se vea como tal y que se pueda auditar contra `V1__baseline.sql` de un vistazo. Estaban implícitos —o mal: 5000 permitidos para una columna de 60— y nadie lo notó hasta sembrar datos realistas |
+| 2026-09-09 | **Ningún `InputNumber` usa `:min`/`:max`**; el rango lo valida el esquema | PrimeVue recorta al límite **en silencio** al perder el foco. Ya había mordido en el campo de nota de F8 (escribir "87.5" guardaba 100); en 4.1 y 4.2 estaba el mismo patrón esperando. Un error visible es mejor que un valor cambiado a escondidas |
 
 ## Deuda técnica y pendientes
 
@@ -697,6 +750,17 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 - [x] ~~**Pedir un endpoint para cancelar una invitación pendiente**~~ — **implementado y verificado
       el 2026-09-08.** `DELETE /invitaciones/{id}`, cualquier miembro del proyecto, 409 si ya fue
       respondida. Es un borrado: la invitación desaparece del historial
+- [ ] **Pedirle al backend `@Size` en los DTO de las fases 1 y 2.** Hoy pasarse del largo de columna
+      en `estructuraPropiedad`, `competidor.razonSocial`, `equipo.nombre|cargo|responsabilidad` o
+      `sucursal.nombreSucursal` da un **500 opaco**; los DTO de la fase 4 sí lo tienen y por eso
+      devuelven un 400 con su motivo. El frontend ya lo ataja (`schemas/limites.ts`), pero eso no
+      protege a nadie que llame a la API directamente. **Y conviene revisar si
+      `naturaleza_entidad.estructura_propiedad` no debería ser `TEXT`**: 60 caracteres no alcanzan
+      para describir la estructura de propiedad de una sociedad
+- [ ] **Un valor de enum inválido en `PUT /fases/{id}/muestreo` responde 500**, no 400 (probado con
+      `riesgoIncorreccionMaterial: "MEDIO"`, que no existe — el enum es ALTO/MODERADO/BAJO). Es la
+      misma clase que los 500 del diccionario ya corregidos. No se llega desde la UI, que usa un
+      `Select`
 - [ ] `components/ViewPendiente.vue` quedó **sin usar** al terminar F8 (era el placeholder de las
       vistas sin construir). Se deja por ahora; borrarlo es tarea de limpieza de F9
 - [x] ~~**Pedirle al backend cuatro cosas que salieron de la verificación de F8**~~ — **las cuatro
@@ -1384,3 +1448,38 @@ tocar roles.
 
 `type-check` + lint + build en verde, **357 tests**. Verificado en el navegador con tres sesiones.
 Datos de prueba borrados. Vite y el navegador headless apagados; el backend sigue corriendo.
+
+**Sesión 9 de septiembre — tanda B, auditoría y validación:** se recorrieron las 21 pantallas a dos
+anchos y en los dos temas (84 combinaciones) sobre un proyecto sembrado de punta a punta. **La
+conclusión visual es buena**: 20 de 21 pantallas no desbordan a 390 px, el modo oscuro se ve sólido y
+la consola quedó limpia en las 84.
+
+Lo importante salió de otro lado: **al sembrar datos realistas aparecieron cuatro campos que rompen
+con un 500 opaco** porque la columna es mucho más corta que lo que el formulario dejaba escribir. El
+peor, "estructura de propiedad", tiene 60 caracteres — menos que una frase — y el esquema permitía
+5000 mientras afirmaba por escrito que la columna era `TEXT`. Se arregló con `schemas/limites.ts`
+como fuente única, y se escribieron los dos esquemas que faltaban por completo (4.1 y 4.2 eran los
+únicos formularios sin validación de cliente).
+
+De paso apareció otra vez el recorte silencioso de `InputNumber`, el mismo defecto que había
+convertido un 87,5 en 100 en el campo de nota de F8. Estaba en todos los numéricos de 4.1 y 4.2.
+
+`type-check` + lint + build en verde, **385 tests**. La verificación en el navegador de los dos
+formularios nuevos **no se pudo correr** (Docker Desktop apagado, backend caído), así que se cubrió
+con tests de componente montando los formularios con los composables mockeados — que es más durable
+que una pasada por el navegador. Los límites en sí sí están verificados contra el backend real: los
+números salieron de medirlos, no de leer el DDL.
+
+**Sesión 9 de septiembre (cierre) — verificación en el navegador:** con el backend levantado se probó
+de punta a punta lo que la sesión anterior había quedado debiendo. Los cinco campos que antes daban
+un 500 opaco ahora muestran el error junto al campo sin llegar a llamar a la API, y el camino feliz
+sigue guardando (releído del backend, no solo del toast).
+
+Dos tropiezos del arnés de verificación, ninguno de la app: `Input.insertText` mete la cadena de
+golpe y el `InputNumber` de PrimeVue no la parsea —hay que teclear carácter a carácter—, y el
+`DatePicker` de PrimeVue renderiza un `input[type=text]`, así que un selector genérico apunta a una
+fecha en vez de al campo de la lista. El primer intento en 2.2 dio un falso negativo por eso.
+
+De paso quedó anotado: el backend no estaba corriendo aunque Docker sí; los dos procesos `java` que
+se veían eran el servidor de lenguaje de VS Code. Se levanta con
+`mvn spring-boot:run -Dspring-boot.run.profiles=dev` desde el repo del backend.

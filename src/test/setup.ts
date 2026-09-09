@@ -36,6 +36,18 @@ if (!URL.createObjectURL) {
   URL.revokeObjectURL = vi.fn<() => void>()
 }
 
+// El `Textarea` con `auto-resize` de PrimeVue observa su propio tamaño, y jsdom
+// no trae `ResizeObserver`. Sin este stub, montar cualquier componente que use
+// un textarea tira `ReferenceError` antes de renderizar nada. No hace falta que
+// haga algo: en jsdom no hay layout que observar.
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+}
+
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.className = ''
