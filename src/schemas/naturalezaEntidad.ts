@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_ESTRUCTURA_PROPIEDAD, MAX_TEXTO_LARGO, maximo } from '@/schemas/limites'
+import { MAX_TEXTO_LARGO, maximo } from '@/schemas/limites'
 
 /**
  * Sub-fase 1.2 — Naturaleza de la entidad (Figura 22).
@@ -8,18 +8,17 @@ import { MAX_ESTRUCTURA_PROPIEDAD, MAX_TEXTO_LARGO, maximo } from '@/schemas/lim
  * lleva `@NotBlank`): una fase puede prepararse a medio llenar y el revisor la
  * observa si falta algo.
  *
- * ⚠️ **`estructuraPropiedad` no es texto libre largo**: la columna es
- * `VARCHAR(60)`. Hasta el 2026-09-08 este esquema permitía 5000 caracteres y
- * afirmaba en un comentario que las tres columnas eran `TEXT` — era falso, y el
- * resultado era un `500` opaco en cuanto alguien escribía una frase normal. Ver
- * `schemas/limites`.
+ * Las tres columnas son `TEXT`, así que el tope de 5000 lo pone la UI para
+ * evitar pegar un documento entero por accidente.
+ *
+ * No siempre fue así: `estructuraPropiedad` era `VARCHAR(60)` —menos que una
+ * frase— y este esquema permitía 5000, con lo que escribir una respuesta normal
+ * daba un `500` opaco. El backend la igualó a sus hermanas en la migración V16
+ * (2026-09-09) y el campo volvió a ser de texto largo.
  */
 export const naturalezaEntidadSchema = z.object({
   actividadPrincipal: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
-  estructuraPropiedad: z
-    .string()
-    .trim()
-    .max(MAX_ESTRUCTURA_PROPIEDAD, maximo(MAX_ESTRUCTURA_PROPIEDAD)),
+  estructuraPropiedad: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   principalesClientes: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
 })
 

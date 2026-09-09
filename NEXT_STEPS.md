@@ -782,15 +782,16 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 - [x] ~~**Pedir un endpoint para cancelar una invitación pendiente**~~ — **implementado y verificado
       el 2026-09-08.** `DELETE /invitaciones/{id}`, cualquier miembro del proyecto, 409 si ya fue
       respondida. Es un borrado: la invitación desaparece del historial
-- [ ] 🔴 **Pedirle al backend que ensanche los porcentajes de materialidad.**
-      `materialidad.porcentaje_seleccionado` y `.porcentaje_desempeno` son `NUMERIC(5,2)` sobre un
-      valor que viaja en **fracción**, así que **solo entran porcentajes enteros**: 1,5 % se guarda
-      como `0.02` (= 2 %), 0,5 % como 1 %, 2,5 % como 3 %. Verificado releyendo con `GET` el
-      2026-09-09. Es la pantalla más sensible del sistema —la materialidad decide el tamaño de la
-      muestra y qué cuenta como incorrección—, y 1,5 % es un porcentaje de materialidad
-      perfectamente estándar. Peor: el `valor_calculado` sí se guarda con el porcentaje **sin**
-      redondear, así que el registro queda **internamente contradictorio** (dice "2 % de 48.750.000
-      = 731.250"). Arreglo: `NUMERIC(5,4)`, o guardar puntos en vez de fracción
+- [x] ~~🔴 **Pedirle al backend que ensanche los porcentajes de materialidad**~~ — **implementado y
+      verificado el 2026-09-09.** Migración `V15`: `porcentaje_seleccionado` y `.porcentaje_desempeno`
+      pasaron a `NUMERIC(5,4)`, con las anotaciones `@Column` actualizadas. Comprobado releyendo con
+      `GET`: 1,5 % · 0,5 % · 2,5 % · 0,75 % se persisten exactos y `valorCalculado` es coherente con
+      el porcentaje real. **Queda un límite documentado, no un bug**: 4 decimales de fracción son
+      2 decimales de porcentaje, así que 0,125 % no entra — los `InputNumber` de esos dos campos
+      usan `DECIMALES_PORCENTAJE` para no ofrecer una precisión que no se puede guardar
+- [x] ~~**Que `estructura_propiedad` sea `TEXT`**~~ — **implementado (migración `V16`) y verificado**:
+      guarda 2000 caracteres sin problema. El campo del frontend volvió a ser un `Textarea` con su
+      ayuda completa, y se retiró el contador `n/60` que era el parche provisional
 - [ ] **Que `estructura_propiedad` sea `TEXT`** como sus dos hermanas de la misma tabla. 60
       caracteres no alcanzan para describir la estructura de propiedad de una sociedad; el frontend
       ya adaptó el control, pero es un parche sobre una columna mal dimensionada
@@ -1597,5 +1598,26 @@ subcadena `'id="'`, que **también matchea `:invalid="`**. O sea que daba por id
 cualquier campo. Se comprobó inyectando violaciones a propósito y viendo que el test las atrapara —
 sin eso habría quedado un guard que no podía fallar. Corregido a comparar nombres de atributo
 completos; reescaneado, el resto del código estaba limpio.
+
+`type-check` + lint + build en verde, **400 tests**.
+
+**Sesión 9 de septiembre (cierre) — adopción de V15 y V16:** el backend implementó los dos pedidos y
+se verificaron contra la API corriendo antes de tocar nada. Los dos pasan.
+
+Del lado del frontend la adopción fue **retirar parches**: `estructuraPropiedad` volvió a ser un
+`Textarea` con su ayuda completa (el contador `n/60` y el campo de una línea eran provisionales), y
+el esquema volvió a `MAX_TEXTO_LARGO`. `MAX_ESTRUCTURA_PROPIEDAD` desapareció de `schemas/limites.ts`
+y el test que celebraba ese tope quedó **dado vuelta**, para que reintroducirlo se lea como una
+regresión y no como una regla nueva.
+
+Lo que sí hubo que ajustar: el `InputNumber` de `porcentajeSeleccionado` ofrecía **4 decimales de
+porcentaje** mientras la base, incluso con V15, guarda **2** (4 decimales de *fracción*). Era el
+mismo desajuste de antes en pequeño — ofrecer precisión que no se puede guardar. Ahora los dos
+campos de porcentaje usan `DECIMALES_PORCENTAJE`, y escribir 0,125 % se ve recortar en el teclado en
+vez de en la base.
+
+Verificado en el navegador: 1,5 % se escribe, se guarda y se sigue mostrando como 1,5 %, con
+`valorCalculado` en Bs 731.250 coherente. El proyecto sembrado (99) se revisó por si arrastraba el
+truncado viejo — usaba 1 % entero, así que estaba sano.
 
 `type-check` + lint + build en verde, **400 tests**.

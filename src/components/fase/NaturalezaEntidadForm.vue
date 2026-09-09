@@ -3,7 +3,6 @@ import { computed, reactive, ref, watch } from 'vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
-import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import {
@@ -11,7 +10,6 @@ import {
   useGuardarNaturalezaEntidad,
 } from '@/composables/useNaturalezaEntidad'
 import { naturalezaEntidadSchema } from '@/schemas/naturalezaEntidad'
-import { MAX_ESTRUCTURA_PROPIEDAD, MAX_TEXTO_LARGO } from '@/schemas/limites'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { NaturalezaEntidad } from '@/api/naturalezaEntidad'
@@ -113,27 +111,33 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
  * hermanas, está pedido—, pero mientras tanto el control no miente sobre lo que
  * puede recibir.
  */
+/**
+ * Los tres campos de la sub-fase. Vuelven a ser uniformes: las tres columnas
+ * son `TEXT`.
+ *
+ * No siempre lo fueron. `estructuraPropiedad` era `VARCHAR(60)` —menos que una
+ * frase— mientras su ayuda pedía dos cosas en 67 caracteres: el enunciado era
+ * más largo que la respuesta posible. Se le puso un control de una línea con
+ * contador hasta que el backend igualara la columna a sus hermanas (V16), y
+ * hecho eso el parche se retiró. Se deja anotado porque explica por qué la
+ * ayuda de ese campo es más corta que la de los otros dos: se reescribió para
+ * caber en 60 y ya no hace falta, pero tampoco estorba.
+ */
 const CAMPOS = [
   {
     id: 'actividadPrincipal',
     etiqueta: 'Actividad principal',
     ayuda: 'A qué se dedica la entidad: giro del negocio, productos o servicios principales.',
-    max: MAX_TEXTO_LARGO,
-    multilinea: true,
   },
   {
     id: 'estructuraPropiedad',
     etiqueta: 'Estructura de propiedad',
-    ayuda: 'Tipo de sociedad y quién tiene el control.',
-    max: MAX_ESTRUCTURA_PROPIEDAD,
-    multilinea: false,
+    ayuda: 'Quiénes son los socios o accionistas, y cómo se reparte el control.',
   },
   {
     id: 'principalesClientes',
     etiqueta: 'Principales clientes',
     ayuda: 'Clientes más relevantes y su peso en los ingresos.',
-    max: MAX_TEXTO_LARGO,
-    multilinea: true,
   },
 ] as const
 </script>
@@ -157,9 +161,7 @@ const CAMPOS = [
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
           <div v-for="campo in CAMPOS" :key="campo.id" class="flex flex-col gap-1.5">
             <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
-
             <Textarea
-              v-if="campo.multilinea"
               :id="campo.id"
               v-model="form[campo.id]"
               rows="3"
@@ -168,47 +170,10 @@ const CAMPOS = [
               :disabled="soloLectura"
               :invalid="!!errores[campo.id]"
             />
-            <!--
-              Una sola línea cuando la columna solo admite una: la caja de tres
-              renglones invitaba a escribir un párrafo que el campo no puede
-              guardar.
-            -->
-            <InputText
-              v-else
-              :id="campo.id"
-              v-model="form[campo.id]"
-              fluid
-              :disabled="soloLectura"
-              :invalid="!!errores[campo.id]"
-            />
-
-            <div class="flex items-start justify-between gap-3">
-              <Message
-                v-if="errores[campo.id]"
-                severity="error"
-                size="small"
-                variant="simple"
-                class="min-w-0"
-              >
-                {{ errores[campo.id] }}
-              </Message>
-              <p v-else class="text-xs text-surface-500 min-w-0">{{ campo.ayuda }}</p>
-
-              <!--
-                El contador solo aparece donde el límite es apretado: en un campo
-                de 5000 sería ruido, en uno de 60 es la única forma de saber
-                cuánto queda antes de chocar.
-              -->
-              <span
-                v-if="campo.max <= MAX_ESTRUCTURA_PROPIEDAD"
-                class="text-xs tabular-nums shrink-0"
-                :class="
-                  form[campo.id].trim().length > campo.max ? 'text-red-600' : 'text-surface-400'
-                "
-              >
-                {{ form[campo.id].trim().length }}/{{ campo.max }}
-              </span>
-            </div>
+            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+              {{ errores[campo.id] }}
+            </Message>
+            <p v-else class="text-xs text-surface-500">{{ campo.ayuda }}</p>
           </div>
 
           <div v-if="!soloLectura" class="flex justify-end">

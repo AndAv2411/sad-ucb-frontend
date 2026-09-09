@@ -16,6 +16,7 @@ import {
   porcentajeAFraccion,
 } from '@/lib/materialidad'
 import { materialidadSchema } from '@/schemas/materialidad'
+import { DECIMALES_PORCENTAJE } from '@/schemas/limites'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MaterialidadCampos } from '@/api/materialidad'
@@ -278,7 +279,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   :locale="LOCALE_NUMEROS"
                   input-id="porcentajeSeleccionado"
                   v-model="form.porcentajeSeleccionado"
-                  :max-fraction-digits="4"
+                  :max-fraction-digits="DECIMALES_PORCENTAJE"
                   suffix=" %"
                   fluid
                   :disabled="soloLectura"
@@ -357,7 +358,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 :locale="LOCALE_NUMEROS"
                 input-id="porcentajeDesempeno"
                 v-model="form.porcentajeDesempeno"
-                :max-fraction-digits="2"
+                :max-fraction-digits="DECIMALES_PORCENTAJE"
                 suffix=" %"
                 fluid
                 :disabled="soloLectura"

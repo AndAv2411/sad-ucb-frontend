@@ -30,8 +30,12 @@
 /** `entorno_externo_competidor.razon_social` */
 export const MAX_RAZON_SOCIAL_COMPETIDOR = 200
 
-/** `naturaleza_entidad.estructura_propiedad` — el más apretado de todos. */
-export const MAX_ESTRUCTURA_PROPIEDAD = 60
+/*
+ * `naturaleza_entidad.estructura_propiedad` era `VARCHAR(60)` y ya no: el
+ * backend la pasó a `TEXT` (migración V16, 2026-09-09) para igualarla a sus dos
+ * hermanas de la misma tabla. Por eso no aparece acá — su tope volvió a ser el
+ * de cordura de la UI, `MAX_TEXTO_LARGO`.
+ */
 
 /** `equipo_encargo.nombre` / `.cargo` / `.responsabilidad` */
 export const MAX_EQUIPO_NOMBRE = 150
@@ -40,6 +44,21 @@ export const MAX_EQUIPO_RESPONSABILIDAD = 255
 
 /** `tiempo_recurso_sucursal.nombre_sucursal` */
 export const MAX_NOMBRE_SUCURSAL = 150
+
+/**
+ * Decimales que la base conserva de un **porcentaje** de materialidad.
+ *
+ * `materialidad.porcentaje_seleccionado` y `.porcentaje_desempeno` son
+ * `NUMERIC(5,4)` desde la migración V15, y el valor viaja en **fracción**: 4
+ * decimales de fracción son **2 decimales de porcentaje**. O sea que 1,5 % y
+ * 0,75 % entran exactos, pero 0,125 % se guardaría como 0,13 %.
+ *
+ * Los `InputNumber` de esos dos campos usan este número como
+ * `max-fraction-digits`, para no ofrecer una precisión que no se puede guardar.
+ * Antes de V15 la columna era `NUMERIC(5,2)` y **solo entraban porcentajes
+ * enteros**: 1,5 % se guardaba como 2 %.
+ */
+export const DECIMALES_PORCENTAJE = 2
 
 /** `materialidad.punto_referencia` */
 export const MAX_PUNTO_REFERENCIA = 60

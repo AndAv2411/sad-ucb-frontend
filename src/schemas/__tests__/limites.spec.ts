@@ -62,11 +62,6 @@ describe('límites de columna: cada esquema corta donde corta la base', () => {
       (v) => competidorSchema.safeParse({ razonSocial: v, orden: 1 }),
     ],
     [
-      '1.2 estructuraPropiedad',
-      L.MAX_ESTRUCTURA_PROPIEDAD,
-      (v) => naturalezaEntidadSchema.safeParse(naturaleza(v)),
-    ],
-    [
       '2.1 equipo.nombre',
       L.MAX_EQUIPO_NOMBRE,
       (v) => miembroEquipoSchema.safeParse({ nombre: v, cargo: null, responsabilidad: null, orden: 1 }),
@@ -137,14 +132,28 @@ describe('límites de columna: cada esquema corta donde corta la base', () => {
   }
 
   /**
-   * El caso que originó todo. Se deja explícito, además del recorrido de
-   * arriba, porque el número es sorprendentemente chico y conviene que quien
-   * lea los tests lo vea escrito.
+   * El caso que originó este archivo, ahora al revés.
+   *
+   * `estructura_propiedad` era `VARCHAR(60)` —menos que una frase— y escribir
+   * una respuesta honesta daba un 500 opaco. El backend la pasó a `TEXT`
+   * (migración V16, 2026-09-09) y el campo volvió a admitir texto largo. Se
+   * deja el test dado vuelta para que, si alguien reintrodujera el tope, se vea
+   * que es una regresión y no una regla nueva.
    */
-  it('“estructura de propiedad” no admite una frase normal: la columna es de 60', () => {
+  it('“estructura de propiedad” ya admite una frase completa, y un párrafo', () => {
     const frase = 'Sociedad anónima con capital dividido en acciones ordinarias y preferentes'
-    expect(frase.length).toBeGreaterThan(L.MAX_ESTRUCTURA_PROPIEDAD)
-    expect(naturalezaEntidadSchema.safeParse(naturaleza(frase)).success).toBe(false)
+    expect(frase.length).toBeGreaterThan(60)
+    expect(naturalezaEntidadSchema.safeParse(naturaleza(frase)).success).toBe(true)
+    expect(naturalezaEntidadSchema.safeParse(naturaleza('A'.repeat(2000))).success).toBe(true)
+  })
+
+  /**
+   * La precisión de los porcentajes de materialidad **sí** sigue siendo un
+   * límite de la base: `NUMERIC(5,4)` sobre una fracción son 2 decimales de
+   * porcentaje. Los `InputNumber` usan esta constante para no ofrecer más.
+   */
+  it('los porcentajes de materialidad admiten 2 decimales, que es lo que la base guarda', () => {
+    expect(L.DECIMALES_PORCENTAJE).toBe(2)
   })
 })
 
