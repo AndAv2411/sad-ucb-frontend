@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, toRef, watch } from 'vue'
 import Card from 'primevue/card'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
@@ -19,6 +20,7 @@ import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import type { Hallazgo } from '@/api/hallazgos'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Hallazgos del proyecto (botón "Nuevo Hallazgo" de la Figura 17).
@@ -148,14 +150,17 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     </template>
 
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoLista v-if="query.isPending.value" :filas="2" :con-avatar="false" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" />
 
-      <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
-        Todavía no se registró ningún hallazgo. Se anotan acá las situaciones observadas durante la
-        planificación, con su criterio, causa, efecto y recomendación.
-      </p>
+      <EstadoVacio
+        v-else-if="!filas.length"
+        icono="pi pi-flag"
+        titulo="Todavía no se registró ningún hallazgo"
+        detalle="Se anotan acá las situaciones observadas durante la planificación, con su criterio, causa, efecto y recomendación."
+        compacto
+      />
 
       <ul v-else class="flex flex-col gap-3 mt-1">
         <li

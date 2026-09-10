@@ -2,6 +2,7 @@
 import { computed, ref, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Tag from 'primevue/tag'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -218,7 +219,7 @@ function onSalir() {
     </template>
 
     <template #content>
-      <p v-if="miembros.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando equipo…</p>
+      <EsqueletoLista v-if="miembros.isPending.value" :filas="3" />
 
       <ErrorDeCarga v-else-if="miembros.isError.value" :consulta="miembros" mensaje="No se pudo cargar el equipo." />
 

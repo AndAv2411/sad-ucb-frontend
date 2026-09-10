@@ -41,14 +41,26 @@ watch(
 </script>
 
 <template>
+  <!--
+    `aria-hidden` sin `role="progressbar"`: los dos juntos se contradicen —se
+    declaraba una barra de progreso y acto seguido se la escondía del árbol de
+    accesibilidad—. Es decorativa a propósito: quien usa un lector de pantalla
+    se entera de que algo está cargando por el contenido, no por esta línea de
+    2 px. Anunciar un progreso que además es falso (avanza por tiempo, no por
+    trabajo hecho) sería peor que no anunciar nada.
+  -->
   <div
     v-show="visible"
     class="fixed inset-x-0 top-0 z-[9999] h-0.5 bg-transparent pointer-events-none"
-    role="progressbar"
     aria-hidden="true"
   >
+    <!--
+      La opacidad va **dentro** de la transición. Antes solo se transicionaba el
+      ancho, así que al llegar al 100 % la barra no se desvanecía: desaparecía
+      de un corte seco.
+    -->
     <div
-      class="h-full bg-primary-500 transition-[width] duration-200 ease-out"
+      class="h-full bg-primary-500 transition-[width,opacity] duration-200 ease-out"
       :style="{ width: progreso + '%', opacity: progreso === 100 ? 0 : 1 }"
     />
   </div>

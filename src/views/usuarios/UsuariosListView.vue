@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
-import ProgressSpinner from 'primevue/progressspinner'
 import InputText from 'primevue/inputtext'
 import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import Select from 'primevue/select'
 import PageHeader from '@/components/PageHeader.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 import FormUsuario from '@/components/usuario/FormUsuario.vue'
 import { useDebounce } from '@/composables/useDebounce'
 import {
@@ -221,9 +222,7 @@ function esMiFila(usuario: Usuario) {
     </p>
   </div>
 
-  <div v-if="query.isPending.value" class="flex justify-center py-12">
-    <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
-  </div>
+  <EsqueletoTabla v-if="query.isPending.value" :filas="5" />
 
   <Message v-else-if="query.isError.value" severity="error" class="flex items-center gap-4">
     <span>{{ mensajeError(query.error.value) }}</span>
@@ -234,19 +233,14 @@ function esMiFila(usuario: Usuario) {
     Vacío por el filtro y vacío de verdad son situaciones distintas: en la
     primera lo útil es poder deshacer el filtro, no crear un usuario.
   -->
-  <div
+  <EstadoVacio
     v-else-if="!total"
-    class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
+    :icono="hayFiltros ? 'pi pi-search' : 'pi pi-users'"
+    :titulo="hayFiltros ? 'Ningún usuario coincide con la búsqueda' : 'Todavía no hay usuarios'"
+    enmarcado
   >
-    <i class="pi pi-search text-3xl text-surface-600 dark:text-surface-400" />
-    <template v-if="hayFiltros">
-      <p class="mt-3 text-surface-600 dark:text-surface-300">
-        Ningún usuario coincide con la búsqueda.
-      </p>
-      <Button label="Limpiar filtros" text class="mt-3" @click="limpiarFiltros" />
-    </template>
-    <p v-else class="mt-3 text-surface-600 dark:text-surface-300">Todavía no hay usuarios.</p>
-  </div>
+    <Button v-if="hayFiltros" label="Limpiar filtros" text @click="limpiarFiltros" />
+  </EstadoVacio>
 
   <!--
     Las filas de usuarios desactivados **no se atenúan con `opacity`**: la

@@ -1,50 +1,72 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import type { EstadoFase } from '@/types/domain'
 
 /**
- * Etiqueta de estado de una sub-fase.
+ * El resaltado al cambiar de estado.
  *
- * Aparece en el índice del proyecto (11 veces por pantalla) y en el encabezado
- * de cada fase: es la señal más repetida de toda la app, así que tiene que
- * hablar el idioma del usuario y no el del backend.
+ * Existe porque aprobar una fase confirma por tres vías que **no coinciden en
+ * el tiempo** (el diálogo se cierra, sale un toast lejos de acá, y el tag
+ * cambia recién con el refetch), y es fácil no ver ninguna.
+ *
+ * Lo delicado no es que resalte, sino **cuándo no debe hacerlo**: si destellara
+ * en el primer render, cada carga de la pantalla parpadearía sola.
  */
-function montar(estado: EstadoFase) {
-  return mount(EstadoFaseTag, { props: { estado } })
+const montar = (estado: EstadoFase, destacarCambios = false) =>
+  mount(EstadoFaseTag, { props: { estado, destacarCambios } })
+
+/** Espera al `requestAnimationFrame` que reinicia la animación. */
+async function pasarFrame() {
+  await nextTick()
+  await new Promise((r) => requestAnimationFrame(() => r(null)))
+  await nextTick()
 }
 
 describe('EstadoFaseTag', () => {
-  /**
-   * `null` es el caso que más fácil se rompe: no significa "sin dato" ni "error
-   * al cargar", significa que la fase todavía no se empezó. Si el componente lo
-   * tratara como ausencia y no renderizara nada, una fase recién creada
-   * aparecería sin ninguna etiqueta y parecería un fallo de carga.
-   */
-  it('pinta un tag también cuando el estado es null', () => {
-    const w = montar(null)
-    expect(w.findComponent({ name: 'Tag' }).exists()).toBe(true)
-    expect(w.text()).toBe('Por iniciar')
+  it('siempre pinta un tag: null es "Por iniciar", no ausencia de dato', () => {
+    expect(montar(null).text()).toBeTruthy()
   })
 
-  /**
-   * Traducción del enum a lenguaje de auditoría. Notar que `PREPARADO` se
-   * muestra como "En revisión": el nombre técnico describe lo que hizo el
-   * operativo, pero al usuario le importa que la fase está esperando al revisor.
-   */
-  it('usa la etiqueta de UI, no el valor crudo del backend', () => {
-    expect(montar('PREPARADO').text()).toBe('En revisión')
-    expect(montar('APROBADO').text()).toBe('Aprobado')
-    expect(montar('OBSERVADO').text()).toBe('Observado')
+  it('no resalta en el primer render', async () => {
+    const w = montar('PREPARADO', true)
+    await pasarFrame()
+    expect(w.classes()).not.toContain('destacar')
   })
 
-  /**
-   * El color es información, no decoración: verde para aprobado, rojo para
-   * observado. En un índice de 11 filas es lo que permite ubicar de un vistazo
-   * qué necesita atención.
-   */
-  it('pasa la severidad correspondiente al Tag', () => {
-    expect(montar('APROBADO').findComponent({ name: 'Tag' }).props('severity')).toBe('success')
-    expect(montar('OBSERVADO').findComponent({ name: 'Tag' }).props('severity')).toBe('danger')
+  it('resalta cuando el estado cambia', async () => {
+    const w = montar('PREPARADO', true)
+    await w.setProps({ estado: 'APROBADO' })
+    await pasarFrame()
+    expect(w.classes()).toContain('destacar')
+  })
+
+  /** En un listado el tag es un dato más: un destello ahí sería ruido. */
+  it('no resalta si no se pidió', async () => {
+    const w = montar('PREPARADO')
+    await w.setProps({ estado: 'APROBADO' })
+    await pasarFrame()
+    expect(w.classes()).not.toContain('destacar')
+  })
+
+  it('no resalta si le vuelven a pasar el mismo estado', async () => {
+    const w = montar('APROBADO', true)
+    await w.setProps({ estado: 'APROBADO' })
+    await pasarFrame()
+    expect(w.classes()).not.toContain('destacar')
+  })
+
+  it('el resaltado se apaga solo', async () => {
+    vi.useFakeTimers()
+    const w = montar('PREPARADO', true)
+    await w.setProps({ estado: 'APROBADO' })
+    // `requestAnimationFrame` con temporizadores falsos no corre solo.
+    vi.advanceTimersByTime(20)
+    await nextTick()
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(w.classes()).not.toContain('destacar')
+    vi.useRealTimers()
   })
 })

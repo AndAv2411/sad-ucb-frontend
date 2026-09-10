@@ -2,16 +2,17 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
-import ProgressSpinner from 'primevue/progressspinner'
 import InputText from 'primevue/inputtext'
 import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import Select from 'primevue/select'
 import PageHeader from '@/components/PageHeader.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 import { useProyectos, usePeriodos } from '@/composables/useProyectos'
 import { useDebounce } from '@/composables/useDebounce'
 import { SIN_PERIODO, etiquetaPeriodo } from '@/lib/periodo'
@@ -164,9 +165,7 @@ function abrir(proyecto: ProyectoListItem) {
     </p>
   </div>
 
-  <div v-if="query.isPending.value" class="flex justify-center py-12">
-    <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
-  </div>
+  <EsqueletoTabla v-if="query.isPending.value" :filas="5" />
 
   <Message v-else-if="query.isError.value" severity="error" class="flex items-center gap-4">
     <span>{{ mensajeError(query.error.value) }}</span>
@@ -177,35 +176,28 @@ function abrir(proyecto: ProyectoListItem) {
     Vacío por el filtro y vacío de verdad piden acciones opuestas: en el primer
     caso lo útil es deshacer el filtro, no crear un proyecto nuevo.
   -->
-  <div
+  <EstadoVacio
     v-else-if="!total && hayFiltros"
-    class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
+    icono="pi pi-search"
+    titulo="Ningún proyecto coincide con la búsqueda"
+    enmarcado
   >
-    <i class="pi pi-search text-3xl text-surface-600 dark:text-surface-400" />
-    <p class="mt-3 text-surface-600 dark:text-surface-300">
-      Ningún proyecto coincide con la búsqueda.
-    </p>
-    <Button label="Limpiar filtros" text class="mt-3" @click="limpiarFiltros" />
-  </div>
+    <Button label="Limpiar filtros" text @click="limpiarFiltros" />
+  </EstadoVacio>
 
-  <div
+  <EstadoVacio
     v-else-if="!total"
-    class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 py-14 text-center"
+    icono="pi pi-folder-open"
+    titulo="Todavía no participas en ningún proyecto"
+    detalle="Crea uno o espera a que un colega te invite a su equipo."
+    enmarcado
   >
-    <i class="pi pi-folder-open text-3xl text-surface-600 dark:text-surface-400" />
-    <p class="mt-3 text-surface-600 dark:text-surface-300">
-      Todavía no participas en ningún proyecto.
-    </p>
-    <p class="text-sm text-surface-600 dark:text-surface-400 mt-1">
-      Crea uno o espera a que un colega te invite a su equipo.
-    </p>
     <Button
       label="Crear el primero"
       icon="pi pi-plus"
-      class="mt-4"
       @click="router.push({ name: 'proyecto-nuevo' })"
     />
-  </div>
+  </EstadoVacio>
 
   <DataTable
     v-else

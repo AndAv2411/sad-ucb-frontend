@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { UseQueryReturnType } from '@tanstack/vue-query'
 import ProgressSpinner from 'primevue/progressspinner'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Envuelve el resultado de un `useQuery` de TanStack Query y renderiza el
@@ -11,6 +12,13 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
  *   <QueryState :query="q" v-slot="{ data }"> ...usar data... </QueryState>
  *
  * Con slots nombrados hay que usar `<template #default="{ data }">`.
+ *
+ * **Sobre el estado de carga:** el slot `#loading` existe para poner un
+ * esqueleto con la forma de lo que va a aparecer, que es bastante mejor que un
+ * spinner —el contenido no salta, porque el hueco ya tenía su altura—. El
+ * spinner queda como valor por defecto para los casos en que la forma no se
+ * conoce de antemano: un esqueleto que no coincide con lo que llega es peor
+ * que no poner ninguno.
  */
 const props = defineProps<{
   query: UseQueryReturnType<T, unknown>
@@ -39,7 +47,7 @@ const estaVacio = computed(
 
   <div v-else-if="estaVacio">
     <slot name="empty">
-      <p class="text-sm text-surface-600 dark:text-surface-400 py-8 text-center">Sin datos todavía.</p>
+      <EstadoVacio icono="pi pi-inbox" titulo="Sin datos todavía" />
     </slot>
   </div>
 

@@ -77,7 +77,7 @@ function abrir(n: Notificacion) {
         -->
         <button
           type="button"
-          class="w-full text-left py-2 -mx-2 px-2 rounded hover:bg-surface-100 dark:hover:bg-surface-800/50"
+          class="w-full text-left py-2 -mx-2 px-2 rounded transition-colors duration-150 hover:bg-surface-100 dark:hover:bg-surface-800/50"
           @click="abrir(n)"
         >
           <p

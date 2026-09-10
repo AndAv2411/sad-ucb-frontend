@@ -7,6 +7,7 @@ import InputNumber from 'primevue/inputnumber'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import { useDebounce } from '@/composables/useDebounce'
 import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
 import {
   calcularCriterio,
@@ -22,6 +23,7 @@ import { toastExito } from '@/lib/toast'
 import type { MaterialidadCampos } from '@/api/materialidad'
 import { LOCALE_NUMEROS } from '@/lib/formato'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 
 /**
  * Sub-fase 4.1 — Materialidad (Figura 30). Dos pasos encadenados:
@@ -110,6 +112,22 @@ const fueraDelCriterio = computed(() => {
   return v < criterioMin.value || v > criterioMax.value
 })
 
+/**
+ * Los dos avisos se muestran **con demora**, aunque se calculen al instante.
+ *
+ * El cálculo tiene que ser inmediato —lo consumen las cifras derivadas—, pero
+ * mostrarlo en cada tecla hacía parpadear los avisos mientras se escribe:
+ * tecleando "75" en el porcentaje de desempeño, con el "7" el valor está fuera
+ * del rango sugerido y el aviso aparece, y con el "5" ya está dentro y
+ * desaparece. Un aviso que va y viene mientras uno escribe se lee como un error
+ * del sistema, no como una sugerencia.
+ *
+ * Con la demora el aviso espera a que el usuario termine de escribir, que es
+ * cuando la cifra significa algo.
+ */
+const avisoFueraDelCriterio = useDebounce(fueraDelCriterio, 500)
+const avisoDesempenoFueraDeRango = useDebounce(desempenoFueraDeRango, 500)
+
 /** Errores por campo del esquema. Vacío = el formulario está bien. */
 const errores = ref<Record<string, string>>({})
 
@@ -166,12 +184,17 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
   <Card>
     <template #title>Cálculo de materialidad</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
       <template v-else>
-        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        <!-- Aparece justo después de pulsar Guardar y empuja el formulario hacia
+             abajo. El fundido corto evita que el salto se lea como un error de la
+             pantalla en vez de como el aviso que es. -->
+        <Transition name="aparecer">
+          <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        </Transition>
 
         <form class="flex flex-col gap-6 mt-2" @submit.prevent="onGuardar">
           <!-- ---------- Paso 1: materialidad global ---------- -->
@@ -335,7 +358,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               </p>
             </div>
 
-            <Message v-if="fueraDelCriterio" severity="warn" size="small" :closable="false">
+            <Message v-if="avisoFueraDelCriterio" severity="warn" size="small" :closable="false">
               El valor redondeado queda fuera del rango del criterio. Puede estar bien si lo
               justificas, pero conviene revisarlo.
             </Message>
@@ -373,7 +396,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <p class="text-xs text-surface-600 dark:text-surface-400">Rango sugerido: 70 % – 80 %.</p>
             </div>
 
-            <Message v-if="desempenoFueraDeRango" severity="warn" size="small" :closable="false">
+            <Message v-if="avisoDesempenoFueraDeRango" severity="warn" size="small" :closable="false">
               El porcentaje está fuera del rango sugerido (70 % – 80 %). Es admisible si lo
               justificas.
             </Message>

@@ -25,6 +25,28 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /*
+   * Escala de movimiento.
+   *
+   * Tres duraciones y dos curvas, y nada más. La idea es que todo el
+   * movimiento de la aplicación hable el mismo idioma en vez de repartir
+   * números sueltos por las plantillas.
+   *
+   * Los valores no son inventados: Aura ya usa 0,2 s en general y 0,15 s en
+   * los campos de formulario, así que `--movimiento-normal` y
+   * `--movimiento-rapido` coinciden con lo que PrimeVue ya está haciendo. El
+   * techo son 300 ms; por encima de eso el usuario deja de percibirlo como
+   * respuesta y empieza a percibirlo como espera.
+   */
+  --movimiento-rapido: 150ms;
+  --movimiento-normal: 200ms;
+  --movimiento-lento: 300ms;
+
+  /* Sale rápido y frena al final: es la curva de algo que "llega". */
+  --movimiento-curva: cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* Simétrica, para lo que cambia sin entrar ni salir (colores, fondos). */
+  --movimiento-curva-suave: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :root {
@@ -55,8 +77,8 @@ body {
 .ruta-enter-active,
 .ruta-leave-active {
   transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+    opacity var(--movimiento-normal) var(--movimiento-curva),
+    transform var(--movimiento-normal) var(--movimiento-curva);
 }
 .ruta-enter-from {
   opacity: 0;
@@ -67,13 +89,116 @@ body {
   transform: translateY(-4px);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ruta-enter-active,
-  .ruta-leave-active {
-    transition: none;
+/*
+ * Alta y baja de un elemento de lista.
+ *
+ * Se usa con <TransitionGroup name="lista">. La clase `.lista-move` es la que
+ * hace el trabajo interesante: Vue aplica FLIP y **los elementos que no se
+ * tocaron se deslizan solos** a su nueva posición cuando se borra uno del
+ * medio. Sin eso, quitar una fila hace saltar a todas las de abajo.
+ *
+ * `.lista-leave-active` va en posición absoluta a propósito: el elemento que
+ * se va tiene que salir del flujo para que los demás puedan empezar a subir al
+ * mismo tiempo, en vez de esperar a que termine de desvanecerse.
+ */
+.lista-enter-active,
+.lista-leave-active {
+  transition:
+    opacity var(--movimiento-rapido) var(--movimiento-curva),
+    transform var(--movimiento-rapido) var(--movimiento-curva);
+}
+.lista-enter-from,
+.lista-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.lista-leave-active {
+  position: absolute;
+  width: 100%;
+}
+.lista-move {
+  transition: transform var(--movimiento-normal) var(--movimiento-curva);
+}
+
+/*
+ * Aparición y desaparición sin desplazamiento, para bloques que se revelan en
+ * su sitio (avisos, resultados calculados, secciones condicionales).
+ */
+.aparecer-enter-active,
+.aparecer-leave-active {
+  transition: opacity var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.aparecer-enter-from,
+.aparecer-leave-to {
+  opacity: 0;
+}
+
+/*
+ * Resaltado momentáneo: subraya **qué** acaba de cambiar cuando el cambio
+ * llega solo, sin que el usuario esté mirando ese punto de la pantalla. Se usa
+ * al confirmarse una transición de fase.
+ */
+@keyframes destacar {
+  0% {
+    background-color: color-mix(in srgb, var(--p-primary-color) 22%, transparent);
   }
+  100% {
+    background-color: transparent;
+  }
+}
+.destacar {
+  animation: destacar var(--movimiento-lento) var(--movimiento-curva-suave);
+  border-radius: var(--p-border-radius-sm);
+}
+
+/*
+ * La barra de progreso de PrimeVue tarda **1 segundo** en llegar a su valor.
+ *
+ * En las barras del detalle de proyecto eso es demasiado por dos razones: no
+ * hay nada progresando —muestran un valor fijo, el porcentaje de sub-fases
+ * iniciadas— y el número que va al lado aparece al instante, así que durante
+ * ese segundo el texto y la barra dicen cosas distintas.
+ *
+ * Va acá y no en el preset porque PrimeVue lo trae escrito en su CSS
+ * (`transition: width 1s ease-in-out`), no como token. Esta regla queda fuera
+ * de toda capa, así que gana a la capa `primevue`.
+ */
+.p-progressbar-value {
+  transition: width var(--movimiento-normal) var(--movimiento-curva);
+}
+
+/*
+ * Respeto por quien pidió menos movimiento — **en toda la aplicación**.
+ *
+ * Antes esto cubría solo las clases `.ruta-*`, o sea la transición de ruta y
+ * nada más: ni la barra de progreso superior, ni una sola de las animaciones
+ * que PrimeVue inyecta en runtime (diálogos, desplegables, toasts, el giro del
+ * spinner) quedaban neutralizadas. Con el selector universal ya no hace falta
+ * acordarse de cada animación nueva: la regla las alcanza a todas.
+ *
+ * ⚠️ Las duraciones se ponen en `0.01ms`, **no en `none`**, y la diferencia es
+ * importante: Vue espera el evento `transitionend`/`animationend` para retirar
+ * las clases `*-enter-from`, y si la animación nunca corre ese evento no
+ * llega — el elemento se queda con `opacity: 0` para siempre. Ese modo de
+ * fallo ya apareció en este proyecto durante la auditoría de contraste (por
+ * otra causa: la ventana tapada congela las animaciones). Una duración
+ * diminuta dispara el evento igual y no se percibe.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Los desplazamientos se anulan del todo: no hay "poco" desplazamiento. */
   .ruta-enter-from,
-  .ruta-leave-to {
+  .ruta-leave-to,
+  .lista-enter-from,
+  .lista-leave-to {
     transform: none;
   }
 }

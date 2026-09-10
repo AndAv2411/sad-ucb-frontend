@@ -68,7 +68,7 @@ const iniciales = computed(() =>
 )
 
 const claseLink =
-  'px-3 py-2 rounded-md text-sm text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'
+  'px-3 py-2 rounded-md text-sm text-surface-600 dark:text-surface-300 transition-colors duration-150 hover:bg-surface-100 dark:hover:bg-surface-800'
 const claseLinkActivo =
   '!text-primary-600 dark:!text-primary-400 bg-surface-100 dark:bg-surface-800'
 </script>
@@ -168,9 +168,19 @@ const claseLinkActivo =
         contenido quedaba vacía para siempre. Envolver garantiza ese único
         elemento sin obligar a cada vista a tener una sola raíz.
       -->
+      <!--
+        La clave es `route.path` y no `route.name`: dos sub-fases distintas son
+        la **misma** ruta con nombre (`fase`, con otro `faseId`), así que con el
+        nombre el `<div>` no se recreaba y el contenido se sustituía en seco. Se
+        nota al saltar de una fase a otra desde una notificación.
+
+        `path` y no `fullPath` a propósito: `fullPath` incluye los parámetros de
+        consulta, así que el día que una vista sincronice sus filtros con la URL
+        se remontaría entera en cada tecla.
+      -->
       <RouterView v-slot="{ Component, route }">
         <Transition name="ruta" mode="out-in">
-          <div :key="route.name">
+          <div :key="route.path">
             <component :is="Component" />
           </div>
         </Transition>

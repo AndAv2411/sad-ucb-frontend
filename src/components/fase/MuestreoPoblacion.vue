@@ -289,6 +289,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               >
                 {{ f.numeroFilaExcel }}
               </td>
+              <!-- clave-por-posicion: son las celdas de una fila de la planilla.
+                   La identidad de una celda *es* su columna, y la vista previa
+                   es de solo lectura: no se agrega ni se quita ninguna. -->
               <td v-for="(celda, i) in f.celdas" :key="i" class="px-2 py-1 whitespace-nowrap">
                 {{ celda }}
               </td>

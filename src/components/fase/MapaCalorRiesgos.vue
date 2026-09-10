@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Card from 'primevue/card'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import { useMapaCalor } from '@/composables/useRiesgos'
 import {
   CLASES_BANDA,
@@ -42,7 +43,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
   <Card>
     <template #title>Mapa de calor</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoTabla v-if="query.isPending.value" :filas="5" :con-cabecera="false" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el mapa de calor." />
 
@@ -90,10 +91,17 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                   celda entera: eso apagaba también los números, que son
                   justamente la alternativa al color.
                 -->
+                <!--
+                  La transición de color no es adorno: cuando se agrega un
+                  riesgo, la celda que cambia de banda es la única que se mueve,
+                  y así se ve **cuál** fue. El mapa y la tabla de arriba son dos
+                  consultas distintas y no se refrescan en el mismo frame, así
+                  que sin esto el cambio pasa desapercibido.
+                -->
                 <td
                   v-for="celda in fila"
                   :key="celda.probabilidad"
-                  class="rounded text-center align-middle h-14 w-20"
+                  class="rounded text-center align-middle h-14 w-20 transition-colors duration-200"
                   :class="[
                     celda.cantidadRiesgos
                       ? [CLASES_BANDA[celda.banda], 'ring-1 ring-inset ring-black/15 dark:ring-white/25']

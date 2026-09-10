@@ -303,7 +303,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           {{ errorInvitacion }}
         </Message>
 
-        <ul v-if="invitaciones.length" class="mt-4 flex flex-col gap-2">
+        <!-- Ya tenía clave estable (el correo, único por deduplicación), así que
+             solo faltaba envolverla para que las altas y bajas se vean. -->
+        <TransitionGroup
+          v-if="invitaciones.length"
+          name="lista"
+          tag="ul"
+          class="relative mt-4 flex flex-col gap-2"
+        >
           <li
             v-for="(invitacion, i) in invitaciones"
             :key="invitacion.email"
@@ -324,7 +331,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               />
             </span>
           </li>
-        </ul>
+        </TransitionGroup>
       </template>
     </Card>
 

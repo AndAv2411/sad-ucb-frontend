@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import Card from 'primevue/card'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Dialog from 'primevue/dialog'
@@ -98,7 +99,10 @@ const historial = useHistorialFase(
           <div>
             <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">Estado de la sub-fase</p>
             <div class="mt-1 flex items-center gap-2">
-              <EstadoFaseTag :estado="estado" />
+              <!-- Acá el cambio de estado **es** la noticia: se resalta un
+                   instante para que se vea, porque el toast sale lejos de este
+                   punto y llega en otro momento que el propio cambio. -->
+              <EstadoFaseTag :estado="estado" destacar-cambios />
               <Button
                 text
                 size="small"
@@ -214,7 +218,7 @@ const historial = useHistorialFase(
     header="Historial de la fase"
     class="w-full max-w-lg mx-4"
   >
-    <p v-if="historial.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+    <EsqueletoLista v-if="historial.isPending.value" :filas="3" :con-avatar="false" />
     <p v-else-if="!historial.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400">
       Todavía no hay movimientos registrados.
     </p>

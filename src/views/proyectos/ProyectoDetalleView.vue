@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Tag from 'primevue/tag'
 import Button from 'primevue/button'
 import ProgressBar from 'primevue/progressbar'
@@ -119,7 +120,7 @@ const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
         <Card>
           <template #title>Fases de la planificación</template>
           <template #content>
-            <p v-if="indice.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando fases…</p>
+            <EsqueletoLista v-if="indice.isPending.value" :filas="5" :con-avatar="false" />
 
             <ErrorDeCarga v-else-if="indice.isError.value" :consulta="indice" />
 
@@ -151,7 +152,7 @@ const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
                     -->
                     <RouterLink
                       :to="{ name: 'fase', params: { id: props.id, faseId: fase.id } }"
-                      class="flex items-center justify-between gap-3 py-2.5 hover:bg-surface-50 dark:hover:bg-surface-800/50 -mx-2 px-2 rounded no-underline text-inherit"
+                      class="flex items-center justify-between gap-3 py-2.5 transition-colors duration-150 hover:bg-surface-50 dark:hover:bg-surface-800/50 -mx-2 px-2 rounded no-underline text-inherit"
                     >
                       <div class="min-w-0 flex items-center gap-2">
                         <span class="text-xs text-surface-600 dark:text-surface-400 tabular-nums shrink-0">

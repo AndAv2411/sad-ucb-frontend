@@ -48,6 +48,12 @@ if (!globalThis.ResizeObserver) {
   } as unknown as typeof ResizeObserver
 }
 
+// El `scrollBehavior` del router sube al tope en cada navegación, y jsdom no
+// implementa `window.scrollTo`: sin este stub cada test que navega imprime
+// "Not implemented: Window's scrollTo() method". No es un fallo, pero llena la
+// salida de ruido y ahí es donde se terminan escondiendo los errores de verdad.
+window.scrollTo = vi.fn<() => void>()
+
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.className = ''

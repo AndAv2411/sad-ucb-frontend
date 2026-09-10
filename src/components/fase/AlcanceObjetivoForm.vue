@@ -10,10 +10,13 @@ import { useAlcanceObjetivo, useGuardarAlcanceObjetivo } from '@/composables/use
 import { useMiembros } from '@/composables/useProyectos'
 import { alcanceObjetivoSchema } from '@/schemas/alcanceObjetivo'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
+import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import { toastExito, toastInfo } from '@/lib/toast'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
 import type { AlcanceObjetivo } from '@/api/alcanceObjetivo'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Sub-fase 2.1 — Alcance y objetivos (Figura 23).
@@ -47,7 +50,7 @@ const form = reactive({
   objetivoPrincipal: '',
   objetivosEspecificos: '',
   alcanceTrabajo: '',
-  equipo: [] as FilaEquipo[],
+  equipo: [] as ConClave<FilaEquipo>[],
 })
 
 const errores = ref<Record<string, string>>({})
@@ -70,11 +73,11 @@ watch(
     form.objetivoPrincipal = datos.objetivoPrincipal ?? ''
     form.objetivosEspecificos = datos.objetivosEspecificos ?? ''
     form.alcanceTrabajo = datos.alcanceTrabajo ?? ''
-    form.equipo = datos.equipo.map((m) => ({
+    form.equipo = conClaves(datos.equipo.map((m) => ({
       nombre: m.nombre,
       cargo: m.cargo ?? '',
       responsabilidad: m.responsabilidad ?? '',
-    }))
+    })))
   },
   { immediate: true },
 )
@@ -82,7 +85,7 @@ watch(
 const soloLectura = computed(() => props.bloqueado === true)
 
 function agregarIntegrante() {
-  form.equipo.push({ nombre: '', cargo: '', responsabilidad: '' })
+  form.equipo.push(conClave({ nombre: '', cargo: '', responsabilidad: '' }))
 }
 
 function quitarIntegrante(indice: number) {
@@ -105,7 +108,7 @@ function traerDelProyecto() {
     toastInfo('El equipo del proyecto ya está en la lista.', 'Sin cambios')
     return
   }
-  form.equipo.push(...nuevos)
+  form.equipo.push(...conClaves(nuevos))
 }
 
 async function onGuardar() {
@@ -177,7 +180,7 @@ const TEXTOS = [
   <Card>
     <template #title>Alcance y objetivos</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -185,7 +188,12 @@ const TEXTOS = [
            rompería la cadena y el formulario se mostraría también mientras carga
            o cuando el GET falló. -->
       <template v-else>
-        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        <!-- Aparece justo después de pulsar Guardar y empuja el formulario hacia
+             abajo. El fundido corto evita que el salto se lea como un error de la
+             pantalla en vez de como el aviso que es. -->
+        <Transition name="aparecer">
+          <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
           <div v-for="campo in TEXTOS" :key="campo.id" class="flex flex-col gap-1.5">
@@ -225,15 +233,20 @@ const TEXTOS = [
               />
             </div>
 
-            <p v-if="!form.equipo.length" class="text-sm text-surface-600 dark:text-surface-400">
-              Todavía no hay integrantes.
-            </p>
+            <EstadoVacio
+              v-if="!form.equipo.length"
+              icono="pi pi-users"
+              titulo="Todavía no hay integrantes"
+              detalle="Agregalos uno por uno, o traé de una vez el equipo del proyecto con el botón de arriba."
+              compacto
+            />
 
-            <div
-              v-for="(integrante, i) in form.equipo"
-              :key="i"
-              class="grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto] items-start"
-            >
+            <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-2">
+              <div
+                v-for="(integrante, i) in form.equipo"
+                :key="integrante.claveLocal"
+                class="grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto] items-start"
+              >
               <div class="flex flex-col gap-1">
                 <InputText
                   v-model="integrante.nombre"
@@ -276,7 +289,8 @@ const TEXTOS = [
                 :aria-label="`Quitar integrante ${i + 1}`"
                 @click="quitarIntegrante(i)"
               />
-            </div>
+              </div>
+            </TransitionGroup>
 
             <div v-if="!soloLectura">
               <Button

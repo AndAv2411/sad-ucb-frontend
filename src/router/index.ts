@@ -109,6 +109,31 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+
+  /**
+   * Dónde queda el scroll al cambiar de pantalla.
+   *
+   * Sin esto —que era el caso hasta ahora— la vista nueva **hereda el
+   * desplazamiento de la anterior**. El síntoma concreto: se baja hasta el
+   * final del índice de sub-fases del proyecto, se entra a la 5.2, y la fase
+   * abre a media página. Y al volver, tampoco se recuperaba el sitio desde el
+   * que se había salido.
+   *
+   * Las dos reglas son las que espera cualquiera que use un navegador:
+   *
+   * - **Ir a algún lado empieza arriba.** Una pantalla nueva se lee desde el
+   *   principio.
+   * - **Volver atrás restaura dónde estabas.** `savedPosition` solo llega en
+   *   navegaciones del historial (los botones del navegador), que es
+   *   exactamente cuando el usuario espera reencontrar su sitio.
+   *
+   * El `behavior` va explícito en `auto` y no en `smooth`: un desplazamiento
+   * animado de una página entera es de las cosas que más molestan a quien pidió
+   * menos movimiento, y acá no explica nada — la pantalla ya cambió.
+   */
+  scrollBehavior(_a, _de, savedPosition) {
+    return savedPosition ?? { top: 0, behavior: 'auto' }
+  },
 })
 
 router.beforeEach(async (to) => {

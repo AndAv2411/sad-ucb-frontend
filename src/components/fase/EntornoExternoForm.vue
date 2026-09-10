@@ -10,8 +10,11 @@ import { useEntornoExterno, useGuardarEntornoExterno } from '@/composables/useEn
 import { entornoExternoSchema } from '@/schemas/entornoExterno'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
+import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import type { EntornoExterno } from '@/api/entornoExterno'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Sub-fase 1.1 — Entorno externo (Figura 21).
@@ -29,7 +32,7 @@ const form = reactive({
   sectorEconomico: '',
   marcoRegulatorioEspecifico: '',
   factoresEconomicosActuales: '',
-  competidores: [] as { razonSocial: string }[],
+  competidores: [] as ConClave<{ razonSocial: string }>[],
 })
 
 const errores = ref<Record<string, string>>({})
@@ -53,13 +56,13 @@ watch(
     form.sectorEconomico = datos.sectorEconomico ?? ''
     form.marcoRegulatorioEspecifico = datos.marcoRegulatorioEspecifico ?? ''
     form.factoresEconomicosActuales = datos.factoresEconomicosActuales ?? ''
-    form.competidores = datos.competidores.map((c) => ({ razonSocial: c.razonSocial }))
+    form.competidores = conClaves(datos.competidores.map((c) => ({ razonSocial: c.razonSocial })))
   },
   { immediate: true },
 )
 
 function agregarCompetidor() {
-  form.competidores.push({ razonSocial: '' })
+  form.competidores.push(conClave({ razonSocial: '' }))
 }
 
 function quitarCompetidor(indice: number) {
@@ -116,7 +119,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
   <Card>
     <template #title>Entorno externo</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -124,7 +127,12 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
            rompería la cadena y el formulario se mostraría también mientras carga
            o cuando el GET falló. -->
       <template v-else>
-        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        <!-- Aparece justo después de pulsar Guardar y empuja el formulario hacia
+             abajo. El fundido corto evita que el salto se lea como un error de la
+             pantalla en vez de como el aviso que es. -->
+        <Transition name="aparecer">
+          <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
           <div class="flex flex-col gap-1.5">
@@ -196,11 +204,29 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               />
             </div>
 
-            <p v-if="!form.competidores.length" class="text-sm text-surface-600 dark:text-surface-400">
-              Sin competidores registrados.
-            </p>
+            <EstadoVacio
+              v-if="!form.competidores.length"
+              icono="pi pi-building"
+              titulo="Sin competidores registrados"
+              detalle="Agregá los competidores más relevantes del sector en el que opera la entidad."
+              compacto
+            />
 
-            <div v-for="(competidor, i) in form.competidores" :key="i" class="flex flex-col gap-1">
+            <!--
+              `<TransitionGroup>` y no un `<div>` pelado: al quitar una fila del
+              medio, las de abajo suben deslizándose (FLIP) en vez de saltar. La
+              clave es `claveLocal`, no el índice — con el índice, Vue creería
+              que la fila que se fue es la última y animaría la equivocada.
+
+              `relative` es necesario porque `.lista-leave-active` saca al
+              elemento saliente del flujo con `position: absolute`.
+            -->
+            <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-3">
+              <div
+                v-for="(competidor, i) in form.competidores"
+                :key="competidor.claveLocal"
+                class="flex flex-col gap-1"
+              >
               <div class="flex items-center gap-2">
                 <span class="text-sm text-surface-600 dark:text-surface-400 w-6 shrink-0">{{ i + 1 }}.</span>
                 <InputText
@@ -231,7 +257,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               >
                 {{ errores[`competidores.${i}.razonSocial`] }}
               </Message>
-            </div>
+              </div>
+            </TransitionGroup>
           </div>
 
           <div v-if="!soloLectura" class="flex justify-end">

@@ -29,7 +29,7 @@ const { tema, alternar } = useTema()
       <!-- El <div> envolvente le da a la transición un único elemento raíz. Ver AppLayout. -->
       <RouterView v-slot="{ Component, route }">
         <Transition name="ruta" mode="out-in">
-          <div :key="route.name">
+          <div :key="route.path">
             <component :is="Component" />
           </div>
         </Transition>

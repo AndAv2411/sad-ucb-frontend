@@ -14,11 +14,14 @@ import { tiempoRecursoSchema } from '@/schemas/tiempoRecurso'
 import { MONEDAS } from '@/schemas/proyecto'
 import { aFechaIso, deFechaIso } from '@/lib/fecha'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
+import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import { toastExito } from '@/lib/toast'
 import { ETIQUETA_ENTREGABLE, type TipoEntregable } from '@/types/domain'
 import type { TiempoRecurso } from '@/api/tiempoRecurso'
 import { LOCALE_NUMEROS } from '@/lib/formato'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Sub-fase 2.2 — Tiempo y recursos (Figura 24).
@@ -47,7 +50,7 @@ const form = reactive({
   fechaTrabajoCampoInicio: null as Date | null,
   fechaTrabajoCampoFin: null as Date | null,
   fechaReunionCierreGerencia: null as Date | null,
-  sucursales: [] as { nombreSucursal: string }[],
+  sucursales: [] as ConClave<{ nombreSucursal: string }>[],
   entregables: [] as TipoEntregable[],
 })
 
@@ -75,7 +78,7 @@ watch(
     form.fechaTrabajoCampoInicio = deFechaIso(datos.fechaTrabajoCampoInicio)
     form.fechaTrabajoCampoFin = deFechaIso(datos.fechaTrabajoCampoFin)
     form.fechaReunionCierreGerencia = deFechaIso(datos.fechaReunionCierreGerencia)
-    form.sucursales = datos.sucursales.map((s) => ({ nombreSucursal: s.nombreSucursal }))
+    form.sucursales = conClaves(datos.sucursales.map((s) => ({ nombreSucursal: s.nombreSucursal })))
     form.entregables = [...datos.entregables]
   },
   { immediate: true },
@@ -84,7 +87,7 @@ watch(
 const soloLectura = computed(() => props.bloqueado === true)
 
 function agregarSucursal() {
-  form.sucursales.push({ nombreSucursal: '' })
+  form.sucursales.push(conClave({ nombreSucursal: '' }))
 }
 
 function quitarSucursal(indice: number) {
@@ -156,7 +159,7 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
   <Card>
     <template #title>Tiempo y recursos</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoFormulario v-if="query.isPending.value" :campos="2" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -164,7 +167,12 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
            rompería la cadena y el formulario se mostraría también mientras carga
            o cuando el GET falló. -->
       <template v-else>
-        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        <!-- Aparece justo después de pulsar Guardar y empuja el formulario hacia
+             abajo. El fundido corto evita que el salto se lea como un error de la
+             pantalla en vez de como el aviso que es. -->
+        <Transition name="aparecer">
+          <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
           <div class="grid gap-4 sm:grid-cols-2">
@@ -221,11 +229,20 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
           <section class="flex flex-col gap-3">
             <h3 :class="claseLabel">Sucursales a visitar</h3>
 
-            <p v-if="!form.sucursales.length" class="text-sm text-surface-600 dark:text-surface-400">
-              No se registraron sucursales.
-            </p>
+            <EstadoVacio
+              v-if="!form.sucursales.length"
+              icono="pi pi-map-marker"
+              titulo="No se registraron sucursales"
+              detalle="Si la entidad opera en más de una ubicación, listalas acá: condicionan el tiempo y los recursos del encargo."
+              compacto
+            />
 
-            <div v-for="(sucursal, i) in form.sucursales" :key="i" class="flex items-start gap-2">
+            <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-2">
+              <div
+                v-for="(sucursal, i) in form.sucursales"
+                :key="sucursal.claveLocal"
+                class="flex items-start gap-2"
+              >
               <div class="flex flex-col gap-1 flex-1">
                 <InputText
                   v-model="sucursal.nombreSucursal"
@@ -254,7 +271,8 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
                 :aria-label="`Quitar sucursal ${i + 1}`"
                 @click="quitarSucursal(i)"
               />
-            </div>
+              </div>
+            </TransitionGroup>
 
             <div v-if="!soloLectura">
               <Button

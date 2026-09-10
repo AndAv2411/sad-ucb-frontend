@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import Card from 'primevue/card'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -24,6 +25,7 @@ import { toastExito } from '@/lib/toast'
 import { ETIQUETA_MANEJO_RIESGO, type ManejoRiesgo } from '@/types/domain'
 import type { Riesgo, RiesgoCreate } from '@/api/riesgos'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Matriz de riesgos (sub-fase 4.3, Figura 29).
@@ -181,13 +183,16 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     </template>
 
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoTabla v-if="query.isPending.value" :filas="3" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudieron cargar los riesgos." />
 
-      <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-4">
-        Todavía no se registró ningún riesgo.
-      </p>
+      <EstadoVacio
+        v-else-if="!filas.length"
+        icono="pi pi-exclamation-triangle"
+        titulo="Todavía no se registró ningún riesgo"
+        detalle="Cada riesgo se puntúa por impacto y probabilidad, y alimenta el mapa de calor de abajo."
+      />
 
       <DataTable v-else :value="filas" data-key="id" class="text-sm">
         <Column field="descripcion" header="Riesgo">

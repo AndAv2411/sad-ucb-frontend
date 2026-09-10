@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, toRef } from 'vue'
 import Card from 'primevue/card'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import DataTable from 'primevue/datatable'
@@ -20,6 +21,7 @@ import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA, type ContextoEvidencia } from '@/types/domain'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Subida genérica de archivos de una sub-fase (Figuras 25/26 y 5.1).
@@ -257,14 +259,21 @@ function onBorrar(evidencia: Evidencia) {
         La fase está aprobada: no se pueden agregar ni eliminar archivos.
       </Message>
 
-      <p v-if="evidencias.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando archivos…</p>
+      <EsqueletoTabla v-if="evidencias.isPending.value" :filas="3" />
 
       <ErrorDeCarga v-else-if="evidencias.isError.value" :consulta="evidencias" mensaje="No se pudieron cargar los archivos." />
 
-      <p v-else-if="!evidencias.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400 py-4">
-        <span v-if="conCiclo && cicloSeleccionado"> No hay archivos en este ciclo todavía. </span>
-        <span v-else>Todavía no se subió ningún archivo en esta sub-fase.</span>
-      </p>
+      <EstadoVacio
+        v-else-if="!evidencias.data.value?.length"
+        icono="pi pi-folder-open"
+        :titulo="
+          conCiclo && cicloSeleccionado
+            ? 'No hay archivos en este ciclo todavía'
+            : 'Todavía no se subió ningún archivo'
+        "
+        detalle="Buena parte del trabajo de auditoría se hace fuera del sistema: acá queda la constancia."
+        compacto
+      />
 
       <DataTable v-else :value="evidencias.data.value" size="small" class="text-sm">
         <Column field="nombreArchivo" header="Archivo">

@@ -9,20 +9,55 @@ const noLeidas = useContadorNoLeidas()
 </script>
 
 <template>
+  <!--
+    `overflow-visible` no es decorativo: el botón es `rounded`, o sea
+    `border-radius: 50%`, y PrimeVue le pone `overflow: hidden`. La combinación
+    recorta contra el **círculo**, no contra el cuadrado — y la insignia vive en
+    la esquina superior derecha, que es justo la parte del cuadrado que queda
+    fuera del círculo. Medido: la esquina de la insignia cae a 25,6 px del
+    centro, con un radio de 21 px. Por eso se veía mordida aunque, en rigor, no
+    se sale del botón.
+
+    Se puede quitar sin miedo porque ese `overflow: hidden` está para contener
+    la onda del ripple, y el ripple está desactivado en esta aplicación.
+  -->
   <Button
     text
     rounded
     severity="secondary"
     aria-label="Notificaciones"
+    class="overflow-visible"
     @click="router.push({ name: 'notificaciones' })"
   >
-    <OverlayBadge
-      v-if="noLeidas > 0"
-      :value="noLeidas > 99 ? '99+' : String(noLeidas)"
-      severity="danger"
-    >
-      <i class="pi pi-bell" />
-    </OverlayBadge>
-    <i v-else class="pi pi-bell" />
+    <!--
+      El contador se desvanece en vez de desaparecer de golpe.
+
+      La campana está siempre en pantalla, así que leer la última notificación
+      hace cambiar algo del encabezado sin que el usuario esté mirando ahí. Con
+      un fundido corto el cambio se percibe por el rabillo del ojo; sin él, el
+      número simplemente ya no está y no queda claro si se leyó o si algo falló.
+
+      Son dos elementos distintos —`OverlayBadge` envuelve el icono, y sin
+      contador el icono va suelto— así que hace falta `mode="out-in"`: sin eso
+      los dos conviven un instante y se ve la campana duplicada.
+    -->
+    <Transition name="aparecer" mode="out-in">
+      <!--
+        `flex` sobre el `OverlayBadge`: por defecto es un bloque, y como su hijo
+        es un elemento en línea, su alto lo marcaba la línea de texto (24 px)
+        en vez del icono (16 px). El sobrante iba abajo, así que la campana
+        quedaba 2 px por encima del centro del botón. Con `flex` el contenedor
+        se ajusta al icono y el botón lo centra.
+      -->
+      <OverlayBadge
+        v-if="noLeidas > 0"
+        :value="noLeidas > 99 ? '99+' : String(noLeidas)"
+        severity="danger"
+        class="flex"
+      >
+        <i class="pi pi-bell" />
+      </OverlayBadge>
+      <i v-else class="pi pi-bell" />
+    </Transition>
   </Button>
 </template>

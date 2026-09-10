@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import PageHeader from '@/components/PageHeader.vue'
 import QueryState from '@/components/QueryState.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 import { useNotificaciones, useMarcarLeida } from '@/composables/useNotificaciones'
 import { useNombresDeProyecto } from '@/composables/useProyectos'
 import { formatearFechaHora } from '@/lib/fecha'
@@ -50,7 +51,11 @@ function abrir(n: Notificacion) {
 
   <QueryState :query="query" :vacio="(d) => d.content.length === 0">
     <template #empty>
-      <p class="text-sm text-surface-600 dark:text-surface-400 py-8 text-center">No tienes notificaciones.</p>
+      <EstadoVacio
+        icono="pi pi-bell"
+        titulo="No tienes notificaciones"
+        detalle="Acá aparecen los avisos de fases preparadas, revisadas e invitaciones a proyectos."
+      />
     </template>
     <template #default="{ data }">
       <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
@@ -80,7 +85,7 @@ function abrir(n: Notificacion) {
           -->
           <button
             type="button"
-            class="min-w-0 text-left rounded"
+            class="min-w-0 text-left rounded transition-colors duration-150"
             :class="
               destino(n) || !n.leido ? 'hover:bg-surface-100 dark:hover:bg-surface-800/50' : ''
             "

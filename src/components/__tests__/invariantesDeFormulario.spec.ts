@@ -130,6 +130,51 @@ describe('invariantes de formulario en todo src/', () => {
   })
 
   /**
+   * **Ninguna lista usa el índice del array como `:key`.**
+   *
+   * Con `:key="i"`, borrar la fila 2 de 4 corre las claves de las siguientes:
+   * Vue no mueve los nodos, los reutiliza y les reescribe el contenido. El
+   * usuario ve los textos saltar una posición hacia arriba en vez de ver
+   * desaparecer la fila que borró. Y hace imposible animar la lista, porque
+   * `<TransitionGroup>` creería que la que se fue es la última.
+   *
+   * Las filas que se editan en memoria y todavía no tienen `id` del servidor
+   * usan `claveLocal` (ver `lib/listaEditable.ts`).
+   */
+  it('ninguna lista se identifica por la posición', () => {
+    /**
+     * Solo cuentan los nombres que de verdad significan "posición". En Vue,
+     * `v-for="(valor, clave) in objeto"` da la **clave** como segundo
+     * parámetro, no un índice, y ahí `:key="clave"` es lo correcto — el panel
+     * recorre así `ETIQUETA_ESTADO_PROYECTO`.
+     */
+    const NOMBRES_DE_INDICE = ['i', 'idx', 'index', 'indice']
+
+    /**
+     * Salida explícita para el caso legítimo: una lista **posicional de
+     * verdad**, donde la posición *es* la identidad y nada se agrega ni se
+     * quita (las celdas de una fila de planilla). Se pide dejarlo escrito
+     * junto al `v-for`, para que la excepción se lea y no se cuele en silencio.
+     */
+    const PERMISO = 'clave-por-posicion:'
+
+    const porIndice: string[] = []
+    for (const { ruta, texto } of VUES) {
+      for (const m of texto.matchAll(/v-for="\([^)]*,\s*(\w+)\)[^"]*"[\s\S]{0,220}?:key="(\w+)"/g)) {
+        if (m[1] !== m[2] || !NOMBRES_DE_INDICE.includes(m[1]!)) continue
+        // ¿Hay un permiso escrito en las líneas justo anteriores?
+        const antes = texto.slice(Math.max(0, m.index - 320), m.index)
+        if (antes.includes(PERMISO)) continue
+        porIndice.push(`${ruta}:${texto.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    expect(
+      porIndice,
+      `listas con :key por índice — usá una clave estable, o justificá con "${PERMISO} …"`,
+    ).toEqual([])
+  })
+
+  /**
    * **Nada que se pueda clickear queda fuera del alcance del teclado.**
    *
    * Un `<div>` o un `<li>` con `@click` no recibe foco, no responde a Enter y no

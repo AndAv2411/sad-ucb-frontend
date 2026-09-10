@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import Card from 'primevue/card'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
@@ -18,6 +19,7 @@ import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA } from '@/types/domain'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
  * Sub-fase 5.2 — Memorándum de Planificación de Auditoría (Figura 31).
@@ -171,7 +173,7 @@ function onBorrar(evidencia: Evidencia) {
     </template>
 
     <template #content>
-      <p v-if="mpa.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoTabla v-if="mpa.isPending.value" :filas="2" />
 
       <ErrorDeCarga v-else-if="mpa.isError.value" :consulta="mpa" />
 
@@ -245,13 +247,15 @@ function onBorrar(evidencia: Evidencia) {
             />
           </div>
 
-          <p v-if="versiones.isPending.value" class="text-sm text-surface-600 dark:text-surface-400 mt-2">
-            Cargando versiones…
-          </p>
+          <EsqueletoTabla v-if="versiones.isPending.value" :filas="2" :con-cabecera="false" />
 
-          <p v-else-if="!versiones.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400 mt-2">
-            Todavía no se subió ninguna versión final.
-          </p>
+          <EstadoVacio
+            v-else-if="!versiones.data.value?.length"
+            icono="pi pi-file-word"
+            titulo="Todavía no se subió ninguna versión final"
+            detalle="Descargá el borrador, editalo fuera del sistema y subilo acá."
+            compacto
+          />
 
           <DataTable
             v-else

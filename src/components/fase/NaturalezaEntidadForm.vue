@@ -14,6 +14,7 @@ import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { NaturalezaEntidad } from '@/api/naturalezaEntidad'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 
 /**
  * Sub-fase 1.2 — Naturaleza de la entidad (Figura 22).
@@ -147,7 +148,7 @@ const CAMPOS = [
   <Card>
     <template #title>Naturaleza de la entidad</template>
     <template #content>
-      <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -155,7 +156,12 @@ const CAMPOS = [
            rompería la cadena y el formulario se mostraría también mientras carga
            o cuando el GET falló. -->
       <template v-else>
-        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        <!-- Aparece justo después de pulsar Guardar y empuja el formulario hacia
+             abajo. El fundido corto evita que el salto se lea como un error de la
+             pantalla en vez de como el aviso que es. -->
+        <Transition name="aparecer">
+          <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+        </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
           <div v-for="campo in CAMPOS" :key="campo.id" class="flex flex-col gap-1.5">

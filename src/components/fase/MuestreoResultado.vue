@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Button from 'primevue/button'
+import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Tag from 'primevue/tag'
@@ -49,7 +50,7 @@ async function onConfirmar() {
 
 <template>
   <div class="flex flex-col gap-4">
-    <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+    <EsqueletoTabla v-if="query.isPending.value" :filas="4" />
 
     <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el resultado." />
 

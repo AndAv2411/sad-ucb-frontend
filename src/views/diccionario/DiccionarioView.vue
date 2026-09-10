@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Card from 'primevue/card'
-import ProgressSpinner from 'primevue/progressspinner'
 import InputText from 'primevue/inputtext'
 import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
@@ -11,6 +11,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import PageHeader from '@/components/PageHeader.vue'
 import FormDocumento from '@/components/diccionario/FormDocumento.vue'
 import TarjetaDocumento from '@/components/diccionario/TarjetaDocumento.vue'
+import { useDebounce } from '@/composables/useDebounce'
 import { useDiccionario, useBorrarDocumento } from '@/composables/useDiccionario'
 import { useAuthStore } from '@/stores/auth'
 import { agruparPorDescripcion } from '@/lib/diccionario'
@@ -50,9 +51,20 @@ const busqueda = ref('')
 const query = useDiccionario(categoria)
 const borrar = useBorrarDocumento()
 
+/**
+ * El filtro va **demorado**, igual que en proyectos y usuarios.
+ *
+ * Acá el filtrado es en cliente, así que no hay ninguna petición que ahorrar:
+ * lo que se evita es visual. Sin demora, cada tecla recomponía la lista entera
+ * —desaparecían tarjetas y hasta secciones completas letra por letra, y la
+ * altura de la tarjeta saltaba en cada pulsación—. Los mismos 300 ms que ya
+ * usan los otros dos buscadores.
+ */
+const busquedaDemorada = useDebounce(busqueda, 300)
+
 const filtrados = computed(() => {
   const todos = query.data.value ?? []
-  const texto = busqueda.value.trim().toLocaleLowerCase('es')
+  const texto = busquedaDemorada.value.trim().toLocaleLowerCase('es')
   if (!texto) return todos
   // Se busca también en la sección: quien escribe "plantilla" espera encontrar
   // el grupo entero, no solo lo que lleva esa palabra en el nombre.
@@ -121,9 +133,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
         />
       </div>
 
-      <div v-if="query.isPending.value" class="flex justify-center py-10">
-        <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
-      </div>
+      <EsqueletoLista v-if="query.isPending.value" :filas="4" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" />
 

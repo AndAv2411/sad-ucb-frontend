@@ -23,9 +23,9 @@
 **Última actualización:** 9 de septiembre de 2026
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
-**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A y B completas**. Último commit:
-`d5049fb`; encima de eso está sin commitear el cierre de la tanda B (contraste, teclado y estados de
-error).
+**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Último
+commit: `7be112f`; encima está sin commitear el pulido visual (esqueletos de carga, transiciones,
+estados vacíos).
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
 propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con
@@ -43,8 +43,8 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** `type-check` + lint + build en verde, **415 tests**. Tres auditorías automáticas,
-todas en cero:
+**Calidad medida:** `type-check` + lint + build en verde, **431 tests**. Cuatro auditorías
+automáticas, todas en cero:
 
 - **Visual** — 21 pantallas × 2 anchos × 2 temas: sin desbordes, sin blancos de clic bajo 24 px, sin
   texto bajo 11 px, consola limpia (`scratchpad/auditar.mjs`)
@@ -52,6 +52,9 @@ todas en cero:
   **464 incumplimientos** y quedó en **0** (`scratchpad/contraste.mjs`)
 - **Teclado** — 123 paradas de tabulación con indicador de foco, y los 5 diálogos atrapando el foco
   y cerrando con Escape (`scratchpad/teclado.mjs`)
+- **Movimiento** — 13 pantallas **con y sin `prefers-reduced-motion`**: nada queda atascado
+  invisible, ninguna clase de transición se cuelga, ninguna animación pasa de 300 ms
+  (`scratchpad/movimiento.mjs`)
 
 **Guardas automáticas que conviene conocer antes de tocar plantillas**
 (`src/components/__tests__/invariantesDeFormulario.spec.ts`): fallan si aparece un campo sin `id` ni
@@ -70,7 +73,13 @@ pasarse da un 500 opaco.**
 2. **No se atenúa texto con `opacity`.** Se usaba para marcar lo ya atendido —notificaciones leídas,
    invitaciones resueltas, usuarios desactivados— y hundía el texto secundario hasta 2,3:1. En los
    tres casos el estado ya lo dice una etiqueta con todas las letras.
-3. **Los errores de carga van con `<ErrorDeCarga>`**, que siempre trae botón de reintentar.
+3. **Los errores de carga van con `<ErrorDeCarga>`**, que siempre trae botón de reintentar, y **los
+   estados vacíos con `<EstadoVacio>`** (icono + qué falta + cómo se llena).
+4. **El movimiento explica, no decora.** Toda animación contesta "¿qué acaba de cambiar?"; las
+   duraciones salen de la escala del `@theme` (`--movimiento-rapido/normal/lento`, tope 300 ms) y
+   **nada se anima sin respetar `prefers-reduced-motion`**, que ahora se neutraliza globalmente.
+5. **Las listas editables se identifican con `claveLocal`** (`lib/listaEditable.ts`), nunca con el
+   índice del array — hay una guarda que lo comprueba.
 
 **Backend:** Sprints 0–7B completos + Sprint 8 parcial + módulo de invitaciones, hasta la migración
 **V16**. **Sin IA** (Sprint 9, bloqueado por el pago de Gemini) y **sin despliegue real** (bloqueado
@@ -743,6 +752,70 @@ pena comprobarlo antes de "arreglar" nada:
 
 Las tres herramientas llevan ahora **anclas de cordura** que abortan la corrida si el medidor no es
 de fiar (blanco que no da blanco, `oklch` que da negro, texto del `body` bajo 7:1, ventana oculta).
+
+#### Pulido visual — esqueletos, movimiento y estados vacíos ✅ (2026-09-09)
+
+Cierra los cuatro puntos que quedaban del apunte de F1b (`NEXT_STEPS.md:256`, escrito el
+2026-09-03): *skeletons de carga, micro-interacciones, ilustraciones de estado vacío y transiciones
+de lista*. Va **antes** de la tanda C porque los esqueletos y los estados vacíos cambian lo que se ve
+en una captura.
+
+**Ninguna librería nueva.** Vue 3 ya hace FLIP en `<TransitionGroup>` (que es lo que se compraría con
+`@formkit/auto-animate`), Tailwind 4 cubre duraciones y curvas, y PrimeVue ya traía `Skeleton`
+instalado. Se descartó `motion-v`/`@vueuse/motion` (20–30 kB de física de resortes que un formulario
+de auditoría no necesita) y **se decidió no activar `Ripple`**: la onda al pulsar es un gesto de
+Material Design y contradice la estética sobria de Aura.
+
+**El principio, que ordena todo lo demás:** cada animación tiene que contestar *"¿qué acaba de
+cambiar y por qué?"*. Los errores de validación, las confirmaciones destructivas y el bucle
+preparar/aprobar/observar siguen siendo instantáneos.
+
+- [x] **Escala de movimiento en el `@theme`**: tres duraciones y dos curvas, con tope de 300 ms.
+      Coincide con lo que Aura ya usaba (0,2 s / 0,15 s) en vez de inventar otra
+- [x] **`prefers-reduced-motion` global.** Antes cubría **solo** las clases `.ruta-*`: ni la barra de
+      progreso ni una sola animación de PrimeVue quedaban neutralizadas. Las duraciones se ponen en
+      `0.01ms` y **no en `none`**, porque Vue espera `transitionend`/`animationend` para retirar la
+      clase `enter-from` y sin ese evento el elemento se queda en `opacity: 0` para siempre
+- [x] **Claves estables en las listas editables** (`lib/listaEditable.ts`). Las tres listas hijas de
+      las sub-fases usaban el índice, y **eso ya se veía mal sin animación de por medio**: al borrar
+      la fila 2 de 4 las claves se corrían, Vue reutilizaba los nodos y los textos parecían saltar
+      hacia arriba en vez de desaparecer la fila borrada. Verificado en vivo: ahora desaparece la que
+      corresponde
+- [x] **Esqueletos de carga** (`components/esqueleto/`, sobre el `Skeleton` de PrimeVue) en lugar de
+      los 15 `<p>Cargando…</p>` y 4 de los 6 spinners de página. Era el salto de layout más repetido
+      del sistema: **las 11 sub-fases** sustituían una línea de texto por un formulario entero.
+      Medido: el hueco de 1.2 ocupa **141 px, exactamente lo que ocupa el contenido cargado**
+- [x] **Transiciones de lista** con `<TransitionGroup>`: las de las sub-fases y la de invitaciones al
+      crear proyecto. `.lista-leave-active` va en posición absoluta para que los demás elementos
+      empiecen a subir mientras el que se va todavía se desvanece
+- [x] **`components/EstadoVacio.vue`**, una implementación y un aspecto. Había **dos patrones**: los
+      listados de proyectos y usuarios con icono + frase + acción, y todo el resto con un `<p>`
+      suelto. Mismo movimiento que se hizo con `ErrorDeCarga`
+- [x] **Micro-interacciones**: resaltado breve del `EstadoFaseTag` al cambiar de estado (el toast sale
+      lejos y llega en otro momento que el propio cambio), transición de color en las celdas del mapa
+      de calor, fundido del contador de la campana, y transición en los seis `hover:` que saltaban
+
+**Y cinco defectos que aparecieron al mirar de cerca, que no eran de estética:**
+
+- [x] **El router no tenía `scrollBehavior`.** Entrar a una sub-fase desde el pie del índice **no
+      subía al tope**: heredaba el desplazamiento. Verificado: de 3.615 px a 0
+- [x] **De sub-fase a sub-fase no había transición**: el `:key` era `route.name`, y dos fases son la
+      misma ruta con nombre. Ahora es `route.path` (no `fullPath`, que incluiría los parámetros de
+      consulta y remontaría la vista en cada tecla si algún día se sincronizan filtros a la URL)
+- [x] **El filtro del diccionario no tenía debounce**, a diferencia de proyectos y usuarios: cada
+      tecla recomponía la lista y desaparecían secciones enteras letra por letra
+- [x] **Los avisos de materialidad parpadeaban al teclear**: escribiendo "75" el aviso aparecía con
+      el 7 y se iba con el 5. El cálculo sigue siendo inmediato; lo que se demora es mostrarlo
+- [x] **La barra de progreso superior** desaparecía de un corte seco (su `transition` no incluía
+      `opacity`) y llevaba `role="progressbar"` junto a `aria-hidden="true"`, que se contradicen.
+      Y las barras del detalle de proyecto tardaban **1 segundo** en llegar a su valor mientras el
+      porcentaje en texto aparecía al instante: durante ese segundo decían cosas distintas
+
+**Verificación:** 431 tests (16 nuevos: `listaEditable`, `EstadoVacio`, `EstadoFaseTag`), las tres
+auditorías anteriores sin regresiones (contraste **0**, teclado **0**, visual **0**) y una nueva de
+movimiento en cero. La guarda de invariantes gana una regla: ninguna lista se identifica por la
+posición, con una salida explícita (`clave-por-posicion: …`) para el único caso legítimo — las celdas
+de una fila de planilla, donde la posición *es* la identidad.
 
 #### Tanda C — Manual de usuario y capturas ⬜
 
@@ -1746,3 +1819,37 @@ sin importar.
 
 `type-check` + lint + build en verde, **415 tests**. Contraste: 0 incumplimientos AA en 21 pantallas
 × 2 temas. Teclado: 123 paradas con foco visible y los 5 diálogos cerrando con Escape.
+
+**Sesión 9 de septiembre (noche, 2) — pulido visual: esqueletos, movimiento y estados vacíos.**
+
+Cierra los cuatro puntos que quedaban del apunte de F1b escrito seis días antes. El detalle está
+arriba; acá va lo que conviene recordar.
+
+**El punto de partida era casi cero movimiento**: dos `<Transition>` en todo el proyecto (las dos de
+ruta), cero `<TransitionGroup>`, cero `@keyframes`, y las únicas tres clases de movimiento de
+Tailwind estaban en la misma línea. No hacía falta ninguna librería para cambiarlo: `<TransitionGroup>`
+ya hace FLIP, que es lo que venden las librerías de animación de listas.
+
+**Varias cosas que parecían estética resultaron ser defectos.** El router sin `scrollBehavior` dejaba
+entrar a una sub-fase a media página; las listas hijas con `:key` por índice hacían saltar los textos
+al borrar una fila del medio; los avisos de materialidad parpadeaban al teclear; el diccionario
+filtraba sin debounce. Ninguno se ve mirando una captura, y por eso habían sobrevivido a la tanda B.
+
+**Lo más valioso fue el arnés nuevo**, `scratchpad/movimiento.mjs`: recorre las pantallas **con y sin
+`prefers-reduced-motion`** y verifica que nada quede atascado en `opacity: 0` ni con clases
+`*-enter-from` colgadas. Es exactamente el modo de fallo que apareció en la auditoría de contraste, y
+ahora tiene quién lo vigile. Encontró de paso que las barras de progreso de PrimeVue duran 1 s,
+por encima del techo de 300 ms.
+
+**Tres tropiezos del arnés que vale la pena no repetir:**
+
+1. Con latencia alta **la aplicación no renderiza nada**, porque el guard del router espera a
+   `/auth/me`. Para ver un estado de carga hay que navegar **dentro** de la SPA, con la sesión ya en
+   memoria.
+2. Con `staleTime` de 30 s, volver a una pantalla ya visitada **no muestra ningún estado de carga**:
+   para medir un esqueleto hay que ir a una sub-fase que no se haya abierto todavía.
+3. El proyecto sembrado (99) tiene **todas las fases aprobadas**, así que sus formularios son de solo
+   lectura y no tienen botones de agregar ni quitar. Para probar listas editables hay que crear un
+   proyecto nuevo por API.
+
+`type-check` + lint + build en verde, **431 tests**. Contraste, teclado, visual y movimiento en cero.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
@@ -142,7 +143,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
 <template>
   <div class="flex flex-col gap-5">
-    <p v-if="query.isPending.value" class="text-sm text-surface-600 dark:text-surface-400">Cargando…</p>
+    <EsqueletoFormulario v-if="query.isPending.value" :campos="4" />
 
     <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar la configuración." />
 
