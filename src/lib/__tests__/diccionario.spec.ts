@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   agruparPorDescripcion,
   esEnlaceSeguro,
+  estadoIaVisible,
   SIN_CATEGORIA,
   urlIncrustable,
 } from '@/lib/diccionario'
@@ -16,6 +17,9 @@ function doc(parcial: Partial<DocumentoDiccionario>): DocumentoDiccionario {
     url: '/api/v1/diccionario/1/download',
     subidoPor: 1,
     subidoEn: '2026-09-08T12:00:00Z',
+    admiteIa: true,
+    estadoIa: null,
+    fragmentosIa: null,
     ...parcial,
   }
 }
@@ -119,5 +123,44 @@ describe('lib/diccionario · agruparPorDescripcion', () => {
 
   it('con la lista vacía devuelve cero grupos', () => {
     expect(agruparPorDescripcion([])).toEqual([])
+  })
+})
+
+describe('lib/diccionario · estadoIaVisible', () => {
+  it('null si el documento no está en la base de la IA', () => {
+    expect(estadoIaVisible(doc({ estadoIa: null }))).toBeNull()
+  })
+
+  it('indexado: etiqueta de éxito con la cantidad de fragmentos', () => {
+    expect(estadoIaVisible(doc({ estadoIa: 'INDEXADO', fragmentosIa: 42 }))).toEqual({
+      etiqueta: 'En la base de la IA',
+      severidad: 'success',
+      detalle: '42 fragmentos',
+    })
+    expect(estadoIaVisible(doc({ estadoIa: 'INDEXADO', fragmentosIa: 1 }))?.detalle).toBe(
+      '1 fragmento',
+    )
+  })
+
+  it('indexando: informativo y sin detalle', () => {
+    expect(estadoIaVisible(doc({ estadoIa: 'INDEXANDO' }))).toEqual({
+      etiqueta: 'Indexando…',
+      severidad: 'info',
+      detalle: null,
+    })
+  })
+
+  /** Sin fragmentos previos, la indexación fallida deja al documento fuera de la base. */
+  it('un error sin fragmentos es un error de verdad', () => {
+    expect(estadoIaVisible(doc({ estadoIa: 'ERROR', fragmentosIa: null }))?.severidad).toBe(
+      'danger',
+    )
+  })
+
+  /** Con fragmentos, la IA sigue con la versión anterior: no es lo mismo que no estar. */
+  it('un error con fragmentos avisa que sigue la versión anterior', () => {
+    const estado = estadoIaVisible(doc({ estadoIa: 'ERROR', fragmentosIa: 42 }))
+    expect(estado?.severidad).toBe('warn')
+    expect(estado?.detalle).toBe('la IA sigue usando la versión anterior (42 fragmentos)')
   })
 })

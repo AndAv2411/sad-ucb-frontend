@@ -110,3 +110,51 @@ export function agruparPorDescripcion(documentos: DocumentoDiccionario[]): Grupo
     return a.titulo.localeCompare(b.titulo, 'es')
   })
 }
+
+// --- Base de conocimiento de la IA ----------------------------------------
+
+export interface EstadoIaVisible {
+  etiqueta: string
+  severidad: 'success' | 'info' | 'warn' | 'danger'
+  /** Aclaración breve que va junto a la etiqueta, si hace falta. */
+  detalle: string | null
+}
+
+/**
+ * Cómo se muestra el estado de un documento en la base de la IA, o `null` si no
+ * forma parte de ella.
+ *
+ * El caso delicado es un `ERROR` **con** fragmentos: falló una reindexación,
+ * pero el servicio de IA reemplaza los fragmentos de forma atómica, así que la
+ * IA sigue usando la versión anterior. Mostrar solo "Error" haría creer que el
+ * documento salió de la base.
+ */
+export function estadoIaVisible(
+  doc: Pick<DocumentoDiccionario, 'estadoIa' | 'fragmentosIa'>,
+): EstadoIaVisible | null {
+  switch (doc.estadoIa) {
+    case null:
+      return null
+    case 'INDEXANDO':
+      return { etiqueta: 'Indexando…', severidad: 'info', detalle: null }
+    case 'INDEXADO':
+      return {
+        etiqueta: 'En la base de la IA',
+        severidad: 'success',
+        detalle: contarFragmentos(doc.fragmentosIa),
+      }
+    case 'ERROR':
+      return doc.fragmentosIa == null
+        ? { etiqueta: 'No se pudo indexar', severidad: 'danger', detalle: null }
+        : {
+            etiqueta: 'Falló la actualización',
+            severidad: 'warn',
+            detalle: `la IA sigue usando la versión anterior (${contarFragmentos(doc.fragmentosIa)})`,
+          }
+  }
+}
+
+function contarFragmentos(n: number | null): string | null {
+  if (n == null) return null
+  return n === 1 ? '1 fragmento' : `${n.toLocaleString('es')} fragmentos`
+}

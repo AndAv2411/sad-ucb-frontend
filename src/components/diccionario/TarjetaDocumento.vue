@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
+import BaseIaDocumento from '@/components/diccionario/BaseIaDocumento.vue'
 import { descargarDocumento, type DocumentoDiccionario } from '@/api/diccionario'
 import { esEnlaceSeguro, urlIncrustable } from '@/lib/diccionario'
 import { mostrarError } from '@/lib/errores'
@@ -14,8 +15,15 @@ import { formatearFecha } from '@/lib/fecha'
  *
  * El video se abre en un diálogo y no incrustado en la tarjeta: con una decena
  * de entradas serían una decena de `<iframe>` de YouTube cargando a la vez.
+ *
+ * Debajo del nombre va el lugar del documento en la base de la IA
+ * (`BaseIaDocumento`): el estado y, para el SUPERADMIN, las acciones.
  */
-const props = defineProps<{ documento: DocumentoDiccionario; puedeBorrar: boolean }>()
+const props = defineProps<{
+  documento: DocumentoDiccionario
+  puedeBorrar: boolean
+  puedeGestionarIa: boolean
+}>()
 const emit = defineEmits<{ borrar: [documento: DocumentoDiccionario] }>()
 
 const esVideo = computed(() => props.documento.categoria === 'VIDEO')
@@ -55,6 +63,7 @@ async function onDescargar() {
       <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
         {{ esVideo ? 'Video' : 'Documento' }} · {{ formatearFecha(documento.subidoEn) }}
       </p>
+      <BaseIaDocumento :documento="documento" :puede-gestionar="puedeGestionarIa" />
     </div>
 
     <div class="flex items-center gap-1 shrink-0">

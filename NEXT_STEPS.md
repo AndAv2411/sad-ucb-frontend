@@ -20,12 +20,11 @@
 
 ## Estado actual
 
-**Última actualización:** 9 de septiembre de 2026
+**Última actualización:** 11 de septiembre de 2026
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
-**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Último
-commit: `7be112f`; encima está sin commitear el pulido visual (esqueletos de carga, transiciones,
-estados vacíos).
+**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Todo
+commiteado hasta `526862f`, con el árbol de trabajo limpio.
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
 propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con
@@ -43,7 +42,9 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** `type-check` + lint + build en verde, **431 tests**. Cuatro auditorías
+**Calidad medida:** **448 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
+(`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
 
 - **Visual** — 21 pantallas × 2 anchos × 2 temas: sin desbordes, sin blancos de clic bajo 24 px, sin
@@ -795,7 +796,7 @@ preparar/aprobar/observar siguen siendo instantáneos.
       lejos y llega en otro momento que el propio cambio), transición de color en las celdas del mapa
       de calor, fundido del contador de la campana, y transición en los seis `hover:` que saltaban
 
-**Y cinco defectos que aparecieron al mirar de cerca, que no eran de estética:**
+**Y seis defectos que aparecieron al mirar de cerca, que no eran de estética:**
 
 - [x] **El router no tenía `scrollBehavior`.** Entrar a una sub-fase desde el pie del índice **no
       subía al tope**: heredaba el desplazamiento. Verificado: de 3.615 px a 0
@@ -810,6 +811,17 @@ preparar/aprobar/observar siguen siendo instantáneos.
       `opacity`) y llevaba `role="progressbar"` junto a `aria-hidden="true"`, que se contradicen.
       Y las barras del detalle de proyecto tardaban **1 segundo** en llegar a su valor mientras el
       porcentaje en texto aparecía al instante: durante ese segundo decían cosas distintas
+- [x] **La insignia de la campana se veía mordida** (reportado por el usuario). No era lo que
+      parecía: la insignia **no se sale del botón** —queda 1 px adentro por arriba y 5 px por la
+      derecha—. El botón es `rounded`, o sea `border-radius: 50%`, **y PrimeVue le pone
+      `overflow: hidden`**: esa combinación recorta contra el **círculo**, no contra el cuadrado, y
+      la insignia vive justo en la esquina que queda afuera (su vértice cae a 25,6 px del centro,
+      con radio de 21 px). Se resuelve con `overflow-visible`, que se puede quitar sin riesgo porque
+      ese `hidden` está para contener la onda del ripple y el ripple está desactivado.
+      De paso: el `OverlayBadge` es un bloque y su hijo es un elemento en línea, así que su alto lo
+      marcaba la línea de texto (24 px) en vez del icono (16 px) y la campana quedaba **2 px sobre
+      el centro**; con `flex` se ajusta. Verificado en los dos temas: ningún ancestro recorta e icono
+      centrado en 0 px
 
 **Verificación:** 431 tests (16 nuevos: `listaEditable`, `EstadoVacio`, `EstadoFaseTag`), las tres
 auditorías anteriores sin regresiones (contraste **0**, teclado **0**, visual **0**) y una nueva de
@@ -1853,3 +1865,60 @@ por encima del techo de 300 ms.
    proyecto nuevo por API.
 
 `type-check` + lint + build en verde, **431 tests**. Contraste, teclado, visual y movimiento en cero.
+
+**Cierre de la sesión — la insignia de la campana.** El usuario reportó que se veía cortada. Vale
+como recordatorio de dos cosas.
+
+**Primero, comprobar antes de aceptar la culpa.** Lo primero que hice fue mirar si lo había roto el
+fundido que acababa de agregarle: no, un `<Transition>` no genera ningún elemento y la geometría era
+idéntica a la versión commiteada. El defecto venía de antes.
+
+**Segundo, medir antes de arreglar.** Mi primera hipótesis —que la insignia se salía del botón y algo
+la recortaba— era **falsa**: queda 1 px adentro por arriba y 5 px por la derecha. La causa real es
+que un botón `rounded` con `overflow: hidden` recorta contra el **círculo**, no contra el rectángulo,
+y una insignia de esquina cae justo en la zona del cuadrado que el círculo deja afuera. Si me hubiera
+guiado por la hipótesis habría "arreglado" márgenes que no tenían nada que ver.
+
+De yapa apareció un segundo defecto que nadie había reportado: la campana estaba 2 px sobre el centro
+del botón, porque el `OverlayBadge` es un bloque y su alto lo marcaba la línea de texto en vez del
+icono.
+
+**Nota sobre capturas por CDP:** costó varios intentos sacar la foto. `Page.captureScreenshot` con
+`clip` recorta sobre la **ventana real**, no sobre el viewport emulado con
+`Emulation.setDeviceMetricsOverride`, así que medir con métricas emuladas y recortar con esas
+coordenadas apunta a un hueco vacío y sale todo blanco. Lo que sí funciona: capturar el viewport
+entero sin `clip`.
+
+**Sesión 11 de septiembre (desde el repo del backend) — base de conocimiento de la IA en el diccionario.**
+
+El backend agregó `POST/DELETE /diccionario/{id}/ia` (migración V17) para que el SUPERADMIN elija
+qué documentos consulta la IA. Del lado del frontend:
+
+- `components/diccionario/BaseIaDocumento.vue`, dentro de `TarjetaDocumento` (prop nueva
+  `puedeGestionarIa`):
+  - "Usar en la IA" en PDF o Word (`admiteIa`), e "Indexando…" mientras dura.
+  - Una etiqueta con los fragmentos y "Quitar de la IA".
+  - "Reintentar" en un `ERROR` o en un `INDEXANDO` colgado.
+  - Quien no administra solo ve "Consultado por la IA".
+- `api/diccionario.ts`: campos `admiteIa`, `estadoIa` y `fragmentosIa`; `incorporarAIa` y
+  `retirarDeIa` con `TIMEOUT_IA_MS` (6 min, uno más que el tope del backend, para que corte el
+  backend y llegue su 503 con el estado ya guardado).
+- `useIncorporarAIa` y `useRetirarDeIa` invalidan el listado también cuando fallan.
+- `estadoIaVisible` en `lib/diccionario.ts`: un `ERROR` con fragmentos avisa que la IA sigue con la
+  versión anterior.
+- Hasta que exista el servicio Python, el botón responde "El servicio de IA no está disponible…" y
+  la tarjeta queda en "No se pudo indexar"; "Quitar de la IA" lo limpia sin llamar a la IA.
+- `GUIA_FRONTEND.md` (Figura 18) actualizado.
+
+448 tests (17 nuevos), ESLint limpio en los archivos tocados y build de Vite OK.
+
+**Ojo:** `npm run type-check` y `npm run lint` fallan por errores que ya estaban en `526862f` y no
+son de esta sesión:
+- `ErrorDeCarga.spec.ts:26` y `EstadoVacio.spec.ts:14`: props tipadas como `Record<string, unknown>`.
+- `ErrorDeCarga.spec.ts:20` y `escapeEnDialogos.spec.ts:24`: `vi.fn()` sin tipo.
+
+Se comprobó corriendo el type-check sobre el árbol commiteado. Como `build` corre el type-check, hoy
+`npm run build` falla por ellos.
+
+No se verificó en el navegador: no hay Playwright instalado, y los estados se cubren con los tests de
+`BaseIaDocumento`. El mockup de la Figura 18 no muestra estos controles.

@@ -164,6 +164,12 @@ export type TipoElementoMuestra = 'PARTIDA_ESPECIFICA' | 'ALEATORIO'
 /** diccionario_documento.categoria — tipo de render, no clasificación de contenido. */
 export type CategoriaDiccionario = 'DOCUMENTO' | 'VIDEO'
 
+/**
+ * diccionario_documento.estado_ia. `null` —no un cuarto valor— es "no forma
+ * parte de la base de la IA", igual que en `fase.estado` es "Por iniciar".
+ */
+export type EstadoIndexacionIa = 'INDEXANDO' | 'INDEXADO' | 'ERROR'
+
 /** invitacion.estado */
 export type EstadoInvitacion = 'PENDIENTE' | 'ACEPTADA' | 'RECHAZADA'
 

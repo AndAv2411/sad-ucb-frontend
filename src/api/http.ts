@@ -33,6 +33,16 @@ export const TIMEOUT_MS = 30_000
  */
 export const TIMEOUT_ARCHIVOS_MS = 5 * 60_000
 
+/**
+ * Tope para incorporar un documento a la base de la IA. El backend espera a que
+ * el servicio de IA termine de indexar dentro de la misma petición, con su
+ * propio tope de 5 minutos (`sad-ucb.ia.timeout-respuesta`). Este va un minuto
+ * más largo a propósito: así, si alguien corta, es el backend, y llega su 503
+ * con el documento ya marcado en `ERROR`, en vez de un timeout del navegador
+ * que no dice en qué quedó.
+ */
+export const TIMEOUT_IA_MS = 6 * 60_000
+
 /** Cliente principal: lleva el Authorization y reintenta tras refrescar. */
 export const http: AxiosInstance = axios.create({
   baseURL: BASE_URL,

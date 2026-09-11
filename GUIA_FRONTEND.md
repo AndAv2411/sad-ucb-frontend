@@ -166,11 +166,13 @@ Reemplaza el agregado directo como forma recomendada de sumar gente a un proyect
 ### Figura 18 — Diccionario
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Toda la pantalla, al cargar | `GET /diccionario` (opcional `?categoria=DOCUMENTO` o `?categoria=VIDEO` para filtrar) | Abierto a **cualquier** usuario autenticado — no hace falta ser miembro de ningún proyecto, el diccionario no pertenece a un proyecto específico. `DiccionarioDocumentoResponse {id, categoria, nombre, descripcion, url, subidoPor, subidoEn}` — `categoria` es `"DOCUMENTO"` \| `"VIDEO"`. Para `VIDEO`, `url` es el link externo tal cual se guardó (YouTube/Drive/Vimeo); para `DOCUMENTO`, `url` es el endpoint de descarga (`/diccionario/{id}/download`), no un link directo. |
+| Toda la pantalla, al cargar | `GET /diccionario` (opcional `?categoria=DOCUMENTO` o `?categoria=VIDEO` para filtrar) | Abierto a **cualquier** usuario autenticado — no hace falta ser miembro de ningún proyecto, el diccionario no pertenece a un proyecto específico. `DiccionarioDocumentoResponse {id, categoria, nombre, descripcion, url, subidoPor, subidoEn, admiteIa, estadoIa, fragmentosIa}` (los tres últimos, desde el 2026-09-11: el lugar del documento en la base de conocimiento de la IA — `admiteIa` es `true` solo para PDF o Word `.docx`; `estadoIa` es `null` \| `"INDEXANDO"` \| `"INDEXADO"` \| `"ERROR"`; `fragmentosIa` es un número o `null`) — `categoria` es `"DOCUMENTO"` \| `"VIDEO"`. Para `VIDEO`, `url` es el link externo tal cual se guardó (YouTube/Drive/Vimeo); para `DOCUMENTO`, `url` es el endpoint de descarga (`/diccionario/{id}/download`), no un link directo. |
 | Click en un documento | `GET /diccionario/{id}/download` (blob + header Authorization, igual que evidencias) | Solo válido para `categoria=DOCUMENTO` — sobre un `VIDEO` este endpoint responde 400 (usar la `url` del listado, que ya es el link externo). |
 | Reproductor de video | `<video src={url}>` o embed según la plataforma, usando directo el `url` del listado | Sin autenticación de por medio, es un link externo público. |
 | Botón "+" para agregar (solo visible a SUPERADMIN) | `POST /diccionario` (multipart) | Campos: `categoria` (`DOCUMENTO`\|`VIDEO`), `nombre`, `descripcion` (opcional), y **o bien** `archivo` (si `categoria=DOCUMENTO`) **o bien** `url` (si `categoria=VIDEO`) — nunca ambos. Solo SUPERADMIN (`hasRole('SUPERADMIN')`), 403 para cualquier otro. **Whitelist de MIME distinta a la de evidencias** — para diccionario solo `application/pdf`, `application/msword`, `.docx`, `application/vnd.ms-excel`, `.xlsx` — **no acepta imágenes** (`image/png`/`image/jpeg` sí están permitidas en evidencias, pero no acá). |
 | Botón "Eliminar" (solo SUPERADMIN) | `DELETE /diccionario/{id}` | Solo SUPERADMIN. |
+| "Usar en la IA" / "Reintentar" (solo SUPERADMIN, documentos con `admiteIa`) | `POST /diccionario/{id}/ia` (sin cuerpo) | Agregado 2026-09-11. Envía el archivo al servicio de IA y **responde recién cuando terminó de indexar**: puede tardar minutos, así que el frontend usa `TIMEOUT_IA_MS` (6 min, uno más que el tope del backend). Devuelve el documento actualizado (`estadoIa="INDEXADO"`, `fragmentosIa`). Si ya estaba incorporado, lo reindexa. Errores: 400 "Archivo inválido" (formato no admitido) o "Documento no procesable" (el servicio rechazó el archivo; el motivo viene en `detail`), y 503 "Servicio de IA no disponible" — **hoy siempre, hasta que exista el servicio Python**. En los dos casos el documento queda en `ERROR`. |
+| "Quitar de la IA" (solo SUPERADMIN) | `DELETE /diccionario/{id}/ia` | Borra sus fragmentos en el servicio de IA; el documento sigue en el diccionario. Devuelve el documento con `estadoIa=null`. Sobre uno que no estaba incorporado, o cuya única indexación falló, no llama al servicio (así un `ERROR` se limpia aunque la IA esté caída). 503 si el servicio no puede borrar; el estado no cambia. Eliminar el documento del diccionario también borra sus fragmentos. |
 
 ---
 
@@ -399,6 +401,7 @@ Es "solo subida de archivos", igual criterio que 3.1/3.2: `POST /evidencias` con
 | GET | `/diccionario` | 18 | autenticado |
 | POST/DELETE | `/diccionario`, `/diccionario/{id}` | 18 | SUPERADMIN |
 | GET | `/diccionario/{id}/download` | 18 | autenticado |
+| POST/DELETE | `/diccionario/{id}/ia` | 18 | SUPERADMIN |
 
 ---
 

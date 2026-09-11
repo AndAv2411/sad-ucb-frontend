@@ -1,6 +1,6 @@
-import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
+import { http, TIMEOUT_ARCHIVOS_MS, TIMEOUT_IA_MS } from '@/api/http'
 import { descargarArchivo } from '@/api/descargas'
-import type { CategoriaDiccionario } from '@/types/domain'
+import type { CategoriaDiccionario, EstadoIndexacionIa } from '@/types/domain'
 
 /**
  * Diccionario de documentos (Figura 18): plantillas, normativa y videos de
@@ -14,6 +14,9 @@ import type { CategoriaDiccionario } from '@/types/domain'
  *   link directo.
  * - `VIDEO` — enlace externo (YouTube, Drive, Vimeo). `url` es el link tal cual
  *   se guardó, y `/download` sobre un video responde 400.
+ *
+ * Además, el SUPERADMIN elige desde acá qué documentos consulta la IA: son su
+ * base de conocimiento para el RAG. Ver `incorporarAIa`.
  */
 
 export interface DocumentoDiccionario {
@@ -31,6 +34,19 @@ export interface DocumentoDiccionario {
   url: string
   subidoPor: number
   subidoEn: string
+  /**
+   * Si se puede incorporar a la base de la IA: solo PDF o Word `.docx`, que es
+   * de donde el servicio de IA extrae el texto. Lo decide el backend, que es
+   * quien conoce el tipo real del archivo.
+   */
+  admiteIa: boolean
+  /** `null` si no forma parte de la base de la IA. */
+  estadoIa: EstadoIndexacionIa | null
+  /**
+   * Cuántos fragmentos tiene hoy en esa base. Si una reindexación falla se
+   * conserva el conteo anterior: la IA sigue usando esa versión.
+   */
+  fragmentosIa: number | null
 }
 
 export interface NuevoDocumento {
@@ -100,4 +116,30 @@ export function borrarDocumento(id: number) {
  */
 export function descargarDocumento(doc: Pick<DocumentoDiccionario, 'id' | 'nombre'>) {
   return descargarArchivo(`/diccionario/${doc.id}/download`, doc.nombre)
+}
+
+/**
+ * Incorpora el documento a la base de la IA, o lo reindexa si ya estaba (solo
+ * SUPERADMIN). El backend manda el archivo al servicio de IA y **responde recién
+ * cuando terminó de indexarlo**, así que la petición puede durar minutos: de ahí
+ * el tope largo. Devuelve el documento con su estado nuevo.
+ *
+ * Errores esperables: 503 si el servicio de IA no está disponible (el documento
+ * queda en `ERROR`), y 400 si el formato no se admite o el servicio rechazó el
+ * archivo (por ejemplo, un PDF escaneado, sin texto).
+ */
+export function incorporarAIa(id: number) {
+  return http
+    .post<DocumentoDiccionario>(`/diccionario/${id}/ia`, undefined, { timeout: TIMEOUT_IA_MS })
+    .then((r) => r.data)
+}
+
+/**
+ * Saca el documento de la base de la IA; el documento sigue en el diccionario.
+ * Sobre uno que no estaba incorporado no hace nada.
+ */
+export function retirarDeIa(id: number) {
+  return http
+    .delete<DocumentoDiccionario>(`/diccionario/${id}/ia`, { timeout: TIMEOUT_IA_MS })
+    .then((r) => r.data)
 }

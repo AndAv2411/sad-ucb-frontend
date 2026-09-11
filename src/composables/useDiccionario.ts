@@ -1,6 +1,12 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { borrarDocumento, crearDocumento, listarDiccionario } from '@/api/diccionario'
+import {
+  borrarDocumento,
+  crearDocumento,
+  incorporarAIa,
+  listarDiccionario,
+  retirarDeIa,
+} from '@/api/diccionario'
 import type { NuevoDocumento } from '@/api/diccionario'
 import type { CategoriaDiccionario } from '@/types/domain'
 
@@ -34,5 +40,26 @@ export function useBorrarDocumento() {
   return useMutation({
     mutationFn: (id: number) => borrarDocumento(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_DICCIONARIO }),
+  })
+}
+
+/**
+ * Incorporar y retirar de la base de la IA. Invalidan el listado **también
+ * cuando fallan**: un 503 deja el documento en `ERROR` del lado del servidor, y
+ * la tarjeta tiene que mostrarlo.
+ */
+export function useIncorporarAIa() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => incorporarAIa(id),
+    onSettled: () => qc.invalidateQueries({ queryKey: CLAVE_DICCIONARIO }),
+  })
+}
+
+export function useRetirarDeIa() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => retirarDeIa(id),
+    onSettled: () => qc.invalidateQueries({ queryKey: CLAVE_DICCIONARIO }),
   })
 }

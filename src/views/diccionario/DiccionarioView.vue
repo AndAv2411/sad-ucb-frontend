@@ -172,6 +172,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
               :key="documento.id"
               :documento="documento"
               :puede-borrar="auth.esSuperadmin"
+              :puede-gestionar-ia="auth.esSuperadmin"
               @borrar="confirmarBorrado"
             />
           </ul>

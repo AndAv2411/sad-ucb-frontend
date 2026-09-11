@@ -15,7 +15,7 @@ type Respuesta = Promise<{ data: unknown }>
 
 const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
 const post = vi.fn<(url: string, body?: unknown, config?: unknown) => Respuesta>()
-const del = vi.fn<(url: string) => Respuesta>()
+const del = vi.fn<(url: string, config?: unknown) => Respuesta>()
 const descargar = vi.fn<(url: string, nombre?: string) => Promise<void>>()
 
 // Los topes de tiempo también se exportan desde `@/api/http`: un mock que solo
@@ -23,19 +23,25 @@ const descargar = vi.fn<(url: string, nombre?: string) => Promise<void>>()
 vi.mock('@/api/http', () => ({
   TIMEOUT_MS: 30_000,
   TIMEOUT_ARCHIVOS_MS: 300_000,
+  TIMEOUT_IA_MS: 360_000,
   http: {
     get: (...a: [string, unknown?]) => get(...a),
     post: (...a: [string, unknown?, unknown?]) => post(...a),
-    delete: (...a: [string]) => del(...a),
+    delete: (...a: [string, unknown?]) => del(...a),
   },
 }))
 vi.mock('@/api/descargas', () => ({
   descargarArchivo: (...a: [string, string?]) => descargar(...a),
 }))
 
-const { listarDiccionario, crearDocumento, borrarDocumento, descargarDocumento } = await import(
-  '@/api/diccionario'
-)
+const {
+  listarDiccionario,
+  crearDocumento,
+  borrarDocumento,
+  descargarDocumento,
+  incorporarAIa,
+  retirarDeIa,
+} = await import('@/api/diccionario')
 
 describe('api/diccionario', () => {
   it('lista sin filtro y con filtro de categoría', async () => {
@@ -115,5 +121,33 @@ describe('api/diccionario', () => {
     descargar.mockResolvedValue(undefined)
     await descargarDocumento({ id: 4, nombre: 'Plantilla MPA' })
     expect(descargar).toHaveBeenCalledWith('/diccionario/4/download', 'Plantilla MPA')
+  })
+
+  /**
+   * Indexar dura lo que tarde el servicio de IA —el backend responde recién al
+   * terminar—, así que no puede ir con el tope general de 30 s: cortaría una
+   * indexación que iba bien y el usuario no sabría en qué quedó.
+   */
+  it('incorporar a la IA va a /ia con el tope largo y devuelve el documento actualizado', async () => {
+    post.mockResolvedValue({ data: { id: 3, estadoIa: 'INDEXADO', fragmentosIa: 42 } })
+
+    const actualizado = await incorporarAIa(3)
+
+    const [url, body, config] = post.mock.lastCall!
+    expect(url).toBe('/diccionario/3/ia')
+    expect(body).toBeUndefined()
+    expect((config as { timeout: number }).timeout).toBe(360_000)
+    expect(actualizado).toEqual({ id: 3, estadoIa: 'INDEXADO', fragmentosIa: 42 })
+  })
+
+  /** Un DELETE a `/diccionario/{id}` borraría el documento entero, no solo su lugar en la IA. */
+  it('retirar de la IA borra en /ia, no el documento', async () => {
+    del.mockResolvedValue({ data: { id: 3, estadoIa: null, fragmentosIa: null } })
+
+    await retirarDeIa(3)
+
+    const [url, config] = del.mock.lastCall!
+    expect(url).toBe('/diccionario/3/ia')
+    expect((config as { timeout: number }).timeout).toBe(360_000)
   })
 })

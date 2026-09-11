@@ -54,7 +54,7 @@ Usuario SUPERADMIN de arranque (solo perfil `dev`, sembrado automático si no ha
 - Cada sub-fase tiene su propio estado: `NULL`/`OBSERVADO` → `PREPARADO` → `APROBADO` (terminal, sin vuelta atrás). Un operativo la prepara, un revisor la aprueba o la observa (con comentario obligatorio).
 - Roles a nivel proyecto: `GERENTE`, `SUPERVISOR`, `SENIOR`, `JUNIOR` (los dos primeros son "revisores", los otros dos "operativos" — la distinción exacta está en `RolProyecto` del backend). A nivel sistema: `SUPERADMIN`/`USUARIO`.
 - Según la sub-fase, el contenido es un formulario propio, una subida de archivos genérica (`evidencia`), o ambos.
-- **Lo que todavía NO existe en el backend** (para no asumir que sí): ningún endpoint de IA (sugerencias de riesgos, candidatos de muestreo — están diseñados en `HANDOFF.md` §7 pero no implementados, bloqueado por el método de pago de Gemini), y el backend todavía no está desplegado a ningún entorno real (todo es local, Cloud Run pendiente de que exista la cuenta de GCP).
+- **Lo que todavía NO existe en el backend** (para no asumir que sí): ningún endpoint de IA salvo la gestión de la base de conocimiento desde el diccionario (`POST/DELETE /diccionario/{id}/ia`, 2026-09-11), que responde 503 hasta que exista el servicio Python. Las sugerencias de riesgos y los candidatos de muestreo están diseñados en `HANDOFF.md` §7 pero no implementados, bloqueados por el método de pago de Gemini, y el backend todavía no está desplegado a ningún entorno real (todo es local, Cloud Run pendiente de que exista la cuenta de GCP).
 
 ## Convenciones a mantener del lado del frontend
 
