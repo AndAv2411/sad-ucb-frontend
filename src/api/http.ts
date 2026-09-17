@@ -149,18 +149,30 @@ export function normalizarError(error: unknown): ErrorApi {
             )
           : undefined
 
+    // Los mensajes que arma el cliente son **deliberadamente genéricos**: nada
+    // de puertos, nombres de servicios ni textos crudos de axios. Quien usa la
+    // app no necesita saber cómo está armada por dentro, y quien la sondea no
+    // debería poder enterarse mirando los errores. El detalle técnico va a la
+    // consola, y solo en desarrollo — ver `pistaDesarrollo`.
     let detail = problem?.detail
     if (!detail) {
-      if (error.code === 'ERR_NETWORK')
-        detail = 'No se pudo conectar con el servidor. ¿El backend está corriendo en :8080?'
+      if (error.code === 'ERR_NETWORK') {
+        detail =
+          'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo en unos minutos.'
+        pistaDesarrollo(`sin conexión con la API en ${BASE_URL} (¿está levantado el backend?)`)
+      }
       // Axios marca el timeout así; su `message` es "timeout of 30000ms
       // exceeded", en inglés y sin decirle nada útil a nadie.
       else if (esTimeout(error))
-        detail =
-          'El servidor tardó demasiado en responder. Puede ser la conexión, o que el servidor esté arrancando: vuelve a intentarlo en un momento.'
+        detail = 'El servidor tardó demasiado en responder. Inténtalo de nuevo en unos minutos.'
       else if (status === 401) detail = 'Tu sesión expiró o no estás autenticado.'
       else if (status === 403) detail = 'No tienes permiso para esta acción.'
-      else detail = error.message
+      else {
+        // Antes se mostraba `error.message` tal cual ("Request failed with
+        // status code 502"): en inglés y con detalle técnico.
+        detail = 'Ocurrió un error inesperado. Inténtalo de nuevo en unos minutos.'
+        pistaDesarrollo(error.message)
+      }
     }
 
     return {
@@ -176,6 +188,19 @@ export function normalizarError(error: unknown): ErrorApi {
     title: 'Error',
     detail: error instanceof Error ? error.message : String(error),
   }
+}
+
+/**
+ * Deja el detalle técnico de un error en la consola, **solo en desarrollo**.
+ *
+ * Los mensajes que ve el usuario son genéricos a propósito, pero para quien
+ * desarrolla "no se pudo conectar" sin más es poco: la causa más común en local
+ * es simplemente haberse olvidado de levantar el backend. En el build de
+ * producción `import.meta.env.DEV` es `false` y esto no deja rastro; en los
+ * tests se calla para no ensuciar la salida.
+ */
+function pistaDesarrollo(mensaje: string): void {
+  if (import.meta.env.DEV && import.meta.env.MODE !== 'test') console.warn(`[http] ${mensaje}`)
 }
 
 /**

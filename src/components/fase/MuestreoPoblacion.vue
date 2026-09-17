@@ -380,7 +380,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             size="small"
             outlined
             disabled
-            v-tooltip.top="'Todavía no disponible: el backend aún no tiene los endpoints de IA'"
+            v-tooltip.top="'Disponible próximamente'"
           />
           <Button
             v-if="!soloLectura"

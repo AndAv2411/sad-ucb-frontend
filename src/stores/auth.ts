@@ -4,7 +4,7 @@ import * as authApi from '@/api/auth'
 import type { UsuarioActual } from '@/api/auth'
 import {
   clearTokens,
-  getRefreshToken,
+  getAccessToken,
   haySesion,
   registrarOnSesionExpirada,
   setTokens,
@@ -88,8 +88,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
-    const rt = getRefreshToken()
-    if (rt) await authApi.logout(rt).catch(() => undefined)
+    const at = getAccessToken()
+    if (at) await authApi.logout(at).catch(() => undefined)
     limpiar()
   }
 

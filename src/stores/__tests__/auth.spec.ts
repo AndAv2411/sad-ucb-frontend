@@ -123,16 +123,17 @@ describe('stores/auth', () => {
 
   /**
    * Cerrar sesión no es solo borrar el `localStorage`: hay que avisarle al
-   * backend para que revoque el refresh token. Si no, ese token sigue siendo
-   * válido 7 días aunque el usuario crea que se desconectó.
+   * backend para que revoque el token. El endpoint revoca el **access token**
+   * que llega en el header; este test fijaba antes el refresh token, que es lo
+   * que se mandaba y el backend rechazaba con 401 (ver `api/auth.ts`).
    */
-  it('logout revoca el refresh token y limpia la sesión', async () => {
+  it('logout revoca el access token y limpia la sesión', async () => {
     const store = useAuthStore()
     await store.login('ana@ucb.edu.bo', 'secreta12')
 
     await store.logout()
 
-    expect(authApi.logout).toHaveBeenCalledWith('ref')
+    expect(authApi.logout).toHaveBeenCalledWith('acc')
     expect(store.usuario).toBeNull()
     expect(session.haySesion()).toBe(false)
   })

@@ -52,8 +52,27 @@ export function refresh(refreshToken: string) {
   return httpAuth.post<TokenResponse>('/auth/refresh', { refreshToken }).then((r) => r.data)
 }
 
-export function logout(refreshToken: string) {
-  return httpAuth.post('/auth/logout', { refreshToken }).then(() => undefined)
+/**
+ * Revoca el **access token** en el servidor. El backend lo lee del header
+ * `Authorization`, no del cuerpo, y sin él responde 401.
+ *
+ * Hasta el 2026-09-16 se mandaba `{ refreshToken }` en el cuerpo: el backend
+ * respondía 401 siempre, el store se lo tragaba y cerrar sesión **no revocaba
+ * nada** aunque en pantalla pareciera funcionar. Apareció en el ensayo del
+ * ciclo completo contra el backend real; los tests del store no podían verlo
+ * porque mockean este módulo.
+ *
+ * Va por `httpAuth` y no por `http` para que un 401 (access token ya vencido)
+ * no dispare el refresco ni el aviso de sesión expirada en plena salida.
+ *
+ * ⚠️ El backend revoca **solo** el access token: el refresh token sigue
+ * canjeable hasta que vence (7 días). Desde acá no hay forma de revocarlo;
+ * queda reportado al backend.
+ */
+export function logout(accessToken: string) {
+  return httpAuth
+    .post('/auth/logout', null, { headers: { Authorization: `Bearer ${accessToken}` } })
+    .then(() => undefined)
 }
 
 export function me() {

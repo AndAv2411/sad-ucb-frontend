@@ -1,0 +1,733 @@
+/**
+ * Ensayo del ciclo completo contra el backend real, antes de la demostración.
+ *
+ * Recorre cada función del sistema con tres actores —docente (GERENTE),
+ * estudiante (JUNIOR) y el SUPERADMIN— y **relee con GET** lo que escribe,
+ * porque la respuesta de un PUT es el objeto en memoria, no lo persistido.
+ * Cada paso informa ✓/✗ y el ensayo sigue aunque uno falle, para ver todo de
+ * una vez. Usa usuarios propios con marca de tiempo: no toca los del elenco.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+
+const API = 'http://localhost:8080/api/v1'
+const ARCHIVOS = 'C:\\Users\\andre\\OneDrive\\Documentos\\SAD-UCB-demo\\archivos'
+const MARCA = Date.now()
+const PASS = 'Ensayo2026'
+
+const resultados = []
+let seccion = ''
+function sec(nombre) {
+  seccion = nombre
+  console.log('\n== ' + nombre)
+}
+function ok(desc, cond, detalle = '') {
+  resultados.push({ seccion, desc, ok: !!cond, detalle })
+  console.log(`  ${cond ? '✓' : '✗'} ${desc}${!cond && detalle ? '  → ' + detalle : ''}`)
+  return !!cond
+}
+
+async function llamar(token, metodo, ruta, { json, form, params, crudo } = {}) {
+  const url = new URL(API + ruta)
+  for (const [k, v] of Object.entries(params ?? {})) url.searchParams.set(k, v)
+  const headers = {}
+  if (token) headers.Authorization = 'Bearer ' + token
+  let body
+  if (json !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(json)
+  } else if (form) body = form
+  const r = await fetch(url, { method: metodo, headers, body })
+  if (crudo)
+    return { status: r.status, buf: Buffer.from(await r.arrayBuffer()), headers: r.headers }
+  const texto = await r.text()
+  let data = null
+  try {
+    data = texto ? JSON.parse(texto) : null
+  } catch {
+    data = texto
+  }
+  return { status: r.status, data }
+}
+const archivo = (nombre, mime) => {
+  const f = new FormData()
+  f.append(
+    'archivo',
+    new Blob([fs.readFileSync(path.join(ARCHIVOS, nombre))], { type: mime }),
+    nombre,
+  )
+  return f
+}
+const PDF = 'application/pdf'
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const det = (r) =>
+  `${r.status} ${typeof r.data === 'object' ? JSON.stringify(r.data)?.slice(0, 200) : r.data}`
+
+async function entrar(email, password) {
+  const r = await llamar(null, 'POST', '/auth/login', { json: { email, password } })
+  return r.status === 200 ? r.data : null
+}
+
+try {
+  // ───────────────────────────── Autenticación
+  sec('1. Autenticación y registro')
+  const h = await fetch('http://localhost:8080/actuator/health').then((r) => r.json())
+  ok('backend UP', h.status === 'UP')
+
+  const docenteEmail = `ensayo.docente.${MARCA}@ucb.edu.bo`
+  const estudianteEmail = `ensayo.estudiante.${MARCA}@ucb.edu.bo`
+  let r = await llamar(null, 'POST', '/auth/register', {
+    json: { nombre: 'Ensayo Docente', email: docenteEmail, password: PASS },
+  })
+  ok('registro docente', r.status === 201 || r.status === 200, det(r))
+  r = await llamar(null, 'POST', '/auth/register', {
+    json: { nombre: 'Ensayo Estudiante', email: estudianteEmail, password: PASS },
+  })
+  ok('registro estudiante', r.status === 201 || r.status === 200, det(r))
+  r = await llamar(null, 'POST', '/auth/register', {
+    json: { nombre: 'X', email: `debil.${MARCA}@ucb.edu.bo`, password: 'soloLetras' },
+  })
+  ok('contraseña sin número rechazada (400)', r.status === 400, det(r))
+  r = await llamar(null, 'POST', '/auth/login', {
+    json: { email: docenteEmail, password: 'mala1234' },
+  })
+  ok('login con contraseña equivocada rechazado (401)', r.status === 401, det(r))
+
+  let doc = await entrar(docenteEmail, PASS)
+  let est = await entrar(estudianteEmail, PASS)
+  const adm = await entrar('admin@ucb.edu.bo', 'admin123')
+  ok('login de los tres actores', doc && est && adm)
+  r = await llamar(est.accessToken, 'GET', '/auth/me')
+  ok('/auth/me devuelve al estudiante', r.data?.email === estudianteEmail, det(r))
+  const estId = r.data.id
+  const docId = (await llamar(doc.accessToken, 'GET', '/auth/me')).data.id
+
+  // rotación del refresh token
+  r = await llamar(null, 'POST', '/auth/refresh', { json: { refreshToken: doc.refreshToken } })
+  ok(
+    'refresh devuelve par nuevo',
+    r.status === 200 && r.data.refreshToken !== doc.refreshToken,
+    det(r),
+  )
+  const viejo = doc.refreshToken
+  doc = r.data
+  r = await llamar(null, 'POST', '/auth/refresh', { json: { refreshToken: viejo } })
+  ok('refresh token ya canjeado rechazado', r.status >= 400, det(r))
+
+  const D = doc.accessToken
+  let E = est.accessToken
+  const A = adm.accessToken
+
+  // ───────────────────────────── Proyecto e invitación
+  sec('2. Proyecto, invitación y equipo')
+  r = await llamar(D, 'POST', '/proyectos', {
+    json: {
+      nombre: `Ensayo ciclo completo ${MARCA}`,
+      razonSocial: 'Ensayo S.A.',
+      fechaInicio: '2026-03-01',
+      fechaFin: '2026-11-30',
+      horasPresupuestadas: 800,
+      moneda: 'BOB',
+      periodo: '2026-2',
+      rolCreador: 'GERENTE',
+      miembros: [],
+    },
+  })
+  ok('docente crea proyecto como GERENTE', r.status === 201 || r.status === 200, det(r))
+  const P = r.data.id
+  r = await llamar(D, 'POST', `/proyectos/${P}/invitaciones`, {
+    json: { email: estudianteEmail, rol: 'JUNIOR' },
+  })
+  ok('invita al estudiante como JUNIOR', r.status === 201 || r.status === 200, det(r))
+  r = await llamar(D, 'POST', `/proyectos/${P}/invitaciones`, {
+    json: { email: `noexiste.${MARCA}@ucb.edu.bo`, rol: 'JUNIOR' },
+  })
+  ok('invitar a un correo sin cuenta → 404', r.status === 404, det(r))
+  r = await llamar(E, 'GET', `/proyectos/${P}`)
+  ok('estudiante aún no ve el proyecto (403/404)', r.status === 403 || r.status === 404, det(r))
+  r = await llamar(E, 'GET', '/invitaciones')
+  const inv = r.data?.find?.((i) => i.proyectoId === P)
+  ok('estudiante ve la invitación pendiente', inv?.estado === 'PENDIENTE', det(r))
+  r = await llamar(E, 'POST', `/invitaciones/${inv.id}/aceptar`)
+  ok('estudiante acepta', r.status === 200 && r.data.estado === 'ACEPTADA', det(r))
+  // Hallazgo del ensayo: ProyectoMembresiaCache (backend) guarda 60 s el rol —y
+  // también el "no es miembro"— sin que nada la invalide. Como el estudiante
+  // consultó el proyecto antes de aceptar, el acceso sigue negado un minuto.
+  r = await llamar(E, 'GET', `/proyectos/${P}/fases`)
+  console.log(
+    `  ℹ acceso inmediato tras aceptar: ${r.status} (403 = caché de membresía de 60 s del backend)`,
+  )
+  if (r.status === 403) {
+    await new Promise((res) => setTimeout(res, 61_000))
+    r = await llamar(E, 'GET', `/proyectos/${P}/fases`)
+    ok('acceso concedido al vencer la caché (61 s)', r.status === 200, det(r))
+  }
+  r = await llamar(D, 'GET', `/proyectos/${P}/miembros`)
+  ok('equipo con 2 miembros', r.data?.length === 2, det(r))
+  r = await llamar(D, 'GET', `/proyectos/${P}/invitaciones`)
+  ok(
+    'historial de invitaciones (aceptada)',
+    r.data?.some((i) => i.estado === 'ACEPTADA'),
+    det(r),
+  )
+  r = await llamar(E, 'PUT', `/proyectos/${P}/miembros/${estId}`, { json: { rol: 'GERENTE' } })
+  ok('estudiante NO puede ascenderse a GERENTE', r.status === 403 || r.status === 409, det(r))
+  r = await llamar(D, 'PUT', `/proyectos/${P}`, {
+    json: {
+      nombre: `Ensayo ciclo completo ${MARCA}`,
+      razonSocial: 'Ensayo Editado S.A.',
+      fechaInicio: '2026-03-01',
+      fechaFin: '2026-11-30',
+      horasPresupuestadas: 820,
+      moneda: 'BOB',
+      periodo: '2026-2',
+    },
+  })
+  ok('editar datos del proyecto', r.status === 200, det(r))
+  r = await llamar(D, 'GET', `/proyectos/${P}`)
+  ok(
+    'edición persistida y período conservado',
+    r.data?.razonSocial === 'Ensayo Editado S.A.' && r.data?.periodo === '2026-2',
+    det(r),
+  )
+  r = await llamar(E, 'GET', '/proyectos', { params: { periodo: '2026-2' } })
+  ok('estudiante ve solo sus proyectos (autoscoping)', r.data?.content?.length === 1, det(r))
+
+  r = await llamar(E, 'GET', `/proyectos/${P}/fases`)
+  const fases = {}
+  if (!Array.isArray(r.data)) throw new Error('fases no es una lista: ' + det(r))
+  for (const padre of r.data) for (const f of padre.fases) fases[f.codigo] = f.id
+  ok('11 sub-fases creadas', Object.keys(fases).length === 11, det(r))
+
+  // ───────────────────────────── Contenido de las sub-fases
+  sec('3. Contenido de las 11 sub-fases (estudiante)')
+  const subir = async (codigo, contexto, nombre, extra = {}) => {
+    const rr = await llamar(E, 'POST', '/evidencias', {
+      form: archivo(nombre, PDF),
+      params: { faseId: fases[codigo], contexto, ...extra },
+    })
+    ok(`${codigo} sube ${contexto}`, rr.status === 201 || rr.status === 200, det(rr))
+    return rr.data
+  }
+
+  r = await llamar(E, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
+    json: {
+      sectorEconomico: 'Manufactura',
+      marcoRegulatorioEspecifico: 'Ley 393',
+      factoresEconomicosActuales: 'Inflación moderada',
+      competidores: [
+        { razonSocial: 'Competidor A', orden: 1 },
+        { razonSocial: 'Competidor B', orden: 2 },
+      ],
+      version: null,
+    },
+  })
+  ok('1.1 guarda entorno externo', r.status === 200, det(r))
+  r = await llamar(E, 'GET', `/fases/${fases['1.1']}/entorno-externo`)
+  ok(
+    '1.1 releído: 2 competidores',
+    r.data?.competidores?.length === 2 && r.data.sectorEconomico === 'Manufactura',
+    det(r),
+  )
+  const version11 = r.data.version
+  r = await llamar(D, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
+    json: { ...r.data, sectorEconomico: 'Manufactura textil' },
+  })
+  ok('1.1 otro usuario guarda con la versión vigente', r.status === 200, det(r))
+  r = await llamar(E, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
+    json: {
+      sectorEconomico: 'Pisaría',
+      marcoRegulatorioEspecifico: null,
+      factoresEconomicosActuales: null,
+      competidores: [],
+      version: version11,
+    },
+  })
+  ok('1.1 versión obsoleta → 409 conflicto de edición', r.status === 409, det(r))
+  await subir('1.1', 'OTRO', 'respaldo-general.pdf')
+
+  r = await llamar(E, 'PUT', `/fases/${fases['1.2']}/naturaleza-entidad`, {
+    json: {
+      actividadPrincipal: 'Fabricación de envases',
+      estructuraPropiedad: 'Sociedad anónima, 3 accionistas',
+      principalesClientes: 'Supermercados',
+      version: null,
+    },
+  })
+  ok('1.2 guarda naturaleza de la entidad', r.status === 200, det(r))
+  await subir('1.2', 'ANALISIS_RIESGO', '1.2-analisis-riesgo-entidad.pdf')
+
+  r = await llamar(E, 'PUT', `/fases/${fases['2.1']}/alcance-objetivo`, {
+    json: {
+      objetivoPrincipal: 'Opinar sobre los EEFF 2025',
+      objetivosEspecificos: 'CxC, inventarios',
+      alcanceTrabajo: 'Ciclos de ventas y compras',
+      equipo: [
+        { nombre: 'Ensayo Docente', cargo: 'Gerente', responsabilidad: 'Revisión', orden: 1 },
+        { nombre: 'Ensayo Estudiante', cargo: 'Junior', responsabilidad: 'Ejecución', orden: 2 },
+      ],
+      version: null,
+    },
+  })
+  ok('2.1 guarda alcance y equipo', r.status === 200, det(r))
+
+  r = await llamar(E, 'PUT', `/fases/${fases['2.2']}/tiempo-recurso`, {
+    json: {
+      presupuesto: 45000,
+      moneda: 'BOB',
+      fechaInicio: '2026-03-01',
+      fechaFin: '2026-11-30',
+      fechaTrabajoCampoInicio: '2026-06-01',
+      fechaTrabajoCampoFin: '2026-07-15',
+      fechaReunionCierreGerencia: '2026-11-20',
+      sucursales: [
+        { nombreSucursal: 'La Paz', orden: 1 },
+        { nombreSucursal: 'El Alto', orden: 2 },
+      ],
+      entregables: ['DICTAMEN', 'CARTA_CONTROL_INTERNO'],
+      version: null,
+    },
+  })
+  ok('2.2 guarda tiempo y recursos', r.status === 200, det(r))
+  r = await llamar(E, 'GET', `/fases/${fases['2.2']}/tiempo-recurso`)
+  ok(
+    '2.2 releído: fechas sin desfase y 2 entregables',
+    r.data?.fechaTrabajoCampoInicio === '2026-06-01' && r.data?.entregables?.length === 2,
+    det(r),
+  )
+
+  r = await llamar(E, 'POST', `/proyectos/${P}/ciclos`, {
+    json: { nombre: 'Ventas', descripcion: 'Ciclo de ingresos' },
+  })
+  ok('3.x crea ciclo "Ventas"', r.status === 201 || r.status === 200, det(r))
+  const ciclo = r.data.id
+  r = await llamar(E, 'POST', `/proyectos/${P}/ciclos`, { json: { nombre: 'Ventas' } })
+  ok('ciclo con nombre repetido → 409', r.status === 409, det(r))
+  await subir('3.1', 'CUESTIONARIO_CI', '3.1-cuestionario-ci-ventas.pdf', { cicloId: ciclo })
+  await subir('3.2', 'FLUJOGRAMA', '3.2-flujograma-ventas.pdf', { cicloId: ciclo })
+  r = await llamar(E, 'GET', `/proyectos/${P}/evidencias`, { params: { cicloId: ciclo } })
+  ok('3.x cuestionario y flujograma emparejados por ciclo', r.data?.length === 2, det(r))
+
+  r = await llamar(E, 'PUT', `/fases/${fases['4.1']}/materialidad`, {
+    json: {
+      empresaPie: false,
+      puntoReferencia: 'Utilidad antes de impuestos',
+      valorBase: 12500000,
+      rangoPieMin: 3,
+      rangoPieMax: 5,
+      porcentajeSeleccionado: 0.05,
+      valorRedondeado: 630000,
+      porcentajeDesempeno: 0.75,
+      valorDesempenoRedondeado: 470000,
+    },
+  })
+  ok('4.1 guarda materialidad', r.status === 200, det(r))
+  r = await llamar(E, 'GET', `/fases/${fases['4.1']}/materialidad`)
+  ok(
+    '4.1 releído: 625.000 calculado y 472.500 de desempeño',
+    Number(r.data?.valorCalculado) === 625000 && Number(r.data?.valorDesempenoCalculado) === 472500,
+    det(r),
+  )
+  await subir('4.1', 'ESTADOS_FINANCIEROS', '4.1-estados-financieros-2025.pdf')
+
+  // 4.2 muestreo
+  const F42 = fases['4.2']
+  const xlsx = () => archivo('4.2-poblacion-cuentas-por-cobrar.xlsx', XLSX)
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/poblacion/vista-previa`, { form: xlsx() })
+  ok('4.2 vista previa del Excel', r.status === 200 && r.data?.filas?.length > 0, det(r))
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/poblacion`, {
+    form: xlsx(),
+    params: {
+      filaHeader: 3,
+      colNumeroFila: 1,
+      colCodigo: 3,
+      colCliente: 0,
+      colSaldo: 2,
+      nombrePoblacion: 'CxC al 31/12/2025',
+    },
+  })
+  ok(
+    '4.2 importa población: exactamente 60 registros',
+    (r.status === 200 || r.status === 201) && r.data?.totalRegistrosPoblacion === 60,
+    det(r),
+  )
+  const montoPoblacion = r.data?.totalMontoPoblacion
+  r = await llamar(E, 'GET', `/fases/${F42}/muestreo/poblacion`, { params: { page: 0, size: 100 } })
+  const grandes = (r.data?.elementos ?? []).filter((x) => Number(x.saldo) > 500000)
+  ok(
+    '4.2 primera fila bien mapeada (N° 1, código CXC-1001)',
+    r.data?.elementos?.[0]?.codigo === 'CXC-1001',
+    det(r),
+  )
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/partidas-especificas`, {
+    json: { poblacionElementoIds: grandes.map((x) => x.id) },
+  })
+  ok(
+    '4.2 marca 2 partidas específicas',
+    (r.status === 200 || r.status === 204) && grandes.length === 2,
+    det(r),
+  )
+  r = await llamar(E, 'PUT', `/fases/${F42}/muestreo`, {
+    json: {
+      valorMonetarioPoblacion: montoPoblacion,
+      materialidadEjecucion: 50000,
+      factorConfianza: '3',
+      justificacionFactorConfianza: 'Riesgo moderado',
+      desviacionesEsperadas: 'Bajas',
+      riesgoIncorreccionMaterial: 'MODERADO',
+      reduccionRiesgoPruebasControles: 'Parcial',
+      reduccionRiesgoOtrosProcedimientos: 'Analíticos',
+    },
+  })
+  ok('4.2 guarda configuración', r.status === 200, det(r))
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/ejecutar`)
+  ok('4.2 ejecuta muestreo', r.status === 200 && r.data?.length > 0, det(r))
+  const tipos = new Set((r.data ?? []).map((x) => x.tipo))
+  ok(
+    '4.2 muestra con partidas específicas y aleatorias',
+    tipos.has('PARTIDA_ESPECIFICA') && tipos.has('ALEATORIO'),
+    [...tipos].join(','),
+  )
+  r = await llamar(E, 'GET', `/fases/${F42}/muestreo`)
+  ok(
+    '4.2 intervalo y tamaño calculados',
+    r.data?.intervaloMuestreoCalculado && r.data?.tamanoMuestra,
+    det(r),
+  )
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/confirmar`)
+  ok('4.2 confirma la muestra', r.status === 200, det(r))
+
+  // 4.3 riesgos
+  const F43 = fases['4.3']
+  const riesgos = [
+    {
+      descripcion: 'Notas de crédito sin autorización',
+      categoria: 'Ingresos',
+      manejoRiesgo: 'MITIGAR',
+      impacto: 5,
+      probabilidad: 4,
+      estrategiaControl: 'Aprobación dual',
+      comentarios: null,
+      referenciaNia: 'NIA 315',
+    },
+    {
+      descripcion: 'Incobrabilidad de clientes grandes',
+      categoria: 'CxC',
+      manejoRiesgo: 'ACEPTAR',
+      impacto: 4,
+      probabilidad: 2,
+      estrategiaControl: null,
+      comentarios: null,
+      referenciaNia: null,
+    },
+    {
+      descripcion: 'Error de corte de ventas',
+      categoria: 'Ingresos',
+      manejoRiesgo: 'MITIGAR',
+      impacto: 2,
+      probabilidad: 2,
+      estrategiaControl: null,
+      comentarios: null,
+      referenciaNia: null,
+    },
+  ]
+  const ids = []
+  for (const x of riesgos) {
+    r = await llamar(E, 'POST', `/fases/${F43}/riesgos`, { json: x })
+    ids.push(r.data?.id)
+  }
+  ok('4.3 crea 3 riesgos', ids.every(Boolean), det(r))
+  r = await llamar(E, 'PUT', `/riesgos/${ids[2]}`, { json: { ...riesgos[2], probabilidad: 3 } })
+  ok(
+    '4.3 edita un riesgo (puntuación la calcula el backend: 6)',
+    r.status === 200 && r.data?.puntuacion === 6,
+    det(r),
+  )
+  r = await llamar(E, 'GET', `/fases/${F43}/riesgos/mapa-calor`)
+  const celda = (r.data ?? []).find((c) => c.impacto === 5 && c.probabilidad === 4)
+  ok('4.3 mapa de calor: celda 5×4 con 1 riesgo', celda?.cantidadRiesgos === 1, det(r))
+  await subir('4.3', 'ANALISIS_RIESGO', '4.3-analisis-riesgo-matriz.pdf')
+
+  await subir('5.1', 'PROGRAMA_AUDITORIA', '5.1-programa-auditoria-cxc.pdf')
+
+  const F52 = fases['5.2']
+  r = await llamar(E, 'GET', `/fases/${F52}/mpa`)
+  ok('5.2 MPA sin bloquear al inicio', r.status === 200 && r.data?.bloqueado === false, det(r))
+  const borr = await llamar(E, 'GET', `/fases/${F52}/mpa/borrador`, { crudo: true })
+  const esZip = borr.buf.slice(0, 2).toString() === 'PK'
+  ok(
+    '5.2 descarga borrador .docx generado',
+    borr.status === 200 && esZip,
+    `${borr.status} ${borr.buf.length} bytes`,
+  )
+  if (esZip) fs.writeFileSync(path.join(ARCHIVOS, '5.2-mpa-version-final.docx'), borr.buf)
+  r = await llamar(E, 'POST', `/fases/${F52}/mpa/final`, {
+    form: archivo('5.2-mpa-version-final.docx', DOCX),
+  })
+  ok('5.2 sube versión final y bloquea', r.status === 200 && r.data?.bloqueado === true, det(r))
+
+  // descarga de evidencia
+  r = await llamar(E, 'GET', `/proyectos/${P}/evidencias`, { params: { faseId: fases['4.1'] } })
+  const ev = r.data?.[0]
+  const baj = await llamar(E, 'GET', `/evidencias/${ev.id}/download`, { crudo: true })
+  ok(
+    'descarga de evidencia devuelve el PDF',
+    baj.status === 200 && baj.buf.slice(0, 5).toString() === '%PDF-',
+    `${baj.status}`,
+  )
+
+  // ───────────────────────────── Máquina de estados
+  sec('4. Preparar → observar → corregir → aprobar')
+  r = await llamar(D, 'POST', `/fases/${fases['1.1']}/aprobar`)
+  ok('no se aprueba una fase sin preparar', r.status >= 400, det(r))
+  r = await llamar(E, 'POST', `/fases/${fases['1.1']}/preparar`)
+  ok('estudiante prepara 1.1', r.status === 200 && r.data?.estado === 'PREPARADO', det(r))
+  r = await llamar(E, 'POST', `/fases/${fases['1.1']}/aprobar`)
+  ok('estudiante NO puede aprobar (403)', r.status === 403, det(r))
+  r = await llamar(D, 'GET', '/notificaciones')
+  ok('docente recibe notificación de fase preparada', r.data?.content?.length > 0, det(r))
+  const notif = r.data?.content?.[0]
+  r = await llamar(D, 'POST', `/fases/${fases['1.1']}/observar`, { json: { comentario: '' } })
+  ok('observar sin comentario → 400', r.status === 400, det(r))
+  r = await llamar(D, 'POST', `/fases/${fases['1.1']}/observar`, {
+    json: { comentario: 'Falta detallar el marco regulatorio sectorial.' },
+  })
+  ok('docente observa con comentario', r.status === 200 && r.data?.estado === 'OBSERVADO', det(r))
+  r = await llamar(E, 'GET', `/fases/${fases['1.1']}`)
+  ok(
+    'estudiante ve el comentario de observación',
+    r.data?.comentarioObservacion?.includes('marco regulatorio'),
+    det(r),
+  )
+  r = await llamar(E, 'GET', '/dashboard')
+  ok(
+    'dashboard del estudiante cuenta notificaciones no leídas',
+    r.data?.notificacionesNoLeidas > 0,
+    det(r),
+  )
+  const cur = await llamar(E, 'GET', `/fases/${fases['1.1']}/entorno-externo`)
+  r = await llamar(E, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
+    json: { ...cur.data, marcoRegulatorioEspecifico: 'Ley 393 y normativa ASFI' },
+  })
+  ok('estudiante corrige', r.status === 200, det(r))
+  r = await llamar(E, 'POST', `/fases/${fases['1.1']}/preparar`)
+  ok('estudiante vuelve a preparar', r.data?.estado === 'PREPARADO', det(r))
+
+  let aprobadas = 0
+  for (const [codigo, id] of Object.entries(fases)) {
+    if (codigo !== '1.1') {
+      const p = await llamar(E, 'POST', `/fases/${id}/preparar`)
+      if (p.status !== 200) ok(`preparar ${codigo}`, false, det(p))
+    }
+    const a = await llamar(D, 'POST', `/fases/${id}/aprobar`)
+    if (a.status === 200 && a.data?.estado === 'APROBADO') aprobadas++
+    else ok(`aprobar ${codigo}`, false, det(a))
+  }
+  ok('las 11 sub-fases aprobadas', aprobadas === 11, `${aprobadas}/11`)
+  r = await llamar(E, 'GET', `/fases/${fases['1.1']}/historial`)
+  ok('historial de 1.1 con 4 transiciones', r.data?.length === 4, det(r))
+  r = await llamar(E, 'GET', `/proyectos/${P}`)
+  ok(
+    'estado del proyecto recalculado',
+    r.data?.estado && r.data.estado !== 'POR_INICIAR',
+    r.data?.estado,
+  )
+  r = await llamar(E, 'GET', `/proyectos/${P}/fases`)
+  ok(
+    'progreso 100 % en las 5 fases padre',
+    r.data?.every((x) => x.progresoPorcentaje === 100),
+    det(r),
+  )
+
+  r = await llamar(E, 'PUT', `/fases/${fases['2.1']}/alcance-objetivo`, {
+    json: {
+      objetivoPrincipal: 'cambio',
+      objetivosEspecificos: null,
+      alcanceTrabajo: null,
+      equipo: [],
+      version: null,
+    },
+  })
+  ok('fase aprobada no se puede editar', r.status >= 400, det(r))
+  r = await llamar(E, 'DELETE', `/evidencias/${ev.id}`)
+  ok('evidencia de fase aprobada no se puede borrar (409)', r.status === 409, det(r))
+  r = await llamar(E, 'POST', `/fases/${fases['2.1']}/preparar`)
+  ok('APROBADO es terminal (no vuelve a preparado)', r.status >= 400, det(r))
+
+  // ───────────────────────────── Hallazgos, evaluación, notificaciones
+  sec('5. Hallazgos, evaluación y notificaciones')
+  r = await llamar(E, 'POST', `/proyectos/${P}/hallazgos`, {
+    json: {
+      condicion: 'Notas de crédito sin firma',
+      criterio: 'Política interna',
+      causa: 'Falta de control',
+      efecto: 'Ventas subestimadas',
+      recomendacion: 'Aprobación dual',
+    },
+  })
+  ok('crea hallazgo', r.status === 201 || r.status === 200, det(r))
+  const hz = r.data.id
+  r = await llamar(E, 'PUT', `/hallazgos/${hz}`, {
+    json: {
+      condicion: 'Notas de crédito sin firma autorizada',
+      criterio: 'Política interna',
+      causa: 'Falta de control',
+      efecto: 'Ventas subestimadas',
+      recomendacion: 'Aprobación dual',
+    },
+  })
+  ok('edita hallazgo', r.status === 200, det(r))
+  r = await llamar(E, 'GET', `/proyectos/${P}/hallazgos`)
+  ok('hallazgo listado', r.data?.length === 1, det(r))
+
+  r = await llamar(D, 'POST', `/proyectos/${P}/evaluaciones`, {
+    json: { usuarioId: estId, nota: 87.5, comentario: 'Buen trabajo en muestreo' },
+  })
+  ok('docente califica al estudiante', r.status === 201 || r.status === 200, det(r))
+  r = await llamar(D, 'GET', `/proyectos/${P}/evaluaciones`)
+  ok(
+    'nota releída 87,5 (sin redondeo)',
+    Number(r.data?.find((x) => x.usuarioId === estId)?.nota) === 87.5,
+    det(r),
+  )
+  r = await llamar(E, 'GET', `/proyectos/${P}/evaluaciones`)
+  ok('estudiante NO ve las notas del equipo (403)', r.status === 403, det(r))
+
+  r = await llamar(E, 'GET', '/notificaciones')
+  const noLeida = r.data?.content?.find((n) => !n.leido)
+  ok('estudiante tiene notificaciones', r.data?.content?.length > 0, det(r))
+  r = await llamar(E, 'PATCH', `/notificaciones/${noLeida.id}/leer`)
+  ok('marca notificación leída', r.status === 200 || r.status === 204, det(r))
+
+  // ───────────────────────────── Diccionario
+  sec('6. Diccionario y base de la IA')
+  r = await llamar(E, 'GET', '/diccionario')
+  ok('estudiante lee el diccionario', r.status === 200 && Array.isArray(r.data), det(r))
+  r = await llamar(E, 'POST', '/diccionario', {
+    form: new FormData(),
+    params: { categoria: 'VIDEO', nombre: 'x', url: 'https://youtu.be/x' },
+  })
+  ok('estudiante NO puede agregar (403)', r.status === 403, det(r))
+  r = await llamar(A, 'POST', '/diccionario', {
+    form: archivo('respaldo-general.pdf', PDF),
+    params: {
+      categoria: 'DOCUMENTO',
+      nombre: `Ensayo documento ${MARCA}`,
+      descripcion: 'Plantillas',
+    },
+  })
+  ok('admin sube documento', r.status === 201 || r.status === 200, det(r))
+  const dd = r.data?.id
+  r = await llamar(A, 'POST', '/diccionario', {
+    form: new FormData(),
+    params: {
+      categoria: 'VIDEO',
+      nombre: `Ensayo video ${MARCA}`,
+      descripcion: 'Videos de apoyo',
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    },
+  })
+  ok('admin agrega video', r.status === 201 || r.status === 200, det(r))
+  const dv = r.data?.id
+  const dl = await llamar(E, 'GET', `/diccionario/${dd}/download`, { crudo: true })
+  ok(
+    'descarga documento del diccionario',
+    dl.status === 200 && dl.buf.slice(0, 5).toString() === '%PDF-',
+    `${dl.status}`,
+  )
+  r = await llamar(A, 'POST', `/diccionario/${dd}/ia`)
+  ok('"Usar en la IA" responde 503 (servicio IA aún no existe, esperado)', r.status === 503, det(r))
+  r = await llamar(A, 'DELETE', `/diccionario/${dd}/ia`)
+  ok('"Quitar de la IA" limpia el estado', r.status === 200 || r.status === 204, det(r))
+  r = await llamar(A, 'DELETE', `/diccionario/${dd}`)
+  const r2 = await llamar(A, 'DELETE', `/diccionario/${dv}`)
+  ok(
+    'admin borra los dos de prueba',
+    (r.status === 204 || r.status === 200) && (r2.status === 204 || r2.status === 200),
+    det(r) + ' / ' + det(r2),
+  )
+
+  // ───────────────────────────── Usuarios (SUPERADMIN)
+  sec('7. Gestión de usuarios (SUPERADMIN)')
+  r = await llamar(E, 'GET', '/usuarios')
+  ok('usuario normal NO accede a /usuarios (403)', r.status === 403, det(r))
+  r = await llamar(A, 'POST', '/usuarios', {
+    json: {
+      nombre: 'Ensayo Alta',
+      email: `ensayo.alta.${MARCA}@ucb.edu.bo`,
+      password: PASS,
+      rolSistema: 'USUARIO',
+    },
+  })
+  ok('admin crea usuario', r.status === 201 || r.status === 200, det(r))
+  const nu = r.data
+  r = await llamar(A, 'GET', '/usuarios', { params: { q: `ensayo.alta.${MARCA}` } })
+  ok('búsqueda por correo', r.data?.content?.length === 1, det(r))
+  r = await llamar(A, 'DELETE', `/usuarios/${nu.id}`)
+  ok('desactiva usuario', r.status === 204 || r.status === 200, det(r))
+  ok('usuario desactivado no puede entrar', !(await entrar(nu.email, PASS)))
+  r = await llamar(A, 'PUT', `/usuarios/${nu.id}`, {
+    json: { nombre: nu.nombre, email: nu.email, rolSistema: 'USUARIO', activo: true },
+  })
+  ok('reactiva usuario', r.status === 200, det(r))
+  ok('usuario reactivado vuelve a entrar', !!(await entrar(nu.email, PASS)))
+  r = await llamar(A, 'DELETE', `/usuarios/${(await llamar(A, 'GET', '/auth/me')).data.id}`)
+  ok('SUPERADMIN no puede desactivarse a sí mismo (409)', r.status === 409, det(r))
+
+  // ───────────────────────────── Perfil y borrado de proyecto
+  sec('8. Perfil y borrado de proyecto')
+  r = await llamar(E, 'POST', '/auth/cambiar-password', {
+    json: { passwordActual: 'equivocada1', passwordNueva: 'Nueva2026x' },
+  })
+  ok('cambiar contraseña con la actual equivocada → 401', r.status === 401, det(r))
+  r = await llamar(E, 'POST', '/auth/cambiar-password', {
+    json: { passwordActual: PASS, passwordNueva: 'Nueva2026x' },
+  })
+  ok('cambia contraseña', r.status === 204 || r.status === 200, det(r))
+  r = await llamar(E, 'GET', '/auth/me')
+  ok('la sesión anterior queda invalidada', r.status === 401, det(r))
+  ok('entra con la contraseña nueva', !!(await entrar(estudianteEmail, 'Nueva2026x')))
+
+  r = await llamar(D, 'DELETE', `/proyectos/${P}`)
+  ok('GERENTE no borra un proyecto con fases aprobadas (409)', r.status === 409, det(r))
+  r = await llamar(A, 'DELETE', `/proyectos/${P}`)
+  ok('proyecto con fases aprobadas no se borra (409)', r.status === 409, det(r))
+  r = await llamar(D, 'POST', '/proyectos', {
+    json: {
+      nombre: `Ensayo borrable ${MARCA}`,
+      razonSocial: 'Borrable',
+      fechaInicio: '2026-03-01',
+      fechaFin: '2026-04-01',
+      horasPresupuestadas: null,
+      moneda: 'USD',
+      periodo: '2026-2',
+      rolCreador: 'SUPERVISOR',
+      miembros: [],
+    },
+  })
+  const pb = r.data?.id
+  r = await llamar(A, 'DELETE', `/proyectos/${pb}`)
+  ok('admin borra un proyecto sin fases aprobadas', r.status === 204 || r.status === 200, det(r))
+
+  // Como lo hace ahora el frontend (api/auth.ts): access token en el header.
+  r = await llamar(doc.accessToken, 'POST', '/auth/logout')
+  ok('logout con el header Authorization (204)', r.status === 204, det(r))
+  r = await llamar(doc.accessToken, 'GET', '/auth/me')
+  ok('access token revocado tras logout', r.status === 401, det(r))
+  r = await llamar(null, 'POST', '/auth/refresh', { json: { refreshToken: doc.refreshToken } })
+  console.log(
+    `  ℹ refresh token tras logout: ${r.status} (200 = el backend no lo revoca, reportado)`,
+  )
+
+  console.log(
+    `\nProyecto del ensayo: ${P}  ·  docente ${docenteEmail}  ·  estudiante ${estudianteEmail} (${docId}/${estId})`,
+  )
+} catch (e) {
+  ok('el ensayo terminó sin excepción', false, e.stack)
+}
+
+const fallos = resultados.filter((x) => !x.ok)
+console.log(`\n${resultados.length - fallos.length}/${resultados.length} comprobaciones OK`)
+for (const f of fallos) console.log(`  ✗ [${f.seccion}] ${f.desc}  → ${f.detalle}`)
+process.exit(fallos.length ? 1 : 0)

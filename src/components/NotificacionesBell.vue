@@ -1,11 +1,26 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import OverlayBadge from 'primevue/overlaybadge'
 import { useContadorNoLeidas } from '@/composables/useNotificaciones'
 
+const route = useRoute()
 const router = useRouter()
 const noLeidas = useContadorNoLeidas()
+
+/**
+ * La campana abre y cierra las notificaciones, como un panel: estando ya en la
+ * página, volver a pulsarla lleva al panel principal en vez de no hacer nada.
+ * Va al panel y no a la página anterior porque a notificaciones también se
+ * llega por URL directa o desde el propio panel, y "atrás" podría sacar de la
+ * aplicación.
+ */
+const enNotificaciones = computed(() => route.name === 'notificaciones')
+
+function alternar() {
+  router.push({ name: enNotificaciones.value ? 'dashboard' : 'notificaciones' })
+}
 </script>
 
 <template>
@@ -25,9 +40,9 @@ const noLeidas = useContadorNoLeidas()
     text
     rounded
     severity="secondary"
-    aria-label="Notificaciones"
+    :aria-label="enNotificaciones ? 'Cerrar notificaciones y volver al panel' : 'Notificaciones'"
     class="overflow-visible"
-    @click="router.push({ name: 'notificaciones' })"
+    @click="alternar"
   >
     <!--
       El contador se desvanece en vez de desaparecer de golpe.

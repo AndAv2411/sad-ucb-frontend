@@ -20,7 +20,7 @@
 
 ## Estado actual
 
-**Última actualización:** 11 de septiembre de 2026
+**Última actualización:** 16 de septiembre de 2026 (ensayo del ciclo completo, ver notas al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
 **F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Todo
@@ -36,7 +36,9 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 
 - **Tanda C — manual de usuario y capturas.** No empezó, y **es un entregable de la tesis**, no
   pulido opcional. Hay un proyecto sembrado listo para eso: el **99, "Auditoría Industrias Altiplano
-  S.A."**, con las 11 sub-fases llenas, equipo, hallazgos, evaluaciones y estados variados. Ojo: ya
+  S.A."**, con las 11 sub-fases llenas, equipo, hallazgos, evaluaciones y estados variados. El
+  **guion de demostración** (`docs/guion-demostracion.md`, 2026-09-16) es un buen punto de partida
+  para el manual. Ojo: ya
   no se puede borrar por UI porque tiene fases aprobadas, y su materialidad se revisó (usa 1 %
   entero, no arrastra el truncado viejo de porcentajes)
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
@@ -948,6 +950,21 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-09 | **Dos topes de tiempo en `api/http.ts`**: 30 s general y 5 min para archivos | Axios no trae ninguno y un cuelgue mudo es de lo peor que le puede pasar a una UI. Son dos porque un archivo de 25 MB en conexión lenta no entra en 30 s: cortar una subida que iba bien sería peor que esperar. El general se dejó holgado por el arranque en frío de Cloud Run, donde la primera petición del día tarda segundos |
 
 ## Deuda técnica y pendientes
+
+- [ ] 🔴 **Pedirle al backend que el logout revoque también el refresh token** (hallado el
+      2026-09-16). `POST /auth/logout` revoca solo el access token del header: el refresh token sigue
+      canjeable en `/auth/refresh` hasta 7 días después de cerrar sesión. Verificado con `curl`
+      (logout 204, `/me` 401, `/refresh` **200**). El frontend no puede revocarlo por su cuenta
+- [ ] **Pedirle al backend que invalide `ProyectoMembresiaCache`** (hallado el 2026-09-16). Caffeine
+      con 60 s de vida y **ningún `@CacheEvict`**: al cambiar un rol, quitar a un miembro o aceptar
+      una invitación, el permiso viejo dura hasta un minuto. Verificado: un JUNIOR ascendido a
+      SUPERVISOR recibe 403 al aprobar y 200 a los 62 s. También cachea el "no es miembro": quien
+      consultó un proyecto antes de aceptar la invitación tarda un minuto en entrar. Quitar a alguien
+      le deja un minuto de acceso. Arreglo natural: `@CacheEvict` con la clave
+      `proyectoId:usuarioId` en aceptar invitación, cambiar rol y quitar miembro
+- [ ] **4.2: precargar el valor monetario de la población** con `totalMontoPoblacion` cuando está
+      vacío. Hoy hay que escribirlo a mano y, si no, "Ejecutar muestreo" responde 400 (con un mensaje
+      claro). Mejora de uso, no defecto
 
 - [x] ~~**Pedirle al backend que cierre el cambio de rol de miembros**~~ — **implementado y
       verificado el 2026-09-08.** `PUT /proyectos/{id}/miembros/{usuarioId}` exige `esRevisor` y
@@ -1922,3 +1939,40 @@ Se comprobó corriendo el type-check sobre el árbol commiteado. Como `build` co
 
 No se verificó en el navegador: no hay Playwright instalado, y los estados se cubren con los tests de
 `BaseIaDocumento`. El mockup de la Figura 18 no muestra estos controles.
+
+**Sesión 16 de septiembre — ensayo del ciclo completo para la demostración al tutor.**
+
+El usuario pidió probar todas las funciones de punta a punta para mostrárselas al Dr. Mendoza. Se
+hicieron cuatro cosas:
+
+1. **`scripts/ensayo-ciclo.mjs`**: ensayo automático contra el backend real, con docente, estudiante
+   y admin. Cubre las 11 sub-fases releyendo lo guardado, la máquina de estados con sus permisos,
+   muestreo con Excel real, MPA, hallazgos, evaluación, diccionario, usuarios, contraseña y borrado.
+   **109/109.** Crea usuarios y un proyecto `Ensayo ciclo completo …` en cada corrida, y el proyecto
+   no se puede borrar (tiene fases aprobadas).
+2. **`docs/guion-demostracion.md`**: guion en 10 actos (50 min, o 25 en versión corta), con usuarios,
+   archivos, valores exactos para teclear, qué mencionar y qué hacer si algo falla. Sirve también de
+   borrador para el manual de la tanda C.
+3. **Elenco con contraseña conocida** (`Demo2026`): `docente.demo`, `estudiante.demo` y
+   `companero.demo`, `@ucb.edu.bo`. Docente y estudiante se sumaron al **proyecto 99** como
+   SUPERVISOR y JUNIOR. Archivos de ejemplo en `C:\Users\andre\OneDrive\Documentos\SAD-UCB-demo\archivos`.
+4. Corrección de lo anotado el 9 de septiembre ("tercer tropiezo del arnés"): el proyecto 99
+   **no** tiene todas las fases aprobadas.
+   Tiene 1.1, 1.2 y 2.1 aprobadas; 2.2, 3.1, 4.1 y 4.3 en revisión; 3.2 observada; y 4.2, 5.1 y 5.2
+   sin iniciar.
+
+**Defecto propio encontrado y corregido: cerrar sesión no revocaba nada.** `api/auth.ts` mandaba
+`{ refreshToken }` en el cuerpo, pero el backend lee el access token del header `Authorization` y
+sin él responde 401. El store descartaba ese error, así que en pantalla todo parecía funcionar
+**desde el scaffolding**. El test del store no podía verlo porque mockea el módulo entero, y
+encima fijaba el contrato equivocado. Ahora se manda el header, con un test a nivel de API; los
+dos tests salen rojos sin el arreglo.
+
+**Dos hallazgos del backend**, en deuda técnica: el logout no revoca el refresh token, y la caché
+de membresía no se invalida (un cambio de rol tarda hasta 60 s en surtir efecto).
+
+**Cambio de UX pedido por el usuario:** la campana alterna. Estando en `/notificaciones`, vuelve al
+panel (`NotificacionesBell.vue`, con su test). Va al panel y no "atrás" porque a notificaciones
+también se llega por URL directa.
+
+**451 tests**, ESLint y Prettier limpios en los archivos tocados. Sin commitear.

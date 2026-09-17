@@ -194,3 +194,56 @@ describe('timeout', () => {
     expect(n.detail).toMatch(/No se pudo conectar/i)
   })
 })
+
+describe('mensajes de error que ve el usuario', () => {
+  /**
+   * Por seguridad, lo que arma el cliente no dice cómo está armado el sistema:
+   * nada de puertos, del nombre "backend" ni del texto crudo de axios. Antes el
+   * error de red decía "¿El backend está corriendo en :8080?", que le cuenta a
+   * cualquiera que la API es un servicio aparte y en qué puerto escucha.
+   */
+  const INTERNOS = /8080|backend|localhost|axios|Request failed|Network Error|timeout of/i
+  const cfg = { headers: new AxiosHeaders() }
+
+  const casos: [string, AxiosError][] = [
+    ['caída de red', new AxiosError('Network Error', 'ERR_NETWORK')],
+    ['timeout', new AxiosError('timeout of 30000ms exceeded', 'ECONNABORTED')],
+    [
+      'error sin ProblemDetail (ej. un 502 de un proxy)',
+      new AxiosError('Request failed with status code 502', 'ERR_BAD_RESPONSE', cfg, {}, {
+        status: 502,
+        statusText: '',
+        headers: {},
+        config: cfg,
+        data: '<html>Bad Gateway</html>',
+      }),
+    ],
+  ]
+
+  it.each(casos)('%s: el mensaje no expone detalles internos', (_nombre, error) => {
+    const n = normalizarError(error)
+    expect(n.detail).not.toMatch(INTERNOS)
+    expect(n.detail.length).toBeGreaterThan(0)
+  })
+
+  /** Genérico no quiere decir inútil: tiene que decirle qué hacer. */
+  it('la caída de red sugiere reintentar', () => {
+    const n = normalizarError(new AxiosError('Network Error', 'ERR_NETWORK'))
+    expect(n.detail).toMatch(/inténtalo de nuevo/i)
+  })
+
+  /**
+   * Lo que manda el servidor en su ProblemDetail se respeta tal cual: el
+   * filtro es solo para los textos que arma el cliente.
+   */
+  it('el detail del servidor no se reemplaza', () => {
+    const err = new AxiosError('Request failed', 'ERR_BAD_REQUEST', cfg, {}, {
+      status: 409,
+      statusText: '',
+      headers: {},
+      config: cfg,
+      data: { title: 'Conflicto', detail: 'El usuario ya es miembro' },
+    })
+    expect(normalizarError(err).detail).toBe('El usuario ya es miembro')
+  })
+})
