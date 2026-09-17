@@ -19,11 +19,24 @@ import {
   useBorrarRiesgo,
 } from '@/composables/useRiesgos'
 import { MANEJOS, NIVELES_OPCIONES, riesgoSchema } from '@/schemas/riesgo'
-import { bandaDeRiesgo, ETIQUETA_BANDA, SEVERIDAD_BANDA } from '@/lib/riesgo'
+import {
+  bandaDeRiesgo,
+  deteccionSugerida,
+  incorreccionMaterial,
+  riesgoInherente,
+  ETIQUETA_BANDA,
+  SEVERIDAD_BANDA,
+} from '@/lib/riesgo'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito, toastInfo } from '@/lib/toast'
-import { ETIQUETA_MANEJO_RIESGO, type ManejoRiesgo } from '@/types/domain'
+import {
+  ETIQUETA_MANEJO_RIESGO,
+  ETIQUETA_NIVEL_RIESGO,
+  NIVELES_RIESGO_OPCIONES,
+  type ManejoRiesgo,
+  type NivelRiesgo,
+} from '@/types/domain'
 import type { Riesgo, RiesgoCreate } from '@/api/riesgos'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
@@ -67,10 +80,33 @@ const form = reactive({
   manejoRiesgo: null as RiesgoCreate['manejoRiesgo'],
   impacto: null as number | null,
   probabilidad: null as number | null,
+  riesgoControl: null as NivelRiesgo | null,
+  riesgoDeteccion: null as NivelRiesgo | null,
   estrategiaControl: '',
   comentarios: '',
   referenciaNia: '',
 })
+
+// --- Modelo de riesgo de auditoría -----------------------------------------
+// El inherente sale de impacto × probabilidad (la banda del mapa de calor), así que no se pregunta:
+// lo único que se valora a mano es el riesgo de control. Ver `lib/riesgo.ts`.
+const inherente = computed(() => riesgoInherente(form.impacto, form.probabilidad))
+const incorreccion = computed(() => incorreccionMaterial(inherente.value, form.riesgoControl))
+const sugerida = computed(() => deteccionSugerida(incorreccion.value))
+
+/**
+ * Mientras el usuario no toque el riesgo de detección, se mantiene en la sugerencia y sigue los
+ * cambios del control. En cuanto lo elige a mano, el sistema deja de pisarlo: sugiere, no decide.
+ */
+const deteccionElegidaAMano = ref(false)
+
+watch(sugerida, (nivel) => {
+  if (!deteccionElegidaAMano.value) form.riesgoDeteccion = nivel
+})
+
+const deteccionDistintaDeLaSugerida = computed(
+  () => !!sugerida.value && !!form.riesgoDeteccion && form.riesgoDeteccion !== sugerida.value,
+)
 
 watch(abierto, (v) => {
   if (v) sembrar()
@@ -92,6 +128,11 @@ function sembrar() {
   form.manejoRiesgo = r?.manejoRiesgo ?? null
   form.impacto = r?.impacto ?? null
   form.probabilidad = r?.probabilidad ?? null
+  form.riesgoControl = r?.riesgoControl ?? null
+  form.riesgoDeteccion = r?.riesgoDeteccion ?? null
+  // Un riesgo que ya tenía detección guardada trae una decisión tomada: no se le vuelve a escribir
+  // encima al cambiar el control. En un alta, en cambio, la sugerencia arranca sola.
+  deteccionElegidaAMano.value = r?.riesgoDeteccion != null
   form.estrategiaControl = r?.estrategiaControl ?? ''
   form.comentarios = r?.comentarios ?? ''
   form.referenciaNia = r?.referenciaNia ?? ''
@@ -140,6 +181,8 @@ async function guardar() {
     estrategiaControl: form.estrategiaControl.trim() || null,
     comentarios: form.comentarios.trim() || null,
     referenciaNia: form.referenciaNia.trim() || null,
+    riesgoControl: form.riesgoControl,
+    riesgoDeteccion: form.riesgoDeteccion,
   })
   if (!r.success) {
     for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
@@ -267,6 +310,31 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               :severity="SEVERIDAD_BANDA[bandaDeRiesgo(data.puntuacion)]"
             />
             <span v-else class="text-surface-600 dark:text-surface-400">—</span>
+          </template>
+        </Column>
+
+        <!--
+          Una sola columna para el modelo de riesgo: los tres niveles por separado harían ilegible
+          una tabla que ya tiene seis columnas. El detalle editable está en el diálogo.
+        -->
+        <Column header="Incorrección material" class="w-48">
+          <template #body="{ data }">
+            <template v-if="data.riesgoIncorreccionMaterial">
+              <Tag
+                :value="ETIQUETA_NIVEL_RIESGO[data.riesgoIncorreccionMaterial as NivelRiesgo]"
+                :severity="SEVERIDAD_BANDA[data.riesgoIncorreccionMaterial as NivelRiesgo]"
+              />
+              <span class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+                Inherente {{ ETIQUETA_NIVEL_RIESGO[data.riesgoInherente as NivelRiesgo] }} · control
+                {{ ETIQUETA_NIVEL_RIESGO[data.riesgoControl as NivelRiesgo] }}
+                <template v-if="data.riesgoDeteccion">
+                  · detección {{ ETIQUETA_NIVEL_RIESGO[data.riesgoDeteccion as NivelRiesgo] }}
+                </template>
+              </span>
+            </template>
+            <span v-else class="text-surface-600 dark:text-surface-400">
+              {{ data.riesgoInherente ? 'Falta el riesgo de control' : '—' }}
+            </span>
           </template>
         </Column>
 
@@ -403,6 +471,86 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         Puntuación: <strong>{{ puntuacionPrevia }}</strong> ·
         {{ ETIQUETA_BANDA[bandaDeRiesgo(puntuacionPrevia)] }}
       </Message>
+
+      <!--
+        Modelo de riesgo de auditoría. El riesgo inherente NO se pregunta: es la banda de impacto ×
+        probabilidad que ya se acaba de calcular arriba, que es como lo valora la NIA 315. Acá solo
+        se agrega el riesgo de control y se decide el de detección.
+      -->
+      <section class="flex flex-col gap-3 border-t border-surface-200 dark:border-surface-700 pt-4">
+        <div>
+          <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
+            Modelo de riesgo de auditoría
+          </h3>
+          <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+            El riesgo inherente sale de impacto y probabilidad. El de control es la posibilidad de
+            que los controles de la entidad no eviten ni detecten ese riesgo.
+          </p>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <span :class="claseLabel">Riesgo inherente</span>
+            <div class="min-h-9 flex items-center">
+              <Tag
+                v-if="inherente"
+                :value="ETIQUETA_NIVEL_RIESGO[inherente]"
+                :severity="SEVERIDAD_BANDA[inherente]"
+              />
+              <span v-else class="text-sm text-surface-600 dark:text-surface-400">
+                Falta puntuar impacto y probabilidad
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="riesgoControlNivel" :class="claseLabel">Riesgo de control</label>
+            <Select
+              input-id="riesgoControlNivel"
+              v-model="form.riesgoControl"
+              :options="NIVELES_RIESGO_OPCIONES"
+              option-label="etiqueta"
+              option-value="valor"
+              placeholder="Sin valorar"
+              show-clear
+              fluid
+            />
+          </div>
+        </div>
+
+        <Message v-if="incorreccion" severity="secondary" size="small" variant="simple">
+          Riesgo de incorrección material:
+          <strong>{{ ETIQUETA_NIVEL_RIESGO[incorreccion] }}</strong> · detección aceptable sugerida:
+          <strong>{{ sugerida ? ETIQUETA_NIVEL_RIESGO[sugerida] : '—' }}</strong>
+        </Message>
+
+        <div class="flex flex-col gap-1.5 sm:max-w-xs">
+          <label for="riesgoDeteccionNivel" :class="claseLabel">Riesgo de detección aceptado</label>
+          <Select
+            input-id="riesgoDeteccionNivel"
+            v-model="form.riesgoDeteccion"
+            :options="NIVELES_RIESGO_OPCIONES"
+            option-label="etiqueta"
+            option-value="valor"
+            placeholder="Sin definir"
+            show-clear
+            fluid
+            @change="deteccionElegidaAMano = true"
+          />
+          <p class="text-xs text-surface-600 dark:text-surface-400">
+            Cuanto menor sea el riesgo de detección aceptado, más pruebas sustantivas hacen falta.
+          </p>
+          <Message
+            v-if="deteccionDistintaDeLaSugerida"
+            severity="warn"
+            size="small"
+            variant="simple"
+          >
+            Elegiste un riesgo de detección distinto del sugerido. Conviene dejar el motivo en los
+            comentarios.
+          </Message>
+        </div>
+      </section>
 
       <div class="flex flex-col gap-1.5">
         <label for="riesgoEstrategia" :class="claseLabel">Estrategia de control</label>

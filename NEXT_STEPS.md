@@ -44,7 +44,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** **485 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+**Calidad medida:** **513 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
 previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
@@ -2202,3 +2202,62 @@ El proyecto de prueba tenía sub-fases aprobadas, así que el backend no deja bo
 - algunos proyectos viejos de prueba tienen 10 sub-fases y no 11.
 
 **485 tests.** Sin commitear.
+
+**Sesión 17 de septiembre — modelo de riesgo de auditoría (4.3) y 3.1/3.2 por ciclo.** Dos
+observaciones del usuario probando el sistema.
+
+### 1. La 4.3 no contemplaba el modelo de riesgo de las NIA
+
+Verificado antes de tocar nada: "riesgo inherente", "de control" y "de detección" no aparecían en
+ningún archivo de los dos repos. La matriz era de gestión de riesgos (impacto × probabilidad), y el
+único campo con vocabulario de auditoría —`riesgoIncorreccionMaterial` en el muestreo— se elegía a
+mano, sin relación con nada. Nunca se discutió en las decisiones registradas: era un hueco.
+
+- **Decisión (del usuario, sobre dos alternativas):** el mapa de calor **es** el riesgo inherente
+  (la NIA 315 lo valora por verosimilitud y magnitud, que es lo que la matriz ya pedía), así que no
+  se pregunta dos veces. Solo se agrega el **riesgo de control**; el de **incorrección material** se
+  deriva con una tabla 3×3 y el de **detección** se sugiere como su inverso y se puede ajustar.
+  Se descartó pedir los tres a mano: dejaba dos escalas que podían contradecirse en la misma
+  pantalla.
+- **Backend** (detalle en su `NEXT_STEPS.md`): migración `V19`, `ModeloRiesgoAuditoria`, dos campos
+  nuevos en el request y cuatro en el response, y una columna más en la sección 6 del MPA.
+  **250 tests, 0 fallos.**
+- **Frontend**: `lib/riesgo.ts` gana `riesgoInherente`, `incorreccionMaterial`, `deteccionSugerida`
+  y `resumenIncorreccionMaterial`; el diálogo de `MatrizRiesgos` muestra el inherente derivado, pide
+  el control y precarga la detección sugerida **sin volver a pisarla** una vez que se elige a mano;
+  la tabla gana una sola columna ("Incorrección material") y el detalle queda en el diálogo.
+- **Puente con 4.2**: `SugerenciaRiesgoMuestreo.vue` muestra el desglose de la 4.3 y ofrece el nivel
+  **más alto** (un solo riesgo alto ya exige más alcance; la moda lo escondería) con un botón que
+  rellena el campo — no guarda nada solo. Va en un componente aparte para no meterle consultas al
+  formulario, cuyos tests lo montan suelto.
+- **Los cortes de las bandas (5 y 12) ahora viven en los dos repos**: dejaron de ser color al entrar
+  en el documento del MPA. Los mismos nueve pares están testeados de los dos lados.
+
+### 2. La subida de cuestionarios y flujogramas confundía
+
+El selector hacía de filtro y de etiqueta a la vez, su opción por defecto era "Todos los ciclos", el
+botón de subir estaba antes del selector, y sin ciclos creados no pasaba nada especial.
+
+- **`EvidenciasPorCiclo.vue`** (nuevo) reemplaza a `SubidaEvidencias` **solo en 3.1 y 3.2**: un
+  bloque por ciclo con sus archivos, el botón de subir adentro, el estado ("Completo" / "Falta el
+  flujograma") y lo que hay del mismo ciclo en la otra sub-fase, con enlace para ir.
+- **`lib/ciclos.ts`**: `armarCiclosConEmparejamiento` cruza catálogo + archivos propios + archivos
+  del par. Los archivos sin ciclo (o con un ciclo borrado) se muestran aparte: **no hay endpoint
+  para reasignar el ciclo de una evidencia**, así que el texto dice que hay que volver a subirlos.
+- **Renombrar y eliminar ciclos** quedaron cableados (sus composables existían sin usar). Al
+  renombrar se siembra la descripción, porque el `PUT` reemplaza el registro entero y si no la
+  borraría en silencio; al eliminar, el aviso dice cuántos archivos quedan sin ciclo.
+- **Corregido de paso:** `useBorrarCiclo` solo invalidaba los ciclos; ahora también las evidencias,
+  que son las que cambian de estado al borrarlo.
+- `SubidaEvidencias` quedó sin el selector, la columna "Ciclo" y el diálogo de alta (~90 líneas
+  menos), y sigue sirviendo a 1.2, 4.1, 4.3, 5.1 y los documentos de respaldo.
+
+**Verificado en el navegador**: en la 4.3, puntuar 5×3 da inherente Alto, con control Moderado da
+incorrección Alta y sugiere detección Baja; al elegirla a mano ya no se pisa y avisa que difiere; se
+guarda y se relee. En la 4.2, la sugerencia aparece con el desglose y el botón rellena sin guardar.
+En 3.1/3.2: estado guiado sin ciclos, subir dentro del ciclo, el ciclo pasa a "Completo" visto desde
+las dos, renombrar conserva la descripción, borrar deja los archivos en "Archivos sin ciclo". 375 px
+sin desborde y consola limpia. **Un fallo encontrado y corregido durante la verificación:** al
+borrar el último ciclo, los archivos sueltos desaparecían de la pantalla.
+
+**513 tests.** `type-check` sigue fallando solo por los dos specs previos. Sin commitear.

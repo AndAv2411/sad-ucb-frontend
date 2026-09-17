@@ -992,3 +992,19 @@ Recomendación: sacar esta figura del documento (y renumerar las siguientes si c
 }
 ]
 }
+
+---
+
+## Nota de rediseño — 17 de septiembre de 2026
+
+Dos pantallas ya no se parecen al mockup, por pedido del usuario después de probar el sistema:
+
+- **Figuras 25 y 26 (3.1 cuestionarios y 3.2 flujogramas).** El mockup tenía un selector "Ciclo de
+  negocio", una tabla de archivos y un panel "Estado de ciclos" al final. La pantalla ahora se
+  organiza **por ciclo**: cada ciclo es un bloque con sus archivos, su botón de subir y su estado de
+  emparejamiento, sin selector suelto. El panel "Estado de ciclos" del mockup dejó de tener sentido
+  porque el estado está en cada bloque.
+- **Figura 30 (4.3 evaluación de riesgos).** Además de impacto y probabilidad, se valora el
+  **riesgo de control**, y el sistema deriva el de **incorrección material** y sugiere el de
+  **detección** (modelo de riesgo de auditoría de las NIA). El mapa de calor no cambió: su banda
+  pasó a leerse como el **riesgo inherente**, que es lo que ya medía.

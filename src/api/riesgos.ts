@@ -1,5 +1,5 @@
 import { http } from '@/api/http'
-import type { ManejoRiesgo } from '@/types/domain'
+import type { ManejoRiesgo, NivelRiesgo } from '@/types/domain'
 
 /**
  * Matriz de riesgos de la sub-fase 4.3 (Figura 29) y su mapa de calor.
@@ -22,6 +22,15 @@ export interface Riesgo {
    * la base). Se muestra, nunca se envía.
    */
   puntuacion: number | null
+  /**
+   * Modelo de riesgo de auditoría (2026-09-17). `riesgoInherente` y
+   * `riesgoIncorreccionMaterial` los **deriva el backend** —como `puntuacion`—: se muestran, nunca
+   * se envían. La regla también vive en `lib/riesgo.ts`, que es la que usa el diálogo en vivo.
+   */
+  riesgoInherente: NivelRiesgo | null
+  riesgoControl: NivelRiesgo | null
+  riesgoIncorreccionMaterial: NivelRiesgo | null
+  riesgoDeteccion: NivelRiesgo | null
   estrategiaControl: string | null
   comentarios: string | null
   /** Hoy siempre `false`: los endpoints de IA no existen todavía. */
@@ -42,6 +51,9 @@ export interface RiesgoCreate {
   estrategiaControl: string | null
   comentarios: string | null
   referenciaNia: string | null
+  /** Lo único valorable a mano del modelo de riesgo: el resto se deriva. */
+  riesgoControl: NivelRiesgo | null
+  riesgoDeteccion: NivelRiesgo | null
   /**
    * Solo al editar (desde el 2026-09-16): la versión de la fila tal como estaba
    * al abrir el diálogo. Si alguien la editó mientras tanto → 409 "Conflicto de

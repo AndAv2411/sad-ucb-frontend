@@ -37,6 +37,8 @@ const RIESGO = {
   estrategiaControl: null,
   comentarios: null,
   referenciaNia: 'NIA 315',
+  riesgoControl: 'MODERADO' as const,
+  riesgoDeteccion: 'MODERADO' as const,
 }
 
 describe('api/riesgos', () => {
@@ -77,6 +79,21 @@ describe('api/riesgos', () => {
     post.mockResolvedValue({ data: {} })
     await crearRiesgo(500, RIESGO)
     expect(post.mock.calls[0]![1]).not.toHaveProperty('puntuacion')
+  })
+
+  /**
+   * Mismo criterio con el modelo de riesgo: el de control y el de detección se mandan, pero el
+   * inherente y el de incorrección material los deriva el backend.
+   */
+  it('manda el riesgo de control y el de detección, no los derivados', async () => {
+    post.mockResolvedValue({ data: {} })
+    await crearRiesgo(500, RIESGO)
+
+    const body = post.mock.calls[0]![1] as Record<string, unknown>
+    expect(body.riesgoControl).toBe('MODERADO')
+    expect(body.riesgoDeteccion).toBe('MODERADO')
+    expect(body).not.toHaveProperty('riesgoInherente')
+    expect(body).not.toHaveProperty('riesgoIncorreccionMaterial')
   })
 
   /** Un riesgo se puede anotar antes de evaluarlo: impacto y probabilidad nulos. */

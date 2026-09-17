@@ -7,6 +7,7 @@ import {
   actualizarCiclo,
   type CicloAuditoriaCreate,
 } from '@/api/ciclos'
+import { CLAVE_EVIDENCIAS } from '@/composables/useEvidencias'
 
 export const CLAVE_CICLOS = ['ciclos'] as const
 
@@ -47,10 +48,19 @@ export function useActualizarCiclo(proyectoId: MaybeRefOrGetter<number>) {
   })
 }
 
+/**
+ * Borrar un ciclo **no borra sus archivos**: el backend les deja `ciclo_id` en null
+ * (`ON DELETE SET NULL`). Por eso también se invalidan las evidencias — si no, la pantalla seguiría
+ * mostrándolos dentro de un ciclo que ya no existe.
+ */
 export function useBorrarCiclo(proyectoId: MaybeRefOrGetter<number>) {
   const invalidar = useInvalidarCiclos(proyectoId)
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (cicloId: number) => borrarCiclo(cicloId),
-    onSuccess: invalidar,
+    onSuccess: () => {
+      invalidar()
+      qc.invalidateQueries({ queryKey: CLAVE_EVIDENCIAS })
+    },
   })
 }

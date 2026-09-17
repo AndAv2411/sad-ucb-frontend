@@ -108,6 +108,20 @@ export function transicionesDisponibles(estado: EstadoFase): TransicionesFase {
 }
 
 /**
+ * Una sub-fase del proyecto por su código ("4.3", "3.2"…).
+ *
+ * Lo necesitan las pantallas que hablan de otra sub-fase: el muestreo (4.2) lee los riesgos de la
+ * 4.3 para sugerir un nivel, y los cuestionarios (3.1) enlazan a los flujogramas (3.2). El id de
+ * una sub-fase no es adivinable: solo se conoce por el índice del proyecto.
+ */
+export function fasePorCodigo(
+  indice: readonly FaseIndice[] | undefined,
+  codigo: string,
+): FaseResumen | null {
+  return (indice ?? []).flatMap((g) => g.fases).find((f) => f.codigo === codigo) ?? null
+}
+
+/**
  * Sub-fases anterior y siguiente a `faseId`, para pasar de una a otra sin
  * volver al proyecto (pedido del usuario, 2026-09-16).
  *

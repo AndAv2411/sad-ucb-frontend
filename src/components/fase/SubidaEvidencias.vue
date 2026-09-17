@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import Card from 'primevue/card'
 import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Button from 'primevue/button'
@@ -7,15 +7,10 @@ import Message from 'primevue/message'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import { useConfirm } from 'primevue/useconfirm'
-import Select from 'primevue/select'
-import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
 import { useEvidencias, useBorrarEvidencia, useSubirEvidencia } from '@/composables/useEvidencias'
-import { useCiclos, useCrearCiclo } from '@/composables/useCiclos'
 import { useMiembros } from '@/composables/useProyectos'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
-import { mensajeError, mostrarError } from '@/lib/errores'
+import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
@@ -24,7 +19,12 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 
 /**
- * Subida genérica de archivos de una sub-fase (Figuras 25/26 y 5.1).
+ * Subida genérica de archivos de una sub-fase: el análisis de riesgo (1.2 y 4.3), los estados
+ * financieros (4.1), los programas de auditoría (5.1) y los documentos de respaldo de las once.
+ *
+ * **3.1 y 3.2 no pasan por acá**: se organizan por ciclo de negocio y usan `EvidenciasPorCiclo`.
+ * Hasta el 2026-09-17 este componente tenía además un selector de ciclo que servía a la vez de
+ * filtro y de etiqueta, y era justo lo que confundía.
  *
  * El backend acepta PDF, PNG, JPEG, DOC(X) y XLS(X) hasta 25 MB; se valida
  * también acá para no gastar una subida completa en un archivo que va a ser
@@ -40,80 +40,18 @@ const props = defineProps<{
   descripcion?: string
   /** Fase aprobada: no se puede subir ni borrar. */
   bloqueado?: boolean
-  /**
-   * Muestra el selector de ciclo de auditoría. Solo lo usan 3.1 y 3.2, que
-   * emparejan cuestionario y flujograma del mismo ciclo por `evidencia.cicloId`.
-   */
-  conCiclo?: boolean
 }>()
 
 const confirm = useConfirm()
 
 // Se acota a esta sub-fase: el listado del backend es por proyecto, y sin este
 // recorte los documentos de respaldo de una fase se verían en todas las demás.
-/**
- * Ciclo seleccionado: filtra el listado **y** etiqueta lo que se sube. `null`
- * es "todos los ciclos" al listar y "sin ciclo" al subir — el `cicloId` es
- * opcional en el backend.
- */
-const cicloSeleccionado = ref<number | null>(null)
-const ciclos = useCiclos(toRef(props, 'proyectoId'))
-const crearCiclo = useCrearCiclo(toRef(props, 'proyectoId'))
-
-const OPCIONES_CICLO = computed(() => [
-  { valor: null, etiqueta: 'Todos los ciclos' },
-  ...(ciclos.data.value ?? []).map((c) => ({ valor: c.id, etiqueta: c.nombre })),
-])
-
-/** Nombre del ciclo de una fila, para la columna del listado. */
-function nombreCiclo(cicloId: number | null): string {
-  if (!cicloId) return '—'
-  return ciclos.data.value?.find((c) => c.id === cicloId)?.nombre ?? `Ciclo #${cicloId}`
-}
-
 const evidencias = useEvidencias(
   toRef(props, 'proyectoId'),
   computed<ContextoEvidencia | undefined>(() => props.contexto),
   toRef(props, 'faseId'),
-  computed(() => (props.conCiclo ? cicloSeleccionado.value : null)),
 )
 
-// --- Alta rápida de ciclo -------------------------------------------------
-// El catálogo es del proyecto, así que se puede crear desde 3.1 o desde 3.2
-// indistintamente: no hay orden obligatorio entre esas dos sub-fases.
-const dialogoCiclo = ref(false)
-const nuevoCiclo = reactive({ nombre: '', descripcion: '' })
-const errorCiclo = ref('')
-
-function abrirNuevoCiclo() {
-  nuevoCiclo.nombre = ''
-  nuevoCiclo.descripcion = ''
-  errorCiclo.value = ''
-  dialogoCiclo.value = true
-}
-
-async function guardarCiclo() {
-  const nombre = nuevoCiclo.nombre.trim()
-  if (!nombre) {
-    errorCiclo.value = 'Escribe un nombre para el ciclo.'
-    return
-  }
-  errorCiclo.value = ''
-  try {
-    const creado = await crearCiclo.mutateAsync({
-      nombre,
-      descripcion: nuevoCiclo.descripcion.trim() || null,
-    })
-    dialogoCiclo.value = false
-    // Se deja seleccionado: quien lo crea es porque va a subir algo ahí.
-    cicloSeleccionado.value = creado.id
-    toastExito(`Se creó el ciclo "${creado.nombre}".`, 'Ciclo creado')
-  } catch (e) {
-    // Inline: el caso típico es el 409 por nombre repetido, que se corrige
-    // en este mismo diálogo sin cerrarlo.
-    errorCiclo.value = mensajeError(e)
-  }
-}
 const subir = useSubirEvidencia()
 const borrar = useBorrarEvidencia()
 
@@ -150,8 +88,8 @@ async function onArchivoElegido(evento: Event) {
       archivo,
       faseId: props.faseId,
       contexto: props.contexto,
-      // Solo donde el ciclo tiene sentido; en el resto va sin etiquetar.
-      cicloId: props.conCiclo ? cicloSeleccionado.value : null,
+      // Sin ciclo: donde el ciclo significa algo (3.1 y 3.2) se usa `EvidenciasPorCiclo`.
+      cicloId: null,
     })
     toastExito(`Se subió ${archivo.name}.`, 'Archivo cargado')
   } catch (e) {
@@ -218,39 +156,6 @@ function onBorrar(evidencia: Evidencia) {
         PDF, imagen, Word o Excel. Hasta 25 MB por archivo.
       </p>
 
-      <!--
-        Selector de ciclo (3.1 y 3.2). Filtra el listado y etiqueta lo que se
-        sube: es lo que después permite ver el cuestionario y el flujograma del
-        mismo ciclo como pareja.
-      -->
-      <div v-if="conCiclo" class="@container mb-4">
-        <div class="flex flex-col @sm:flex-row gap-2 @sm:items-center">
-          <Select
-            v-model="cicloSeleccionado"
-            :options="OPCIONES_CICLO"
-            option-label="etiqueta"
-            option-value="valor"
-            class="@sm:w-64"
-            aria-label="Ciclo de auditoría"
-            :loading="ciclos.isPending.value"
-          />
-          <Button
-            v-if="!bloqueado"
-            label="Nuevo ciclo"
-            icon="pi pi-plus"
-            text
-            size="small"
-            @click="abrirNuevoCiclo"
-          />
-        </div>
-        <p v-if="cicloSeleccionado" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
-          Lo que subas quedará asociado a este ciclo.
-        </p>
-        <p v-else class="text-xs text-surface-600 dark:text-surface-400 mt-2">
-          Sin un ciclo elegido, los archivos se suben sin asociar y no se emparejan entre sub-fases.
-        </p>
-      </div>
-
       <Message v-if="errorArchivo" severity="error" class="mb-3" @close="errorArchivo = ''">
         {{ errorArchivo }}
       </Message>
@@ -266,11 +171,7 @@ function onBorrar(evidencia: Evidencia) {
       <EstadoVacio
         v-else-if="!evidencias.data.value?.length"
         icono="pi pi-folder-open"
-        :titulo="
-          conCiclo && cicloSeleccionado
-            ? 'No hay archivos en este ciclo todavía'
-            : 'Todavía no se subió ningún archivo'
-        "
+        titulo="Todavía no se subió ningún archivo"
         detalle="Buena parte del trabajo de auditoría se hace fuera del sistema: acá queda la constancia."
         compacto
       />
@@ -282,14 +183,6 @@ function onBorrar(evidencia: Evidencia) {
             <span class="block text-xs text-surface-600 dark:text-surface-400">{{
               formatearBytes(data.tamanoBytes)
             }}</span>
-          </template>
-        </Column>
-        <!-- Solo donde el ciclo significa algo; en las demás sería una columna de guiones. -->
-        <Column v-if="conCiclo" header="Ciclo" class="w-40">
-          <template #body="{ data }">
-            <span :class="data.cicloId ? '' : 'text-surface-600 dark:text-surface-400'">
-              {{ nombreCiclo(data.cicloId) }}
-            </span>
           </template>
         </Column>
         <Column header="Subido por">
@@ -328,45 +221,4 @@ function onBorrar(evidencia: Evidencia) {
       </DataTable>
     </template>
   </Card>
-
-  <Dialog
-    v-model:visible="dialogoCiclo"
-    modal
-    header="Nuevo ciclo de auditoría"
-    class="w-[min(28rem,92vw)]"
-  >
-    <div class="flex flex-col gap-4 pt-1">
-      <Message v-if="errorCiclo" severity="error" size="small">{{ errorCiclo }}</Message>
-
-      <div class="flex flex-col gap-1.5">
-        <label for="cicloNombre" class="text-sm font-medium">Nombre</label>
-        <InputText
-          id="cicloNombre"
-          v-model="nuevoCiclo.nombre"
-          fluid
-          placeholder="Compras, Ventas, Nómina…"
-          autocomplete="off"
-        />
-        <p class="text-xs text-surface-600 dark:text-surface-400">
-          El catálogo es del proyecto: este ciclo también estará disponible en las demás sub-fases.
-        </p>
-      </div>
-
-      <div class="flex flex-col gap-1.5">
-        <label for="cicloDescripcion" class="text-sm font-medium">Descripción (opcional)</label>
-        <Textarea
-          id="cicloDescripcion"
-          v-model="nuevoCiclo.descripcion"
-          rows="2"
-          auto-resize
-          fluid
-        />
-      </div>
-
-      <div class="flex justify-end gap-2">
-        <Button label="Cancelar" text @click="dialogoCiclo = false" />
-        <Button label="Crear ciclo" :loading="crearCiclo.isPending.value" @click="guardarCiclo" />
-      </div>
-    </div>
-  </Dialog>
 </template>

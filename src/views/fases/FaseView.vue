@@ -19,6 +19,7 @@ import NavegacionFases from '@/components/fase/NavegacionFases.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
+import EvidenciasPorCiclo from '@/components/fase/EvidenciasPorCiclo.vue'
 import { useFase } from '@/composables/useFases'
 import { useEvidencias } from '@/composables/useEvidencias'
 import { proveerFormulariosDeFase } from '@/composables/useCambiosSinGuardar'
@@ -91,6 +92,13 @@ function alCerrarPestana(evento: BeforeUnloadEvent) {
 }
 onMounted(() => window.addEventListener('beforeunload', alCerrarPestana))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', alCerrarPestana))
+
+/** Solo 3.1 y 3.2 organizan sus archivos por ciclo; el resto usa la subida simple. */
+const contextoPorCiclo = computed(() =>
+  contenido.value.conCiclo && contenido.value.evidencia
+    ? (contenido.value.evidencia as 'CUESTIONARIO_CI' | 'FLUJOGRAMA')
+    : null,
+)
 
 const esMpa = computed(() => contenido.value.formulario === 'mpa')
 const versionesMpa = useEvidencias(proyectoId, () => 'MPA_FINAL' as const, faseId, undefined, esMpa)
@@ -182,6 +190,7 @@ const subtitulo = computed(() => {
       <MuestreoPanel
         v-else-if="contenido.formulario === 'muestreo'"
         :fase-id="faseId"
+        :proyecto-id="proyectoId"
         :bloqueado="bloqueado"
       />
 
@@ -198,10 +207,20 @@ const subtitulo = computed(() => {
         <MapaCalorRiesgos :fase-id="faseId" />
       </template>
 
-      <!-- Entregable característico de la sub-fase (cuestionarios, flujogramas…). -->
+      <!--
+        Entregable característico de la sub-fase. 3.1 y 3.2 se organizan por ciclo de negocio
+        (`conCiclo`), que es la unidad real de su trabajo; el resto lista archivos sin más.
+      -->
+      <EvidenciasPorCiclo
+        v-if="contextoPorCiclo"
+        :proyecto-id="proyectoId"
+        :fase-id="faseId"
+        :contexto="contextoPorCiclo"
+        :bloqueado="bloqueado"
+      />
+
       <SubidaEvidencias
-        v-if="contenido.evidencia"
-        :con-ciclo="contenido.conCiclo"
+        v-else-if="contenido.evidencia && !contenido.conCiclo"
         :proyecto-id="proyectoId"
         :fase-id="faseId"
         :contexto="contenido.evidencia"

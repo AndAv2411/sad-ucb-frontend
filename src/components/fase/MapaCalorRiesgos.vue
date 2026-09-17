@@ -41,7 +41,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
 
 <template>
   <Card>
-    <template #title>Mapa de calor</template>
+    <template #title>Mapa de calor del riesgo inherente</template>
     <template #content>
       <EsqueletoTabla v-if="query.isPending.value" :filas="5" :con-cabecera="false" />
 
@@ -50,7 +50,8 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
       <div v-else class="flex flex-col gap-4 mt-2">
         <p class="text-sm text-surface-600 dark:text-surface-400">
           Impacto × probabilidad. Cada celda muestra la puntuación y, si los hay, cuántos riesgos
-          caen en ella.
+          caen en ella. Esa banda es el <strong>riesgo inherente</strong>, que después se combina con
+          el riesgo de control de cada riesgo para obtener el de incorrección material.
         </p>
 
         <div class="overflow-x-auto">

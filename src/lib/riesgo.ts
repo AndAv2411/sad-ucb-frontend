@@ -1,4 +1,24 @@
 /**
+ * El modelo de riesgo de auditoría de la 4.3, y las bandas del mapa de calor de las que arranca.
+ *
+ * ```
+ * impacto × probabilidad → riesgo inherente        (las bandas de acá abajo)
+ * riesgo de control      → lo valora el auditor
+ * inherente × control    → riesgo de incorrección material
+ * incorrección material  → riesgo de detección aceptable (inverso, solo sugerido)
+ * ```
+ *
+ * **La banda del mapa es el riesgo inherente.** La NIA 315 lo valora por la verosimilitud del hecho
+ * y la magnitud de su efecto, que es lo que la matriz ya pedía: no se pregunta dos veces lo mismo, y
+ * la pantalla queda con una sola escala en vez de dos que puedan contradecirse.
+ *
+ * La tabla de 3×3 está **duplicada** en `ModeloRiesgoAuditoria.java` del backend, que la necesita
+ * para el documento del MPA; acá vive porque el diálogo la muestra en vivo mientras se elige. Los
+ * mismos nueve pares están pinchados en un test de cada repositorio: si una cambia sin la otra,
+ * falla una de las dos suites.
+ *
+ * ---
+ *
  * Clasificación del riesgo en bandas de color para el mapa de calor.
  *
  * El backend devuelve el dato crudo (`impacto`, `probabilidad`, `puntuacion`,
@@ -20,11 +40,18 @@
  * las pantallas saben de bandas.
  */
 
-export type BandaRiesgo = 'BAJO' | 'MODERADO' | 'ALTO'
+import type { NivelRiesgo } from '@/types/domain'
+
+/**
+ * Alias de `NivelRiesgo`: la banda del mapa y los niveles del modelo de riesgo son el mismo
+ * vocabulario, así que se etiquetan y colorean con los mismos mapas de abajo.
+ */
+export type BandaRiesgo = NivelRiesgo
 
 export const LIMITE_BAJO = 5
 export const LIMITE_MODERADO = 12
 
+/** La banda de la puntuación, que es el **riesgo inherente** del riesgo. */
 export function bandaDeRiesgo(puntuacion: number): BandaRiesgo {
   if (puntuacion <= LIMITE_BAJO) return 'BAJO'
   if (puntuacion <= LIMITE_MODERADO) return 'MODERADO'
@@ -133,6 +160,90 @@ export function construirGrilla(
 export const PUNTUACIONES_POSIBLES: number[] = [
   ...new Set(NIVELES.flatMap((i) => NIVELES.map((p) => i * p))),
 ].sort((a, b) => a - b)
+
+// --- Modelo de riesgo de auditoría ----------------------------------------
+
+/** El riesgo inherente de un riesgo ya puntuado; `null` mientras falte impacto o probabilidad. */
+export function riesgoInherente(
+  impacto: number | null,
+  probabilidad: number | null,
+): NivelRiesgo | null {
+  if (!impacto || !probabilidad) return null
+  return bandaDeRiesgo(impacto * probabilidad)
+}
+
+/**
+ * Riesgo de incorrección material = inherente × control.
+ *
+ * La tabla va escrita con sus nueve casos, no como fórmula: es criterio profesional que alguien
+ * puede revisar y afinar. Es **simétrica** (inherente y control pesan igual) y **prudente**: un
+ * control fuerte sobre un riesgo inherente alto baja un escalón, no dos, porque el control nunca
+ * elimina el riesgo inherente (NIA 315) y un riesgo significativo exige respuesta sustantiva aunque
+ * los controles operen (NIA 330). Mismo criterio que las bandas: ante la duda, hacia arriba.
+ */
+export const MATRIZ_INCORRECCION: Record<NivelRiesgo, Record<NivelRiesgo, NivelRiesgo>> = {
+  ALTO: { ALTO: 'ALTO', MODERADO: 'ALTO', BAJO: 'MODERADO' },
+  MODERADO: { ALTO: 'ALTO', MODERADO: 'MODERADO', BAJO: 'MODERADO' },
+  BAJO: { ALTO: 'MODERADO', MODERADO: 'MODERADO', BAJO: 'BAJO' },
+}
+
+export function incorreccionMaterial(
+  inherente: NivelRiesgo | null,
+  control: NivelRiesgo | null,
+): NivelRiesgo | null {
+  if (!inherente || !control) return null
+  return MATRIZ_INCORRECCION[inherente][control]
+}
+
+/**
+ * Riesgo de detección aceptable sugerido: el inverso del de incorrección material. Cuanto más alto
+ * es el riesgo de que la incorrección exista, menos riesgo se puede aceptar de no detectarla — o
+ * sea, más pruebas sustantivas. Es una sugerencia: lo que se guarda es lo que decide el auditor.
+ */
+export function deteccionSugerida(incorreccion: NivelRiesgo | null): NivelRiesgo | null {
+  if (!incorreccion) return null
+  return { ALTO: 'BAJO', MODERADO: 'MODERADO', BAJO: 'ALTO' }[incorreccion] as NivelRiesgo
+}
+
+export interface ResumenIncorreccion {
+  /** Cuántos riesgos valorados hay en cada nivel. */
+  conteo: Record<NivelRiesgo, number>
+  valorados: number
+  sinValorar: number
+  /** El nivel **más alto** presente, para sugerirlo en el muestreo (4.2). */
+  sugerido: NivelRiesgo | null
+}
+
+/**
+ * Resumen del riesgo de incorrección material de una fase, para ofrecérselo al cuestionario de
+ * muestreo (4.2).
+ *
+ * **Se sugiere el nivel más alto, no el más frecuente.** Ese campo dimensiona la muestra de toda la
+ * población: un solo riesgo alto ya obliga a un alcance mayor, y promediarlo con riesgos bajos lo
+ * escondería. Como "predominante" es ambiguo, la pantalla muestra además el desglose completo para
+ * que se vea de dónde sale.
+ */
+export function resumenIncorreccionMaterial(
+  riesgos: readonly {
+    impacto: number | null
+    probabilidad: number | null
+    riesgoControl: NivelRiesgo | null
+  }[],
+): ResumenIncorreccion {
+  const conteo: Record<NivelRiesgo, number> = { ALTO: 0, MODERADO: 0, BAJO: 0 }
+  let valorados = 0
+  for (const r of riesgos) {
+    const nivel = incorreccionMaterial(
+      riesgoInherente(r.impacto, r.probabilidad),
+      r.riesgoControl,
+    )
+    if (!nivel) continue
+    conteo[nivel] += 1
+    valorados += 1
+  }
+  const sugerido = (['ALTO', 'MODERADO', 'BAJO'] as NivelRiesgo[]).find((n) => conteo[n] > 0) ?? null
+  return { conteo, valorados, sinValorar: riesgos.length - valorados, sugerido }
+}
 
 export const RANGO_BANDA: Record<BandaRiesgo, string> = (() => {
   const rangos = {} as Record<BandaRiesgo, string>

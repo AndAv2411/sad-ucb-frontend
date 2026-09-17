@@ -120,6 +120,8 @@ describe('límites de columna: cada esquema corta donde corta la base', () => {
           estrategiaControl: null,
           comentarios: null,
           referenciaNia: null,
+          riesgoControl: null,
+          riesgoDeteccion: null,
         }),
     ],
   ]

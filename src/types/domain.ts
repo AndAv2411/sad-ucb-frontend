@@ -155,8 +155,23 @@ export const ETIQUETA_MANEJO_RIESGO: Record<ManejoRiesgo, string> = {
   EVITAR: 'Evitar',
 }
 
-/** muestreo.riesgoIncorreccionMaterial */
+/**
+ * Nivel de riesgo, con el mismo vocabulario en las dos sub-fases que lo usan:
+ * `muestreo.riesgoIncorreccionMaterial` (4.2) y los componentes del modelo de riesgo de auditoría
+ * de la matriz (4.3) — inherente, de control, de incorrección material y de detección.
+ */
 export type NivelRiesgo = 'ALTO' | 'MODERADO' | 'BAJO'
+
+export const ETIQUETA_NIVEL_RIESGO: Record<NivelRiesgo, string> = {
+  ALTO: 'Alto',
+  MODERADO: 'Moderado',
+  BAJO: 'Bajo',
+}
+
+/** Opciones para los desplegables de nivel, de mayor a menor. */
+export const NIVELES_RIESGO_OPCIONES: { valor: NivelRiesgo; etiqueta: string }[] = (
+  ['ALTO', 'MODERADO', 'BAJO'] as NivelRiesgo[]
+).map((valor) => ({ valor, etiqueta: ETIQUETA_NIVEL_RIESGO[valor] }))
 
 /** muestreo_elemento.tipo */
 export type TipoElementoMuestra = 'PARTIDA_ESPECIFICA' | 'ALEATORIO'

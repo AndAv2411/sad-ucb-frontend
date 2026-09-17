@@ -18,6 +18,13 @@ const nivel = z
   .max(5, 'Máximo 5')
   .nullable()
 
+/**
+ * Niveles del modelo de riesgo de auditoría. Opcionales como impacto y probabilidad: un riesgo se
+ * anota antes de valorarlo. El inherente y el de incorrección material **no están acá**: los deriva
+ * el sistema (ver `lib/riesgo.ts`).
+ */
+const nivelRiesgo = z.enum(['ALTO', 'MODERADO', 'BAJO']).nullable()
+
 export const riesgoSchema = z.object({
   descripcion: z.string().trim().min(1, 'Describe el riesgo').max(5000, 'Máximo 5000 caracteres'),
   categoria: z.string().trim().max(60, 'Máximo 60 caracteres').nullable(),
@@ -27,6 +34,8 @@ export const riesgoSchema = z.object({
   estrategiaControl: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
   comentarios: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
   referenciaNia: z.string().trim().max(50, 'Máximo 50 caracteres').nullable(),
+  riesgoControl: nivelRiesgo,
+  riesgoDeteccion: nivelRiesgo,
 })
 
 export type RiesgoForm = z.infer<typeof riesgoSchema>

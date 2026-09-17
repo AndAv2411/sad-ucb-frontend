@@ -15,6 +15,8 @@ import {
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import SugerenciaRiesgoMuestreo from '@/components/fase/SugerenciaRiesgoMuestreo.vue'
+import { NIVELES_RIESGO_OPCIONES } from '@/types/domain'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
@@ -35,7 +37,12 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
  * Ese mensaje se muestra tal cual: explica qué falta mejor que cualquier texto
  * genérico.
  */
-const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+const props = defineProps<{
+  faseId: number
+  bloqueado?: boolean
+  /** Para ofrecer el nivel que sale de la 4.3. Opcional: sin él, esa sugerencia no se muestra. */
+  proyectoId?: number
+}>()
 const emit = defineEmits<{ ejecutado: [] }>()
 
 const query = useConfiguracionMuestreo(() => props.faseId)
@@ -86,12 +93,6 @@ watch(
   },
   { immediate: true },
 )
-
-const RIESGOS = [
-  { valor: 'ALTO', etiqueta: 'Alto' },
-  { valor: 'MODERADO', etiqueta: 'Moderado' },
-  { valor: 'BAJO', etiqueta: 'Bajo' },
-]
 
 const hayPoblacion = computed(() => (query.data.value?.totalRegistrosPoblacion ?? 0) > 0)
 const yaEjecutado = computed(() => query.data.value?.tamanoMuestra != null)
@@ -263,13 +264,22 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <Select
               input-id="riesgoIncorreccion"
               v-model="form.riesgoIncorreccionMaterial"
-              :options="RIESGOS"
+              :options="NIVELES_RIESGO_OPCIONES"
               option-label="etiqueta"
               option-value="valor"
               placeholder="Sin definir"
               show-clear
               fluid
               :disabled="soloLectura"
+            />
+            <!-- Solo cuando la pantalla sabe de qué proyecto es: el formulario se monta suelto en
+                 sus tests, y sin el proyecto no hay forma de llegar a la 4.3. -->
+            <SugerenciaRiesgoMuestreo
+              v-if="proyectoId"
+              :proyecto-id="proyectoId"
+              :valor-actual="form.riesgoIncorreccionMaterial"
+              :bloqueado="soloLectura"
+              @aplicar="form.riesgoIncorreccionMaterial = $event"
             />
           </div>
 

@@ -21,7 +21,7 @@ import { useConfiguracionMuestreo } from '@/composables/useMuestreo'
  * Al ejecutar el muestreo se salta al resultado: es lo que la persona quiere
  * ver en ese momento.
  */
-const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+const props = defineProps<{ faseId: number; bloqueado?: boolean; proyectoId?: number }>()
 
 const configuracion = useConfiguracionMuestreo(() => props.faseId)
 
@@ -66,6 +66,7 @@ const titulo = computed(() => `Muestreo de auditoría · ${PASOS[paso.value]!.la
         <MuestreoConfiguracion
           v-else-if="paso === 1"
           :fase-id="faseId"
+          :proyecto-id="proyectoId"
           :bloqueado="bloqueado"
           @ejecutado="paso = 2"
         />

@@ -1,0 +1,576 @@
+<script setup lang="ts">
+import { computed, reactive, ref, toRef } from 'vue'
+import { RouterLink } from 'vue-router'
+import Card from 'primevue/card'
+import Button from 'primevue/button'
+import Message from 'primevue/message'
+import Tag from 'primevue/tag'
+import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
+import Textarea from 'primevue/textarea'
+import { useConfirm } from 'primevue/useconfirm'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
+import { useCiclos, useCrearCiclo, useActualizarCiclo, useBorrarCiclo } from '@/composables/useCiclos'
+import { useEvidencias, useSubirEvidencia, useBorrarEvidencia } from '@/composables/useEvidencias'
+import { useIndiceFases } from '@/composables/useFases'
+import { useMiembros } from '@/composables/useProyectos'
+import { armarCiclosConEmparejamiento, CONTEXTO_PAR, type CicloConEstado } from '@/lib/ciclos'
+import { fasePorCodigo } from '@/lib/fases'
+import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
+import type { CicloAuditoria } from '@/api/ciclos'
+import { mensajeError, mostrarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
+import { formatearFechaHora } from '@/lib/fecha'
+import { formatearBytes } from '@/lib/formato'
+import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA } from '@/types/domain'
+
+/**
+ * Sub-fases 3.1 (cuestionarios de control interno) y 3.2 (flujogramas), **organizadas por ciclo de
+ * negocio** (pedido del usuario, 2026-09-17).
+ *
+ * Antes la pantalla listaba archivos y tenía un desplegable de ciclo que hacía dos cosas opuestas:
+ * filtrar la lista y etiquetar lo que se subía. La unidad real del trabajo es el ciclo —"Ventas"
+ * necesita su cuestionario y su flujograma—, así que ahora cada ciclo es un bloque con lo suyo, el
+ * botón de subir adentro, y lo que hay del otro lado a la vista.
+ *
+ * Solo se monta en 3.1 y 3.2. `SubidaEvidencias` sigue sirviendo al resto de las sub-fases y al
+ * bloque de documentos de respaldo.
+ */
+const props = defineProps<{
+  proyectoId: number
+  faseId: number
+  contexto: 'CUESTIONARIO_CI' | 'FLUJOGRAMA'
+  /** Fase aprobada: no se puede subir, borrar ni tocar el catálogo desde acá. */
+  bloqueado?: boolean
+}>()
+
+const confirm = useConfirm()
+
+/**
+ * Todo lo que cambia entre las dos sub-fases sale del contexto: el par es un hecho del dominio, no
+ * algo que cada pantalla deba cablear (así nadie puede emparejar flujogramas contra flujogramas).
+ */
+const ES_CUESTIONARIO = computed(() => props.contexto === 'CUESTIONARIO_CI')
+const textos = computed(() =>
+  ES_CUESTIONARIO.value
+    ? {
+        titulo: 'Cuestionarios de control interno',
+        subir: 'Subir cuestionario',
+        propio: 'Cuestionario',
+        ajeno: 'Flujograma',
+        faltaAjeno: 'Falta el flujograma',
+        codigoPar: '3.2',
+        nombrePar: 'Flujogramas',
+      }
+    : {
+        titulo: 'Flujogramas',
+        subir: 'Subir flujograma',
+        propio: 'Flujograma',
+        ajeno: 'Cuestionario',
+        faltaAjeno: 'Falta el cuestionario',
+        codigoPar: '3.1',
+        nombrePar: 'Cuestionarios de control interno',
+      },
+)
+
+const contextoPar = computed(() => CONTEXTO_PAR[props.contexto])
+
+const ciclos = useCiclos(toRef(props, 'proyectoId'))
+const propias = useEvidencias(
+  toRef(props, 'proyectoId'),
+  () => props.contexto,
+  toRef(props, 'faseId'),
+)
+/**
+ * Los del otro lado se piden **sin `faseId`**: `CUESTIONARIO_CI` solo existe en la 3.1 y
+ * `FLUJOGRAMA` solo en la 3.2, así que filtrar por fase no recortaría nada y ataría el
+ * emparejamiento a que el índice de fases ya hubiera cargado.
+ */
+const ajenas = useEvidencias(toRef(props, 'proyectoId'), contextoPar)
+
+const indice = useIndiceFases(toRef(props, 'proyectoId'))
+/** Solo para el enlace a la otra sub-fase: su id no se puede adivinar. */
+const fasePar = computed(() => fasePorCodigo(indice.data.value, textos.value.codigoPar))
+
+const resumen = computed(() =>
+  armarCiclosConEmparejamiento(ciclos.data.value, propias.data.value, ajenas.data.value),
+)
+
+const { data: miembros } = useMiembros(toRef(props, 'proyectoId'))
+function nombreDe(usuarioId: number): string {
+  return miembros.value?.find((m) => m.usuarioId === usuarioId)?.nombre ?? `Usuario #${usuarioId}`
+}
+
+const cargando = computed(() => ciclos.isPending.value || propias.isPending.value)
+
+// --- Subida ----------------------------------------------------------------
+
+const subir = useSubirEvidencia()
+const borrar = useBorrarEvidencia()
+const inputArchivo = ref<HTMLInputElement | null>(null)
+const errorArchivo = ref('')
+const accept = MIME_EVIDENCIA.join(',')
+
+/**
+ * Un solo input para toda la pantalla, en vez de uno por ciclo: el ciclo elegido se guarda acá
+ * antes de abrir el selector de archivos. Es el punto donde un descuido mandaría el archivo al
+ * ciclo equivocado, así que tiene test propio.
+ */
+const cicloDestino = ref<number | null>(null)
+
+function elegirArchivo(cicloId: number) {
+  errorArchivo.value = ''
+  cicloDestino.value = cicloId
+  inputArchivo.value?.click()
+}
+
+async function onArchivoElegido(evento: Event) {
+  const input = evento.target as HTMLInputElement
+  const archivo = input.files?.[0]
+  input.value = '' // permite volver a elegir el mismo archivo
+  if (!archivo || cicloDestino.value == null) return
+
+  errorArchivo.value = ''
+  if (archivo.size > MAX_EVIDENCIA_BYTES) {
+    errorArchivo.value = `El archivo pesa ${formatearBytes(archivo.size)}. El máximo es 25 MB.`
+    return
+  }
+  if (archivo.type && !MIME_EVIDENCIA.includes(archivo.type as (typeof MIME_EVIDENCIA)[number])) {
+    errorArchivo.value = 'Formato no permitido. Se aceptan PDF, imágenes, Word y Excel.'
+    return
+  }
+
+  try {
+    await subir.mutateAsync({
+      archivo,
+      faseId: props.faseId,
+      contexto: props.contexto,
+      cicloId: cicloDestino.value,
+    })
+    toastExito(`Se subió ${archivo.name}.`, 'Archivo cargado')
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+async function onDescargar(evidencia: Evidencia) {
+  try {
+    await descargarEvidencia(evidencia)
+  } catch (e) {
+    mostrarError(e)
+  }
+}
+
+function onBorrarArchivo(evidencia: Evidencia) {
+  confirm.require({
+    header: 'Eliminar archivo',
+    message: `¿Eliminar "${evidencia.nombreArchivo}"? No se puede deshacer.`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { label: 'Eliminar', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await borrar.mutateAsync(evidencia.id)
+        toastExito('Archivo eliminado.')
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
+}
+
+// --- Catálogo de ciclos ----------------------------------------------------
+
+const crearCiclo = useCrearCiclo(toRef(props, 'proyectoId'))
+const actualizarCiclo = useActualizarCiclo(toRef(props, 'proyectoId'))
+const borrarCiclo = useBorrarCiclo(toRef(props, 'proyectoId'))
+
+const dialogoCiclo = ref(false)
+/** `null` = alta; con un ciclo, se está renombrando. */
+const cicloEnEdicion = ref<CicloAuditoria | null>(null)
+const formCiclo = reactive({ nombre: '', descripcion: '' })
+const errorCiclo = ref('')
+
+function abrirNuevoCiclo() {
+  cicloEnEdicion.value = null
+  formCiclo.nombre = ''
+  formCiclo.descripcion = ''
+  errorCiclo.value = ''
+  dialogoCiclo.value = true
+}
+
+function abrirEdicionCiclo(ciclo: CicloAuditoria) {
+  cicloEnEdicion.value = ciclo
+  formCiclo.nombre = ciclo.nombre
+  // El PUT reemplaza el registro entero: sin sembrar la descripción, renombrar la borraría.
+  formCiclo.descripcion = ciclo.descripcion ?? ''
+  errorCiclo.value = ''
+  dialogoCiclo.value = true
+}
+
+async function guardarCiclo() {
+  const nombre = formCiclo.nombre.trim()
+  if (!nombre) {
+    errorCiclo.value = 'Escribe un nombre para el ciclo.'
+    return
+  }
+  errorCiclo.value = ''
+  const body = { nombre, descripcion: formCiclo.descripcion.trim() || null }
+  try {
+    if (cicloEnEdicion.value) {
+      await actualizarCiclo.mutateAsync({ id: cicloEnEdicion.value.id, body })
+      toastExito(`El ciclo ahora se llama "${nombre}".`, 'Ciclo actualizado')
+    } else {
+      await crearCiclo.mutateAsync(body)
+      toastExito(`Se creó el ciclo "${nombre}".`, 'Ciclo creado')
+    }
+    dialogoCiclo.value = false
+  } catch (e) {
+    // Inline: el caso típico es el 409 por nombre repetido, que se corrige sin cerrar el diálogo.
+    errorCiclo.value = mensajeError(e)
+  }
+}
+
+function confirmarBorradoCiclo(c: CicloConEstado) {
+  const archivos = c.propias.length + c.ajenas.length
+  const queda = archivos
+    ? `Los ${archivos} archivo(s) de este ciclo no se borran: quedan sin ciclo y dejan de emparejarse. `
+    : ''
+  confirm.require({
+    header: `Eliminar el ciclo "${c.ciclo.nombre}"`,
+    message: `${queda}El ciclo también desaparece de ${textos.value.nombrePar}, porque el catálogo es del proyecto.`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { label: 'Eliminar ciclo', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await borrarCiclo.mutateAsync(c.ciclo.id)
+        toastExito(`Se eliminó el ciclo "${c.ciclo.nombre}".`)
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
+}
+
+const ETIQUETA_ESTADO = computed(() => ({
+  COMPLETO: { texto: 'Completo', severidad: 'success' },
+  SOLO_PROPIA: { texto: textos.value.faltaAjeno, severidad: 'warn' },
+  SOLO_AJENA: { texto: `Falta ${textos.value.propio.toLowerCase()}`, severidad: 'warn' },
+  VACIO: { texto: 'Sin archivos', severidad: 'secondary' },
+}))
+</script>
+
+<template>
+  <Card>
+    <template #title>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{{ textos.titulo }}</span>
+        <Button
+          v-if="!bloqueado"
+          label="Nuevo ciclo"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          @click="abrirNuevoCiclo"
+        />
+      </div>
+    </template>
+
+    <template #content>
+      <EsqueletoLista v-if="cargando" :filas="3" :con-avatar="false" />
+
+      <ErrorDeCarga
+        v-else-if="ciclos.isError.value"
+        :consulta="ciclos"
+        mensaje="No se pudieron cargar los ciclos."
+      />
+
+      <ErrorDeCarga
+        v-else-if="propias.isError.value"
+        :consulta="propias"
+        mensaje="No se pudieron cargar los archivos."
+      />
+
+      <!--
+        El vacío es "no hay nada que mostrar", no "no hay ciclos": si el catálogo quedó vacío pero
+        hay archivos sueltos (por ejemplo al borrar el ciclo que los tenía), esconderlos los haría
+        desaparecer de la vista aunque sigan guardados.
+      -->
+      <EstadoVacio
+        v-else-if="!resumen.total && !resumen.sinCiclo.length"
+        icono="pi pi-sitemap"
+        titulo="Todavía no hay ciclos de auditoría"
+        detalle="Un ciclo es un proceso de la entidad auditada: compras, ventas, nómina. Crea el primero y sube ahí su archivo; el del mismo ciclo en la otra sub-fase se empareja solo."
+        compacto
+      >
+        <Button
+          v-if="!bloqueado"
+          label="Crear el primer ciclo"
+          icon="pi pi-plus"
+          @click="abrirNuevoCiclo"
+        />
+      </EstadoVacio>
+
+      <div v-else class="flex flex-col gap-4 mt-1">
+        <p class="text-sm text-surface-600 dark:text-surface-400" aria-live="polite">
+          <template v-if="resumen.total">
+            {{ resumen.completos }} de {{ resumen.total }}
+            {{ resumen.total === 1 ? 'ciclo tiene' : 'ciclos tienen' }} cuestionario y flujograma.
+          </template>
+          <template v-else>
+            No hay ciclos de auditoría todavía. Crea uno para organizar estos archivos.
+          </template>
+          <span class="block text-xs mt-0.5">PDF, imagen, Word o Excel. Hasta 25 MB por archivo.</span>
+        </p>
+
+        <Message v-if="bloqueado" severity="info" :closable="false" size="small">
+          La fase está aprobada: no puedes agregar ni eliminar archivos.
+        </Message>
+
+        <Message v-if="errorArchivo" severity="error" :closable="false" size="small">
+          {{ errorArchivo }}
+        </Message>
+
+        <input
+          ref="inputArchivo"
+          type="file"
+          class="hidden"
+          tabindex="-1"
+          aria-hidden="true"
+          :accept="accept"
+          @change="onArchivoElegido"
+        />
+
+        <section
+          v-for="c in resumen.ciclos"
+          :key="c.ciclo.id"
+          :aria-labelledby="`ciclo-${c.ciclo.id}`"
+          class="@container rounded-lg border border-surface-200 dark:border-surface-700 p-4 flex flex-col gap-3"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <h3
+                :id="`ciclo-${c.ciclo.id}`"
+                class="text-sm font-semibold text-surface-900 dark:text-surface-0 truncate"
+              >
+                {{ c.ciclo.nombre }}
+              </h3>
+              <!-- El estado va en palabras, no solo en color. -->
+              <Tag
+                :value="ETIQUETA_ESTADO[c.estado].texto"
+                :severity="ETIQUETA_ESTADO[c.estado].severidad"
+                class="text-xs"
+              />
+            </div>
+            <div v-if="!bloqueado" class="flex items-center gap-1 shrink-0">
+              <Button
+                icon="pi pi-pencil"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                :aria-label="`Renombrar el ciclo ${c.ciclo.nombre}`"
+                v-tooltip.top="'Renombrar'"
+                @click="abrirEdicionCiclo(c.ciclo)"
+              />
+              <Button
+                icon="pi pi-trash"
+                text
+                rounded
+                size="small"
+                severity="danger"
+                :aria-label="`Eliminar el ciclo ${c.ciclo.nombre}`"
+                v-tooltip.top="'Eliminar ciclo'"
+                @click="confirmarBorradoCiclo(c)"
+              />
+            </div>
+          </div>
+
+          <p v-if="c.ciclo.descripcion" class="text-xs text-surface-600 dark:text-surface-400 -mt-1">
+            {{ c.ciclo.descripcion }}
+          </p>
+
+          <div class="grid gap-4 @md:grid-cols-2">
+            <!-- Lo de esta sub-fase: es lo único que se puede tocar desde acá. -->
+            <div class="flex flex-col gap-2 min-w-0">
+              <h4 class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400">
+                {{ textos.propio }}
+                <span v-if="c.propias.length > 1">({{ c.propias.length }} archivos)</span>
+              </h4>
+
+              <ul v-if="c.propias.length" class="flex flex-col gap-2">
+                <li
+                  v-for="archivo in c.propias"
+                  :key="archivo.id"
+                  class="flex items-start justify-between gap-2"
+                >
+                  <div class="min-w-0">
+                    <p class="text-sm break-all" :title="archivo.nombreArchivo">
+                      {{ archivo.nombreArchivo }}
+                    </p>
+                    <p class="text-xs text-surface-600 dark:text-surface-400">
+                      {{ formatearBytes(archivo.tamanoBytes) }} · {{ nombreDe(archivo.subidoPor) }} ·
+                      {{ formatearFechaHora(archivo.subidoEn) }}
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <Button
+                      icon="pi pi-download"
+                      text
+                      rounded
+                      size="small"
+                      :aria-label="`Descargar ${archivo.nombreArchivo}`"
+                      v-tooltip.top="'Descargar'"
+                      @click="onDescargar(archivo)"
+                    />
+                    <Button
+                      v-if="!bloqueado"
+                      icon="pi pi-trash"
+                      text
+                      rounded
+                      size="small"
+                      severity="danger"
+                      :aria-label="`Eliminar ${archivo.nombreArchivo}`"
+                      v-tooltip.top="'Eliminar'"
+                      @click="onBorrarArchivo(archivo)"
+                    />
+                  </div>
+                </li>
+              </ul>
+
+              <p v-else class="text-sm text-surface-600 dark:text-surface-400">
+                Todavía no se subió nada en este ciclo.
+              </p>
+
+              <div v-if="!bloqueado">
+                <Button
+                  :label="textos.subir"
+                  icon="pi pi-upload"
+                  size="small"
+                  :loading="subir.isPending.value && cicloDestino === c.ciclo.id"
+                  :aria-label="`${textos.subir} al ciclo ${c.ciclo.nombre}`"
+                  @click="elegirArchivo(c.ciclo.id)"
+                />
+              </div>
+            </div>
+
+            <!-- Lo de la otra sub-fase, para saber si el ciclo ya está completo. Solo lectura. -->
+            <div
+              class="flex flex-col gap-2 min-w-0 @md:border-l @md:border-surface-200 @md:dark:border-surface-700 @md:pl-4"
+            >
+              <h4 class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400">
+                {{ textos.ajeno }} (en {{ textos.codigoPar }})
+              </h4>
+              <ul v-if="c.ajenas.length" class="flex flex-col gap-1">
+                <li
+                  v-for="archivo in c.ajenas"
+                  :key="archivo.id"
+                  class="text-sm break-all text-surface-700 dark:text-surface-200"
+                  :title="archivo.nombreArchivo"
+                >
+                  <i class="pi pi-check-circle text-xs text-green-600 dark:text-green-400 mr-1" aria-hidden="true" />
+                  {{ archivo.nombreArchivo }}
+                </li>
+              </ul>
+              <p v-else class="text-sm text-surface-600 dark:text-surface-400">
+                Todavía no se subió {{ textos.ajeno.toLowerCase() }} de este ciclo.
+              </p>
+              <RouterLink
+                v-if="fasePar"
+                :to="{ name: 'fase', params: { id: proyectoId, faseId: fasePar.id } }"
+                class="text-sm text-primary-600 dark:text-primary-400 hover:underline self-start"
+              >
+                Ver en {{ textos.codigoPar }} {{ textos.nombrePar }}
+              </RouterLink>
+            </div>
+          </div>
+        </section>
+
+        <!--
+          Archivos que se subieron sin elegir ciclo (o cuyo ciclo se borró). No hay endpoint para
+          reasignarles uno, así que el texto dice lo que de verdad se puede hacer.
+        -->
+        <section
+          v-if="resumen.sinCiclo.length"
+          aria-labelledby="sin-ciclo"
+          class="rounded-lg border border-dashed border-surface-300 dark:border-surface-700 p-4 flex flex-col gap-2"
+        >
+          <h3 id="sin-ciclo" class="text-sm font-semibold text-surface-900 dark:text-surface-0">
+            Archivos sin ciclo ({{ resumen.sinCiclo.length }})
+          </h3>
+          <p class="text-xs text-surface-600 dark:text-surface-400">
+            Se subieron sin elegir un ciclo, así que no se emparejan con {{ textos.nombrePar }}. Si
+            los necesitas emparejados, vuelve a subirlos dentro de un ciclo y elimina estos.
+          </p>
+          <ul class="flex flex-col gap-2">
+            <li
+              v-for="archivo in resumen.sinCiclo"
+              :key="archivo.id"
+              class="flex items-start justify-between gap-2"
+            >
+              <p class="text-sm break-all min-w-0" :title="archivo.nombreArchivo">
+                {{ archivo.nombreArchivo }}
+              </p>
+              <div class="flex items-center gap-1 shrink-0">
+                <Button
+                  icon="pi pi-download"
+                  text
+                  rounded
+                  size="small"
+                  :aria-label="`Descargar ${archivo.nombreArchivo}`"
+                  @click="onDescargar(archivo)"
+                />
+                <Button
+                  v-if="!bloqueado"
+                  icon="pi pi-trash"
+                  text
+                  rounded
+                  size="small"
+                  severity="danger"
+                  :aria-label="`Eliminar ${archivo.nombreArchivo}`"
+                  @click="onBorrarArchivo(archivo)"
+                />
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </template>
+  </Card>
+
+  <Dialog
+    v-model:visible="dialogoCiclo"
+    modal
+    :header="cicloEnEdicion ? 'Renombrar ciclo' : 'Nuevo ciclo de auditoría'"
+    class="w-[min(28rem,92vw)]"
+  >
+    <form class="flex flex-col gap-4 pt-1" @submit.prevent="guardarCiclo">
+      <Message v-if="errorCiclo" severity="error" size="small">{{ errorCiclo }}</Message>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="cicloNombre" class="text-sm font-medium">Nombre</label>
+        <InputText id="cicloNombre" v-model="formCiclo.nombre" autofocus fluid placeholder="Compras, Ventas, Nómina…" />
+        <p class="text-xs text-surface-600 dark:text-surface-400">
+          El catálogo es del proyecto: este ciclo también aparece en {{ textos.nombrePar }}.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="cicloDescripcion" class="text-sm font-medium">Descripción (opcional)</label>
+        <Textarea id="cicloDescripcion" v-model="formCiclo.descripcion" rows="2" auto-resize fluid />
+      </div>
+    </form>
+
+    <template #footer>
+      <Button label="Cancelar" text severity="secondary" @click="dialogoCiclo = false" />
+      <Button
+        :label="cicloEnEdicion ? 'Guardar' : 'Crear ciclo'"
+        :loading="crearCiclo.isPending.value || actualizarCiclo.isPending.value"
+        @click="guardarCiclo"
+      />
+    </template>
+  </Dialog>
+</template>

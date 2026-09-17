@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { armarCiclosConEmparejamiento, CONTEXTO_PAR } from '@/lib/ciclos'
+import type { CicloAuditoria } from '@/api/ciclos'
+import type { Evidencia } from '@/api/evidencias'
+import type { ContextoEvidencia } from '@/types/domain'
+
+/** Las sub-fases 3.1 y 3.2 organizadas por ciclo (2026-09-17). */
+const ciclo = (id: number, nombre: string): CicloAuditoria => ({
+  id,
+  proyectoId: 7,
+  nombre,
+  descripcion: null,
+  creadoEn: '2026-09-01T10:00:00Z',
+})
+
+const archivo = (id: number, cicloId: number | null, contexto: ContextoEvidencia): Evidencia => ({
+  id,
+  proyectoId: 7,
+  faseId: 70,
+  cicloId,
+  contexto,
+  nombreArchivo: `archivo-${id}.pdf`,
+  tipoMime: 'application/pdf',
+  tamanoBytes: 1024,
+  subidoPor: 3,
+  subidoEn: '2026-09-02T10:00:00Z',
+})
+
+const VENTAS = ciclo(1, 'Ventas')
+const COMPRAS = ciclo(2, 'Compras')
+
+describe('armarCiclosConEmparejamiento', () => {
+  it('sin ciclos no hay nada que mostrar, pero los archivos sueltos no se pierden', () => {
+    const r = armarCiclosConEmparejamiento([], [archivo(1, null, 'CUESTIONARIO_CI')], [])
+    expect(r.total).toBe(0)
+    expect(r.ciclos).toEqual([])
+    expect(r.sinCiclo).toHaveLength(1)
+  })
+
+  it('un ciclo con archivo de las dos sub-fases está completo', () => {
+    const r = armarCiclosConEmparejamiento(
+      [VENTAS],
+      [archivo(1, 1, 'CUESTIONARIO_CI')],
+      [archivo(2, 1, 'FLUJOGRAMA')],
+    )
+    expect(r.ciclos[0]!.estado).toBe('COMPLETO')
+    expect(r.completos).toBe(1)
+  })
+
+  it('con solo el archivo propio, falta el de la otra sub-fase', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS], [archivo(1, 1, 'CUESTIONARIO_CI')], [])
+    expect(r.ciclos[0]!.estado).toBe('SOLO_PROPIA')
+    expect(r.completos).toBe(0)
+  })
+
+  /** El caso que motiva la pantalla: el flujograma está y el cuestionario no. */
+  it('con solo el archivo de la otra sub-fase, el trabajo pendiente es el de acá', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS], [], [archivo(2, 1, 'FLUJOGRAMA')])
+    expect(r.ciclos[0]!.estado).toBe('SOLO_AJENA')
+  })
+
+  it('un ciclo recién creado está vacío', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS], [], [])
+    expect(r.ciclos[0]!.estado).toBe('VACIO')
+  })
+
+  it('varios archivos en un ciclo se listan todos y el ciclo cuenta una vez', () => {
+    const r = armarCiclosConEmparejamiento(
+      [VENTAS],
+      [archivo(1, 1, 'CUESTIONARIO_CI'), archivo(2, 1, 'CUESTIONARIO_CI')],
+      [archivo(3, 1, 'FLUJOGRAMA')],
+    )
+    expect(r.ciclos[0]!.propias).toHaveLength(2)
+    expect(r.completos).toBe(1)
+  })
+
+  it('los archivos sin ciclo quedan aparte, nunca dentro de uno', () => {
+    const r = armarCiclosConEmparejamiento(
+      [VENTAS],
+      [archivo(1, null, 'CUESTIONARIO_CI'), archivo(2, 1, 'CUESTIONARIO_CI')],
+      [],
+    )
+    expect(r.ciclos[0]!.propias).toHaveLength(1)
+    expect(r.sinCiclo.map((e) => e.id)).toEqual([1])
+  })
+
+  /** Defensivo: tras borrar un ciclo la caché puede traer archivos apuntando a uno que ya no está. */
+  it('un ciclo que ya no está en el catálogo no esconde sus archivos', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS], [archivo(9, 99, 'CUESTIONARIO_CI')], [])
+    expect(r.sinCiclo.map((e) => e.id)).toEqual([9])
+  })
+
+  it('conserva el orden del catálogo', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS, COMPRAS], [], [])
+    expect(r.ciclos.map((c) => c.ciclo.nombre)).toEqual(['Ventas', 'Compras'])
+  })
+
+  it('no toca las listas que recibe (vienen de la caché de queries)', () => {
+    const propias = [archivo(1, 1, 'CUESTIONARIO_CI')]
+    const copia = JSON.parse(JSON.stringify(propias))
+    armarCiclosConEmparejamiento([VENTAS], propias, [])
+    expect(propias).toEqual(copia)
+  })
+
+  it('tolera que las tres listas todavía no hayan cargado', () => {
+    const r = armarCiclosConEmparejamiento(undefined, undefined, undefined)
+    expect(r).toMatchObject({ total: 0, completos: 0, sinCiclo: [] })
+  })
+})
+
+describe('CONTEXTO_PAR', () => {
+  it('empareja cuestionarios con flujogramas en los dos sentidos', () => {
+    expect(CONTEXTO_PAR.CUESTIONARIO_CI).toBe('FLUJOGRAMA')
+    expect(CONTEXTO_PAR.FLUJOGRAMA).toBe('CUESTIONARIO_CI')
+  })
+})
