@@ -28,6 +28,12 @@ export interface MaterialidadCampos {
   valorRedondeado: number | null
   porcentajeDesempeno: number | null
   valorDesempenoRedondeado: number | null
+  /**
+   * Bloqueo optimista (desde el 2026-09-16, igual que 1.1–2.2): la que vino al
+   * cargar, devuelta tal cual. Si alguien guardó mientras tanto → 409
+   * "Conflicto de edición" y no se escribe nada. `null` no compara.
+   */
+  version: string | null
 }
 
 export interface Materialidad extends MaterialidadCampos {

@@ -56,6 +56,10 @@ export function useTransicionFase(faseId: MaybeRefOrGetter<number>) {
     qc.invalidateQueries({ queryKey: CLAVE_FASES })
     qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
     qc.invalidateQueries({ queryKey: ['dashboard'] })
+    // El bloqueo del MPA sale del estado de la 5.2: preparar lo bloquea y
+    // observar lo desbloquea. `['mpa']` y no `CLAVE_MPA` para no importar el
+    // módulo del MPA desde el de fases.
+    qc.invalidateQueries({ queryKey: ['mpa'] })
   }
 
   const preparar = useMutation({

@@ -30,15 +30,12 @@ export function erroresPorCampo(error: unknown): Record<string, string> {
 /**
  * ¿El error es el 409 de bloqueo optimista al guardar un formulario de fase?
  *
- * Las entidades de contenido (`EntornoExterno`, `NaturalezaEntidad`,
- * `AlcanceObjetivo`, `TiempoRecurso`) llevan `@Version`, y el backend traduce
- * `OptimisticLockingFailureException` a **409 "Conflicto de edición"**.
- *
- * **Ojo con el alcance real:** como el `PUT` no lleva ningún número de versión,
- * esto NO detecta "alguien editó mientras tenías el formulario abierto" — eso
- * pasa sin conflicto y gana quien guarda último. Solo salta cuando dos escrituras
- * coinciden **en vuelo**. Se distingue igual porque, cuando ocurre, lo que hay
- * que hacer es recargar y no reintentar a ciegas.
+ * Todo lo que se edita con "Guardar" lleva `version` en el `GET` y el `PUT`:
+ * 1.1, 1.2, 2.1, 2.2 y, desde el 2026-09-16, materialidad (4.1), la
+ * configuración del muestreo (4.2) y la edición de un riesgo (4.3). Si alguien
+ * guardó **mientras tenías el formulario abierto**, el backend responde 409
+ * "Conflicto de edición" y no escribe nada: gana el primero y el segundo se
+ * entera, en vez de pisar al otro sin aviso.
  */
 export function esConflictoDeEdicion(error: unknown): boolean {
   const e = normalizarError(error)

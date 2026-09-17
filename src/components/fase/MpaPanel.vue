@@ -28,23 +28,24 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
  * lo cargado en las diez anteriores, el equipo lo edita fuera del sistema y
  * sube el resultado.
  *
- * Dos cosas que la pantalla tiene que dejar claras porque el backend no las
- * impone:
+ * Dos cosas que la pantalla tiene que dejar claras:
  *
- * - Subir la versión final **bloquea el MPA** en el mismo paso, sin confirmación
- *   propia. Por eso el diálogo lo avisa antes.
- * - Subir de nuevo **no reemplaza**: el backend acepta la segunda subida y deja
- *   las dos evidencias `MPA_FINAL` conviviendo. De ahí que la tabla liste las
- *   versiones en vez de mostrar "el" archivo final: si no se ven todas, no hay
- *   forma de saber cuál es la buena.
+ * - **El MPA se bloquea al marcar la sub-fase como preparada, no al subir**
+ *   (decisión del usuario, 2026-09-16). Antes subir bloqueaba en el mismo paso,
+ *   y un documento equivocado quedaba como el final. Ahora se suben y borran
+ *   versiones libremente; la confirmación va en "Marcar preparada"
+ *   (`lib/mpa`), y una observación del revisor lo desbloquea.
+ * - Subir de nuevo **no reemplaza**: el backend deja las dos evidencias
+ *   `MPA_FINAL` conviviendo. De ahí que la tabla liste las versiones en vez de
+ *   mostrar "el" archivo final: si no se ven todas, no hay forma de saber cuál
+ *   es la buena.
  */
 const props = defineProps<{
   proyectoId: number
   faseId: number
   /**
-   * La **fase** está APROBADO (viene de `FaseView`). Es distinto de
-   * `mpa.bloqueado`, que solo dice que ya se subió una versión final: se puede
-   * estar bloqueado sin estar aprobado, y al revés.
+   * La **fase** está APROBADO (viene de `FaseView`). Es más que
+   * `mpa.bloqueado`, que ya vale `true` con la fase solo preparada.
    */
   bloqueado?: boolean
 }>()
@@ -68,6 +69,8 @@ function nombreDe(usuarioId: number): string {
 
 const faseAprobada = computed(() => props.bloqueado === true)
 const mpaBloqueado = computed(() => mpa.data.value?.bloqueado === true)
+/** Se pueden subir y borrar versiones: ni aprobada ni preparada. */
+const editable = computed(() => !faseAprobada.value && !mpaBloqueado.value)
 
 // --- Borrador -------------------------------------------------------------
 
@@ -111,25 +114,14 @@ async function onArchivoElegido(evento: Event) {
     return
   }
 
-  // El paso irreversible no es el archivo sino el bloqueo que dispara: se
-  // confirma antes, con el texto cambiado según sea la primera vez o un reemplazo.
-  confirm.require({
-    header: mpaBloqueado.value ? 'Subir otra versión' : 'Subir la versión final',
-    message: mpaBloqueado.value
-      ? `Se agregará "${archivo.name}" como una versión más. La anterior no se borra sola: si la reemplaza, elimínala de la lista.`
-      : `Se subirá "${archivo.name}" y el MPA quedará marcado como bloqueado.`,
-    icon: 'pi pi-info-circle',
-    acceptProps: { label: 'Subir' },
-    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
-    accept: async () => {
-      try {
-        await subir.mutateAsync(archivo)
-        toastExito(`Se subió ${archivo.name}. El MPA quedó bloqueado.`, 'Versión final')
-      } catch (e) {
-        mostrarError(e)
-      }
-    },
-  })
+  // Sin confirmación: subir ya no bloquea nada, y un archivo equivocado se
+  // borra de la lista. La confirmación está en "Marcar preparada".
+  try {
+    await subir.mutateAsync(archivo)
+    toastExito(`Se subió ${archivo.name}.`, 'Versión final')
+  } catch (e) {
+    mostrarError(e)
+  }
 }
 
 async function onDescargar(evidencia: Evidencia) {
@@ -143,7 +135,7 @@ async function onDescargar(evidencia: Evidencia) {
 function onBorrar(evidencia: Evidencia) {
   confirm.require({
     header: 'Eliminar versión',
-    message: `¿Eliminar "${evidencia.nombreArchivo}"? No se puede deshacer. El MPA sigue marcado como bloqueado.`,
+    message: `¿Eliminar "${evidencia.nombreArchivo}"? No se puede deshacer.`,
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { label: 'Eliminar', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
@@ -166,8 +158,9 @@ function onBorrar(evidencia: Evidencia) {
         <span>Memorándum de Planificación</span>
         <Tag
           v-if="mpa.data.value"
-          :value="mpaBloqueado ? 'Bloqueado' : 'Sin versión final'"
+          :value="mpaBloqueado ? 'Bloqueado' : 'Sin bloquear'"
           :severity="mpaBloqueado ? 'success' : 'secondary'"
+          :icon="mpaBloqueado ? 'pi pi-lock' : 'pi pi-lock-open'"
         />
       </div>
     </template>
@@ -209,28 +202,39 @@ function onBorrar(evidencia: Evidencia) {
             2 · Subir la versión final
           </h3>
           <p class="text-sm text-surface-600 dark:text-surface-400">
-            El documento revisado y firmado, ya editado fuera del sistema. Al subirlo el MPA queda
-            marcado como bloqueado.
+            El documento revisado y firmado, ya editado fuera del sistema. Puedes subir y borrar
+            versiones mientras trabajas: el MPA se bloquea recién al marcar la sub-fase como
+            preparada.
           </p>
-
-          <Message
-            v-if="mpaBloqueado && mpa.data.value?.fechaBloqueo"
-            severity="success"
-            :closable="false"
-            size="small"
-          >
-            Bloqueado el {{ formatearFechaHora(mpa.data.value.fechaBloqueo) }}.
-          </Message>
 
           <Message v-if="faseAprobada" severity="info" :closable="false" size="small">
             La sub-fase está aprobada: no se pueden subir ni borrar archivos.
+          </Message>
+
+          <Message v-else-if="mpaBloqueado" severity="info" :closable="false" size="small">
+            <template v-if="mpa.data.value?.fechaBloqueo">
+              Bloqueado desde el {{ formatearFechaHora(mpa.data.value.fechaBloqueo) }}, cuando la
+              sub-fase se marcó como preparada.
+            </template>
+            <template v-else>Bloqueado: la sub-fase está preparada.</template>
+            Para cambiar la versión final, un revisor tiene que observarla.
+          </Message>
+
+          <Message
+            v-else-if="(versiones.data.value?.length ?? 0) > 1"
+            severity="warn"
+            :closable="false"
+            size="small"
+          >
+            Hay {{ versiones.data.value?.length }} versiones. Al marcar la sub-fase como preparada
+            se entregan todas: borra las que sobren.
           </Message>
 
           <Message v-if="errorArchivo" severity="error" :closable="false" size="small">
             {{ errorArchivo }}
           </Message>
 
-          <div v-if="!faseAprobada">
+          <div v-if="editable">
             <input
               ref="inputArchivo"
               type="file"
@@ -239,7 +243,7 @@ function onBorrar(evidencia: Evidencia) {
               @change="onArchivoElegido"
             />
             <Button
-              :label="mpaBloqueado ? 'Subir otra versión' : 'Subir versión final'"
+              :label="versiones.data.value?.length ? 'Subir otra versión' : 'Subir versión final'"
               icon="pi pi-upload"
               size="small"
               :loading="subir.isPending.value"
@@ -253,7 +257,7 @@ function onBorrar(evidencia: Evidencia) {
             v-else-if="!versiones.data.value?.length"
             icono="pi pi-file-word"
             titulo="Todavía no se subió ninguna versión final"
-            detalle="Descargá el borrador, editalo fuera del sistema y subilo acá."
+            detalle="Descarga el borrador, edítalo fuera del sistema y súbelo aquí."
             compacto
           />
 
@@ -293,7 +297,7 @@ function onBorrar(evidencia: Evidencia) {
                     @click="onDescargar(data)"
                   />
                   <Button
-                    v-if="!faseAprobada"
+                    v-if="editable"
                     icon="pi pi-trash"
                     text
                     rounded

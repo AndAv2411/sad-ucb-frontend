@@ -12,8 +12,10 @@ import {
   useGuardarConfiguracionMuestreo,
   useEjecutarMuestreo,
 } from '@/composables/useMuestreo'
+import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
-import { mensajeError } from '@/lib/errores'
+import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
@@ -42,6 +44,15 @@ const ejecutar = useEjecutarMuestreo(() => props.faseId)
 
 const soloLectura = computed(() => props.bloqueado === true)
 const errorEjecutar = ref('')
+/** 409 de bloqueo optimista: se resuelve recargando, no reintentando. */
+const conflicto = ref(false)
+
+/**
+ * Versión sobre la que se está editando, capturada **al sembrar** (ver
+ * `EntornoExternoForm`): mandar la más fresca al guardar haría que el conflicto
+ * no saltara nunca.
+ */
+const versionCargada = ref<string | null>(null)
 
 const form = reactive({
   valorMonetarioPoblacion: null as number | null,
@@ -54,10 +65,15 @@ const form = reactive({
   reduccionRiesgoOtrosProcedimientos: '',
 })
 
+const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+  guardarFormulario({ silencioso: true }),
+)
+
 watch(
   () => query.data.value,
   (d) => {
     if (!d) return
+    versionCargada.value = d.version
     form.valorMonetarioPoblacion = d.valorMonetarioPoblacion
     form.materialidadEjecucion = d.materialidadEjecucion
     form.factorConfianza = d.factorConfianza ?? ''
@@ -66,6 +82,7 @@ watch(
     form.riesgoIncorreccionMaterial = d.riesgoIncorreccionMaterial
     form.reduccionRiesgoPruebasControles = d.reduccionRiesgoPruebasControles ?? ''
     form.reduccionRiesgoOtrosProcedimientos = d.reduccionRiesgoOtrosProcedimientos ?? ''
+    marcarGuardado()
   },
   { immediate: true },
 )
@@ -106,18 +123,41 @@ function cuerpo(): ConfiguracionMuestreo {
     riesgoIncorreccionMaterial: form.riesgoIncorreccionMaterial,
     reduccionRiesgoPruebasControles: form.reduccionRiesgoPruebasControles.trim() || null,
     reduccionRiesgoOtrosProcedimientos: form.reduccionRiesgoOtrosProcedimientos.trim() || null,
+    version: versionCargada.value,
   }
 }
 
-async function onGuardar() {
+/** Guarda y deja `versionCargada` al día; el llamador maneja el error. */
+async function persistir() {
+  const guardada = await guardar.mutateAsync(cuerpo())
+  versionCargada.value = guardada.version
+  marcarGuardado()
+}
+
+/** Un 409 de versión se muestra como aviso de conflicto; el resto, como error. */
+function mostrarFallo(e: unknown) {
+  if (esConflictoDeEdicion(e)) conflicto.value = true
+  else errorEjecutar.value = mensajeError(e)
+}
+
+/** `silencioso`: sin toast de éxito (guardado previo a "Marcar preparada"). */
+async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
   errorEjecutar.value = ''
-  if (!validar()) return
+  conflicto.value = false
+  if (!validar()) return false
   try {
-    await guardar.mutateAsync(cuerpo())
-    toastExito('Se guardó la configuración.', 'Muestreo')
+    await persistir()
+    if (!silencioso) toastExito('Se guardó la configuración.', 'Muestreo')
+    return true
   } catch (e) {
-    errorEjecutar.value = mensajeError(e)
+    mostrarFallo(e)
+    return false
   }
+}
+
+async function recargar() {
+  conflicto.value = false
+  await query.refetch()
 }
 
 /**
@@ -127,14 +167,15 @@ async function onGuardar() {
  */
 async function onEjecutar() {
   errorEjecutar.value = ''
+  conflicto.value = false
   if (!validar()) return
   try {
-    await guardar.mutateAsync(cuerpo())
+    await persistir()
     const elementos = await ejecutar.mutateAsync()
     toastExito(`Se seleccionaron ${elementos.length} elementos.`, 'Muestreo ejecutado')
     emit('ejecutado')
   } catch (e) {
-    errorEjecutar.value = mensajeError(e)
+    mostrarFallo(e)
   }
 }
 
@@ -152,7 +193,11 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         Primero hay que cargar la población: sin ella no se puede calcular la muestra.
       </Message>
 
-      <form class="flex flex-col gap-4" @submit.prevent="onGuardar">
+      <Transition name="aparecer">
+        <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+      </Transition>
+
+      <form class="flex flex-col gap-4" @submit.prevent="guardarFormulario()">
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
             <label for="valorMonetario" :class="claseLabel">Valor monetario de la población</label>

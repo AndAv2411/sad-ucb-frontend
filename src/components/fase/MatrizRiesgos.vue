@@ -20,8 +20,9 @@ import {
 } from '@/composables/useRiesgos'
 import { MANEJOS, NIVELES_OPCIONES, riesgoSchema } from '@/schemas/riesgo'
 import { bandaDeRiesgo, ETIQUETA_BANDA, SEVERIDAD_BANDA } from '@/lib/riesgo'
-import { mensajeError, mostrarError } from '@/lib/errores'
-import { toastExito } from '@/lib/toast'
+import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
+import { toastExito, toastInfo } from '@/lib/toast'
 import { ETIQUETA_MANEJO_RIESGO, type ManejoRiesgo } from '@/types/domain'
 import type { Riesgo, RiesgoCreate } from '@/api/riesgos'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
@@ -57,6 +58,8 @@ const abierto = ref(false)
 const enEdicion = ref<Riesgo | null>(null)
 const errores = ref<Record<string, string>>({})
 const errorServidor = ref('')
+/** 409 al editar: otra persona guardó este riesgo mientras estaba abierto. */
+const conflicto = ref(false)
 
 const form = reactive({
   descripcion: '',
@@ -70,10 +73,20 @@ const form = reactive({
 })
 
 watch(abierto, (v) => {
-  if (!v) return
+  if (v) sembrar()
+})
+
+/**
+ * Llena el diálogo con `enEdicion`. Esa fila es la foto de cuando se abrió, y
+ * de ahí sale la `version` que se manda al guardar: si el listado se refresca
+ * mientras el diálogo está abierto, se sigue editando sobre la misma versión y
+ * el conflicto se detecta igual.
+ */
+function sembrar() {
   const r = enEdicion.value
   errores.value = {}
   errorServidor.value = ''
+  conflicto.value = false
   form.descripcion = r?.descripcion ?? ''
   form.categoria = r?.categoria ?? ''
   form.manejoRiesgo = r?.manejoRiesgo ?? null
@@ -82,7 +95,21 @@ watch(abierto, (v) => {
   form.estrategiaControl = r?.estrategiaControl ?? ''
   form.comentarios = r?.comentarios ?? ''
   form.referenciaNia = r?.referenciaNia ?? ''
-})
+}
+
+/** Tras un conflicto: trae la versión actual del riesgo y la vuelve a cargar en el diálogo. */
+async function recargarRiesgo() {
+  const id = enEdicion.value?.id
+  await query.refetch()
+  const actual = query.data.value?.find((x) => x.id === id)
+  if (!actual) {
+    abierto.value = false
+    toastInfo('Ese riesgo ya no está en la matriz: otra persona lo eliminó.', 'Matriz de riesgos')
+    return
+  }
+  enEdicion.value = actual
+  sembrar()
+}
 
 function abrirAlta() {
   enEdicion.value = null
@@ -102,6 +129,7 @@ const puntuacionPrevia = computed(() =>
 async function guardar() {
   errores.value = {}
   errorServidor.value = ''
+  conflicto.value = false
 
   const r = riesgoSchema.safeParse({
     descripcion: form.descripcion,
@@ -119,7 +147,11 @@ async function guardar() {
   }
 
   try {
-    if (enEdicion.value) await actualizar.mutateAsync({ id: enEdicion.value.id, body: r.data })
+    if (enEdicion.value)
+      await actualizar.mutateAsync({
+        id: enEdicion.value.id,
+        body: { ...r.data, version: enEdicion.value.version },
+      })
     else await crear.mutateAsync(r.data)
     abierto.value = false
     toastExito(
@@ -127,7 +159,8 @@ async function guardar() {
       'Matriz de riesgos',
     )
   } catch (e) {
-    errorServidor.value = mensajeError(e)
+    if (esConflictoDeEdicion(e)) conflicto.value = true
+    else errorServidor.value = mensajeError(e)
   }
 }
 
@@ -284,6 +317,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
   >
     <form class="flex flex-col gap-4 pt-1" @submit.prevent="guardar">
       <Message v-if="errorServidor" severity="error" size="small">{{ errorServidor }}</Message>
+      <AvisoConflicto
+        v-if="conflicto"
+        mensaje="Otra persona guardó este riesgo mientras lo editabas y tu cambio no se aplicó. Carga la versión actual y vuelve a aplicarlo."
+        etiqueta-boton="Cargar la actual"
+        :cargando="query.isFetching.value"
+        @recargar="recargarRiesgo"
+      />
 
       <div class="flex flex-col gap-1.5">
         <label for="riesgoDescripcion" :class="claseLabel">Descripción del riesgo</label>

@@ -12,7 +12,12 @@ import Button from 'primevue/button'
  * No ofrece "reintentar": reintentar el mismo cuerpo pisaría lo que escribió la
  * otra persona, que es justo lo que el conflicto está avisando.
  */
-defineProps<{ cargando?: boolean }>()
+defineProps<{
+  cargando?: boolean
+  /** Para cuando lo editado no es "la sub-fase" (un riesgo de la matriz, por ejemplo). */
+  mensaje?: string
+  etiquetaBoton?: string
+}>()
 
 const emit = defineEmits<{ recargar: [] }>()
 </script>
@@ -21,11 +26,13 @@ const emit = defineEmits<{ recargar: [] }>()
   <Message severity="warn" :closable="false" class="mb-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <span class="text-sm">
-        Otra persona guardó esta fase al mismo tiempo y tu cambio no se aplicó. Recarga para ver lo
-        que quedó guardado y vuelve a aplicarlo.
+        {{
+          mensaje ??
+          'Otra persona guardó esta sub-fase mientras la editabas y tu cambio no se aplicó. Recarga para ver lo que quedó guardado y vuelve a aplicarlo.'
+        }}
       </span>
       <Button
-        label="Recargar"
+        :label="etiquetaBoton ?? 'Recargar'"
         icon="pi pi-refresh"
         size="small"
         severity="warn"

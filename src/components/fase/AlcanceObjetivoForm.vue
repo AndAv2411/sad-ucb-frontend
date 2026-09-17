@@ -7,6 +7,7 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useAlcanceObjetivo, useGuardarAlcanceObjetivo } from '@/composables/useAlcanceObjetivo'
+import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { useMiembros } from '@/composables/useProyectos'
 import { alcanceObjetivoSchema } from '@/schemas/alcanceObjetivo'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
@@ -65,6 +66,10 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
+const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+  guardarFormulario({ silencioso: true }),
+)
+
 watch(
   () => query.data.value,
   (datos) => {
@@ -78,6 +83,7 @@ watch(
       cargo: m.cargo ?? '',
       responsabilidad: m.responsabilidad ?? '',
     })))
+    marcarGuardado()
   },
   { immediate: true },
 )
@@ -111,7 +117,8 @@ function traerDelProyecto() {
   form.equipo.push(...conClaves(nuevos))
 }
 
-async function onGuardar() {
+/** `silencioso`: sin toast de éxito (guardado previo a "Marcar preparada"). */
+async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
   errores.value = {}
   conflicto.value = false
 
@@ -130,7 +137,7 @@ async function onGuardar() {
     for (const issue of resultado.error.issues) {
       errores.value[issue.path.join('.')] = issue.message
     }
-    return
+    return false
   }
 
   const body: AlcanceObjetivo = {
@@ -143,10 +150,13 @@ async function onGuardar() {
 
   try {
     await guardar.mutateAsync(body)
-    toastExito('Se guardó el alcance y los objetivos.', 'Guardado')
+    marcarGuardado()
+    if (!silencioso) toastExito('Se guardó el alcance y los objetivos.', 'Guardado')
+    return true
   } catch (e) {
     if (esConflictoDeEdicion(e)) conflicto.value = true
     else mostrarError(e)
+    return false
   }
 }
 
@@ -195,7 +205,7 @@ const TEXTOS = [
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
+        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
           <div v-for="campo in TEXTOS" :key="campo.id" class="flex flex-col gap-1.5">
             <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
             <Textarea

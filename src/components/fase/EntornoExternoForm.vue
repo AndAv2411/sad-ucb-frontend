@@ -7,6 +7,7 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useEntornoExterno, useGuardarEntornoExterno } from '@/composables/useEntornoExterno'
+import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { entornoExternoSchema } from '@/schemas/entornoExterno'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -47,6 +48,10 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
+const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+  guardarFormulario({ silencioso: true }),
+)
+
 // El GET responde 200 con todo en null cuando la fase está vacía (nunca 404).
 watch(
   () => query.data.value,
@@ -57,6 +62,7 @@ watch(
     form.marcoRegulatorioEspecifico = datos.marcoRegulatorioEspecifico ?? ''
     form.factoresEconomicosActuales = datos.factoresEconomicosActuales ?? ''
     form.competidores = conClaves(datos.competidores.map((c) => ({ razonSocial: c.razonSocial })))
+    marcarGuardado()
   },
   { immediate: true },
 )
@@ -72,7 +78,11 @@ function quitarCompetidor(indice: number) {
 
 const soloLectura = computed(() => props.bloqueado === true)
 
-async function onGuardar() {
+/**
+ * `silencioso`: sin toast de éxito. Lo usa el guardado previo a "Marcar
+ * preparada", que avisa una sola vez por los dos pasos.
+ */
+async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
   errores.value = {}
   conflicto.value = false
 
@@ -85,7 +95,7 @@ async function onGuardar() {
     for (const issue of resultado.error.issues) {
       errores.value[issue.path.join('.')] = issue.message
     }
-    return
+    return false
   }
 
   // `orden` se deriva de la posición en la lista: es lo único que el backend
@@ -100,10 +110,13 @@ async function onGuardar() {
 
   try {
     await guardar.mutateAsync(body)
-    toastExito('Se guardó el entorno externo.', 'Guardado')
+    marcarGuardado()
+    if (!silencioso) toastExito('Se guardó el entorno externo.', 'Guardado')
+    return true
   } catch (e) {
     if (esConflictoDeEdicion(e)) conflicto.value = true
     else mostrarError(e)
+    return false
   }
 }
 
@@ -134,7 +147,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
+        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
           <div class="flex flex-col gap-1.5">
             <label for="sectorEconomico" :class="claseLabel">Sector económico</label>
             <Textarea
@@ -208,7 +221,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               v-if="!form.competidores.length"
               icono="pi pi-building"
               titulo="Sin competidores registrados"
-              detalle="Agregá los competidores más relevantes del sector en el que opera la entidad."
+              detalle="Agrega los competidores más relevantes del sector en el que opera la entidad."
               compacto
             />
 

@@ -25,6 +25,8 @@ export function useEvidencias(
   faseId?: MaybeRefOrGetter<number | undefined>,
   /** Ciclo de auditoría: solo lo usan 3.1 y 3.2, que emparejan por ciclo. */
   cicloId?: MaybeRefOrGetter<number | null | undefined>,
+  /** Para quien solo la necesita en algunas sub-fases (el aviso de preparar la 5.2). */
+  habilitado: MaybeRefOrGetter<boolean> = true,
 ) {
   return useQuery({
     queryKey: computed(() => [
@@ -40,7 +42,10 @@ export function useEvidencias(
         faseId: toValue(faseId),
         cicloId: toValue(cicloId),
       }),
-    enabled: computed(() => Number.isInteger(toValue(proyectoId)) && toValue(proyectoId) > 0),
+    enabled: computed(
+      () =>
+        toValue(habilitado) && Number.isInteger(toValue(proyectoId)) && toValue(proyectoId) > 0,
+    ),
   })
 }
 

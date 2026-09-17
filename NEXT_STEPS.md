@@ -44,7 +44,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** **462 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+**Calidad medida:** **474 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
 previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
@@ -949,9 +949,19 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-09 | **Ningún `InputNumber` usa `:min`/`:max`**; el rango lo valida el esquema | PrimeVue recorta al límite **en silencio** al perder el foco. Ya había mordido en el campo de nota de F8 (escribir "87.5" guardaba 100); en 4.1 y 4.2 estaba el mismo patrón esperando. Un error visible es mejor que un valor cambiado a escondidas |
 | 2026-09-09 | **Dos topes de tiempo en `api/http.ts`**: 30 s general y 5 min para archivos | Axios no trae ninguno y un cuelgue mudo es de lo peor que le puede pasar a una UI. Son dos porque un archivo de 25 MB en conexión lenta no entra en 30 s: cortar una subida que iba bien sería peor que esperar. El general se dejó holgado por el arranque en frío de Cloud Run, donde la primera petición del día tarda segundos |
 | 2026-09-16 | **Los mensajes de error que arma el cliente son genéricos**: sin puertos, sin la palabra "backend", sin textos crudos de axios. El detalle técnico va a la consola, solo en desarrollo (`pistaDesarrollo` en `api/http.ts`) | Pedido del usuario por seguridad: el mensaje de red decía "¿El backend está corriendo en :8080?", que le cuenta a cualquiera cómo está armado el sistema. **No es una protección real** —la URL de la API está en el JavaScript compilado y en la pestaña de red—, pero no hay por qué anunciarla en pantalla. El mismo criterio se aplicó en el backend el mismo día |
+| 2026-09-16 | **El MPA (5.2) se bloquea al marcar la sub-fase como preparada, no al subir la versión final**, con confirmación que nombra los archivos que se entregan. Una observación lo desbloquea | Decisión del usuario: un documento equivocado por error humano quedaba como el final sin forma de corregirlo. Preparar es entregar a revisión, así que es ahí donde tiene sentido fijarlo. El backend lo hace cumplir (409 "MPA bloqueado") y deriva `bloqueado` del estado de la fase |
+| 2026-09-16 | **Cambios sin guardar en los formularios de fase**: "Marcar preparada" guarda antes lo pendiente (y no prepara si el guardado falla), y salir de la página con cambios pide confirmación. **Sin autoguardado mientras se escribe** | Pedido del usuario: lo escrito se perdía sin pulsar Guardar. Preparar con cambios sin guardar mandaba a revisión la versión vieja. El autoguardado se descartó: con dos personas en la misma sub-fase, guardar cada pocos segundos haría saltar el 409 de bloqueo optimista sin que nadie hubiera pulsado nada |
 
 ## Deuda técnica y pendientes
 
+- [x] ~~**Bloqueo optimista en 4.1, 4.2 y 4.3**~~ — **hecho el mismo 2026-09-16** (ver la nota de ese día). (Anotado 2026-09-16.) 1.1, 1.2, 2.1 y 2.2 mandan `version` y
+      el segundo en guardar recibe 409 sin pisar nada. Materialidad, la configuración del muestreo
+      y la edición de un riesgo **no**: tienen `@Version` en la entidad pero el DTO no la lleva, así
+      que gana quien guarda último sin aviso. Necesita el backend (campo `version` + comparación,
+      mismo molde que `EntornoExternoService`) y después mandarla desde el frontend
+- [ ] **4.2: cambiar de paso descarta la configuración sin guardar** (anotado 2026-09-16).
+      `MuestreoPanel` monta cada paso con `v-if`, así que ir a "Población" desmonta el cuestionario.
+      El aviso de salida cubre irse de la página, no cambiar de paso dentro de ella
 - [ ] **Decidir si registro e invitaciones deben dejar de confirmar qué correos tienen cuenta**
       (2026-09-16, anotado también en el backend). "Ya existe un usuario registrado con el email…" y
       "No existe una cuenta con el correo…" permiten averiguar qué correos están registrados. No se
@@ -961,7 +971,8 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       2026-09-16). `POST /auth/logout` revoca solo el access token del header: el refresh token sigue
       canjeable en `/auth/refresh` hasta 7 días después de cerrar sesión. Verificado con `curl`
       (logout 204, `/me` 401, `/refresh` **200**). El frontend no puede revocarlo por su cuenta
-- [ ] **Pedirle al backend que invalide `ProyectoMembresiaCache`** (hallado el 2026-09-16). Caffeine
+- [x] ~~**Pedirle al backend que invalide `ProyectoMembresiaCache`**~~ — **hecho el 2026-09-16**
+      desde esta sesión, con autorización del usuario (ver la nota de ese día). (Hallado el 2026-09-16.) Caffeine
       con 60 s de vida y **ningún `@CacheEvict`**: al cambiar un rol, quitar a un miembro o aceptar
       una invitación, el permiso viejo dura hasta un minuto. Verificado: un JUNIOR ascendido a
       SUPERVISOR recibe 403 al aprobar y 200 a los 62 s. También cachea el "no es miembro": quien
@@ -2042,9 +2053,101 @@ detalle del proyecto, y quien todavía no es miembro no lo puede leer.
 
 Verificado en el navegador con un usuario nuevo (invitado como SENIOR, rechaza, reinvitado como
 JUNIOR): diálogo desde el panel y desde la página, "Más tarde", aviso en el viejo, 375 px sin
-desborde, aceptar crea la membresía. **Pero al aterrizar en el proyecto hubo 403**: es
-`ProyectoMembresiaCache` del backend (ver deuda técnica), no el frontend — por API, sin consultar el
-proyecto antes de aceptar, entra directo. Datos de prueba borrados (proyectos) y usuarios de prueba
-desactivados.
+desborde, aceptar crea la membresía. **Pero al aterrizar en el proyecto hubo 403**: era
+`ProyectoMembresiaCache` del backend, no el frontend — por API, sin consultar el proyecto antes de
+aceptar, entraba directo.
 
-**462 tests.** Sin commitear.
+**Arreglado en el backend** con autorización del usuario: la caché se invalida al crear el
+proyecto, agregar o quitar un miembro, cambiar un rol y aceptar una invitación (de paso se cierra
+el minuto de acceso que le quedaba a un miembro quitado). 4 tests nuevos que fallan sin el arreglo;
+**230 tests del backend, 0 fallos.** Detalle en el `NEXT_STEPS.md` de ese repo. Repetida la
+verificación en el navegador: aceptar lleva al proyecto sin 403, y el aviso viejo, ya siendo
+miembro, también. Proyectos de prueba borrados y usuarios de prueba desactivados.
+
+**462 tests** en el frontend. Commiteado después por el usuario (`7db0517` en el frontend, `7aa9661` en el backend).
+
+**Misma jornada (16 de septiembre) — el MPA se bloquea al preparar, no al subir.** Pedido del
+usuario: por error humano se puede subir el documento equivocado, y subir lo bloqueaba en el acto.
+
+- **Backend** (con autorización del usuario; detalle en su `NEXT_STEPS.md`): `GET /mpa` deriva
+  `bloqueado` del estado de la 5.2 (`PREPARADO`/`APROBADO`, fecha = `preparadoEn`); subir ya no
+  bloquea; con la sub-fase preparada, subir o borrar una evidencia `MPA_FINAL` da 409 `"MPA
+  bloqueado"`, también por `/evidencias`. Observar desbloquea. **234 tests, 0 fallos.**
+- **"Marcar preparada" en la 5.2 pide confirmación** (`lib/mpa.ts`, `confirmacionPrepararMpa`):
+  nombra la versión o las versiones que se entregan, avisa si no hay ninguna y dice cómo se
+  desbloquea. `EncabezadoFase` recibe el texto por la prop `confirmacionPreparar`; `FaseView` lo
+  arma con la misma query de versiones que usa `MpaPanel` (a `useEvidencias` se le agregó
+  `habilitado`, para no pedirla en las otras sub-fases).
+- **`MpaPanel`**: subir ya no pide confirmación ni habla de bloqueo; con el MPA bloqueado se ocultan
+  subir y borrar, y un aviso dice desde cuándo y que hace falta una observación. Con más de una
+  versión, un aviso pide borrar las que sobren antes de preparar. Tag "Bloqueado" / "Sin bloquear".
+- `useTransicionFase` invalida `['mpa']`: preparar y observar cambian el bloqueo.
+- **Voseo corregido**: "Descargá el borrador, editalo… y subilo acá" → "Descarga el borrador,
+  edítalo fuera del sistema y súbelo aquí".
+- `GUIA_FRONTEND.md` (Figura 31) actualizada con el contrato nuevo.
+
+Verificado en el navegador: subir no bloquea, borrar el equivocado desde la UI, la confirmación
+nombra `mpa-firmado.pdf`, Cancelar no prepara, Marcar preparada bloquea (sin botones, 409 por API),
+observar desbloquea. Consola limpia, sin peticiones fallidas. Datos de prueba borrados.
+
+**466 tests.** `type-check` sigue fallando solo por los dos specs previos (`ErrorDeCarga`,
+`EstadoVacio`). Sin commitear.
+
+**Misma jornada (16 de septiembre) — cambios sin guardar.** Pedido del usuario: si no se pulsaba
+"Guardar", lo escrito se perdía; propuso guardar al marcar la fase como preparada.
+
+- **`composables/useCambiosSinGuardar.ts`**:
+  - `FaseView` provee un registro (`proveerFormulariosDeFase`);
+  - cada formulario se registra con `useCambiosSinGuardar(form, guardar)`;
+  - la comparación es contra lo último sembrado o guardado, serializado: escribir y borrar no cuenta como cambio, y agregar una fila vacía sí;
+  - `marcarGuardado()` se llama al sembrar y después de guardar, porque si lo guardado es igual a la caché TanStack conserva el objeto y el `watch` no vuelve a dispararse.
+- **Registrados seis formularios:** 1.1, 1.2, 2.1, 2.2, 4.1 y la configuración del muestreo (4.2). En cada uno, `onGuardar` pasó a `guardarFormulario({ silencioso })`, que devuelve si guardó.
+- **"Marcar preparada" guarda lo pendiente primero** (`antesDePreparar` en `EncabezadoFase`).
+  - Si falla (validación, conflicto, red), **no prepara**: el motivo queda en el formulario y un toast explica por qué no se preparó.
+  - Si guardó, un solo toast avisa de los dos pasos.
+- **Salir con cambios:**
+  - `onBeforeRouteLeave` y `onBeforeRouteUpdate` piden confirmación ("Seguir editando" / "Salir sin guardar");
+  - `beforeunload` cubre recargar o cerrar la pestaña, con el aviso genérico del navegador.
+- **Corregido de paso:**
+  - el comentario de `esConflictoDeEdicion`, que decía que el `PUT` no llevaba versión;
+  - el texto de `AvisoConflicto` ("al mismo tiempo" → "mientras la editabas");
+  - el voseo "Agregá los competidores" en 1.1.
+- **Descartado:** el autoguardado mientras se escribe (ver decisiones).
+- **Pendientes nuevos** (deuda técnica):
+  - bloqueo optimista en 4.1, 4.2 y 4.3;
+  - cambiar de paso en 4.2 descarta la configuración.
+
+**Verificado en el navegador** (1.1):
+- sin cambios, salir no pregunta;
+- con cambios, pregunta, y "Seguir editando" conserva el texto;
+- recargar dispara el aviso nativo;
+- con un competidor vacío, "Marcar preparada" no prepara y marca el campo;
+- corregido, guarda y prepara, y el texto queda en el backend;
+- "Salir sin guardar" descarta.
+
+Consola limpia, sin peticiones fallidas. Proyecto de prueba borrado.
+
+**474 tests.** `type-check` sigue fallando solo por los dos specs previos. Sin commitear.
+
+**Misma jornada (16 de septiembre) — bloqueo optimista en 4.1, 4.2 y 4.3.** A pedido del usuario,
+tras preguntar cuál es la forma más efectiva de manejar dos personas guardando a la vez. Respuesta:
+el bloqueo optimista con `version` que ya tenían 1.1–2.2. Se descartaron el bloqueo pesimista ("X está
+editando", se traba si alguien cierra la laptop) y la coedición en tiempo real (desproporcionado).
+
+- **Backend** (con autorización del usuario; detalle en su `NEXT_STEPS.md`):
+  - `version` en el request y el response de materialidad, configuración del muestreo y riesgo;
+  - misma comparación que `EntornoExternoService`, con `saveAndFlush` + `refresh`;
+  - de paso, voseo "Ejecutá el muestreo" corregido;
+  - **237 tests, 0 fallos**.
+- **Frontend:**
+  - `version` en `MaterialidadCampos`, `ConfiguracionMuestreo`, `Riesgo` y `RiesgoCreate`.
+  - Materialidad y muestreo la capturan al sembrar y la actualizan con la respuesta del `PUT`. Materialidad relee la caché después, y sin eso un segundo guardado inmediato chocaba contra el propio.
+  - El riesgo manda la versión de la fila tal como estaba al abrir el diálogo.
+  - En los tres, el 409 muestra `AvisoConflicto`, que ahora admite `mensaje` y `etiquetaBoton`. En el riesgo se muestra dentro del diálogo, con "Cargar la actual", que relee la fila y avisa si otra persona la borró.
+- **Verificado en el navegador**, con otra persona simulada por API guardando mientras la pantalla estaba abierta:
+  - en las tres pantallas aparece el aviso, lo del otro queda intacto en el backend y recargar muestra su versión;
+  - aplicar el cambio sobre la versión actual funciona;
+  - dos guardados propios seguidos no dan falso conflicto.
+  - Consola limpia; los únicos 409 son los provocados. Proyecto de prueba borrado.
+
+**474 tests.** Sin commitear.

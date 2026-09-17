@@ -48,6 +48,13 @@ export interface ConfiguracionMuestreo {
   riesgoIncorreccionMaterial: NivelRiesgo | null
   reduccionRiesgoPruebasControles: string | null
   reduccionRiesgoOtrosProcedimientos: string | null
+  /**
+   * Bloqueo optimista (desde el 2026-09-16): la que vino al cargar, devuelta tal
+   * cual; si no coincide → 409 "Conflicto de edición". Ojo: la fila también
+   * cambia al subir la población o ejecutar, así que eso hecho por otra persona
+   * cuenta como conflicto — a propósito, cambian los datos de base.
+   */
+  version: string | null
 }
 
 export interface ConfiguracionMuestreoCompleta extends ConfiguracionMuestreo {

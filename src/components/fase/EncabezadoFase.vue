@@ -6,15 +6,18 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
+import { useConfirm } from 'primevue/useconfirm'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import { useHistorialFase, useTransicionFase } from '@/composables/useFases'
 import { usePermisos } from '@/composables/usePermisos'
 import { mostrarError } from '@/lib/errores'
-import { toastExito } from '@/lib/toast'
+import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import { contenidoBloqueado, transicionesDisponibles } from '@/lib/fases'
 import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
 import type { Fase } from '@/api/fases'
+import type { ConfirmacionPreparar } from '@/lib/mpa'
+import type { ResultadoGuardarPendientes } from '@/composables/useCambiosSinGuardar'
 
 /**
  * Encabezado Preparado / Revisado que comparten TODAS las pantallas de
@@ -27,8 +30,23 @@ import type { Fase } from '@/api/fases'
  * - No hay "despreparar": el operativo que se equivocó necesita que un revisor
  *   observe la fase para poder volver a tocarla.
  */
-const props = defineProps<{ fase: Fase; rol: RolProyecto | null }>()
+const props = defineProps<{
+  fase: Fase
+  rol: RolProyecto | null
+  /**
+   * Si llega, "Marcar preparada" pide confirmación con este texto antes de
+   * hacer nada. Lo usa la 5.2, donde preparar bloquea el MPA (`lib/mpa`).
+   */
+  confirmacionPreparar?: ConfirmacionPreparar | null
+  /**
+   * Guarda lo que haya quedado sin guardar en los formularios de la sub-fase
+   * (`FaseView`). Si falla, no se prepara: al revisor le llegaría una versión
+   * distinta de la que se ve en pantalla.
+   */
+  antesDePreparar?: () => Promise<ResultadoGuardarPendientes>
+}>()
 
+const confirm = useConfirm()
 const permisos = usePermisos(toRef(props, 'rol'))
 const { preparar, aprobar, observar } = useTransicionFase(() => props.fase.id)
 
@@ -42,12 +60,49 @@ const puedePrepararAhora = computed(
 )
 const puedeRevisarAhora = computed(() => permisos.puedeRevisar.value && transiciones.value.aprobar)
 
-async function onPreparar() {
+function onPreparar() {
+  const aviso = props.confirmacionPreparar
+  if (!aviso) {
+    void ejecutarPreparar()
+    return
+  }
+  confirm.require({
+    header: aviso.titulo,
+    message: aviso.mensaje,
+    icon: 'pi pi-lock',
+    acceptProps: { label: 'Marcar preparada' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: ejecutarPreparar,
+  })
+}
+
+/** Cubre el guardado previo y la transición: el botón gira durante los dos. */
+const preparando = ref(false)
+
+async function ejecutarPreparar() {
+  preparando.value = true
   try {
+    const previo = props.antesDePreparar ? await props.antesDePreparar() : 'sin-cambios'
+    if (previo === 'fallo') {
+      // El motivo ya está a la vista en el formulario (campo marcado, aviso de
+      // conflicto o toast de error): acá solo se explica por qué no se preparó.
+      toastAdvertencia(
+        'Había cambios sin guardar y no se pudieron guardar. Revisa el formulario y vuelve a intentarlo.',
+        'No se marcó como preparada',
+      )
+      return
+    }
     await preparar.mutateAsync()
-    toastExito('La fase quedó en revisión.', 'Preparada')
+    toastExito(
+      previo === 'guardado'
+        ? 'Se guardaron tus cambios y la fase quedó en revisión.'
+        : 'La fase quedó en revisión.',
+      'Preparada',
+    )
   } catch (e) {
     mostrarError(e)
+  } finally {
+    preparando.value = false
   }
 }
 
@@ -122,7 +177,7 @@ const historial = useHistorialFase(
             icon="pi pi-check"
             size="small"
             :disabled="!puedePrepararAhora"
-            :loading="preparar.isPending.value"
+            :loading="preparando"
             @click="onPreparar"
           />
           <Button

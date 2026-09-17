@@ -28,6 +28,8 @@ export interface Riesgo {
   sugeridoPorIa: boolean
   referenciaNia: string | null
   creadoEn: string
+  /** Para el bloqueo optimista al editar (ver `RiesgoCreate.version`). */
+  version: string
 }
 
 /** Lo que acepta el `POST`/`PUT`. Sin `puntuacion`: la deriva el backend. */
@@ -40,6 +42,12 @@ export interface RiesgoCreate {
   estrategiaControl: string | null
   comentarios: string | null
   referenciaNia: string | null
+  /**
+   * Solo al editar (desde el 2026-09-16): la versión de la fila tal como estaba
+   * al abrir el diálogo. Si alguien la editó mientras tanto → 409 "Conflicto de
+   * edición" y no se escribe nada. Al crear se ignora.
+   */
+  version?: string | null
 }
 
 /**

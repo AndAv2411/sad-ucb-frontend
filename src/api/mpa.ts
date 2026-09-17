@@ -10,14 +10,16 @@ import { descargarArchivo } from '@/api/descargas'
  *
  * Verificado contra el backend el 2026-09-08:
  *
- * - `GET /mpa` responde 200 siempre, con `bloqueado=false` mientras no se haya
- *   subido nada — nunca 404.
+ * - `GET /mpa` responde 200 siempre — nunca 404.
  * - `GET /mpa/borrador` devuelve el `.docx` armado al vuelo con lo que haya
  *   cargado en las fases anteriores. Se puede pedir con el proyecto recién
  *   creado: las secciones sin datos salen como `(pendiente)`. **No se persiste
  *   como evidencia**, se regenera en cada llamada.
- * - `POST /mpa/final` marca `bloqueado=true` en el mismo paso. No hay una acción
- *   separada de "bloquear".
+ * - **`bloqueado` sale del estado de la sub-fase** (desde el 2026-09-16, decisión
+ *   del usuario): `true` mientras esté PREPARADO o APROBADO, con `fechaBloqueo`
+ *   = cuándo se preparó. Subir ya no bloquea; una observación desbloquea. Con la
+ *   sub-fase preparada, subir o borrar una versión final responde 409 ("MPA
+ *   bloqueado"). Antes subir bloqueaba en el mismo paso.
  *
  * Dos cosas que el backend **no** hace y que la UI tiene que compensar:
  *
@@ -31,7 +33,7 @@ import { descargarArchivo } from '@/api/descargas'
 
 export interface Mpa {
   bloqueado: boolean
-  /** `null` mientras no se haya subido la versión final. */
+  /** Cuándo se preparó la sub-fase; `null` mientras no esté bloqueado. */
   fechaBloqueo: string | null
 }
 
@@ -49,7 +51,7 @@ export function descargarBorradorMpa(faseId: number) {
 }
 
 /**
- * Sube la versión final y bloquea la fase. Rige la whitelist de MIME de
+ * Sube una versión final (no bloquea nada). Rige la whitelist de MIME de
  * evidencias (PDF, imágenes, Word y Excel): un `.txt` responde 400.
  */
 export function subirMpaFinal(faseId: number, archivo: File) {

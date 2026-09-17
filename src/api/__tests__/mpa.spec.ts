@@ -38,7 +38,8 @@ describe('api/mpa', () => {
   })
 
   it('sube la versión final como multipart con el campo `archivo`', async () => {
-    post.mockResolvedValue({ data: { bloqueado: true, fechaBloqueo: '2026-09-08T18:00:00Z' } })
+    // Subir ya no bloquea (2026-09-16): lo bloquea preparar la sub-fase.
+    post.mockResolvedValue({ data: { bloqueado: false, fechaBloqueo: null } })
     const archivo = new File(['x'], 'mpa-final.pdf', { type: 'application/pdf' })
 
     await subirMpaFinal(794, archivo)

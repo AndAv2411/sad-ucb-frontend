@@ -10,6 +10,7 @@ import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useTiempoRecurso, useGuardarTiempoRecurso } from '@/composables/useTiempoRecurso'
+import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { tiempoRecursoSchema } from '@/schemas/tiempoRecurso'
 import { MONEDAS } from '@/schemas/proyecto'
 import { aFechaIso, deFechaIso } from '@/lib/fecha'
@@ -66,6 +67,10 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
+const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+  guardarFormulario({ silencioso: true }),
+)
+
 watch(
   () => query.data.value,
   (datos) => {
@@ -80,6 +85,7 @@ watch(
     form.fechaReunionCierreGerencia = deFechaIso(datos.fechaReunionCierreGerencia)
     form.sucursales = conClaves(datos.sucursales.map((s) => ({ nombreSucursal: s.nombreSucursal })))
     form.entregables = [...datos.entregables]
+    marcarGuardado()
   },
   { immediate: true },
 )
@@ -95,7 +101,8 @@ function quitarSucursal(indice: number) {
   errores.value = sinErroresDeLista(errores.value, 'sucursales')
 }
 
-async function onGuardar() {
+/** `silencioso`: sin toast de éxito (guardado previo a "Marcar preparada"). */
+async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
   errores.value = {}
   conflicto.value = false
 
@@ -111,7 +118,7 @@ async function onGuardar() {
     for (const issue of resultado.error.issues) {
       errores.value[issue.path.join('.')] = issue.message
     }
-    return
+    return false
   }
 
   const d = resultado.data
@@ -130,10 +137,13 @@ async function onGuardar() {
 
   try {
     await guardar.mutateAsync(body)
-    toastExito('Se guardaron el tiempo y los recursos.', 'Guardado')
+    marcarGuardado()
+    if (!silencioso) toastExito('Se guardaron el tiempo y los recursos.', 'Guardado')
+    return true
   } catch (e) {
     if (esConflictoDeEdicion(e)) conflicto.value = true
     else mostrarError(e)
+    return false
   }
 }
 
@@ -174,7 +184,7 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
+        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
               <label for="presupuesto" :class="claseLabel">Presupuesto</label>

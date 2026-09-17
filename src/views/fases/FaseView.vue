@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
+import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
@@ -18,8 +19,11 @@ import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
 import { useFase } from '@/composables/useFases'
+import { useEvidencias } from '@/composables/useEvidencias'
+import { proveerFormulariosDeFase } from '@/composables/useCambiosSinGuardar'
 import { useRolEnProyecto } from '@/composables/useProyectos'
 import { contenidoBloqueado, contenidoDe } from '@/lib/fases'
+import { confirmacionPrepararMpa } from '@/lib/mpa'
 import { FASES_PADRE } from '@/types/domain'
 
 /**
@@ -40,6 +44,60 @@ const { rol } = useRolEnProyecto(proyectoId)
 const contenido = computed(() => contenidoDe(fase.data.value?.codigo))
 /** Con la fase APROBADO el backend responde 409 a todo cambio de contenido. */
 const bloqueado = computed(() => contenidoBloqueado(fase.data.value?.estado ?? null))
+
+/**
+ * En la 5.2, preparar bloquea el MPA: el encabezado lo confirma nombrando las
+ * versiones que se entregan. Es la misma query que lista `MpaPanel`, así que no
+ * pide nada de más; en el resto de sub-fases no se pide.
+ */
+/**
+ * Cambios sin guardar (`useCambiosSinGuardar`): los formularios de abajo se
+ * registran acá. Con eso se guarda lo pendiente antes de preparar y se avisa
+ * antes de irse de la página, dentro de la aplicación o cerrando la pestaña.
+ */
+const formularios = proveerFormulariosDeFase()
+const confirm = useConfirm()
+
+function confirmarSalida(): Promise<boolean> {
+  return new Promise((resolver) => {
+    confirm.require({
+      header: 'Cambios sin guardar',
+      message: 'Tienes cambios sin guardar en esta sub-fase. Si sales ahora, se pierden.',
+      icon: 'pi pi-exclamation-triangle',
+      acceptProps: { label: 'Salir sin guardar', severity: 'danger', outlined: true },
+      rejectProps: { label: 'Seguir editando' },
+      accept: () => resolver(true),
+      reject: () => resolver(false),
+      // Cerrar con la X o con Escape cuenta como quedarse.
+      onHide: () => resolver(false),
+    })
+  })
+}
+
+const antesDeSalir = () => (formularios.hayCambios() ? confirmarSalida() : true)
+onBeforeRouteLeave(antesDeSalir)
+// Pasar de una sub-fase a otra reutiliza esta misma vista: no dispara el "leave".
+onBeforeRouteUpdate(antesDeSalir)
+
+/**
+ * Recargar o cerrar la pestaña no pasa por el router. El navegador solo deja
+ * mostrar su propio aviso genérico, sin texto a medida.
+ */
+function alCerrarPestana(evento: BeforeUnloadEvent) {
+  if (!formularios.hayCambios()) return
+  evento.preventDefault()
+  evento.returnValue = ''
+}
+onMounted(() => window.addEventListener('beforeunload', alCerrarPestana))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', alCerrarPestana))
+
+const esMpa = computed(() => contenido.value.formulario === 'mpa')
+const versionesMpa = useEvidencias(proyectoId, () => 'MPA_FINAL' as const, faseId, undefined, esMpa)
+const confirmacionPreparar = computed(() =>
+  esMpa.value
+    ? confirmacionPrepararMpa((versionesMpa.data.value ?? []).map((v) => v.nombreArchivo))
+    : null,
+)
 
 const subtitulo = computed(() => {
   const padre = fase.data.value?.fasePadre
@@ -79,7 +137,12 @@ const subtitulo = computed(() => {
     />
 
     <div class="flex flex-col gap-5">
-      <EncabezadoFase :fase="fase.data.value" :rol="rol" />
+      <EncabezadoFase
+        :fase="fase.data.value"
+        :rol="rol"
+        :confirmacion-preparar="confirmacionPreparar"
+        :antes-de-preparar="formularios.guardarPendientes"
+      />
 
       <EntornoExternoForm
         v-if="contenido.formulario === 'entorno-externo'"

@@ -9,6 +9,7 @@ import {
   useNaturalezaEntidad,
   useGuardarNaturalezaEntidad,
 } from '@/composables/useNaturalezaEntidad'
+import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { naturalezaEntidadSchema } from '@/schemas/naturalezaEntidad'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -46,6 +47,10 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
+const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+  guardarFormulario({ silencioso: true }),
+)
+
 watch(
   () => query.data.value,
   (datos) => {
@@ -54,13 +59,15 @@ watch(
     form.actividadPrincipal = datos.actividadPrincipal ?? ''
     form.estructuraPropiedad = datos.estructuraPropiedad ?? ''
     form.principalesClientes = datos.principalesClientes ?? ''
+    marcarGuardado()
   },
   { immediate: true },
 )
 
 const soloLectura = computed(() => props.bloqueado === true)
 
-async function onGuardar() {
+/** `silencioso`: sin toast de éxito (guardado previo a "Marcar preparada"). */
+async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
   errores.value = {}
   conflicto.value = false
 
@@ -69,7 +76,7 @@ async function onGuardar() {
     for (const issue of resultado.error.issues) {
       errores.value[issue.path.join('.')] = issue.message
     }
-    return
+    return false
   }
 
   // Cadena vacía → `null`: para el backend "sin llenar" es `null`, y mandar ""
@@ -83,10 +90,13 @@ async function onGuardar() {
 
   try {
     await guardar.mutateAsync(body)
-    toastExito('Se guardó la naturaleza de la entidad.', 'Guardado')
+    marcarGuardado()
+    if (!silencioso) toastExito('Se guardó la naturaleza de la entidad.', 'Guardado')
+    return true
   } catch (e) {
     if (esConflictoDeEdicion(e)) conflicto.value = true
     else mostrarError(e)
+    return false
   }
 }
 
@@ -163,7 +173,7 @@ const CAMPOS = [
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="onGuardar">
+        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
           <div v-for="campo in CAMPOS" :key="campo.id" class="flex flex-col gap-1.5">
             <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
             <Textarea

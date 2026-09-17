@@ -9,6 +9,7 @@ import Message from 'primevue/message'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useDebounce } from '@/composables/useDebounce'
 import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
+import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import {
   calcularCriterio,
   calcularMaterialidad,
@@ -50,6 +51,13 @@ const guardar = useGuardarMaterialidad(() => props.faseId)
 const conflicto = ref(false)
 const soloLectura = computed(() => props.bloqueado === true)
 
+/**
+ * Versión sobre la que se está editando, capturada **al sembrar** (ver el mismo
+ * comentario en `EntornoExternoForm`): mandar la más fresca al guardar haría que
+ * el conflicto no saltara nunca.
+ */
+const versionCargada = ref<string | null>(null)
+
 /** Todo en unidades de pantalla: los porcentajes como porcentaje, no en fracción. */
 const form = reactive({
   empresaPie: false,
@@ -63,10 +71,15 @@ const form = reactive({
   valorDesempenoRedondeado: null as number | null,
 })
 
+const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+  guardarFormulario({ silencioso: true }),
+)
+
 watch(
   () => query.data.value,
   (d) => {
     if (!d) return
+    versionCargada.value = d.version
     form.empresaPie = d.empresaPie
     form.puntoReferencia = d.puntoReferencia ?? ''
     form.valorBase = d.valorBase
@@ -76,6 +89,7 @@ watch(
     form.valorRedondeado = d.valorRedondeado
     form.porcentajeDesempeno = fraccionAPorcentaje(d.porcentajeDesempeno)
     form.valorDesempenoRedondeado = d.valorDesempenoRedondeado
+    marcarGuardado()
   },
   { immediate: true },
 )
@@ -131,7 +145,8 @@ const avisoDesempenoFueraDeRango = useDebounce(desempenoFueraDeRango, 500)
 /** Errores por campo del esquema. Vacío = el formulario está bien. */
 const errores = ref<Record<string, string>>({})
 
-async function onGuardar() {
+/** `silencioso`: sin toast de éxito (guardado previo a "Marcar preparada"). */
+async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
   conflicto.value = false
   errores.value = {}
 
@@ -140,7 +155,7 @@ async function onGuardar() {
   const r = materialidadSchema.safeParse({ ...form })
   if (!r.success) {
     for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
-    return
+    return false
   }
 
   const body: MaterialidadCampos = {
@@ -154,13 +169,23 @@ async function onGuardar() {
     valorRedondeado: form.valorRedondeado,
     porcentajeDesempeno: porcentajeAFraccion(form.porcentajeDesempeno),
     valorDesempenoRedondeado: form.valorDesempenoRedondeado,
+    version: versionCargada.value,
   }
   try {
-    await guardar.mutateAsync(body)
-    toastExito('Se guardó la materialidad.', 'Guardado')
+    const guardada = await guardar.mutateAsync(body)
+    // La caché se relee después (ver `useGuardarMaterialidad`); la versión se
+    // toma ya de la respuesta para que un segundo guardado inmediato, antes de
+    // que llegue la relectura, no choque contra la propia escritura.
+    versionCargada.value = guardada.version
+    // Acá el `watch` también vuelve a sembrar cuando llega la relectura (el
+    // backend recalcula valores), y marca de nuevo con lo que quedó.
+    marcarGuardado()
+    if (!silencioso) toastExito('Se guardó la materialidad.', 'Guardado')
+    return true
   } catch (e) {
     if (esConflictoDeEdicion(e)) conflicto.value = true
     else mostrarError(e)
+    return false
   }
 }
 
@@ -196,7 +221,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-6 mt-2" @submit.prevent="onGuardar">
+        <form class="flex flex-col gap-6 mt-2" @submit.prevent="guardarFormulario()">
           <!-- ---------- Paso 1: materialidad global ---------- -->
           <section class="flex flex-col gap-4">
             <h3 class="text-sm font-semibold">Materialidad global</h3>
