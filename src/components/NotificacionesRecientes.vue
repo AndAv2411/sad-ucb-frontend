@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
-import { useNotificaciones, useMarcarLeida } from '@/composables/useNotificaciones'
+import DialogoInvitacion from '@/components/DialogoInvitacion.vue'
+import { useNotificaciones, useAbrirNotificacion } from '@/composables/useNotificaciones'
 import { useNombresDeProyecto } from '@/composables/useProyectos'
 import { formatearFechaHora } from '@/lib/fecha'
 import type { Notificacion } from '@/api/notificaciones'
@@ -29,7 +30,7 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
-const marcar = useMarcarLeida()
+const { abrir, invitacionDe, invitacionAbierta } = useAbrirNotificacion()
 
 // Se pide más de lo que se muestra: entre las últimas 20 suele haber alguna sin
 // leer aunque las primeras estén leídas.
@@ -41,26 +42,17 @@ const noLeidas = computed(() =>
 
 const nombresProyecto = useNombresDeProyecto(() => noLeidas.value.map((n) => n.proyectoId))
 
-function nombreProyecto(proyectoId: number | null): string | null {
-  if (!proyectoId) return null
-  return nombresProyecto.value.get(proyectoId) ?? `Proyecto #${proyectoId}`
+function nombreProyecto(n: Notificacion): string | null {
+  if (!n.proyectoId) return null
+  return (
+    nombresProyecto.value.get(n.proyectoId) ??
+    invitacionDe(n)?.proyectoNombre ??
+    `Proyecto #${n.proyectoId}`
+  )
 }
 
 /** Cuántas quedan sin mostrar, según el contador exacto del servidor. */
 const restantes = computed(() => Math.max(0, props.totalNoLeidas - noLeidas.value.length))
-
-function destino(n: Notificacion) {
-  if (n.proyectoId && n.faseId)
-    return { name: 'fase', params: { id: n.proyectoId, faseId: n.faseId } }
-  if (n.proyectoId) return { name: 'proyecto-detalle', params: { id: n.proyectoId } }
-  return null
-}
-
-function abrir(n: Notificacion) {
-  if (!n.leido) marcar.mutate(n.id)
-  const a = destino(n)
-  if (a) router.push(a)
-}
 </script>
 
 <template>
@@ -81,11 +73,11 @@ function abrir(n: Notificacion) {
           @click="abrir(n)"
         >
           <p
-            v-if="nombreProyecto(n.proyectoId)"
+            v-if="nombreProyecto(n)"
             class="text-xs text-primary-600 dark:text-primary-400 font-medium truncate flex items-center gap-1.5"
           >
             <i class="pi pi-folder text-[0.7rem]" />
-            {{ nombreProyecto(n.proyectoId) }}
+            {{ nombreProyecto(n) }}
           </p>
           <p class="text-sm font-medium">{{ n.mensaje }}</p>
           <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
@@ -111,4 +103,6 @@ function abrir(n: Notificacion) {
       @click="router.push({ name: 'notificaciones' })"
     />
   </div>
+
+  <DialogoInvitacion v-model:invitacion="invitacionAbierta" />
 </template>

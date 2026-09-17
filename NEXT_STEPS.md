@@ -44,7 +44,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** **448 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+**Calidad medida:** **462 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
 previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
@@ -948,9 +948,15 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-09 | **Los largos de columna de la base viven en `schemas/limites.ts`**, en un solo lugar y no repartidos por los esquemas | Es un acoplamiento con el esquema de la base, no una regla de negocio: conviene que se vea como tal y que se pueda auditar contra `V1__baseline.sql` de un vistazo. Estaban implícitos —o mal: 5000 permitidos para una columna de 60— y nadie lo notó hasta sembrar datos realistas |
 | 2026-09-09 | **Ningún `InputNumber` usa `:min`/`:max`**; el rango lo valida el esquema | PrimeVue recorta al límite **en silencio** al perder el foco. Ya había mordido en el campo de nota de F8 (escribir "87.5" guardaba 100); en 4.1 y 4.2 estaba el mismo patrón esperando. Un error visible es mejor que un valor cambiado a escondidas |
 | 2026-09-09 | **Dos topes de tiempo en `api/http.ts`**: 30 s general y 5 min para archivos | Axios no trae ninguno y un cuelgue mudo es de lo peor que le puede pasar a una UI. Son dos porque un archivo de 25 MB en conexión lenta no entra en 30 s: cortar una subida que iba bien sería peor que esperar. El general se dejó holgado por el arranque en frío de Cloud Run, donde la primera petición del día tarda segundos |
+| 2026-09-16 | **Los mensajes de error que arma el cliente son genéricos**: sin puertos, sin la palabra "backend", sin textos crudos de axios. El detalle técnico va a la consola, solo en desarrollo (`pistaDesarrollo` en `api/http.ts`) | Pedido del usuario por seguridad: el mensaje de red decía "¿El backend está corriendo en :8080?", que le cuenta a cualquiera cómo está armado el sistema. **No es una protección real** —la URL de la API está en el JavaScript compilado y en la pestaña de red—, pero no hay por qué anunciarla en pantalla. El mismo criterio se aplicó en el backend el mismo día |
 
 ## Deuda técnica y pendientes
 
+- [ ] **Decidir si registro e invitaciones deben dejar de confirmar qué correos tienen cuenta**
+      (2026-09-16, anotado también en el backend). "Ya existe un usuario registrado con el email…" y
+      "No existe una cuenta con el correo…" permiten averiguar qué correos están registrados. No se
+      cambió porque afecta cómo funcionan esas dos pantallas: es una decisión de producto. El login
+      ya está bien ("Email o contraseña incorrectos" en los dos casos)
 - [ ] 🔴 **Pedirle al backend que el logout revoque también el refresh token** (hallado el
       2026-09-16). `POST /auth/logout` revoca solo el access token del header: el refresh token sigue
       canjeable en `/auth/refresh` hasta 7 días después de cerrar sesión. Verificado con `curl`
@@ -961,7 +967,10 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       SUPERVISOR recibe 403 al aprobar y 200 a los 62 s. También cachea el "no es miembro": quien
       consultó un proyecto antes de aceptar la invitación tarda un minuto en entrar. Quitar a alguien
       le deja un minuto de acceso. Arreglo natural: `@CacheEvict` con la clave
-      `proyectoId:usuarioId` en aceptar invitación, cambiar rol y quitar miembro
+      `proyectoId:usuarioId` en aceptar invitación, cambiar rol y quitar miembro. **Desde el
+      2026-09-16 se nota más:** aceptar desde la notificación lleva al proyecto, y la lista de
+      notificaciones ya pidió ese proyecto (para su nombre) cuando todavía no eras miembro, así que
+      se aterriza en un 403 durante hasta un minuto. Reproducido en el navegador
 - [ ] **4.2: precargar el valor monetario de la población** con `totalMontoPoblacion` cuando está
       vacío. Hoy hay que escribirlo a mano y, si no, "Ejecutar muestreo" responde 400 (con un mensaje
       claro). Mejora de uso, no defecto
@@ -1976,3 +1985,66 @@ panel (`NotificacionesBell.vue`, con su test). Va al panel y no "atrás" porque 
 también se llega por URL directa.
 
 **451 tests**, ESLint y Prettier limpios en los archivos tocados. Sin commitear.
+
+**Misma jornada (16 de septiembre) — mensajes de error sin detalles internos.** Pedido del usuario
+por seguridad, después de ver con el backend apagado: *"No se pudo conectar con el servidor. ¿El
+backend está corriendo en :8080?"*.
+
+En el frontend (`api/http.ts`):
+- **Sin conexión:** "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo en
+  unos minutos."
+- **Timeout:** ya no dice "que el servidor esté arrancando".
+- **Errores sin ProblemDetail** (por ejemplo un 502 de un proxy): antes se mostraba `error.message`
+  crudo ("Request failed with status code 502"); ahora es un genérico en español.
+- **Tooltips de los botones de IA** (`MatrizRiesgos.vue`, `MuestreoPoblacion.vue`): de "el backend aún
+  no tiene los endpoints de IA" a "Disponible próximamente".
+- El detalle técnico se escribe con `console.warn` **solo en desarrollo** y fuera de los tests
+  (`pistaDesarrollo`), para no empeorar la depuración en local: la causa más común es haberse
+  olvidado de levantar el backend.
+- Tests nuevos en `api/__tests__/http.spec.ts`: fallan si un mensaje del cliente vuelve a mencionar
+  el puerto, "backend", "localhost" o textos de axios, y comprueban que el `detail` que manda el
+  servidor se sigue mostrando tal cual.
+
+Verificado en el navegador simulando la caída con `Network.setBlockedURLs`, **sin apagar el backend
+real**. Tropiezo del arnés: el primer intento dio un falso "todo bien" porque el backend sí estaba
+arriba (el health check se había agotado por tiempo justo al arrancar) y el login entró normalmente.
+
+**En el backend**, a pedido del usuario, se corrigieron los mensajes que exponían detalles internos:
+los errores estándar de Spring MVC en inglés, la ruta interna del storage en "archivo no
+encontrado", la ruta y el valor recibidos devueltos tal cual, el tipo de token esperado y el voseo
+del 500. **216 tests del backend, 0 fallos.** El detalle está en el `NEXT_STEPS.md` de ese repo.
+
+**456 tests** en el frontend. `type-check` y `lint` siguen fallando solo por los errores previos en
+specs ajenos a este cambio (`ErrorDeCarga`, `EstadoVacio`, `escapeEnDialogos`) y en
+`scripts/ensayo-ciclo.mjs`. Sin commitear.
+
+**Misma jornada (16 de septiembre) — abrir una notificación de invitación daba 403.** Bug reportado
+por el usuario: el aviso "X te invitó a unirte a…" trae `proyectoId` sin `faseId`, así que llevaba al
+detalle del proyecto, y quien todavía no es miembro no lo puede leer.
+
+- **Invitación pendiente → diálogo** (`DialogoInvitacion.vue`) con Aceptar / Rechazar / Más tarde.
+  Aceptar lleva al proyecto; rechazar deja donde estabas. Funciona desde la página de notificaciones
+  y desde la vista previa del panel, que ahora comparten `useAbrirNotificacion()`.
+- **El aviso no trae el id de la invitación**, así que se deduce (`lib/notificaciones.ts`,
+  `invitacionDeNotificacion`): la invitación pendiente del mismo proyecto, que es única por
+  proyecto y persona. Un aviso **anterior** a esa invitación (una vieja, rechazada o cancelada antes
+  de volver a invitar) no se empareja — es exactamente el caso de la captura del usuario, SENIOR y
+  después JUNIOR en el mismo proyecto. Margen de 1 s: con 5 s, la prueba (que reinvitó en 1,5 s)
+  abría la invitación nueva desde el aviso viejo.
+- **Proyecto que ya no se puede leer** (invitación respondida o cancelada, o proyecto del que
+  saliste) → no se navega; aviso "Sin acceso". Se sabe por el estado de la query del nombre del
+  proyecto, que la lista ya pidió.
+- Las invitaciones pendientes muestran el **nombre del proyecto** (sale de la invitación) en vez de
+  "Proyecto #120".
+- `useResponderInvitacionConAviso()` junta el aceptar/rechazar con su toast, que antes vivía solo en
+  `InvitacionesPendientes.vue`. Si responder falla, se refrescan las invitaciones: el caso típico es
+  que ya no estaba pendiente.
+
+Verificado en el navegador con un usuario nuevo (invitado como SENIOR, rechaza, reinvitado como
+JUNIOR): diálogo desde el panel y desde la página, "Más tarde", aviso en el viejo, 375 px sin
+desborde, aceptar crea la membresía. **Pero al aterrizar en el proyecto hubo 403**: es
+`ProyectoMembresiaCache` del backend (ver deuda técnica), no el frontend — por API, sin consultar el
+proyecto antes de aceptar, entra directo. Datos de prueba borrados (proyectos) y usuarios de prueba
+desactivados.
+
+**462 tests.** Sin commitear.

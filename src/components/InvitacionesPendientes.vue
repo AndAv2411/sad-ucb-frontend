@@ -1,36 +1,20 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
-import { useMisInvitaciones, useResponderInvitacion } from '@/composables/useInvitaciones'
-import { mostrarError } from '@/lib/errores'
-import { toastExito } from '@/lib/toast'
+import { useMisInvitaciones, useResponderInvitacionConAviso } from '@/composables/useInvitaciones'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
-import type { Invitacion } from '@/api/invitaciones'
 
 /**
  * Invitaciones pendientes del usuario, con Aceptar / Rechazar.
  *
  * Va aparte de `GET /notificaciones` a propósito: la notificación de "te
- * invitaron" es solo texto, sin id de invitación, así que no se puede accionar
- * desde ahí (GUIA_FRONTEND.md §3, nota de la Figura 15). Esta es la fuente
- * accionable; si no hay nada pendiente, el bloque no se renderiza.
+ * invitaron" es solo texto, sin id de invitación (GUIA_FRONTEND.md §3, nota de
+ * la Figura 15). Desde la notificación también se puede responder, pero eso
+ * pasa por deducir a qué invitación se refiere (`invitacionDeNotificacion`);
+ * esta es la fuente directa. Si no hay nada pendiente, el bloque no se renderiza.
  */
 const invitaciones = useMisInvitaciones()
-const responder = useResponderInvitacion()
-
-async function onResponder(invitacion: Invitacion, aceptar: boolean) {
-  try {
-    await responder.mutateAsync({ id: invitacion.id, aceptar })
-    toastExito(
-      aceptar
-        ? `Te uniste a "${invitacion.proyectoNombre}".`
-        : `Rechazaste la invitación a "${invitacion.proyectoNombre}".`,
-      aceptar ? 'Invitación aceptada' : 'Invitación rechazada',
-    )
-  } catch (e) {
-    mostrarError(e)
-  }
-}
+const { responder, respondiendo } = useResponderInvitacionConAviso()
 </script>
 
 <template>
@@ -57,15 +41,15 @@ async function onResponder(invitacion: Invitacion, aceptar: boolean) {
           size="small"
           text
           severity="secondary"
-          :disabled="responder.isPending.value"
-          @click="onResponder(i, false)"
+          :disabled="respondiendo"
+          @click="responder(i, false)"
         />
         <Button
           label="Aceptar"
           icon="pi pi-check"
           size="small"
-          :disabled="responder.isPending.value"
-          @click="onResponder(i, true)"
+          :disabled="respondiendo"
+          @click="responder(i, true)"
         />
       </div>
     </div>

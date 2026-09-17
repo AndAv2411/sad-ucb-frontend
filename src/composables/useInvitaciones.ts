@@ -7,9 +7,12 @@ import {
   listarInvitacionesProyecto,
   listarMisInvitaciones,
   rechazarInvitacion,
+  type Invitacion,
   type InvitacionCreate,
 } from '@/api/invitaciones'
 import { CLAVE_PROYECTOS } from '@/composables/useProyectos'
+import { mostrarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
 
 export const CLAVE_INVITACIONES = ['invitaciones'] as const
 
@@ -71,5 +74,34 @@ export function useResponderInvitacion() {
       qc.invalidateQueries({ queryKey: ['dashboard'] })
       qc.invalidateQueries({ queryKey: ['notificaciones'] })
     },
+    // Si falló porque ya no estaba pendiente (la cancelaron o se respondió en
+    // otra pestaña), refrescar hace que desaparezca en vez de seguir ofreciéndola.
+    onError: () => qc.invalidateQueries({ queryKey: CLAVE_INVITACIONES }),
   })
+}
+
+/**
+ * Aceptar o rechazar con su aviso de resultado. Lo comparten la tarjeta del
+ * panel y el diálogo que se abre desde una notificación. Devuelve si salió bien.
+ */
+export function useResponderInvitacionConAviso() {
+  const mutacion = useResponderInvitacion()
+
+  async function responder(invitacion: Invitacion, aceptar: boolean): Promise<boolean> {
+    try {
+      await mutacion.mutateAsync({ id: invitacion.id, aceptar })
+      toastExito(
+        aceptar
+          ? `Te uniste a "${invitacion.proyectoNombre}".`
+          : `Rechazaste la invitación a "${invitacion.proyectoNombre}".`,
+        aceptar ? 'Invitación aceptada' : 'Invitación rechazada',
+      )
+      return true
+    } catch (e) {
+      mostrarError(e)
+      return false
+    }
+  }
+
+  return { responder, respondiendo: mutacion.isPending }
 }

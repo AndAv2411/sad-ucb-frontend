@@ -1,7 +1,13 @@
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { listarNotificaciones, marcarLeida } from '@/api/notificaciones'
+import { listarNotificaciones, marcarLeida, type Notificacion } from '@/api/notificaciones'
 import { getDashboard } from '@/api/dashboard'
+import { listarMisInvitaciones, type Invitacion } from '@/api/invitaciones'
+import { CLAVE_INVITACIONES, useMisInvitaciones } from '@/composables/useInvitaciones'
+import { CLAVE_PROYECTOS } from '@/composables/useProyectos'
+import { destinoNotificacion, invitacionDeNotificacion } from '@/lib/notificaciones'
+import { toastInfo } from '@/lib/toast'
 import type { PageQuery } from '@/types/api'
 
 const KEY = ['notificaciones'] as const
@@ -31,4 +37,65 @@ export function useMarcarLeida() {
       qc.invalidateQueries({ queryKey: ['dashboard'] })
     },
   })
+}
+
+/**
+ * Qué pasa al abrir una notificación. Lo comparten la página de notificaciones
+ * y la vista previa del panel.
+ *
+ * Abrirla cuenta como leerla (GUIA_FRONTEND.md, Figura 15). Después, tres casos:
+ *
+ * - **Invitación pendiente**: no se navega — el proyecto todavía no es tuyo y
+ *   su detalle da 403 (bug reportado el 2026-09-16). Se ofrece responderla en
+ *   un diálogo (`invitacionAbierta`).
+ * - **Proyecto que ya no se puede leer** (invitación ya respondida o cancelada,
+ *   o un proyecto del que saliste): tampoco se navega, por el mismo 403; se
+ *   explica con un aviso. Se sabe por la query del nombre del proyecto, que la
+ *   lista ya pidió para mostrarlo.
+ * - El resto lleva a la fase o al proyecto, como siempre.
+ */
+export function useAbrirNotificacion() {
+  const router = useRouter()
+  const qc = useQueryClient()
+  const marcar = useMarcarLeida()
+  const invitaciones = useMisInvitaciones()
+  const invitacionAbierta = ref<Invitacion | null>(null)
+
+  /** Para mostrar el nombre del proyecto al que invitan, que sin ser miembro no se puede leer. */
+  function invitacionDe(n: Notificacion): Invitacion | null {
+    return invitacionDeNotificacion(n, invitaciones.data.value)
+  }
+
+  async function abrir(n: Notificacion) {
+    if (!n.leido) marcar.mutate(n.id)
+    const destino = destinoNotificacion(n)
+    if (!destino) return
+
+    if (!n.faseId) {
+      // Si la lista de invitaciones todavía no llegó, se espera: sin ella, una
+      // invitación pendiente se confundiría con una respondida.
+      const pendientes = await qc
+        .ensureQueryData({ queryKey: [...CLAVE_INVITACIONES, 'mias'], queryFn: listarMisInvitaciones })
+        .catch(() => undefined)
+      const invitacion = invitacionDeNotificacion(n, pendientes)
+      if (invitacion) {
+        invitacionAbierta.value = invitacion
+        return
+      }
+    }
+
+    if (qc.getQueryState([...CLAVE_PROYECTOS, n.proyectoId])?.status === 'error') {
+      toastInfo(
+        n.faseId
+          ? 'Ya no tienes acceso a este proyecto.'
+          : 'Esta invitación ya no está pendiente y no tienes acceso al proyecto.',
+        'Sin acceso',
+      )
+      return
+    }
+
+    router.push(destino)
+  }
+
+  return { abrir, invitacionDe, invitacionAbierta, marcar }
 }
