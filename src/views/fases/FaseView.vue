@@ -15,6 +15,7 @@ import TiempoRecursoForm from '@/components/fase/TiempoRecursoForm.vue'
 import MaterialidadForm from '@/components/fase/MaterialidadForm.vue'
 import MuestreoPanel from '@/components/fase/MuestreoPanel.vue'
 import MpaPanel from '@/components/fase/MpaPanel.vue'
+import NavegacionFases from '@/components/fase/NavegacionFases.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
@@ -121,15 +122,18 @@ const subtitulo = computed(() => {
   </ErrorDeCarga>
 
   <template v-else-if="fase.data.value">
-    <Button
-      text
-      size="small"
-      severity="secondary"
-      icon="pi pi-arrow-left"
-      label="Volver al proyecto"
-      class="-ml-2 mb-2"
-      @click="router.push({ name: 'proyecto-detalle', params: { id } })"
-    />
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <Button
+        text
+        size="small"
+        severity="secondary"
+        icon="pi pi-arrow-left"
+        label="Volver al proyecto"
+        class="-ml-2"
+        @click="router.push({ name: 'proyecto-detalle', params: { id } })"
+      />
+      <NavegacionFases :proyecto-id="proyectoId" :fase-id="faseId" compacto />
+    </div>
 
     <PageHeader
       :titulo="`${fase.data.value.codigo} · ${fase.data.value.nombre}`"
@@ -229,6 +233,13 @@ const subtitulo = computed(() => {
         titulo="Documentos de respaldo"
         descripcion="Constancia de trabajo hecho fuera del sistema: planillas, actas, correos o cualquier documento que respalde esta sub-fase."
         :bloqueado="bloqueado"
+      />
+
+      <!-- Al terminar de trabajar una sub-fase, seguir con la próxima sin subir ni volver al proyecto. -->
+      <NavegacionFases
+        :proyecto-id="proyectoId"
+        :fase-id="faseId"
+        class="border-t border-surface-200 dark:border-surface-800 pt-4"
       />
     </div>
   </template>

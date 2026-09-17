@@ -11,15 +11,30 @@ const noLeidas = useContadorNoLeidas()
 
 /**
  * La campana abre y cierra las notificaciones, como un panel: estando ya en la
- * página, volver a pulsarla lleva al panel principal en vez de no hacer nada.
- * Va al panel y no a la página anterior porque a notificaciones también se
- * llega por URL directa o desde el propio panel, y "atrás" podría sacar de la
- * aplicación.
+ * página, volver a pulsarla **devuelve a donde estabas** (pedido del usuario,
+ * 2026-09-16: desde un proyecto, abrir y cerrar la campana mandaba al panel
+ * principal y había que volver a buscar el proyecto).
+ *
+ * Antes iba siempre al panel por un motivo que sigue siendo cierto: a
+ * notificaciones también se llega por URL directa, y ahí un "atrás" a ciegas
+ * sacaría de la aplicación. Por eso se mira `history.state.back`, que el router
+ * solo llena cuando la página anterior es **de esta aplicación**: con eso se
+ * vuelve atrás, y sin eso se va al panel como antes.
+ *
+ * Se usa `router.back()` y no un `push` a esa ruta: así cerrar la campana deshace
+ * la apertura en el historial, y el botón "atrás" del navegador no rebota entre
+ * las dos páginas.
  */
 const enNotificaciones = computed(() => route.name === 'notificaciones')
 
 function alternar() {
-  router.push({ name: enNotificaciones.value ? 'dashboard' : 'notificaciones' })
+  if (!enNotificaciones.value) {
+    router.push({ name: 'notificaciones' })
+    return
+  }
+  const anterior = router.options.history.state.back
+  if (typeof anterior === 'string' && !anterior.startsWith('/auth')) router.back()
+  else router.push({ name: 'dashboard' })
 }
 </script>
 
@@ -40,7 +55,7 @@ function alternar() {
     text
     rounded
     severity="secondary"
-    :aria-label="enNotificaciones ? 'Cerrar notificaciones y volver al panel' : 'Notificaciones'"
+    :aria-label="enNotificaciones ? 'Cerrar notificaciones' : 'Notificaciones'"
     class="overflow-visible"
     @click="alternar"
   >

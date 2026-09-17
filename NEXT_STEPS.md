@@ -44,7 +44,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** **474 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+**Calidad medida:** **480 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
 previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
@@ -1993,7 +1993,8 @@ de membresía no se invalida (un cambio de rol tarda hasta 60 s en surtir efecto
 
 **Cambio de UX pedido por el usuario:** la campana alterna. Estando en `/notificaciones`, vuelve al
 panel (`NotificacionesBell.vue`, con su test). Va al panel y no "atrás" porque a notificaciones
-también se llega por URL directa.
+también se llega por URL directa. **[Cambiado el 16 de septiembre, ver la nota de ese día: ahora
+vuelve a la página anterior si es de la app, y al panel solo si no la hay.]**
 
 **451 tests**, ESLint y Prettier limpios en los archivos tocados. Sin commitear.
 
@@ -2151,3 +2152,31 @@ editando", se traba si alguien cierra la laptop) y la coedición en tiempo real 
   - Consola limpia; los únicos 409 son los provocados. Proyecto de prueba borrado.
 
 **474 tests.** Sin commitear.
+
+**Misma jornada (16 de septiembre) — pasar de sub-fase a sub-fase, y la campana vuelve atrás.** Dos
+pedidos del usuario.
+
+- **`NavegacionFases.vue`**: enlaces a la sub-fase anterior y la siguiente en cada pantalla de fase.
+  - Arriba, compacto (solo códigos, en la fila de "Volver al proyecto"); abajo, con los nombres, que en pantallas chicas se ocultan.
+  - Sale de `faseVecinas` (`lib/fases.ts`), que aplana el índice y ordena por `orden`, así que cruza de una fase padre a la siguiente (2.2 → 3.1). Usa el mismo índice que la portada del proyecto.
+  - Son enlaces y no botones, porque es navegación pura. Con cambios sin guardar salta el aviso de `FaseView`, ya que pasa por `onBeforeRouteUpdate`.
+- **Campana**: cerrarla **vuelve a la página de la que se vino** con `router.back()`.
+  - Solo si `history.state.back` existe, que el router llena únicamente para páginas de esta app, y no es `/auth…`.
+  - Si no, va al panel como antes, así que entrar por URL directa no saca de la aplicación.
+  - Se usa `back()` y no `push` para que el "atrás" del navegador no rebote entre las dos páginas.
+  - El `aria-label` pasó a "Cerrar notificaciones".
+- **Tests**:
+  - `faseVecinas.spec.ts`;
+  - `NotificacionesBell.spec.ts` reescrito con `createWebHistory`, porque el historial de memoria no guarda `state.back`. Cubre volver al proyecto, entrar por URL y venir del login.
+
+**Verificado en el navegador**:
+- 4.2 → 4.3 → 4.2 por arriba y por abajo;
+- 2.2 → 3.1;
+- 1.1 sin anterior y 5.2 sin siguiente;
+- con cambios sin guardar, pregunta antes de cambiar;
+- 375 px sin desborde;
+- campana desde un proyecto y desde la 4.2 vuelve a esa página; entrando por URL, al panel.
+
+Consola limpia en carga sin caché (dos avisos de "Failed to resolve component" eran de un módulo viejo en caché del HMR). Proyectos de prueba borrados.
+
+**480 tests.** Sin commitear.

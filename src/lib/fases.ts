@@ -1,4 +1,5 @@
 import type { ContextoEvidencia, EstadoFase } from '@/types/domain'
+import type { FaseIndice, FaseResumen } from '@/api/fases'
 
 /**
  * Qué contenido le corresponde a cada sub-fase.
@@ -104,6 +105,24 @@ export function transicionesDisponibles(estado: EstadoFase): TransicionesFase {
     aprobar: estado === 'PREPARADO',
     observar: estado === 'PREPARADO',
   }
+}
+
+/**
+ * Sub-fases anterior y siguiente a `faseId`, para pasar de una a otra sin
+ * volver al proyecto (pedido del usuario, 2026-09-16).
+ *
+ * Se aplana el índice y se ordena por `orden`, que es el orden del catálogo
+ * (1.1 … 5.2): así se cruza de una fase padre a la siguiente (2.2 → 3.1) sin
+ * tratarlo como caso aparte. En los extremos devuelve `null`.
+ */
+export function faseVecinas(
+  indice: readonly FaseIndice[] | undefined,
+  faseId: number,
+): { anterior: FaseResumen | null; siguiente: FaseResumen | null } {
+  const todas = (indice ?? []).flatMap((g) => g.fases).sort((a, b) => a.orden - b.orden)
+  const i = todas.findIndex((f) => f.id === faseId)
+  if (i === -1) return { anterior: null, siguiente: null }
+  return { anterior: todas[i - 1] ?? null, siguiente: todas[i + 1] ?? null }
 }
 
 /** Con la fase aprobada el backend responde 409 a todo cambio de contenido. */
