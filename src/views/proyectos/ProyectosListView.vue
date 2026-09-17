@@ -13,6 +13,7 @@ import InputIcon from 'primevue/inputicon'
 import Select from 'primevue/select'
 import PageHeader from '@/components/PageHeader.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import ProgresoProyecto from '@/components/proyecto/ProgresoProyecto.vue'
 import { useProyectos, usePeriodos } from '@/composables/useProyectos'
 import { useDebounce } from '@/composables/useDebounce'
 import { SIN_PERIODO, etiquetaPeriodo } from '@/lib/periodo'
@@ -228,6 +229,19 @@ function abrir(proyecto: ProyectoListItem) {
         <!-- Proyectos anteriores al campo: se marcan en vez de dejar la celda
              en blanco, que se lee como un dato que falta por error. -->
         <span v-else class="text-xs text-surface-600 dark:text-surface-400 italic">Sin período</span>
+      </template>
+    </Column>
+    <!--
+      El progreso mide sub-fases **aprobadas** (ver `progresoProyecto`); lo que
+      está preparado u observado se ve como tramo claro, sin sumarse al número.
+    -->
+    <Column header="Progreso" class="w-44">
+      <template #body="{ data }">
+        <ProgresoProyecto
+          :fases-total="data.fasesTotal"
+          :fases-aprobadas="data.fasesAprobadas"
+          :fases-iniciadas="data.fasesIniciadas"
+        />
       </template>
     </Column>
     <Column field="estado" header="Estado" class="w-40">

@@ -15,6 +15,14 @@ export interface ProyectoListItem {
   estado: EstadoProyecto
   /** Cohorte (`"2026-2"`). `null` en los proyectos creados antes de que el campo existiera. */
   periodo: string | null
+  /**
+   * Conteos de sub-fases (desde el 2026-09-16), para el progreso del listado.
+   * Crudos a propósito: qué es "progreso" se decide en `lib/proyectos`.
+   * `fasesIniciadas` incluye las aprobadas (todo lo que tiene estado).
+   */
+  fasesTotal: number
+  fasesAprobadas: number
+  fasesIniciadas: number
 }
 
 /** `ProyectoResponse` completo (`GET /proyectos/{id}`). */

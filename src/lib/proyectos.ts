@@ -139,3 +139,39 @@ export function resumenDeLoQueSeBorra(fases: FaseParaBorrado[] | undefined): str
     ? 'Se perderá 1 sub-fase con contenido cargado, junto con sus archivos y su historial.'
     : `Se perderán ${conContenido} sub-fases con contenido cargado, junto con sus archivos y su historial.`
 }
+
+export interface ProgresoProyecto {
+  /** % de sub-fases **aprobadas**: es el número que se muestra como progreso. */
+  porcentaje: number
+  /** % de sub-fases con trabajo pero sin aprobar (preparadas u observadas): el tramo claro de la barra. */
+  porcentajeEnCurso: number
+  aprobadas: number
+  enCurso: number
+  total: number
+}
+
+/**
+ * Progreso total de un proyecto para el listado (pedido del usuario, 2026-09-16).
+ *
+ * **El porcentaje cuenta aprobadas, no iniciadas.** La portada del proyecto
+ * muestra "% iniciado" por fase padre, pero como progreso total eso engaña: un
+ * proyecto con las 11 sub-fases preparadas y ninguna aprobada marcaría 100 % sin
+ * tener nada terminado. Lo que está en curso se muestra aparte, como tramo claro
+ * de la barra, para que un proyecto con trabajo hecho no parezca vacío.
+ *
+ * Los porcentajes se redondean hacia abajo: un proyecto con 10 de 11 aprobadas
+ * dice 90 %, nunca un 100 % que no es.
+ */
+export function progresoProyecto(p: {
+  fasesTotal: number
+  fasesAprobadas: number
+  fasesIniciadas: number
+}): ProgresoProyecto {
+  const total = Math.max(0, p.fasesTotal)
+  const aprobadas = Math.min(Math.max(0, p.fasesAprobadas), total)
+  const enCurso = Math.min(Math.max(0, p.fasesIniciadas - aprobadas), total - aprobadas)
+  if (total === 0) return { porcentaje: 0, porcentajeEnCurso: 0, aprobadas: 0, enCurso: 0, total: 0 }
+  const porcentaje = Math.floor((aprobadas / total) * 100)
+  const hastaEnCurso = Math.floor(((aprobadas + enCurso) / total) * 100)
+  return { porcentaje, porcentajeEnCurso: hastaEnCurso - porcentaje, aprobadas, enCurso, total }
+}

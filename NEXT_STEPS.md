@@ -44,7 +44,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** **480 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+**Calidad medida:** **485 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
 previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
@@ -2180,3 +2180,25 @@ pedidos del usuario.
 Consola limpia en carga sin caché (dos avisos de "Failed to resolve component" eran de un módulo viejo en caché del HMR). Proyectos de prueba borrados.
 
 **480 tests.** Sin commitear.
+
+**Misma jornada (16 de septiembre) — progreso total en `/proyectos`.** Pedido del usuario.
+
+- **Backend** (con autorización del usuario; detalle en su `NEXT_STEPS.md`): `ProyectoListItem` trae `fasesTotal`, `fasesAprobadas` y `fasesIniciadas`, en una sola consulta por página, también en `dashboard.proyectosRecientes`. **238 tests, 0 fallos.**
+- **Decisión: el porcentaje cuenta sub-fases aprobadas, no iniciadas** (`progresoProyecto` en `lib/proyectos.ts`).
+  - La portada muestra "% iniciado" por fase padre, pero como total engaña: todo preparado y nada aprobado marcaría 100 %.
+  - Lo preparado u observado se ve como tramo claro de la barra, sin sumarse al número.
+  - Se redondea hacia abajo, así que 10/11 muestra 90 % y no 100 %.
+- **`ProgresoProyecto.vue`**:
+  - barra propia de dos tramos, porque `ProgressBar` de PrimeVue admite un solo valor;
+  - `role="progressbar"` con `aria-valuetext` ("3 de 11 sub-fases aprobadas, 2 en curso");
+  - columna "Progreso" en la tabla.
+
+**Verificado en el navegador**: un proyecto con 3 aprobadas y 2 más preparadas muestra 27 %, 3/11 y los tramos 27 % + 18 %. Sin desborde a 375 px: la tabla se desplaza dentro de su contenedor. Consola limpia.
+
+El proyecto de prueba tenía sub-fases aprobadas, así que el backend no deja borrarlo (a propósito). Se borró con SQL en la base local, por id y nombre.
+
+**Visto de paso, sin tocar:**
+- los dos filtros de `/proyectos` se ven vacíos en vez de "Todos los períodos" / "Todos los estados";
+- algunos proyectos viejos de prueba tienen 10 sub-fases y no 11.
+
+**485 tests.** Sin commitear.
