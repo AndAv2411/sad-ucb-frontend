@@ -108,22 +108,6 @@ async function recargar() {
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
 /**
- * Los tres campos de la sub-fase, con **la forma del control atada a lo que la
- * columna aguanta**.
- *
- * `estructuraPropiedad` es el caso raro: su columna es `VARCHAR(60)`, no `TEXT`
- * como las otras dos. Hasta el 2026-09-09 se dibujaba igual que ellas —una caja
- * de tres líneas que crece— con una ayuda de 67 caracteres que pedía dos cosas
- * ("quiénes son los socios **y** cómo se reparte el control"). O sea: **el
- * enunciado era más largo que la respuesta que el campo aceptaba.** Quien lo
- * contestaba en serio se pasaba siempre.
- *
- * Ahora ese campo es de una línea, con contador, y su ayuda cabe en el límite.
- * El arreglo de fondo es del backend —esa columna debería ser `TEXT` como sus
- * hermanas, está pedido—, pero mientras tanto el control no miente sobre lo que
- * puede recibir.
- */
-/**
  * Los tres campos de la sub-fase. Vuelven a ser uniformes: las tres columnas
  * son `TEXT`.
  *
@@ -143,8 +127,9 @@ const CAMPOS = [
   },
   {
     id: 'estructuraPropiedad',
-    etiqueta: 'Estructura de propiedad',
-    ayuda: 'Quiénes son los socios o accionistas, y cómo se reparte el control.',
+    etiqueta: 'Estructura de propiedad y gobierno',
+    ayuda:
+      'Quiénes son los socios o accionistas, y quién decide y administra: directorio, gerencia y cómo se reparte el control.',
   },
   {
     id: 'principalesClientes',

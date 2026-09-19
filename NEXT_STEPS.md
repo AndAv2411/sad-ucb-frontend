@@ -44,7 +44,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
 
-**Calidad medida:** **513 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
+**Calidad medida:** **520 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
 previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
@@ -2261,3 +2261,75 @@ sin desborde y consola limpia. **Un fallo encontrado y corregido durante la veri
 borrar el último ciclo, los archivos sueltos desaparecían de la pantalla.
 
 **513 tests.** `type-check` sigue fallando solo por los dos specs previos. Sin commitear.
+
+**Sesión 19 de septiembre — la fase 1 separa marco regulatorio de marco normativo.** Pedido de
+la cátedra al usuario, más una revisión de si los campos de la 1.1 alcanzaban.
+
+### El desdoblamiento
+
+`marcoRegulatorioEspecifico` mezclaba dos cosas distintas: el entorno legal del **negocio** (quién
+regula a la entidad: ASFI, Ley 393, el SIN) y el marco técnico del **trabajo** (bajo qué normas se
+preparan los estados financieros —NIIF— y se auditan —NIA—). La confusión estaba en el propio repo:
+`MpaControllerTest` sembraba `"marcoRegulatorioEspecifico": "NIA"`, y en la base de desarrollo había
+una fila con `"NIIF para Pymes"` guardado en el campo regulatorio.
+
+- **Se renombró la columna** (`V20`) en vez de crear una nueva y migrar el dato: el `RENAME` conserva
+  lo cargado y el único cliente de la API es este frontend, que se actualizó en el mismo cambio.
+  **Verificado contra la base local**: las 14 filas existentes conservaron su texto.
+- El texto viejo **no se parte automáticamente** — puede traer las dos cosas mezcladas y no hay forma
+  de separarlo sin leerlo. `marcoNormativo` nace vacío y lo completa el usuario.
+
+### Qué más se agregó (y qué se decidió NO agregar)
+
+Se revisó si la fase 1 necesitaba más campos. El criterio que se fijó: **un campo se justifica solo
+si su texto tiene que llegar al MPA o alimentar otra parte del sistema**; si no, va al bloque
+"Documentos de respaldo" que ya existe en las 11 sub-fases. Con ese criterio se descartaron
+proveedores, sistema contable y la nómina de partes relacionadas, y entró uno solo:
+
+- **"Objetivos, estrategias y riesgos del negocio"** (1.1). Va al numeral 1 del MPA y es el insumo
+  natural de la matriz de riesgos de la 4.3.
+- Además, dos cosas que salieron gratis: la 1.2 recuperó **"y gobierno"** en su etiqueta (el mockup
+  decía "Estructura de Propiedad/Gobernanza" y la implementación se había quedado con la propiedad),
+  y el **numeral 10 del MPA** —"Normas y disposiciones legales aplicables"— dejó de nacer con
+  `[Completar]`: lo llenan los dos marcos.
+
+### La 4.3
+
+"Referencia NIA" pasó a llamarse **"Referencia normativa"**, con un placeholder que muestra ejemplos
+(`NIA 315, COSO, Ley 393…`). Un riesgo también se identifica con COSO o con normativa sectorial. Es
+**solo la etiqueta**: renombrar el campo tocaba ~15 archivos y el contrato de IA del `HANDOFF.md`
+§7, para un campo que hoy no llena nadie.
+
+### Frontend
+
+- `EntornoExternoForm.vue` pasó de bloques escritos a mano a la constante **`CAMPOS`** con `v-for`,
+  el patrón que ya usaba la 1.2. Con cinco campos la repetición no se sostenía, y el patrón trae la
+  **ayuda persistente** debajo del campo: la diferencia entre los dos marcos hay que poder leerla
+  *mientras se escribe*, y el `placeholder` que había antes se borra con la primera tecla. Cada marco
+  **nombra al otro** en su ayuda ("las normas contables no van acá, van en «Marco normativo»").
+- El `id` de `CAMPOS` está acotado a las claves de texto: `form` tiene además `competidores`, y sin
+  esa restricción `form[campo.id]` se infiere como `string | ConClave<…>[]` y `vue-tsc` lo rechaza.
+- **Corregido de paso:** el `<Textarea>` tenía `id="marcoRegulatorio"` pero su modelo era
+  `marcoRegulatorioEspecifico`; y `NaturalezaEntidadForm` tenía un docblock duplicado y obsoleto.
+- Tests nuevos: `api/entornoExterno.spec.ts` (fija las claves del contrato con `Object.keys` — el
+  backend ignora en silencio una clave desconocida y responde 200, así que mandar el nombre viejo
+  vaciaría el campo sin ningún error visible) y `EntornoExternoForm.spec.ts` (cada campo viaja en su
+  propia clave: un `id` repetido en `CAMPOS` haría que dos textareas compartan modelo).
+
+### El ensayo tenía un agujero
+
+`ensayo-ciclo.mjs:511` corregía la observación haciendo spread del GET anterior. Con la clave mal
+escrita, Jackson la ignora, el endpoint responde 200 y el `ok('estudiante corrige', …)` **pasaba
+igual con la corrección perdida**. Ahora relee y compara el valor. El guion de demostración y el
+ensayo cambiaron juntos: la observación del Acto 3 pasó a ser por el marco normativo faltante, que
+es la mejor vitrina para mostrarle a la cátedra que su pedido está implementado.
+
+**Verificado en el navegador** (backend + base reales): la 1.1 muestra los cinco campos con sus
+ayudas, se guarda y se relee **sin que los dos marcos se crucen**; la 1.2 dice "Estructura de
+propiedad y gobierno"; el diálogo de la 4.3 dice "Referencia normativa"; el `.docx` del MPA trae el
+numeral 10 lleno, el numeral 1 remitiendo sin repetir el texto, y los numerales 8-9-10-11 en orden;
+375 px sin desborde y consola limpia.
+
+**520 tests.** `type-check` sigue fallando solo por los dos specs previos; `lint` falla por 7 errores
+**previos y ajenos** (archivos que este cambio no toca — comprobado sobre HEAD limpio). Sin
+commitear.

@@ -565,12 +565,15 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5">
-          <label for="riesgoNia" :class="claseLabel">Referencia NIA</label>
+          <!-- "Referencia normativa" y no "Referencia NIA": un riesgo se puede identificar con COSO,
+               con normativa sectorial o con un estándar internacional cualquiera, no solo con una NIA.
+               El campo sigue llamándose `referenciaNia` en el contrato de la API. -->
+          <label for="riesgoNia" :class="claseLabel">Referencia normativa</label>
           <InputText
             id="riesgoNia"
             v-model="form.referenciaNia"
             fluid
-            placeholder="Opcional"
+            placeholder="Opcional — NIA 315, COSO, Ley 393…"
             :invalid="!!errores.referenciaNia"
           />
         </div>

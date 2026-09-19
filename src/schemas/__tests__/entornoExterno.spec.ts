@@ -12,8 +12,10 @@ import { entornoExternoSchema } from '@/schemas/entornoExterno'
  */
 const vacio = {
   sectorEconomico: '',
-  marcoRegulatorioEspecifico: '',
+  marcoRegulatorio: '',
+  marcoNormativo: '',
   factoresEconomicosActuales: '',
+  objetivosEstrategias: '',
   competidores: [],
 }
 
@@ -26,6 +28,24 @@ describe('schemas/entornoExterno', () => {
   it('recorta espacios de los campos de texto', () => {
     const r = entornoExternoSchema.safeParse({ ...vacio, sectorEconomico: '  Minería  ' })
     expect(r.success && r.data.sectorEconomico).toBe('Minería')
+  })
+
+  /**
+   * El marco regulatorio (leyes y entes que rigen a la entidad) y el normativo
+   * (normas contables y de auditoría) son campos distintos desde el 2026-09-19.
+   * Los valores son distintos a propósito: con el mismo texto en los dos, un
+   * copy-paste que dejara ambas claves apuntando al mismo campo pasaría igual.
+   */
+  it('mantiene separados el marco regulatorio y el normativo', () => {
+    const r = entornoExternoSchema.safeParse({
+      ...vacio,
+      marcoRegulatorio: 'Ley 393 y circulares de ASFI',
+      marcoNormativo: 'NIIF para las PYMES; auditoría bajo NIA',
+      objetivosEstrategias: 'Crecer en cartera PYME',
+    })
+    expect(r.success && r.data.marcoRegulatorio).toBe('Ley 393 y circulares de ASFI')
+    expect(r.success && r.data.marcoNormativo).toBe('NIIF para las PYMES; auditoría bajo NIA')
+    expect(r.success && r.data.objetivosEstrategias).toBe('Crecer en cartera PYME')
   })
 
   /**

@@ -1008,3 +1008,21 @@ Dos pantallas ya no se parecen al mockup, por pedido del usuario después de pro
   **riesgo de control**, y el sistema deriva el de **incorrección material** y sugiere el de
   **detección** (modelo de riesgo de auditoría de las NIA). El mapa de calor no cambió: su banda
   pasó a leerse como el **riesgo inherente**, que es lo que ya medía.
+
+---
+
+## Nota de rediseño — 19 de septiembre de 2026
+
+- **Figura 21 (1.1 entorno externo).** El mockup tenía un solo campo "Marco regulatorio específico".
+  Por pedido de la cátedra se partió en dos, porque mezclaba cosas distintas: **Marco regulatorio**
+  (las leyes y entes que rigen a la entidad: ASFI, Ley 393, el SIN) y **Marco normativo** (las
+  normas con las que se preparan los estados financieros —NIIF— y las que rigen la auditoría —NIA—).
+  Se sumó además **Objetivos, estrategias y riesgos del negocio**, que alimenta el MPA y la matriz
+  de riesgos de la 4.3. La pantalla pasó de tres campos de texto a cinco, cada uno con su ayuda
+  debajo en vez del `placeholder` que tenía antes.
+- **Figura 22 (1.2 naturaleza de la entidad).** La etiqueta vuelve a decir **"Estructura de
+  propiedad y gobierno"**: el mockup decía "Estructura de Propiedad/Gobernanza" y la implementación
+  se había quedado solo con la propiedad.
+- **Figura 30 (4.3).** El campo "Referencia NIA" del diálogo pasa a llamarse **"Referencia
+  normativa"**: un riesgo también se identifica con COSO o con normativa sectorial, no solo con una
+  NIA. Es solo la etiqueta; el campo sigue siendo `referenciaNia` en la API.

@@ -101,18 +101,20 @@ Carpeta: `C:\Users\andre\OneDrive\Documentos\SAD-UCB-demo\archivos`
 
 **Es el corazón del sistema: mostrarlo con calma.** Preparar → observar → corregir → aprobar.
 
-- [ ] **Estudiante → proyecto → 1.1 Entorno externo.** Sector, marco regulatorio, factores
-      económicos. **Agregar** dos competidores; quitar uno del medio (las filas no "saltan").
-      **Guardar.**
+- [ ] **Estudiante → proyecto → 1.1 Entorno externo.** Sector, **marco regulatorio** (Ley 393,
+      ASFI), factores económicos y objetivos del negocio — **dejar el marco normativo vacío a
+      propósito**, es lo que va a observar el docente. **Agregar** dos competidores; quitar uno del
+      medio (las filas no "saltan"). **Guardar.**
 - [ ] Subir `respaldo-general.pdf` en documentos de respaldo.
 - [ ] **Marcar preparada.** El estado pasa a **En revisión**.
 - [ ] **Docente:** la **campana** muestra el contador → clic → lista de notificaciones → clic en la
       notificación: la marca como leída y lleva directo a la sub-fase. (En el panel también aparecen
       las tres más recientes.) Estando en la lista, pulsar otra vez la campana vuelve al panel.
-- [ ] **Observar** → intentar sin comentario (no deja) → escribir _"Falta detallar el marco
-      regulatorio sectorial"_ → **Observar**.
+- [ ] **Observar** → intentar sin comentario (no deja) → escribir _"Falta el marco normativo: no dice
+      bajo qué normas se preparan los estados financieros"_ → **Observar**.
 - [ ] **Estudiante:** notificación, la sub-fase en **Observado** y el comentario del docente a la
-      vista. Corregir el marco regulatorio → **Guardar** → **Marcar preparada**.
+      vista. Completar el **marco normativo** (_NIIF para las PYMES; auditoría bajo NIA_) →
+      **Guardar** → **Marcar preparada**.
 - [ ] **Docente → Aprobar.** El estado cambia con un resaltado breve.
 - [ ] **Ver historial:** las cuatro transiciones con quién, cuándo y el comentario.
 - [ ] **Estudiante:** la sub-fase aprobada queda **en solo lectura**: sin guardar, sin agregar filas,

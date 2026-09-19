@@ -31,8 +31,10 @@ const guardar = useGuardarEntornoExterno(() => props.faseId)
 
 const form = reactive({
   sectorEconomico: '',
-  marcoRegulatorioEspecifico: '',
+  marcoRegulatorio: '',
+  marcoNormativo: '',
   factoresEconomicosActuales: '',
+  objetivosEstrategias: '',
   competidores: [] as ConClave<{ razonSocial: string }>[],
 })
 
@@ -59,8 +61,10 @@ watch(
     if (!datos) return
     versionCargada.value = datos.version
     form.sectorEconomico = datos.sectorEconomico ?? ''
-    form.marcoRegulatorioEspecifico = datos.marcoRegulatorioEspecifico ?? ''
+    form.marcoRegulatorio = datos.marcoRegulatorio ?? ''
+    form.marcoNormativo = datos.marcoNormativo ?? ''
     form.factoresEconomicosActuales = datos.factoresEconomicosActuales ?? ''
+    form.objetivosEstrategias = datos.objetivosEstrategias ?? ''
     form.competidores = conClaves(datos.competidores.map((c) => ({ razonSocial: c.razonSocial })))
     marcarGuardado()
   },
@@ -102,8 +106,10 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
   // usa para reconstruir el mismo orden al releer.
   const body: EntornoExterno = {
     sectorEconomico: resultado.data.sectorEconomico || null,
-    marcoRegulatorioEspecifico: resultado.data.marcoRegulatorioEspecifico || null,
+    marcoRegulatorio: resultado.data.marcoRegulatorio || null,
+    marcoNormativo: resultado.data.marcoNormativo || null,
     factoresEconomicosActuales: resultado.data.factoresEconomicosActuales || null,
+    objetivosEstrategias: resultado.data.objetivosEstrategias || null,
     competidores: resultado.data.competidores,
     version: versionCargada.value,
   }
@@ -126,13 +132,71 @@ async function recargar() {
 }
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+
+/**
+ * Los campos de texto de la sub-fase, con el mismo patrón que la 1.2.
+ *
+ * El marco regulatorio y el normativo eran un solo campo hasta el 2026-09-19.
+ * La cátedra pidió separarlos porque se confunden: uno es el entorno legal del
+ * **negocio** (quién regula a la entidad) y el otro el marco técnico del
+ * **trabajo** (bajo qué normas se preparan y se auditan los estados
+ * financieros). Por eso la ayuda de cada uno **nombra al otro**: lo que hace
+ * falta no es definir cada término por separado, es saber cuál de los dos
+ * corresponde a lo que se está por escribir.
+ *
+ * La ayuda va en un `<p>` persistente y no en un `placeholder` justamente por
+ * eso: el placeholder desaparece con la primera tecla, que es cuando más se
+ * necesita.
+ *
+ * El `id` está acotado a las claves de texto (`ClaveTexto`) porque `form` tiene
+ * además `competidores`: sin eso, `form[campo.id]` se infiere como
+ * `string | ConClave<…>[]` y el `Textarea` lo rechaza. Es la única línea que la
+ * 1.1 necesita y la 1.2 no.
+ */
+type ClaveTexto =
+  | 'sectorEconomico'
+  | 'marcoRegulatorio'
+  | 'marcoNormativo'
+  | 'factoresEconomicosActuales'
+  | 'objetivosEstrategias'
+
+const CAMPOS = [
+  {
+    id: 'sectorEconomico',
+    etiqueta: 'Sector económico',
+    ayuda: 'En qué sector opera la entidad auditada: rubro, mercado y tamaño relativo.',
+  },
+  {
+    id: 'marcoRegulatorio',
+    etiqueta: 'Marco regulatorio',
+    ayuda:
+      'Quién regula a la entidad y qué le exige: leyes y entes que la supervisan (por ejemplo ASFI y la Ley 393 en un banco), licencias y obligaciones tributarias o sectoriales. Las normas contables y de auditoría no van acá, van en «Marco normativo».',
+  },
+  {
+    id: 'marcoNormativo',
+    etiqueta: 'Marco normativo',
+    ayuda:
+      'Bajo qué normas se preparan y se auditan los estados financieros: el marco de información financiera (NIIF, NIIF para las PYMES o normas contables locales) y las normas de auditoría aplicables (NIA). Las leyes del sector no van acá, van en «Marco regulatorio».',
+  },
+  {
+    id: 'factoresEconomicosActuales',
+    etiqueta: 'Factores económicos actuales',
+    ayuda: 'Inflación, tipo de cambio, situación del sector y otros factores que afecten al negocio.',
+  },
+  {
+    id: 'objetivosEstrategias',
+    etiqueta: 'Objetivos, estrategias y riesgos del negocio',
+    ayuda:
+      'Qué se propone la entidad, cómo piensa lograrlo y qué puede salirle mal. De acá salen varios de los riesgos que se registran en la sub-fase 4.3.',
+  },
+] as const satisfies readonly { id: ClaveTexto; etiqueta: string; ayuda: string }[]
 </script>
 
 <template>
   <Card>
     <template #title>Entorno externo</template>
     <template #content>
-      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" con-lista />
+      <EsqueletoFormulario v-if="query.isPending.value" :campos="5" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -148,59 +212,21 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
-          <div class="flex flex-col gap-1.5">
-            <label for="sectorEconomico" :class="claseLabel">Sector económico</label>
+          <div v-for="campo in CAMPOS" :key="campo.id" class="flex flex-col gap-1.5">
+            <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
             <Textarea
-              id="sectorEconomico"
-              v-model="form.sectorEconomico"
+              :id="campo.id"
+              v-model="form[campo.id]"
               rows="3"
+              auto-resize
               fluid
               :disabled="soloLectura"
-              placeholder="En qué sector opera la entidad auditada"
+              :invalid="!!errores[campo.id]"
             />
-            <Message v-if="errores.sectorEconomico" severity="error" size="small" variant="simple">
-              {{ errores.sectorEconomico }}
+            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+              {{ errores[campo.id] }}
             </Message>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="marcoRegulatorio" :class="claseLabel">Marco regulatorio específico</label>
-            <Textarea
-              id="marcoRegulatorio"
-              v-model="form.marcoRegulatorioEspecifico"
-              rows="3"
-              fluid
-              :disabled="soloLectura"
-              placeholder="Normas, entes reguladores y obligaciones que aplican"
-            />
-            <Message
-              v-if="errores.marcoRegulatorioEspecifico"
-              severity="error"
-              size="small"
-              variant="simple"
-            >
-              {{ errores.marcoRegulatorioEspecifico }}
-            </Message>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="factoresEconomicos" :class="claseLabel">Factores económicos actuales</label>
-            <Textarea
-              id="factoresEconomicos"
-              v-model="form.factoresEconomicosActuales"
-              rows="3"
-              fluid
-              :disabled="soloLectura"
-              placeholder="Inflación, tipo de cambio, situación del sector…"
-            />
-            <Message
-              v-if="errores.factoresEconomicosActuales"
-              severity="error"
-              size="small"
-              variant="simple"
-            >
-              {{ errores.factoresEconomicosActuales }}
-            </Message>
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
           </div>
 
           <div class="flex flex-col gap-2">

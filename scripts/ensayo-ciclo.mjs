@@ -214,8 +214,10 @@ try {
   r = await llamar(E, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
     json: {
       sectorEconomico: 'Manufactura',
-      marcoRegulatorioEspecifico: 'Ley 393',
+      marcoRegulatorio: 'Ley 393 y circulares de ASFI',
+      marcoNormativo: 'NIIF para las PYMES; auditoría bajo NIA',
       factoresEconomicosActuales: 'Inflación moderada',
+      objetivosEstrategias: 'Duplicar la red de sucursales en dos años',
       competidores: [
         { razonSocial: 'Competidor A', orden: 1 },
         { razonSocial: 'Competidor B', orden: 2 },
@@ -238,8 +240,10 @@ try {
   r = await llamar(E, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
     json: {
       sectorEconomico: 'Pisaría',
-      marcoRegulatorioEspecifico: null,
+      marcoRegulatorio: null,
+      marcoNormativo: null,
       factoresEconomicosActuales: null,
+      objetivosEstrategias: null,
       competidores: [],
       version: version11,
     },
@@ -465,7 +469,24 @@ try {
   r = await llamar(E, 'POST', `/fases/${F52}/mpa/final`, {
     form: archivo('5.2-mpa-version-final.docx', DOCX),
   })
-  ok('5.2 sube versión final y bloquea', r.status === 200 && r.data?.bloqueado === true, det(r))
+  // Desde el 2026-09-16 subir NO bloquea: el bloqueo se deriva del estado de la fase y llega al
+  // marcarla preparada, para que un archivo equivocado se pueda reemplazar. Se comprueban los dos
+  // pasos, porque el que importa es el segundo.
+  ok('5.2 sube versión final sin bloquear todavía', r.status === 200 && r.data?.bloqueado === false, det(r))
+  r = await llamar(E, 'POST', `/fases/${F52}/preparar`)
+  const estado52 = await llamar(E, 'GET', `/fases/${F52}/mpa`)
+  ok(
+    '5.2 al preparar la sub-fase, el MPA queda bloqueado',
+    r.status === 200 && estado52.data?.bloqueado === true,
+    det(estado52),
+  )
+  // Observar desbloquea (es la vuelta atrás prevista) y además devuelve la fase a un estado
+  // preparable, que es lo que espera la sección 4.
+  await llamar(D, 'POST', `/fases/${F52}/observar`, {
+    json: { comentario: 'Revisar el documento antes de dar por final esta versión.' },
+  })
+  const tras52 = await llamar(E, 'GET', `/fases/${F52}/mpa`)
+  ok('5.2 observar vuelve a desbloquear el MPA', tras52.data?.bloqueado === false, det(tras52))
 
   // descarga de evidencia
   r = await llamar(E, 'GET', `/proyectos/${P}/evidencias`, { params: { faseId: fases['4.1'] } })
@@ -491,13 +512,13 @@ try {
   r = await llamar(D, 'POST', `/fases/${fases['1.1']}/observar`, { json: { comentario: '' } })
   ok('observar sin comentario → 400', r.status === 400, det(r))
   r = await llamar(D, 'POST', `/fases/${fases['1.1']}/observar`, {
-    json: { comentario: 'Falta detallar el marco regulatorio sectorial.' },
+    json: { comentario: 'Falta el marco normativo: no dice bajo qué normas se preparan los estados financieros.' },
   })
   ok('docente observa con comentario', r.status === 200 && r.data?.estado === 'OBSERVADO', det(r))
   r = await llamar(E, 'GET', `/fases/${fases['1.1']}`)
   ok(
     'estudiante ve el comentario de observación',
-    r.data?.comentarioObservacion?.includes('marco regulatorio'),
+    r.data?.comentarioObservacion?.includes('marco normativo'),
     det(r),
   )
   r = await llamar(E, 'GET', '/dashboard')
@@ -508,9 +529,17 @@ try {
   )
   const cur = await llamar(E, 'GET', `/fases/${fases['1.1']}/entorno-externo`)
   r = await llamar(E, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
-    json: { ...cur.data, marcoRegulatorioEspecifico: 'Ley 393 y normativa ASFI' },
+    json: { ...cur.data, marcoNormativo: 'NIIF para las PYMES; auditoría bajo NIA' },
   })
-  ok('estudiante corrige', r.status === 200, det(r))
+  // No alcanza con el 200: este PUT hace spread del GET anterior, así que una clave mal escrita la
+  // ignoraría Jackson en silencio, el endpoint respondería 200 igual y el ensayo daría verde con la
+  // corrección perdida. Por eso se relee y se compara el valor.
+  const corregido = await llamar(E, 'GET', `/fases/${fases['1.1']}/entorno-externo`)
+  ok(
+    'estudiante corrige y la corrección quedó guardada',
+    r.status === 200 && corregido.data?.marcoNormativo === 'NIIF para las PYMES; auditoría bajo NIA',
+    det(corregido),
+  )
   r = await llamar(E, 'POST', `/fases/${fases['1.1']}/preparar`)
   ok('estudiante vuelve a preparar', r.data?.estado === 'PREPARADO', det(r))
 

@@ -14,8 +14,12 @@ export interface Competidor {
 
 export interface EntornoExterno {
   sectorEconomico: string | null
-  marcoRegulatorioEspecifico: string | null
+  /** Entorno legal del negocio: leyes, entes reguladores y obligaciones del sector. */
+  marcoRegulatorio: string | null
+  /** Marco técnico del trabajo: normas contables (NIIF) y de auditoría (NIA) aplicables. */
+  marcoNormativo: string | null
   factoresEconomicosActuales: string | null
+  objetivosEstrategias: string | null
   competidores: Competidor[]
   /**
    * Marca de versión para el bloqueo optimista. Es un **timestamp ISO**, no un
