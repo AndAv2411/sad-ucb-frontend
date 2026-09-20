@@ -37,7 +37,7 @@ export interface FiltrosProyectosUI {
 const SIN_FILTROS: FiltrosProyectosUI = { q: '', estado: null, periodo: null }
 
 /**
- * Listado paginado. `GET /proyectos` es autoscoped: SUPERADMIN ve todos.
+ * Listado paginado. `GET /proyectos` es autoscoped: ADMINISTRADOR ve todos.
  *
  * El filtrado lo hace el servidor. Recortar en el cliente afectaría solo a la
  * página descargada y el paginador seguiría contando el total sin filtrar.
@@ -143,7 +143,7 @@ export function useMiembros(proyectoId: MaybeRefOrGetter<number>) {
 /**
  * Rol del usuario actual **en este proyecto** — el RBAC es dinámico, no global:
  * la misma persona puede ser GERENTE en un proyecto y JUNIOR en otro.
- * Devuelve `null` mientras carga o si no es miembro (caso SUPERADMIN mirando
+ * Devuelve `null` mientras carga o si no es miembro (caso ADMINISTRADOR mirando
  * un proyecto ajeno, que igual tiene bypass — ver `usePermisos`).
  */
 export function useRolEnProyecto(proyectoId: MaybeRefOrGetter<number>) {

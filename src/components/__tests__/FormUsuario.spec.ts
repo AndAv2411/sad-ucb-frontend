@@ -8,7 +8,7 @@ import type { Usuario } from '@/api/usuarios'
  *
  * Lo que más importa acá no es la validación (esa vive en `schemas/usuario`),
  * sino el bloqueo de la propia cuenta: si esos dos controles se habilitan, un
- * SUPERADMIN puede dejarse afuera del sistema sin vuelta atrás — el backend no
+ * ADMINISTRADOR puede dejarse afuera del sistema sin vuelta atrás — el backend no
  * lo impide. Ver `lib/usuarios.ts`.
  */
 
@@ -16,7 +16,7 @@ const YO: Usuario = {
   id: 1,
   nombre: 'Admin UCB',
   email: 'admin@ucb.edu.bo',
-  rolSistema: 'SUPERADMIN',
+  rolSistema: 'ADMINISTRADOR',
   activo: true,
 }
 const OTRO: Usuario = { ...YO, id: 2, nombre: 'Ana Pérez', email: 'ana@ucb.edu.bo' }
@@ -58,7 +58,7 @@ describe('FormUsuario', () => {
   /**
    * EL TEST CLAVE. Editando la propia cuenta, el rol y el interruptor de activo
    * quedan deshabilitados y se explica por qué. Sin esto, desmarcar "Activo"
-   * sobre uno mismo mata la sesión en el acto y —si es el último SUPERADMIN—
+   * sobre uno mismo mata la sesión en el acto y —si es el último ADMINISTRADOR—
    * deja el sistema sin administrador de forma permanente.
    */
   it('bloquea rol y activo al editarse a uno mismo, y explica el motivo', () => {

@@ -2,7 +2,7 @@
  * Ensayo del ciclo completo contra el backend real, antes de la demostración.
  *
  * Recorre cada función del sistema con tres actores —docente (GERENTE),
- * estudiante (JUNIOR) y el SUPERADMIN— y **relee con GET** lo que escribe,
+ * estudiante (JUNIOR) y el ADMINISTRADOR— y **relee con GET** lo que escribe,
  * porque la respuesta de un PUT es el objeto en memoria, no lo persistido.
  * Cada paso informa ✓/✗ y el ensayo sigue aunque uno falle, para ver todo de
  * una vez. Usa usuarios propios con marca de tiempo: no toca los del elenco.
@@ -677,8 +677,8 @@ try {
     det(r) + ' / ' + det(r2),
   )
 
-  // ───────────────────────────── Usuarios (SUPERADMIN)
-  sec('7. Gestión de usuarios (SUPERADMIN)')
+  // ───────────────────────────── Usuarios (ADMINISTRADOR)
+  sec('7. Gestión de usuarios (ADMINISTRADOR)')
   r = await llamar(E, 'GET', '/usuarios')
   ok('usuario normal NO accede a /usuarios (403)', r.status === 403, det(r))
   r = await llamar(A, 'POST', '/usuarios', {
@@ -702,7 +702,7 @@ try {
   ok('reactiva usuario', r.status === 200, det(r))
   ok('usuario reactivado vuelve a entrar', !!(await entrar(nu.email, PASS)))
   r = await llamar(A, 'DELETE', `/usuarios/${(await llamar(A, 'GET', '/auth/me')).data.id}`)
-  ok('SUPERADMIN no puede desactivarse a sí mismo (409)', r.status === 409, det(r))
+  ok('ADMINISTRADOR no puede desactivarse a sí mismo (409)', r.status === 409, det(r))
 
   // ───────────────────────────── Perfil y borrado de proyecto
   sec('8. Perfil y borrado de proyecto')

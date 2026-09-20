@@ -22,7 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
   // el `&&` cortaría antes de leer `usuario.value` y el computed nunca se
   // recalcularía al iniciar sesión.
   const autenticado = computed(() => usuario.value !== null && haySesion())
-  const esSuperadmin = computed(() => usuario.value?.rolSistema === 'SUPERADMIN')
+  const esAdministrador = computed(() => usuario.value?.rolSistema === 'ADMINISTRADOR')
 
   /** Guarda el par de tokens y carga el perfil (/auth/login no devuelve el usuario). */
   async function establecerSesion(tokens: authApi.TokenResponse) {
@@ -133,7 +133,7 @@ export const useAuthStore = defineStore('auth', () => {
     cargandoPerfil,
     sesionExpiro,
     autenticado,
-    esSuperadmin,
+    esAdministrador,
     login,
     register,
     restaurar,

@@ -32,7 +32,7 @@ const USUARIO: UsuarioActual = {
   activo: true,
 }
 
-function loguear(rol: 'USUARIO' | 'SUPERADMIN' = 'USUARIO') {
+function loguear(rol: 'USUARIO' | 'ADMINISTRADOR' = 'USUARIO') {
   session.setTokens({ accessToken: 'a', refreshToken: 'r' })
   useAuthStore().usuario = { ...USUARIO, rolSistema: rol }
 }
@@ -65,19 +65,19 @@ describe('guard de sesión del router', { timeout: 20_000 }, () => {
   })
 
   /**
-   * `meta.soloSuperadmin` — gestión de usuarios es exclusiva del rol de sistema
-   * SUPERADMIN (el backend responde 403 al resto). Se redirige al panel en vez
+   * `meta.soloAdministrador` — gestión de usuarios es exclusiva del rol de sistema
+   * ADMINISTRADOR (el backend responde 403 al resto). Se redirige al panel en vez
    * de mostrar una pantalla que fallaría entera.
    */
-  it('bloquea rutas soloSuperadmin para un USUARIO normal', async () => {
+  it('bloquea rutas soloAdministrador para un USUARIO normal', async () => {
     loguear('USUARIO')
     await router.push({ name: 'usuarios' })
     expect(router.currentRoute.value.name).toBe('dashboard')
   })
 
   /** Contraparte del anterior: el guard no debe bloquear a quien sí tiene el rol. */
-  it('permite rutas soloSuperadmin a un SUPERADMIN', async () => {
-    loguear('SUPERADMIN')
+  it('permite rutas soloAdministrador a un ADMINISTRADOR', async () => {
+    loguear('ADMINISTRADOR')
     await router.push({ name: 'usuarios' })
     expect(router.currentRoute.value.name).toBe('usuarios')
   })

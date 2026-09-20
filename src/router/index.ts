@@ -7,8 +7,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** true si la ruta requiere sesion iniciada (default). */
     publica?: boolean
-    /** true si la ruta es solo para SUPERADMIN. */
-    soloSuperadmin?: boolean
+    /** true si la ruta es solo para ADMINISTRADOR. */
+    soloAdministrador?: boolean
     titulo?: string
   }
 }
@@ -76,7 +76,13 @@ const routes: RouteRecordRaw[] = [
         path: 'usuarios',
         name: 'usuarios',
         component: () => import('@/views/usuarios/UsuariosListView.vue'),
-        meta: { titulo: 'Usuarios', soloSuperadmin: true },
+        meta: { titulo: 'Usuarios', soloAdministrador: true },
+      },
+      {
+        path: 'auditoria',
+        name: 'auditoria',
+        component: () => import('@/views/auditoria/BitacoraView.vue'),
+        meta: { titulo: 'Bitácora', soloAdministrador: true },
       },
       {
         path: 'diccionario',
@@ -151,7 +157,7 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if (to.meta.soloSuperadmin && !auth.esSuperadmin) {
+  if (to.meta.soloAdministrador && !auth.esAdministrador) {
     return { name: 'dashboard' }
   }
 

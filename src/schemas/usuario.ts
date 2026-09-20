@@ -15,15 +15,15 @@ import type { RolSistema } from '@/types/domain'
 export const ROLES_SISTEMA: { valor: RolSistema; etiqueta: string; ayuda: string }[] = [
   { valor: 'USUARIO', etiqueta: 'Usuario', ayuda: 'Acceso normal, según sus proyectos' },
   {
-    valor: 'SUPERADMIN',
-    etiqueta: 'Superadmin',
+    valor: 'ADMINISTRADOR',
+    etiqueta: 'Administrador',
     ayuda: 'Gestiona usuarios y ve todos los proyectos',
   },
 ]
 
 const nombre = z.string().trim().min(1, 'Ingresa el nombre').max(150, 'Máximo 150 caracteres')
 const email = z.email('Correo inválido').max(150, 'Máximo 150 caracteres')
-const rolSistema = z.enum(['SUPERADMIN', 'USUARIO'], { error: 'Selecciona un rol' })
+const rolSistema = z.enum(['ADMINISTRADOR', 'USUARIO'], { error: 'Selecciona un rol' })
 
 export const usuarioCrearSchema = z.object({
   nombre,

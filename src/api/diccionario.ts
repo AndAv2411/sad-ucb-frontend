@@ -5,7 +5,7 @@ import type { CategoriaDiccionario, EstadoIndexacionIa } from '@/types/domain'
 /**
  * Diccionario de documentos (Figura 18): plantillas, normativa y videos de
  * apoyo. Es del **sistema**, no de un proyecto — cualquier usuario autenticado
- * lo lee sin ser miembro de nada; solo SUPERADMIN agrega y borra (403 para el
+ * lo lee sin ser miembro de nada; solo ADMINISTRADOR agrega y borra (403 para el
  * resto, verificado el 2026-09-08).
  *
  * Dos categorías con formas distintas:
@@ -15,7 +15,7 @@ import type { CategoriaDiccionario, EstadoIndexacionIa } from '@/types/domain'
  * - `VIDEO` — enlace externo (YouTube, Drive, Vimeo). `url` es el link tal cual
  *   se guardó, y `/download` sobre un video responde 400.
  *
- * Además, el SUPERADMIN elige desde acá qué documentos consulta la IA: son su
+ * Además, el ADMINISTRADOR elige desde acá qué documentos consulta la IA: son su
  * base de conocimiento para el RAG. Ver `incorporarAIa`.
  */
 
@@ -120,7 +120,7 @@ export function descargarDocumento(doc: Pick<DocumentoDiccionario, 'id' | 'nombr
 
 /**
  * Incorpora el documento a la base de la IA, o lo reindexa si ya estaba (solo
- * SUPERADMIN). El backend manda el archivo al servicio de IA y **responde recién
+ * ADMINISTRADOR). El backend manda el archivo al servicio de IA y **responde recién
  * cuando terminó de indexarlo**, así que la petición puede durar minutos: de ahí
  * el tope largo. Devuelve el documento con su estado nuevo.
  *

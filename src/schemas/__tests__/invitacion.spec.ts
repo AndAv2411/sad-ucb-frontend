@@ -6,7 +6,7 @@ import { invitacionSchema } from '@/schemas/invitacion'
  *
  * Sumar gente se hace por invitación y no agregándola directo, porque el
  * frontend no tiene forma de resolver el `usuarioId` de un colega
- * (`GET /usuarios` es exclusivo de SUPERADMIN). El backend resuelve el correo
+ * (`GET /usuarios` es exclusivo de ADMINISTRADOR). El backend resuelve el correo
  * por dentro sin exponer el padrón de usuarios.
  */
 describe('schemas/invitacion', () => {

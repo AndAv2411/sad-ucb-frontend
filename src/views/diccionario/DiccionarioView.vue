@@ -27,7 +27,7 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
  *
  * A diferencia del resto del sistema, esto **no pertenece a ningún proyecto**:
  * lo lee cualquier usuario autenticado, sin ser miembro de nada. Solo el
- * SUPERADMIN agrega y borra.
+ * ADMINISTRADOR agrega y borra.
  *
  * El filtro por categoría lo hace el servidor (`?categoria=`), pero la búsqueda
  * por nombre es **del lado del cliente**: el endpoint no tiene un parámetro `q`
@@ -101,7 +101,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
   <PageHeader titulo="Diccionario" subtitulo="Plantillas, normativa y videos de apoyo">
     <template #acciones>
       <Button
-        v-if="auth.esSuperadmin"
+        v-if="auth.esAdministrador"
         label="Agregar"
         icon="pi pi-plus"
         size="small"
@@ -154,7 +154,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
         </template>
         <template v-else>
           El diccionario está vacío.
-          <span v-if="auth.esSuperadmin">Agrega la primera plantilla o video con "Agregar".</span>
+          <span v-if="auth.esAdministrador">Agrega la primera plantilla o video con "Agregar".</span>
         </template>
       </div>
 
@@ -171,8 +171,8 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
               v-for="documento in grupo.documentos"
               :key="documento.id"
               :documento="documento"
-              :puede-borrar="auth.esSuperadmin"
-              :puede-gestionar-ia="auth.esSuperadmin"
+              :puede-borrar="auth.esAdministrador"
+              :puede-gestionar-ia="auth.esAdministrador"
               @borrar="confirmarBorrado"
             />
           </ul>
@@ -181,5 +181,5 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
     </template>
   </Card>
 
-  <FormDocumento v-if="auth.esSuperadmin" v-model:visible="dialogoAlta" />
+  <FormDocumento v-if="auth.esAdministrador" v-model:visible="dialogoAlta" />
 </template>

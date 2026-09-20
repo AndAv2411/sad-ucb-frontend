@@ -1,0 +1,132 @@
+import type { EntradaBitacora } from '@/api/auditoria'
+
+/**
+ * Traducción de la bitácora a algo que se pueda leer sin conocer el código.
+ *
+ * El backend guarda `accion` como una constante (`USUARIO_ROL_CAMBIADO`) y
+ * `detalle` como JSON crudo. Mostrarlos tal cual convertiría la pantalla en un
+ * volcado de base de datos: quien la abre quiere saber *qué pasó*, no cómo se
+ * llama la constante.
+ *
+ * **Lo desconocido no se oculta.** Si el backend registra una acción que este
+ * archivo no conoce, se muestra el nombre crudo legible en vez de "—": una
+ * bitácora que esconde lo que no sabe explicar es peor que una fea.
+ */
+
+const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
+  FASE_PREPARADA: { etiqueta: 'Fase preparada' },
+  FASE_APROBADA: { etiqueta: 'Fase aprobada' },
+  FASE_OBSERVADA: { etiqueta: 'Fase observada' },
+  PROYECTO_ELIMINADO: {
+    etiqueta: 'Proyecto eliminado',
+    descripcion: 'El borrado es físico y en cascada: esta fila es lo único que queda.',
+  },
+  USUARIO_CREADO: { etiqueta: 'Usuario creado' },
+  USUARIO_ROL_CAMBIADO: { etiqueta: 'Rol cambiado' },
+  USUARIO_DESACTIVADO: { etiqueta: 'Usuario suspendido' },
+  USUARIO_REACTIVADO: { etiqueta: 'Usuario reactivado' },
+}
+
+/** Nombre legible de la acción; si no se conoce, el crudo con los guiones bajos deshechos. */
+export function etiquetaAccion(accion: string): string {
+  const conocida = ACCIONES[accion]
+  if (conocida) return conocida.etiqueta
+  // `replace` con regex global y no `replaceAll`: el target de TS del proyecto
+  // es anterior a ES2021 y no lo declara.
+  const texto = accion.replace(/_/g, ' ').toLowerCase()
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+/** Aclaración opcional bajo el detalle. La mayoría de las acciones no necesita ninguna. */
+export function descripcionAccion(accion: string): string | null {
+  return ACCIONES[accion]?.descripcion ?? null
+}
+
+/**
+ * Color de la etiqueta. Solo se destaca lo que **quita** acceso o borra cosas:
+ * si todo tuviera color, el color dejaría de señalar nada.
+ */
+export function severidadAccion(accion: string): 'danger' | 'warn' | 'info' | 'secondary' {
+  if (accion === 'PROYECTO_ELIMINADO' || accion === 'USUARIO_DESACTIVADO') return 'danger'
+  if (accion === 'USUARIO_ROL_CAMBIADO') return 'warn'
+  if (accion.startsWith('USUARIO_')) return 'info'
+  return 'secondary'
+}
+
+/**
+ * El detalle en una frase. Cada acción sabe qué campos trae, y lo que no se
+ * reconoce cae en una lista `clave: valor` legible en vez de perderse.
+ */
+export function resumirDetalle(entrada: EntradaBitacora): string {
+  const datos = parsear(entrada.detalle)
+  if (!datos) {
+    return entrada.proyectoId ? `Proyecto #${entrada.proyectoId}` : '—'
+  }
+
+  const quien = texto(datos.email) ?? (datos.usuarioId != null ? `#${datos.usuarioId}` : null)
+
+  switch (entrada.accion) {
+    case 'USUARIO_CREADO':
+      return `${quien ?? 'Un usuario'}, con rol ${rol(datos.rol)}`
+    case 'USUARIO_ROL_CAMBIADO':
+      return `${quien ?? 'Un usuario'}: de ${rol(datos.de)} a ${rol(datos.a)}`
+    case 'USUARIO_DESACTIVADO':
+    case 'USUARIO_REACTIVADO':
+      return quien ?? 'Un usuario'
+    default:
+      return generico(entrada, datos)
+  }
+}
+
+/**
+ * Detalle de una acción sin traducción propia (hoy, las de fase y el borrado de
+ * proyecto, que el aspecto registra con los parámetros del método).
+ *
+ * Se omiten dos claves: `usuarioId`, porque la columna "Quién" ya lo dice con
+ * nombre y apellido, y repetirlo como número no agrega nada; y `proyectoId`,
+ * que viaja en su propia columna de la tabla. Lo que quede se muestra tal cual:
+ * preferible un `faseId: 1696` feo a esconder una acción que nadie anticipó.
+ */
+function generico(entrada: EntradaBitacora, datos: Record<string, unknown>): string {
+  const pares = Object.entries(datos)
+    .filter(([clave]) => clave !== 'usuarioId' && clave !== 'proyectoId')
+    .map(([clave, valor]) => `${etiquetaClave(clave)}: ${valor}`)
+  if (!pares.length) {
+    return entrada.proyectoId ? `Proyecto #${entrada.proyectoId}` : '—'
+  }
+  return pares.join(' · ')
+}
+
+/** Las claves que se repiten en varias acciones tienen nombre en castellano. */
+function etiquetaClave(clave: string): string {
+  if (clave === 'faseId') return 'Sub-fase'
+  if (clave === 'id') return 'Proyecto'
+  if (clave === 'comentario') return 'Comentario'
+  return clave
+}
+
+/** ADMINISTRADOR / USUARIO en la misma forma en que se muestran en la pantalla de usuarios. */
+function rol(valor: unknown): string {
+  if (valor === 'ADMINISTRADOR') return 'Administrador'
+  if (valor === 'USUARIO') return 'Usuario'
+  return texto(valor) ?? '¿?'
+}
+
+function texto(valor: unknown): string | null {
+  return typeof valor === 'string' && valor.trim() !== '' ? valor : null
+}
+
+/**
+ * El detalle llega como texto JSON desde una columna `JSONB`. Si alguna fila
+ * vieja tuviera algo que no parsea, la pantalla no puede romperse por eso: la
+ * bitácora tiene que poder mostrarse entera aunque una entrada esté mal.
+ */
+function parsear(detalle: string | null): Record<string, unknown> | null {
+  if (!detalle) return null
+  try {
+    const datos: unknown = JSON.parse(detalle)
+    return datos && typeof datos === 'object' ? (datos as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}

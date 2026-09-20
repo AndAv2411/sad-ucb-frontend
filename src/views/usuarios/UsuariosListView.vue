@@ -29,7 +29,7 @@ import { toastExito } from '@/lib/toast'
 import type { Usuario, UsuarioCreate, UsuarioUpdate } from '@/api/usuarios'
 
 /**
- * Figura 27 — Gestión de usuarios. Solo SUPERADMIN (el guard `soloSuperadmin`
+ * Figura 27 — Gestión de usuarios. Solo ADMINISTRADOR (el guard `soloAdministrador`
  * de la ruta ya lo cubre; el backend devuelve 403 igual).
  *
  * El "Estado" de la tabla es literalmente `activo: true/false` — no es un
@@ -130,13 +130,23 @@ async function onEditar(body: UsuarioUpdate) {
 
 // --- Activar / desactivar ---------------------------------------------------
 
+/**
+ * Suspender a otro administrador está permitido —el sistema admite varios y
+ * ninguna norma de gestión de accesos pide una jerarquía entre ellos—, pero no
+ * es lo mismo que dar de baja a un estudiante: deja al sistema con un
+ * administrador menos y se avisa a los demás. El texto lo dice antes del clic en
+ * vez de después.
+ */
 function confirmarDesactivar(usuario: Usuario) {
+  const esAdministrador = usuario.rolSistema === 'ADMINISTRADOR'
   confirm.require({
-    header: 'Desactivar usuario',
-    message: `${usuario.nombre} dejará de poder iniciar sesión, y sus sesiones abiertas se cerrarán. Sus datos y su trabajo en los proyectos se conservan, y puedes reactivarlo cuando quieras.`,
+    header: esAdministrador ? 'Suspender a un administrador' : 'Desactivar usuario',
+    message: esAdministrador
+      ? `${usuario.nombre} administra el sistema. Al suspenderlo dejará de poder iniciar sesión, sus sesiones abiertas se cerrarán y el resto de los administradores recibirá un aviso. Queda registrado en la bitácora y puedes reactivarlo cuando quieras.`
+      : `${usuario.nombre} dejará de poder iniciar sesión, y sus sesiones abiertas se cerrarán. Sus datos y su trabajo en los proyectos se conservan, y puedes reactivarlo cuando quieras.`,
     icon: 'pi pi-user-minus',
     rejectProps: { label: 'Cancelar', severity: 'secondary', text: true },
-    acceptProps: { label: 'Desactivar', severity: 'danger' },
+    acceptProps: { label: esAdministrador ? 'Suspender' : 'Desactivar', severity: 'danger' },
     accept: async () => {
       try {
         await desactivar.mutateAsync(usuario.id)
@@ -276,8 +286,8 @@ function esMiFila(usuario: Usuario) {
     <Column field="rolSistema" header="Rol" class="w-36">
       <template #body="{ data }">
         <Tag
-          :value="data.rolSistema === 'SUPERADMIN' ? 'Superadmin' : 'Usuario'"
-          :severity="data.rolSistema === 'SUPERADMIN' ? 'warn' : 'secondary'"
+          :value="data.rolSistema === 'ADMINISTRADOR' ? 'Administrador' : 'Usuario'"
+          :severity="data.rolSistema === 'ADMINISTRADOR' ? 'warn' : 'secondary'"
         />
       </template>
     </Column>

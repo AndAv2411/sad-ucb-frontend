@@ -10,9 +10,9 @@ import { toastExito } from '@/lib/toast'
 
 /**
  * El lugar de un documento en la base de conocimiento de la IA y, para el
- * SUPERADMIN, las acciones para incorporarlo o retirarlo.
+ * ADMINISTRADOR, las acciones para incorporarlo o retirarlo.
  *
- * La IA consulta solo lo que el SUPERADMIN incorpora acá: las mismas normas que
+ * La IA consulta solo lo que el ADMINISTRADOR incorpora acá: las mismas normas que
  * cualquiera puede abrir en el diccionario, así que lo que la IA cita se puede
  * comprobar. Quien no administra ve solo la marca de los documentos que la IA
  * consulta —dato útil para el estudiante—; los estados intermedios (indexando,

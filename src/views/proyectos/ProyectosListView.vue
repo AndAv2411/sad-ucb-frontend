@@ -28,7 +28,7 @@ import type { ProyectoListItem } from '@/api/proyectos'
 /**
  * Figura 19 — Lista de proyectos.
  * `GET /proyectos` es autoscoped: un usuario ve solo donde es miembro,
- * SUPERADMIN ve todos. Paginado del lado del servidor (Pageable de Spring).
+ * ADMINISTRADOR ve todos. Paginado del lado del servidor (Pageable de Spring).
  */
 const router = useRouter()
 
@@ -63,7 +63,7 @@ const OPCIONES_PERIODO = computed(() => [
   { valor: null, etiqueta: 'Todos los períodos' },
   ...(periodos.data.value ?? []).map((p) => ({ valor: p, etiqueta: etiquetaPeriodo(p) })),
   // Va al final y se agrega a mano: no es una cohorte, así que `/periodos` no
-  // la devuelve. Sirve para que el SUPERADMIN encuentre los proyectos
+  // la devuelve. Sirve para que el ADMINISTRADOR encuentre los proyectos
   // anteriores al campo y les asigne una cuando exista la edición.
   { valor: SIN_PERIODO, etiqueta: 'Sin período asignado' },
 ])

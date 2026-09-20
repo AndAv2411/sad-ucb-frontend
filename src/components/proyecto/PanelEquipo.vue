@@ -86,9 +86,13 @@ function severidadRol(rol: RolProyecto) {
 
 /**
  * Cancelar una invitación la puede cualquier miembro, no solo quien la mandó
- * (mismo permiso que crearla). Un SUPERADMIN entra por su bypass habitual.
+ * (mismo permiso que crearla).
+ *
+ * El ADMINISTRADOR **ya no** entra por su rol de sistema: desde el 2026-09-20 su
+ * acceso a proyectos ajenos es de solo lectura y el backend le responde 403 a
+ * este DELETE. Armar el equipo es del equipo.
  */
-const puedeCancelarInvitaciones = computed(() => soyMiembro.value || auth.esSuperadmin)
+const puedeCancelarInvitaciones = computed(() => soyMiembro.value)
 
 function onCancelarInvitacion(invitacion: { id: number; usuarioInvitadoEmail: string }) {
   confirm.require({
@@ -117,7 +121,7 @@ function onCancelarInvitacion(invitacion: { id: number; usuarioInvitadoEmail: st
  * decide si el control se dibuja.
  */
 function motivoNoPuedeCambiar(m: Miembro): string | null {
-  return motivoBloqueoCambiarRol(miRol.value, auth.esSuperadmin, m.usuarioId === auth.usuario?.id)
+  return motivoBloqueoCambiarRol(miRol.value, m.usuarioId === auth.usuario?.id)
 }
 
 const editandoRol = ref<Miembro | null>(null)

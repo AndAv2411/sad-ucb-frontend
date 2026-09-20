@@ -9,9 +9,9 @@ import { esOperativo, esRevisor, type EstadoFase, type RolProyecto } from '@/typ
  * `PROYECTO_ELIMINADO`.
  *
  * El backend permite borrar a cualquier **revisor** del proyecto
- * (`esRevisor` = SUPERADMIN, GERENTE o SUPERVISOR) siempre que no haya fases
+ * (`esRevisor` = ADMINISTRADOR, GERENTE o SUPERVISOR) siempre que no haya fases
  * aprobadas. La UI es **más estricta a propósito** y solo se lo ofrece al
- * SUPERADMIN: en este sistema los roles de proyecto los tienen estudiantes, y
+ * ADMINISTRADOR: en este sistema los roles de proyecto los tienen estudiantes, y
  * el guard del servidor solo protege el trabajo *aprobado* — un equipo con ocho
  * fases preparadas y ninguna aprobada todavía podría perderlo entero por un
  * clic de su propio gerente. El caso legítimo (un proyecto creado por error)
@@ -33,10 +33,10 @@ export interface FaseParaBorrado {
  * decir que no.
  */
 export function motivoBloqueoBorrarProyecto(
-  esSuperadmin: boolean,
+  esAdministrador: boolean,
   fases: FaseParaBorrado[] | undefined,
 ): string | null {
-  if (!esSuperadmin) {
+  if (!esAdministrador) {
     return 'Solo un administrador del sistema puede borrar un proyecto.'
   }
   // Mientras el índice no cargue no se puede afirmar que no haya aprobadas: se
@@ -70,11 +70,18 @@ export function motivoBloqueoBorrarProyecto(
  *    pide a otro revisor, igual que en el mundo real nadie firma su propio
  *    ascenso.
  *
- * La regla 2 **no exceptúa al SUPERADMIN**, y este helper tampoco. Se probó a
- * propósito: un SUPERADMIN que además es miembro del proyecto recibe el mismo
+ * La regla 2 **no exceptúa al ADMINISTRADOR**, y este helper tampoco. Se probó a
+ * propósito: un ADMINISTRADOR que además es miembro del proyecto recibe el mismo
  * 409 sobre su propia fila. Se podría argumentar que la excepción sería inocua
  * —su poder viene del rol de sistema, no del de proyecto—, pero ofrecer un botón
  * que siempre termina en error es peor que no ofrecerlo.
+ *
+ * **[ACTUALIZACIÓN — 2026-09-20]** El rol de sistema dejó de entrar en esta
+ * decisión: repartir roles es un PUT, y desde la separación de funciones el
+ * administrador que no es miembro recibe 403. Si además es miembro, lo que vale
+ * es su rol de proyecto, como el de cualquiera. Por eso el parámetro
+ * `esAdministrador` desapareció en vez de quedar en `false`: no es que hoy dé
+ * falso, es que ya no interviene.
  *
  * Historia, porque explica por qué existe este archivo: hasta el 2026-09-08 el
  * endpoint solo pedía `esMiembro`, así que un JUNIOR podía ascenderse a GERENTE
@@ -85,14 +92,13 @@ export function motivoBloqueoBorrarProyecto(
 export function motivoBloqueoCambiarRol(
   /** Rol de quien intenta el cambio, en ESTE proyecto. `null` si no es miembro. */
   rolPropio: RolProyecto | null,
-  esSuperadmin: boolean,
   /** ¿La fila que se quiere tocar es la de uno mismo? */
   esUnoMismo: boolean,
 ): string | null {
   if (esUnoMismo) {
     return 'No puedes cambiarte el rol a ti mismo. Pídeselo a otro revisor del proyecto.'
   }
-  if (!esSuperadmin && !esRevisor(rolPropio)) {
+  if (!esRevisor(rolPropio)) {
     return 'Solo un revisor del proyecto (gerente o supervisor) puede cambiar roles.'
   }
   return null
@@ -108,7 +114,7 @@ export function motivoBloqueoCambiarRol(
  * vez de dejar elegirla y fallar después.
  *
  * La regla del servidor: el proyecto no puede quedar sin ningún revisor ni sin
- * ningún operativo, porque sin uno de los dos nadie salvo un SUPERADMIN puede
+ * ningún operativo, porque sin uno de los dos nadie salvo un ADMINISTRADOR puede
  * preparar o aprobar fases.
  */
 export function motivoRolDejariaSinCobertura(

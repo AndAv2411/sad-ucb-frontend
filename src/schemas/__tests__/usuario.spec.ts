@@ -19,7 +19,7 @@ const ALTA = {
 const EDICION = {
   nombre: 'Ana Pérez',
   email: 'ana@ucb.edu.bo',
-  rolSistema: 'SUPERADMIN' as const,
+  rolSistema: 'ADMINISTRADOR' as const,
   activo: true,
 }
 
@@ -37,7 +37,7 @@ describe('schemas/usuario', () => {
     /**
      * La regla de contraseña se IMPORTA de `schemas/auth`, no se copia. Este
      * test es el que avisa si alguien la duplica y las dos versiones divergen:
-     * el alta por SUPERADMIN y el registro público pegan contra el mismo
+     * el alta por ADMINISTRADOR y el registro público pegan contra el mismo
      * `@PasswordSegura` del backend.
      */
     it('aplica la misma política de contraseña que el registro público', () => {
@@ -92,6 +92,6 @@ describe('schemas/usuario', () => {
 
   /** Las opciones del Select deben cubrir exactamente los dos roles de sistema. */
   it('ROLES_SISTEMA ofrece los dos roles reales', () => {
-    expect(ROLES_SISTEMA.map((r) => r.valor).sort()).toEqual(['SUPERADMIN', 'USUARIO'])
+    expect(ROLES_SISTEMA.map((r) => r.valor).sort()).toEqual(['ADMINISTRADOR', 'USUARIO'])
   })
 })

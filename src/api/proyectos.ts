@@ -43,7 +43,7 @@ export interface Proyecto {
 /**
  * `miembros` va **siempre vacío**: el mecanismo de alta directa exige un
  * `usuarioId` que el frontend no tiene forma de resolver (`GET /usuarios` es
- * solo SUPERADMIN). El equipo se arma con invitaciones — ver api/invitaciones.
+ * solo ADMINISTRADOR). El equipo se arma con invitaciones — ver api/invitaciones.
  */
 export interface ProyectoCreate {
   nombre: string
@@ -107,7 +107,7 @@ export interface FiltrosProyectos extends PageQuery {
 
 /**
  * `GET /proyectos` es **autoscoped**: un usuario ve solo donde es miembro y un
- * SUPERADMIN ve todos. Los filtros no cambian eso — el backend usa dos
+ * ADMINISTRADOR ve todos. Los filtros no cambian eso — el backend usa dos
  * consultas distintas y el recorte por membresía es incondicional, verificado
  * el 2026-09-04 (un no-miembro que busca un proyecto ajeno por su nombre exacto
  * recibe `[]`).
@@ -165,7 +165,7 @@ export function listarMiembros(proyectoId: number) {
  *
  * 409 si el cambio dejaría al proyecto **sin ningún revisor** o **sin ningún
  * operativo** (`validarBalanceMinimo` del backend): sin uno de los dos, nadie
- * salvo un SUPERADMIN podría preparar o aprobar fases. El `detail` dice cuál de
+ * salvo un ADMINISTRADOR podría preparar o aprobar fases. El `detail` dice cuál de
  * los dos grupos quedaría vacío.
  *
  * ⚠️ **El backend solo exige ser miembro para llamar a esto.** No pide rol

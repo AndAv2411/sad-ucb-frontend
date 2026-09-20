@@ -1026,3 +1026,21 @@ Dos pantallas ya no se parecen al mockup, por pedido del usuario después de pro
 - **Figura 30 (4.3).** El campo "Referencia NIA" del diálogo pasa a llamarse **"Referencia
   normativa"**: un riesgo también se identifica con COSO o con normativa sectorial, no solo con una
   NIA. Es solo la etiqueta; el campo sigue siendo `referenciaNia` en la API.
+
+---
+
+## Nota de rediseño — 20 de septiembre de 2026
+
+- **Pantalla nueva: "Bitácora"**, en el menú superior junto a "Usuarios" y solo para el rol de
+  administración. No estaba en el canvas. La tabla `auditoria_log` existía desde el primer sprint y
+  no había forma de leerla sin entrar a la base de datos. Es una tabla paginada (cuándo · quién ·
+  acción · detalle) con filtro por acción y por rango de fechas, **sin ninguna acción sobre las
+  filas**: una bitácora que se puede editar desde la aplicación no prueba nada.
+- **El rol `SUPERADMIN` pasó a llamarse `ADMINISTRADOR`** ("Administrador" en la etiqueta de la
+  Figura 27), y su alcance cambió: entra a **ver** cualquier proyecto, pero en los que no es miembro
+  la pantalla es de **solo lectura**, con un cartel que lo explica. Los formularios salen
+  deshabilitados y las acciones de la máquina de estados no se pueden pulsar. Conserva el borrado de
+  proyectos.
+- **Aviso entre administradores:** la campana recibe notificaciones que **no cuelgan de ningún
+  proyecto** cuando alguien crea, suspende, reactiva o cambia el rol de un administrador. Al abrirlas
+  no se navega a ningún lado, solo se marcan como leídas.

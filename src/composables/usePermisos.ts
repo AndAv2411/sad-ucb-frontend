@@ -8,23 +8,38 @@ import { esRevisor, esOperativo, type RolProyecto } from '@/types/domain'
  * en otro. Ver HANDOFF.md §5 y dominio-sad-ucb-fases-rbac.
  *
  * Pasar el rol del usuario actual EN ESE proyecto (viene de GET /proyectos/{id}
- * o de la lista de miembros). SUPERADMIN puede todo.
+ * o de la lista de miembros).
+ *
+ * **El ADMINISTRADOR entra a todo, pero solo a mirar** (2026-09-20). Espeja lo
+ * que hace el backend en `ProyectoSecurity`: su pase libre vale para peticiones
+ * GET y nada más, así que acá solo habilita `esMiembro` —ver el proyecto— y
+ * `puedeBorrarProyecto`, la única escritura que conserva. Si además es miembro
+ * de verdad, manda su rol de proyecto como cualquiera.
+ *
+ * Que el frontend lo espeje no es cosmético: si siguiera ofreciendo "Marcar
+ * preparada" a un administrador no miembro, el botón existiría solo para
+ * terminar en un 403.
  */
 export function usePermisos(rolEnProyecto: MaybeRefOrGetter<RolProyecto | null | undefined>) {
   const auth = useAuthStore()
 
   const rol = computed(() => toValue(rolEnProyecto) ?? null)
-  const bypass = computed(() => auth.esSuperadmin)
+  const esMiembroReal = computed(() => rol.value !== null)
 
   return {
     rol,
-    /** Es miembro del proyecto (cualquier rol). Puede ver y editar contenido. */
-    esMiembro: computed(() => bypass.value || rol.value !== null),
+    /** Puede abrir el proyecto y ver su contenido. */
+    esMiembro: computed(() => auth.esAdministrador || esMiembroReal.value),
+    /**
+     * Ve el proyecto por ser administrador del sistema, sin pertenecer al
+     * equipo: todo lo que muestre la pantalla es de solo lectura.
+     */
+    soloLecturaPorAdministracion: computed(() => auth.esAdministrador && !esMiembroReal.value),
     /** Grupo revisor: aprueba / observa fases. */
-    puedeRevisar: computed(() => bypass.value || esRevisor(rol.value)),
+    puedeRevisar: computed(() => esRevisor(rol.value)),
     /** Grupo operativo: prepara fases (marca "Preparado"). */
-    puedePreparar: computed(() => bypass.value || esOperativo(rol.value)),
-    /** Borrar el proyecto: solo revisores. */
-    puedeBorrarProyecto: computed(() => bypass.value || esRevisor(rol.value)),
+    puedePreparar: computed(() => esOperativo(rol.value)),
+    /** Borrar el proyecto: revisores del proyecto, o el administrador del sistema. */
+    puedeBorrarProyecto: computed(() => auth.esAdministrador || esRevisor(rol.value)),
   }
 }

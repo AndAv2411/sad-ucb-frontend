@@ -24,7 +24,7 @@ const auth = useAuthStore()
         <dd>
           <Tag
             :value="auth.usuario.rolSistema"
-            :severity="auth.esSuperadmin ? 'warn' : 'secondary'"
+            :severity="auth.esAdministrador ? 'warn' : 'secondary'"
           />
         </dd>
 

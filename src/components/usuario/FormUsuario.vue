@@ -47,7 +47,7 @@ const form = reactive({
 const errores = ref<Record<string, string>>({})
 
 /**
- * Si el SUPERADMIN se está editando a sí mismo, quitarse el rol o desactivarse
+ * Si el ADMINISTRADOR se está editando a sí mismo, quitarse el rol o desactivarse
  * lo dejaría fuera del sistema en el acto —y si es el último, sin forma de
  * volver a entrar—. Esos dos controles se bloquean; el resto se puede editar.
  */

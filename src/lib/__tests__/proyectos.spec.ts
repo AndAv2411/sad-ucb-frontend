@@ -10,10 +10,10 @@ import type { FaseParaBorrado } from '@/lib/proyectos'
 /**
  * Reglas de borrado de proyecto.
  *
- * El backend deja borrar a cualquier revisor (SUPERADMIN, GERENTE o SUPERVISOR)
+ * El backend deja borrar a cualquier revisor (ADMINISTRADOR, GERENTE o SUPERVISOR)
  * mientras no haya fases aprobadas — verificado el 2026-09-07: un proyecto con
  * evidencias e historial se borra con 204, y uno con una fase APROBADO devuelve
- * 409. La UI es **más estricta a propósito** y solo se lo ofrece al SUPERADMIN;
+ * 409. La UI es **más estricta a propósito** y solo se lo ofrece al ADMINISTRADOR;
  * el porqué está en `lib/proyectos.ts`.
  */
 const fases = (...estados: FaseParaBorrado['estado'][]): FaseParaBorrado[] =>
@@ -21,17 +21,17 @@ const fases = (...estados: FaseParaBorrado['estado'][]): FaseParaBorrado[] =>
 
 describe('lib/proyectos', () => {
   describe('motivoBloqueoBorrarProyecto', () => {
-    it('deja borrar a un SUPERADMIN si no hay fases aprobadas', () => {
+    it('deja borrar a un ADMINISTRADOR si no hay fases aprobadas', () => {
       expect(motivoBloqueoBorrarProyecto(true, fases(null, 'PREPARADO', 'OBSERVADO'))).toBeNull()
     })
 
     /**
-     * La restricción a SUPERADMIN es de la UI, no del servidor: los roles de
+     * La restricción a ADMINISTRADOR es de la UI, no del servidor: los roles de
      * proyecto los tienen estudiantes, y el guard del backend solo protege el
      * trabajo *aprobado*. Un equipo con ocho fases preparadas y ninguna
      * aprobada podría perderlo entero por un clic de su propio gerente.
      */
-    it('no se lo ofrece a quien no es SUPERADMIN, aunque el backend se lo permitiría', () => {
+    it('no se lo ofrece a quien no es ADMINISTRADOR, aunque el backend se lo permitiría', () => {
       expect(motivoBloqueoBorrarProyecto(false, fases(null, null))).toMatch(/administrador/i)
     })
 
@@ -83,8 +83,8 @@ describe('lib/proyectos', () => {
      * estudiante se asciende a gerente y aprueba su propio trabajo.
      */
     it('ningún miembro se cambia el rol a sí mismo, ni siquiera un GERENTE', () => {
-      expect(motivoBloqueoCambiarRol('JUNIOR', false, true)).toMatch(/a ti mismo/i)
-      expect(motivoBloqueoCambiarRol('GERENTE', false, true)).toMatch(/a ti mismo/i)
+      expect(motivoBloqueoCambiarRol('JUNIOR', true)).toMatch(/a ti mismo/i)
+      expect(motivoBloqueoCambiarRol('GERENTE', true)).toMatch(/a ti mismo/i)
     })
 
     /**
@@ -92,35 +92,43 @@ describe('lib/proyectos', () => {
      * backend, así que acá tampoco se los distingue.
      */
     it('un SUPERVISOR puede cambiarle el rol a un GERENTE', () => {
-      expect(motivoBloqueoCambiarRol('SUPERVISOR', false, false)).toBeNull()
+      expect(motivoBloqueoCambiarRol('SUPERVISOR', false)).toBeNull()
     })
 
     it('un operativo no reparte roles', () => {
-      expect(motivoBloqueoCambiarRol('JUNIOR', false, false)).toMatch(/revisor/i)
-      expect(motivoBloqueoCambiarRol('SENIOR', false, false)).toMatch(/revisor/i)
+      expect(motivoBloqueoCambiarRol('JUNIOR', false)).toMatch(/revisor/i)
+      expect(motivoBloqueoCambiarRol('SENIOR', false)).toMatch(/revisor/i)
     })
 
     it('un revisor sí, sobre otra persona', () => {
-      expect(motivoBloqueoCambiarRol('GERENTE', false, false)).toBeNull()
-      expect(motivoBloqueoCambiarRol('SUPERVISOR', false, false)).toBeNull()
+      expect(motivoBloqueoCambiarRol('GERENTE', false)).toBeNull()
+      expect(motivoBloqueoCambiarRol('SUPERVISOR', false)).toBeNull()
     })
 
     it('quien no es miembro tampoco', () => {
-      expect(motivoBloqueoCambiarRol(null, false, false)).toMatch(/revisor/i)
-    })
-
-    it('el SUPERADMIN puede aunque no sea miembro del proyecto', () => {
-      expect(motivoBloqueoCambiarRol(null, true, false)).toBeNull()
+      expect(motivoBloqueoCambiarRol(null, false)).toMatch(/revisor/i)
     })
 
     /**
-     * La regla del propio rol **no exceptúa al SUPERADMIN**: el backend le
-     * responde 409 igual que a cualquiera (verificado el 2026-09-08 con un
-     * SUPERADMIN que además era miembro del proyecto).
+     * Hasta el 2026-09-20 el ADMINISTRADOR podía repartir roles sin ser miembro,
+     * por su pase libre sobre cualquier proyecto. Con la separación de funciones
+     * ese pase quedó en solo lectura y el backend responde 403 a este PUT, así
+     * que el helper ya no lo distingue de cualquier otro no miembro: armar el
+     * equipo es del equipo.
      */
-    it('el SUPERADMIN tampoco se cambia el rol a sí mismo', () => {
-      expect(motivoBloqueoCambiarRol('GERENTE', true, true)).toMatch(/a ti mismo/i)
-      expect(motivoBloqueoCambiarRol(null, true, true)).toMatch(/a ti mismo/i)
+    it('el ADMINISTRADOR que no es miembro tampoco reparte roles', () => {
+      expect(motivoBloqueoCambiarRol(null, false)).toMatch(/revisor/i)
+    })
+
+    /**
+     * La regla del propio rol **no exceptúa a nadie**: el backend responde 409
+     * igual a cualquiera (verificado el 2026-09-08 con un ADMINISTRADOR que
+     * además era miembro del proyecto). Se comprueba también sin rol de
+     * proyecto, que es el caso de quien solo administra el sistema.
+     */
+    it('nadie se cambia el rol a sí mismo, tenga el rol de sistema que tenga', () => {
+      expect(motivoBloqueoCambiarRol('GERENTE', true)).toMatch(/a ti mismo/i)
+      expect(motivoBloqueoCambiarRol(null, true)).toMatch(/a ti mismo/i)
     })
   })
 

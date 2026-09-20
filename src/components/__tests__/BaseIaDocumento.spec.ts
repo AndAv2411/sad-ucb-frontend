@@ -9,7 +9,7 @@ import type { DocumentoDiccionario } from '@/api/diccionario'
  *
  * Lo que se cuida es **qué acciones hay en cada estado**. Ofrecer "Reintentar"
  * sobre un documento que está bien confunde; esconder "Quitar" en uno que falló
- * deja al SUPERADMIN sin forma de salir de ese estado. Y quien no administra no
+ * deja al ADMINISTRADOR sin forma de salir de ese estado. Y quien no administra no
  * ve nada de eso, salvo la marca de lo que la IA consulta.
  */
 const incorporar = {
@@ -115,7 +115,7 @@ describe('BaseIaDocumento', () => {
     expect(botones(w)).toEqual(['Quitar de la IA'])
   })
 
-  /** Sin "Quitar" en un ERROR, el SUPERADMIN no tendría cómo salir de ese estado. */
+  /** Sin "Quitar" en un ERROR, el ADMINISTRADOR no tendría cómo salir de ese estado. */
   it('un error ofrece reintentar y quitar', () => {
     const w = montar(doc({ estadoIa: 'ERROR' }))
 

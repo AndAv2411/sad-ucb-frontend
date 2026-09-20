@@ -32,7 +32,7 @@ describe('api/proyectos', () => {
   it('crearProyecto manda SIEMPRE miembros vacío', async () => {
     // El request acepta `miembros: [{usuarioId, rol}]` para alta directa, pero
     // el frontend no puede resolver un `usuarioId` (GET /usuarios es solo
-    // SUPERADMIN). El equipo se arma con invitaciones, así que esta lista nunca
+    // ADMINISTRADOR). El equipo se arma con invitaciones, así que esta lista nunca
     // debe llevar nada.
     post.mockResolvedValue({ data: { id: 21 } })
 
@@ -79,7 +79,7 @@ describe('api/proyectos', () => {
    * Búsqueda y filtro por estado (agregados al backend el 2026-09-04).
    *
    * Los filtros **no** relajan el autoscoping: el backend usa dos consultas
-   * distintas —una para SUPERADMIN, otra recortada por membresía— y el recorte
+   * distintas —una para ADMINISTRADOR, otra recortada por membresía— y el recorte
    * es incondicional. Verificado contra el backend real: un usuario que no es
    * miembro y busca un proyecto ajeno por su nombre exacto recibe `[]`. Este
    * test solo fija que el cliente manda los parámetros; la garantía es del

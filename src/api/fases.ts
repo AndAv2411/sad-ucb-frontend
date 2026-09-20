@@ -69,7 +69,7 @@ export function getHistorialFase(faseId: number) {
   return http.get<FaseHistorial[]>(`/fases/${faseId}/historial`).then((r) => r.data)
 }
 
-/** Solo operativos (SENIOR/JUNIOR) del proyecto — SUPERADMIN tiene bypass. */
+/** Solo operativos (SENIOR/JUNIOR) del proyecto — ADMINISTRADOR tiene bypass. */
 export function prepararFase(faseId: number) {
   return http.post<Fase>(`/fases/${faseId}/preparar`).then((r) => r.data)
 }

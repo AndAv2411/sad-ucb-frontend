@@ -110,15 +110,15 @@ describe('stores/auth', () => {
   })
 
   /**
-   * `esSuperadmin` es el rol de SISTEMA, el que decide si se ve el menú de
+   * `esAdministrador` es el rol de SISTEMA, el que decide si se ve el menú de
    * Usuarios. Ojo: no confundir con el rol de PROYECTO (gerente/senior/...),
    * que es dinámico y vive en `usePermisos`.
    */
-  it('esSuperadmin refleja el rol de sistema', async () => {
-    vi.mocked(authApi.me).mockResolvedValueOnce({ ...USUARIO, rolSistema: 'SUPERADMIN' })
+  it('esAdministrador refleja el rol de sistema', async () => {
+    vi.mocked(authApi.me).mockResolvedValueOnce({ ...USUARIO, rolSistema: 'ADMINISTRADOR' })
     const store = useAuthStore()
     await store.login('admin@ucb.edu.bo', 'admin123')
-    expect(store.esSuperadmin).toBe(true)
+    expect(store.esAdministrador).toBe(true)
   })
 
   /**

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import {
+  descripcionAccion,
+  etiquetaAccion,
+  resumirDetalle,
+  severidadAccion,
+} from '@/lib/auditoria'
+import type { EntradaBitacora } from '@/api/auditoria'
+
+/**
+ * Traducción de la bitácora a lenguaje legible.
+ *
+ * Lo que más se prueba acá es el comportamiento ante lo **desconocido**: el
+ * backend puede registrar una acción nueva o una fila vieja puede traer un
+ * detalle raro, y en ninguno de los dos casos la pantalla puede quedarse muda o
+ * romperse. Una bitácora que esconde lo que no sabe explicar no sirve como
+ * prueba de nada.
+ */
+const base: EntradaBitacora = {
+  id: 1,
+  usuarioId: 7,
+  usuarioEmail: 'admin@ucb.edu.bo',
+  proyectoId: null,
+  accion: 'USUARIO_CREADO',
+  detalle: null,
+  creadoEn: '2026-09-20T14:32:00-04:00',
+}
+
+describe('lib/auditoria · etiquetas', () => {
+  it('traduce las acciones conocidas', () => {
+    expect(etiquetaAccion('USUARIO_ROL_CAMBIADO')).toBe('Rol cambiado')
+    expect(etiquetaAccion('FASE_APROBADA')).toBe('Fase aprobada')
+  })
+
+  /** Una acción que este archivo no conoce se muestra igual, legible. */
+  it('no esconde una acción desconocida', () => {
+    expect(etiquetaAccion('EVIDENCIA_BORRADA')).toBe('Evidencia borrada')
+  })
+
+  it('solo destaca lo que quita acceso o borra', () => {
+    expect(severidadAccion('PROYECTO_ELIMINADO')).toBe('danger')
+    expect(severidadAccion('USUARIO_DESACTIVADO')).toBe('danger')
+    expect(severidadAccion('USUARIO_ROL_CAMBIADO')).toBe('warn')
+    expect(severidadAccion('FASE_PREPARADA')).toBe('secondary')
+  })
+
+  it('solo el borrado de proyecto lleva aclaración', () => {
+    expect(descripcionAccion('PROYECTO_ELIMINADO')).toMatch(/cascada/i)
+    expect(descripcionAccion('FASE_APROBADA')).toBeNull()
+  })
+})
+
+describe('lib/auditoria · detalle', () => {
+  it('cuenta el cambio de rol de dónde a dónde, con los nombres de la UI', () => {
+    const texto = resumirDetalle({
+      ...base,
+      accion: 'USUARIO_ROL_CAMBIADO',
+      detalle: '{"usuarioId": 12, "email": "juan@ucb.edu.bo", "de": "USUARIO", "a": "ADMINISTRADOR"}',
+    })
+    expect(texto).toContain('juan@ucb.edu.bo')
+    expect(texto).toContain('de Usuario a Administrador')
+  })
+
+  it('nombra el rol con el que se creó la cuenta', () => {
+    expect(
+      resumirDetalle({
+        ...base,
+        detalle: '{"usuarioId": 3, "email": "ana@ucb.edu.bo", "rol": "USUARIO"}',
+      }),
+    ).toBe('ana@ucb.edu.bo, con rol Usuario')
+  })
+
+  /** Sin correo (cuenta borrada después) queda el id: la fila no pierde sentido. */
+  it('cae en el id cuando el detalle no trae correo', () => {
+    expect(
+      resumirDetalle({ ...base, accion: 'USUARIO_DESACTIVADO', detalle: '{"usuarioId": 42}' }),
+    ).toBe('#42')
+  })
+
+  it('una acción sin traducción muestra sus campos en vez de nada', () => {
+    expect(
+      resumirDetalle({ ...base, accion: 'ALGO_NUEVO', detalle: '{"faseId": 9, "motivo": "x"}' }),
+    ).toBe('Sub-fase: 9 · motivo: x')
+  })
+
+  /**
+   * La columna "Quién" ya muestra al autor con su correo, y el proyecto tiene
+   * columna propia: repetirlos como números en el detalle es ruido.
+   */
+  it('no repite el autor ni el proyecto, que ya tienen su columna', () => {
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'FASE_APROBADA',
+        proyectoId: 12,
+        detalle: '{"faseId": 1696, "usuarioId": 143}',
+      }),
+    ).toBe('Sub-fase: 1696')
+  })
+
+  /** Si al quitar esas claves no queda nada, el proyecto es lo único que se puede decir. */
+  it('cae en el proyecto cuando el detalle solo traía al autor', () => {
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'PROYECTO_ELIMINADO',
+        proyectoId: 30,
+        detalle: '{"usuarioId": 143}',
+      }),
+    ).toBe('Proyecto #30')
+  })
+
+  /** Un JSON roto no puede tumbar la pantalla entera. */
+  it('sobrevive a un detalle que no es JSON válido', () => {
+    expect(resumirDetalle({ ...base, detalle: '{roto' })).toBe('—')
+    expect(resumirDetalle({ ...base, detalle: null, proyectoId: 5 })).toBe('Proyecto #5')
+  })
+})

@@ -8,7 +8,7 @@ aprueba y califica. Al final, la administración del sistema.
 - **Versión corta (25 min):** actos 1, 2, 3, 6 (solo 4.1 y 4.3), 8, 9 y 10. El resto se muestra ya
   resuelto en el proyecto 99.
 
-Ensayado de punta a punta contra el backend real el **16 de septiembre de 2026**: 109 comprobaciones
+Ensayado de punta a punta contra el backend real el **20 de septiembre de 2026**: 110 comprobaciones
 en verde (ver "Resultado del ensayo" al final).
 
 ---
@@ -42,7 +42,7 @@ en verde (ver "Resultado del ensayo" al final).
 | Docente            | `docente.demo@ucb.edu.bo`    | `Demo2026` | Supervisor en el proyecto 99; Gerente en el que crea en vivo |
 | Estudiante         | `estudiante.demo@ucb.edu.bo` | `Demo2026` | Junior                                                       |
 | Segundo estudiante | `companero.demo@ucb.edu.bo`  | `Demo2026` | Para mostrar invitaciones y roles                            |
-| Administrador      | `admin@ucb.edu.bo`           | `admin123` | SUPERADMIN del sistema                                       |
+| Administrador      | `admin@ucb.edu.bo`           | `admin123` | ADMINISTRADOR del sistema                                       |
 
 > **Usar los usuarios demo y no el admin para el recorrido.** La base de desarrollo tiene decenas de
 > proyectos y usuarios de pruebas automáticas. Un usuario normal solo ve sus proyectos, así que con
@@ -217,7 +217,26 @@ Cerrar sesión del docente y **Entrar** como `admin@ucb.edu.bo` en esa ventana.
 
 - [ ] **Usuarios:** buscar `demo` (la lista completa tiene usuarios de pruebas). **Nuevo usuario**;
       **Desactivar** uno (ya no puede entrar) y **Reactivar**. En la propia fila del admin, el botón
-      de desactivar está bloqueado, con el motivo: el sistema nunca se queda sin administrador.
+      de desactivar está bloqueado, con el motivo: nadie puede dejarse a sí mismo sin acceso.
+- [ ] **Bitácora** (menú superior, solo administración). Se ve arriba lo que se acaba de hacer en
+      Usuarios: quién, cuándo, y el detalle en palabras ("de Usuario a Administrador"), no el JSON.
+      Filtrar por acción, por rango de fechas y **por quién lo hizo**: escribir un correo en el
+      buscador, o elegir **"Solo administradores"** para separar la actividad administrativa de las
+      transiciones de fase de los estudiantes, que son la mayor parte del registro. Ese filtro avisa
+      en pantalla que mira el rol **de hoy**, no el que la persona tenía en ese momento.
+      _Puntos a mencionar:_ (1) es **solo lectura** — no hay forma de editarla ni borrarla desde la
+      aplicación; (2) **no hay jerarquía entre administradores**: cualquiera puede suspender a otro,
+      porque lo que exigen las normas de gestión de accesos (ISO/IEC 27001 A.8.2, NIST SP 800-53
+      AC-2) no es una jerarquía sino que la acción sea reversible, quede registrada y **los demás se
+      enteren** — al suspender a un administrador, al resto le llega una notificación; (3) la
+      limitación asumida: la escribe la propia aplicación, así que quien tenga acceso al motor de
+      base de datos podría alterarla (AU-9 pediría un registro inalterable).
+- [ ] **Separación de funciones:** abrir desde el admin el proyecto del docente. Se ve **todo** —el
+      índice, el contenido, el historial— pero con el cartel de solo lectura: los formularios salen
+      deshabilitados y "Marcar preparada"/"Aprobar" no se pueden pulsar.
+      _Punto a mencionar:_ el sistema le exige a sus usuarios que quien prepara no apruebe; sería
+      incoherente que el administrador se saltee esa regla en todos los proyectos a la vez. Para
+      trabajar en uno, hay que invitarlo al equipo.
 - [ ] **Diccionario:** buscar, filtrar por tipo, ver un **video** en el diálogo y **descargar** un
       documento. **Agregar** uno nuevo.
 - [ ] **Usar en la IA** sobre un PDF → "El servicio de IA no está disponible…" y la tarjeta queda en

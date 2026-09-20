@@ -2,22 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { esUnoMismo, motivoBloqueoDesactivar, motivoBloqueoEditar } from '@/lib/usuarios'
 
 /**
- * Reglas que evitan que un SUPERADMIN se deje afuera del sistema.
+ * Reglas que evitan que un ADMINISTRADOR se deje afuera del sistema.
  *
  * No es una preferencia de diseño: el backend permite el auto-bloqueo y no hay
  * vuelta atrás sin tocar la base de datos. Verificado el 2026-09-04 contra el
  * backend real — `DELETE /usuarios/{miId}` devolvió 204, el token quedó
  * inservible (401) y el login volvió a dar 401. Y el sembrado automático de
- * SUPERADMIN no rescata: comprueba `existsByRolSistema`, que no mira `activo`,
+ * ADMINISTRADOR no rescata: comprueba `existsByRolSistema`, que no mira `activo`,
  * así que ve la fila desactivada y no crea a nadie.
  *
  * La invariante que sostienen estas funciones: si nadie puede quitarse el
- * acceso a sí mismo, siempre queda al menos un SUPERADMIN activo — justamente
+ * acceso a sí mismo, siempre queda al menos un ADMINISTRADOR activo — justamente
  * el que está haciendo el cambio.
  */
 
-const YO = { id: 1, activo: true, rolSistema: 'SUPERADMIN' as const }
-const OTRO = { id: 2, activo: true, rolSistema: 'SUPERADMIN' as const }
+const YO = { id: 1, activo: true, rolSistema: 'ADMINISTRADOR' as const }
+const OTRO = { id: 2, activo: true, rolSistema: 'ADMINISTRADOR' as const }
 
 describe('lib/usuarios', () => {
   describe('motivoBloqueoDesactivar', () => {
@@ -49,7 +49,7 @@ describe('lib/usuarios', () => {
      */
     it('bloquea los controles de riesgo en la propia cuenta', () => {
       const motivo = motivoBloqueoEditar(YO, 1)
-      expect(motivo).toMatch(/rol de superadmin/i)
+      expect(motivo).toMatch(/rol de administrador/i)
       expect(motivo).toMatch(/desactivarte/i)
     })
 

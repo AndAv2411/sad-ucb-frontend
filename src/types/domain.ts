@@ -10,7 +10,7 @@
 // --- Roles ------------------------------------------------------------------
 
 /** Nivel sistema: usuario.rol_sistema */
-export type RolSistema = 'SUPERADMIN' | 'USUARIO'
+export type RolSistema = 'ADMINISTRADOR' | 'USUARIO'
 
 /** Nivel proyecto: proyecto_miembro.rol */
 export type RolProyecto = 'GERENTE' | 'SUPERVISOR' | 'SENIOR' | 'JUNIOR'

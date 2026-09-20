@@ -5,10 +5,10 @@ import type { RolSistema } from '@/types/domain'
  *
  * El backend **no protege** contra esto (verificado el 2026-09-04):
  * `DELETE /usuarios/{id}` sobre uno mismo devuelve 204, el token muere en el
- * acto y el siguiente login da 401. Peor todavía, el sembrado de SUPERADMIN de
+ * acto y el siguiente login da 401. Peor todavía, el sembrado de ADMINISTRADOR de
  * arranque no rescata la situación: `AdminBootstrapRunner` sale temprano si
- * `existsByRolSistema(SUPERADMIN)` —que **no** mira `activo`— encuentra la fila
- * desactivada. O sea que el último SUPERADMIN puede dejar el sistema sin
+ * `existsByRolSistema(ADMINISTRADOR)` —que **no** mira `activo`— encuentra la fila
+ * desactivada. O sea que el último ADMINISTRADOR puede dejar el sistema sin
  * administrador de forma permanente, y sin tocar la base no se sale de ahí.
  *
  * Mientras el backend no ponga el guard, estas reglas lo evitan desde la UI.
@@ -16,7 +16,7 @@ import type { RolSistema } from '@/types/domain'
  * pudiendo hacerlo. Ver NEXT_STEPS (deuda técnica).
  *
  * Alcanza con impedir que alguien se quite el acceso **a sí mismo**: si un
- * SUPERADMIN solo puede desactivar o degradar a otros, siempre queda al menos
+ * ADMINISTRADOR solo puede desactivar o degradar a otros, siempre queda al menos
  * uno activo — el que está haciendo el cambio.
  */
 
@@ -52,7 +52,7 @@ export function motivoBloqueoEditar(
   idUsuarioActual: number | null | undefined,
 ): string | null {
   if (idUsuarioActual != null && usuario.id === idUsuarioActual) {
-    return 'Es tu propia cuenta: no puedes quitarte el rol de superadmin ni desactivarte, porque perderías el acceso al sistema.'
+    return 'Es tu propia cuenta: no puedes quitarte el rol de administrador ni desactivarte, porque perderías el acceso al sistema.'
   }
   return null
 }

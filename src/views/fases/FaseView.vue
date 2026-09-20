@@ -24,6 +24,7 @@ import { useFase } from '@/composables/useFases'
 import { useEvidencias } from '@/composables/useEvidencias'
 import { proveerFormulariosDeFase } from '@/composables/useCambiosSinGuardar'
 import { useRolEnProyecto } from '@/composables/useProyectos'
+import { usePermisos } from '@/composables/usePermisos'
 import { contenidoBloqueado, contenidoDe } from '@/lib/fases'
 import { confirmacionPrepararMpa } from '@/lib/mpa'
 import { FASES_PADRE } from '@/types/domain'
@@ -44,8 +45,21 @@ const fase = useFase(faseId)
 const { rol } = useRolEnProyecto(proyectoId)
 
 const contenido = computed(() => contenidoDe(fase.data.value?.codigo))
-/** Con la fase APROBADO el backend responde 409 a todo cambio de contenido. */
-const bloqueado = computed(() => contenidoBloqueado(fase.data.value?.estado ?? null))
+const permisos = usePermisos(rol)
+/**
+ * El contenido se edita solo si la fase lo permite **y** quien mira es del
+ * equipo. Dos motivos distintos para lo mismo:
+ *
+ * - con la fase APROBADO el backend responde 409 a todo cambio;
+ * - un ADMINISTRADOR que no es miembro entra a mirar, y el backend le responde
+ *   403 a cualquier escritura (ver `usePermisos`). El aviso que lo explica lo
+ *   pone `EncabezadoFase`.
+ */
+const bloqueado = computed(
+  () =>
+    contenidoBloqueado(fase.data.value?.estado ?? null) ||
+    permisos.soloLecturaPorAdministracion.value,
+)
 
 /**
  * En la 5.2, preparar bloquea el MPA: el encabezado lo confirma nombrando las

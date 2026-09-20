@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * Cliente de gestión de usuarios (Figura 27, solo SUPERADMIN).
+ * Cliente de gestión de usuarios (Figura 27, solo ADMINISTRADOR).
  *
  * Fija ruta, método y body de cada request. Importa especialmente el `PUT`:
  * el backend reemplaza los cuatro campos juntos (no hay PATCH parcial), así
@@ -82,7 +82,7 @@ describe('api/usuarios', () => {
   })
 
   /**
-   * `POST /usuarios` es la ÚNICA forma de crear a alguien con rol SUPERADMIN:
+   * `POST /usuarios` es la ÚNICA forma de crear a alguien con rol ADMINISTRADOR:
    * el registro público siempre da USUARIO. Si `rolSistema` se perdiera por el
    * camino, el alta seguiría funcionando pero con el rol equivocado.
    */
@@ -92,7 +92,7 @@ describe('api/usuarios', () => {
       nombre: 'Ana Pérez',
       email: 'ana@ucb.edu.bo',
       password: 'prueba123',
-      rolSistema: 'SUPERADMIN',
+      rolSistema: 'ADMINISTRADOR',
     })
 
     const [url, body] = post.mock.calls[0]!
@@ -101,7 +101,7 @@ describe('api/usuarios', () => {
       nombre: 'Ana Pérez',
       email: 'ana@ucb.edu.bo',
       password: 'prueba123',
-      rolSistema: 'SUPERADMIN',
+      rolSistema: 'ADMINISTRADOR',
     })
   })
 

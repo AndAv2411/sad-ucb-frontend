@@ -20,15 +20,17 @@
 
 ## Estado actual
 
-**Última actualización:** 16 de septiembre de 2026 (ensayo del ciclo completo, ver notas al final)
+**Última actualización:** 20 de septiembre de 2026 (el administrador del sistema: renombre,
+separación de funciones y bitácora — ver notas al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
 **F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Todo
-commiteado hasta `526862f`, con el árbol de trabajo limpio.
+commiteado hasta `9817103`, con el árbol de trabajo limpio.
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
-propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2 con
-selector de ciclo); el muestreo en tres pasos en 4.2; el panel del MPA en 5.2. Fuera de las fases:
+propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
+**organizadas por ciclo**, un bloque por ciclo con su estado de emparejamiento, desde el
+2026-09-17); el muestreo en tres pasos en 4.2; el panel del MPA en 5.2. Fuera de las fases:
 hallazgos y evaluación del equipo en la pantalla del proyecto, y el diccionario completo. Todas las
 sub-fases tienen además documentos de respaldo y la máquina de estados funcionando.
 
@@ -43,9 +45,16 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   entero, no arrastra el truncado viejo de porcentajes)
 - **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
   Gemini). Ninguna depende del frontend para arrancar
+- ~~El administrador del sistema~~ — **hecho el 20 de septiembre.** El rol `SUPERADMIN` pasó a
+  llamarse `ADMINISTRADOR`, su acceso a proyectos ajenos quedó en **solo lectura**, y se sumó la
+  pantalla **Bitácora**. Detalle en las notas del final
 
-**Calidad medida:** **520 tests**. **Ojo (2026-09-11):** `type-check` y `lint` fallan por errores
-previos en tres specs, que ya estaban en `526862f` (ver la nota del 11 de septiembre); el build de Vite
+**Calidad medida:** **541 tests**. **Ojo:** `type-check` y `lint` fallan por errores previos y
+ajenos a lo último que se tocó — comprobado sobre HEAD limpio el 2026-09-19. `type-check`: dos specs
+(`ErrorDeCarga.spec.ts`, `EstadoVacio.spec.ts`). `lint`: **7 errores** en cuatro archivos —
+`escapeEnDialogos.spec.ts`, `ErrorDeCarga.spec.ts` y `useCambiosSinGuardar.spec.ts` (falta el
+parámetro de tipo en `vi.fn()`) y dos en `scripts/ensayo-ciclo.mjs` (una variable sin usar y un
+`fetch` GET con `body`). Son arreglos de una línea cada uno, nadie los hizo todavía. El build de Vite
 (`build-only`) compila. Cuatro auditorías
 automáticas, todas en cero:
 
@@ -2316,13 +2325,21 @@ proveedores, sistema contable y la nómina de partes relacionadas, y entró uno 
   vaciaría el campo sin ningún error visible) y `EntornoExternoForm.spec.ts` (cada campo viaja en su
   propia clave: un `id` repetido en `CAMPOS` haría que dos textareas compartan modelo).
 
-### El ensayo tenía un agujero
+### El ensayo tenía dos problemas, y los dos son del tipo que más importa
 
-`ensayo-ciclo.mjs:511` corregía la observación haciendo spread del GET anterior. Con la clave mal
-escrita, Jackson la ignora, el endpoint responde 200 y el `ok('estudiante corrige', …)` **pasaba
-igual con la corrección perdida**. Ahora relee y compara el valor. El guion de demostración y el
-ensayo cambiaron juntos: la observación del Acto 3 pasó a ser por el marco normativo faltante, que
-es la mejor vitrina para mostrarle a la cátedra que su pedido está implementado.
+1. **Un agujero silencioso.** `ensayo-ciclo.mjs` corregía la observación haciendo spread del GET
+   anterior. Con la clave mal escrita, Jackson la ignora, el endpoint responde 200 y el
+   `ok('estudiante corrige', …)` **pasaba igual con la corrección perdida**. Ahora relee y compara el
+   valor en vez de conformarse con el 200.
+2. **Una afirmación vieja.** Seguía comprobando que subir la versión final del MPA bloqueaba la 5.2,
+   comportamiento que cambió el 16 de septiembre (ahora bloquea al **preparar** la sub-fase). Se
+   actualizó a los tres pasos reales: subir no bloquea → preparar bloquea → observar desbloquea. Eso
+   último además devuelve la fase a un estado preparable, que es lo que espera la sección 4 del
+   ensayo.
+
+El guion de demostración y el ensayo cambiaron juntos: la observación del Acto 3 pasó a ser por el
+marco normativo faltante, que es la mejor vitrina para mostrarle a la cátedra que su pedido está
+implementado. **Corrida completa contra el backend real: 110/110 comprobaciones OK.**
 
 **Verificado en el navegador** (backend + base reales): la 1.1 muestra los cinco campos con sus
 ayudas, se guarda y se relee **sin que los dos marcos se crucen**; la 1.2 dice "Estructura de
@@ -2331,5 +2348,76 @@ numeral 10 lleno, el numeral 1 remitiendo sin repetir el texto, y los numerales 
 375 px sin desborde y consola limpia.
 
 **520 tests.** `type-check` sigue fallando solo por los dos specs previos; `lint` falla por 7 errores
-**previos y ajenos** (archivos que este cambio no toca — comprobado sobre HEAD limpio). Sin
-commitear.
+**previos y ajenos** (archivos que este cambio no toca — comprobado sobre HEAD limpio).
+Commiteado en `9817103` («Desdoblamiento del marco regulatorio y objetivos del negocio»); el backend,
+en `f902afd`.
+
+### Lo que se decidió al final de la sesión, sin implementar todavía
+
+El usuario preguntó si el administrador debería poder darle su propio rol a otros. Revisando el
+código apareció algo más de fondo: **el rol mezcla administrar el sistema con firmar trabajo de
+auditoría** (`ProyectoSecurity` le concede `esRevisor`/`esOperativo` en cualquier proyecto), y
+**ninguna acción sobre usuarios queda registrada**. Se armó y se aprobó un plan de cuatro partes —
+renombre a `ADMINISTRADOR`, bypass de solo lectura, bitácora con aviso entre administradores, y
+documentación—, que **arranca cuando el usuario lo pida**. Ver "Lo que queda" arriba y el
+`NEXT_STEPS.md` del backend para el detalle técnico.
+
+Sobre la pregunta original: se resolvió **permitir** que un administrador delegue el rol y suspenda a
+otro administrador, que es lo que hacen ISO/IEC 27001 A.8.2, NIST SP 800-53 AC-2/AC-6 y la práctica
+de Google Workspace, Entra, AWS IAM y GitHub — ninguno construye jerarquías de administradores, todos
+exigen controles alrededor. Los que ya existían (acción reversible, protección del último
+administrador, cuenta de rescate) se completan con registro y aviso.
+
+**Sesión 20 de septiembre — el administrador del sistema.** Salió de una pregunta del usuario (¿el
+administrador debería poder darle su propio rol a otros?) y terminó siendo un cambio de fondo en los
+dos repos. El detalle técnico del backend está en su `NEXT_STEPS.md`; acá, lo del frontend.
+
+### Qué cambió, y por qué importa acá
+
+El backend dejó de conceder escritura al administrador sobre proyectos donde no es miembro. **Si el
+frontend no espejaba esa regla, seguiría dibujando botones que el servidor rechaza con 403**, que es
+la peor forma de comunicar un permiso.
+
+- **`usePermisos`** tenía un único `bypass` que habilitaba todo. Ahora el rol de sistema solo habilita
+  **ver** el proyecto y **borrarlo**; `puedeRevisar` y `puedePreparar` dependen del rol *en el
+  proyecto*, como para cualquier otro. Se agregó `soloLecturaPorAdministracion`, que es lo que
+  distingue "administrador mirando de afuera" de "miembro sin ese rol".
+- **`AvisoSoloLectura`** (nuevo) explica la situación en la sub-fase y en el detalle del proyecto, y
+  dice **cómo salir de ella** (pedir que lo inviten). Sin ese cartel, los campos deshabilitados se
+  leen como una pantalla rota.
+- **`FaseView`** suma la condición al `bloqueado` que ya tenía por fase aprobada: dos motivos
+  distintos para lo mismo, los dos comentados.
+- **`PanelEquipo` y `lib/proyectos`** dejaron de exceptuar al administrador: armar el equipo es del
+  equipo. El parámetro `esAdministrador` de `motivoBloqueoCambiarRol` **desapareció** en vez de
+  quedar en `false` — no es que hoy dé falso, es que ya no interviene.
+
+### Pantalla nueva: Bitácora
+
+`views/auditoria/BitacoraView.vue`, solo para el rol de administración. La tabla `auditoria_log`
+existía desde el primer sprint y **no había forma de leerla sin entrar a la base**.
+
+- **`lib/auditoria.ts`** traduce la acción (`USUARIO_ROL_CAMBIADO`) y el detalle (JSON crudo) a algo
+  legible ("juan@ucb.edu.bo: de Usuario a Administrador"). Lo que **no** conoce no lo esconde: una
+  acción nueva del backend se muestra igual, con el nombre crudo hecho legible, y un JSON roto no
+  tumba la pantalla. Tampoco repite el autor ni el proyecto, que ya tienen su columna.
+- El desplegable de acciones se pide al backend (`GET /auditoria/acciones`) en vez de escribir la
+  lista acá, para que no quede corto cuando el backend registre algo nuevo.
+- **Filtros por autor** (agregados el mismo día, después de que el usuario preguntara si la
+  bitácora muestra lo de todos): un buscador por nombre o correo —con el mismo `useDebounce`
+  que la pantalla de Usuarios, en vez de un selector que obligaría a cargar la lista entera— y
+  un desplegable **Todos / Solo administradores**. Es desplegable y no casilla porque nombra
+  las dos opciones: una casilla suelta deja al lector adivinando qué pasa cuando está apagada.
+  Con el filtro activo aparece una línea que avisa que mira el rol **de hoy**, no el que la
+  persona tenía al ejecutar la acción: un resultado que se lee mal es peor que no filtrar.
+
+### Dos cosas que encontró la verificación en el navegador, no los tests
+
+1. **La bitácora salía al revés.** `GET /auditoria` paginaba sin orden, así que la primera página
+   traía lo más antiguo: con 293 entradas, lo que acababa de pasar estaba en la última página.
+   Corregido en el backend con un orden por defecto y fijado con un test.
+2. **`replaceAll` no compila** con el target de TS del proyecto. Lo agarró `vue-tsc`, no los tests.
+
+**541 tests** (520 + 21: `usePermisos`, `lib/auditoria` y `api/auditoria`). `type-check` sigue
+fallando solo por los dos specs previos y `lint` por los 7 errores previos y ajenos. El ensayo E2E
+sigue en **110/110** sin tocarlo: ningún paso dependía del pase de escritura del administrador.
+Sin commitear.

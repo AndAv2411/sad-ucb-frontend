@@ -65,7 +65,7 @@ describe('dominio SAD-UCB', () => {
    * observan; operativos (senior, junior) preparan. De estos dos helpers cuelga
    * qué botones ve cada persona en el encabezado de fase.
    *
-   * Se prueba también con `null`/`undefined`: es el caso de un SUPERADMIN
+   * Se prueba también con `null`/`undefined`: es el caso de un ADMINISTRADOR
    * mirando un proyecto del que no es miembro.
    */
   it('clasifica revisores y operativos', () => {

@@ -13,7 +13,7 @@ import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_DICCIONARIO, type CategoriaDiccionario } from '@/types/domain'
 
 /**
- * Alta de una entrada del diccionario. Solo SUPERADMIN (el backend responde 403
+ * Alta de una entrada del diccionario. Solo ADMINISTRADOR (el backend responde 403
  * a cualquier otro).
  *
  * El formulario cambia de forma según la categoría porque los dos casos son

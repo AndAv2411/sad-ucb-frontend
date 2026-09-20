@@ -6,7 +6,7 @@ import type { EstadoInvitacion, RolProyecto } from '@/types/domain'
  * sumar gente a un proyecto.
  *
  * Existe porque `GET /usuarios` (única manera de resolver un email a un
- * `usuarioId`) es exclusivo de SUPERADMIN: un miembro normal no tiene cómo
+ * `usuarioId`) es exclusivo de ADMINISTRADOR: un miembro normal no tiene cómo
  * buscar a un colega. Acá el backend resuelve el email por dentro, sin exponer
  * el listado de usuarios.
  */

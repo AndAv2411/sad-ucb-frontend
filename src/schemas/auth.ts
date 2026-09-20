@@ -13,7 +13,7 @@ import { z } from 'zod'
  */
 
 /**
- * Regla para una contraseña NUEVA (registro y alta de usuario por SUPERADMIN),
+ * Regla para una contraseña NUEVA (registro y alta de usuario por ADMINISTRADOR),
  * no para el login. Se exporta para que el alta de usuarios reuse exactamente
  * esta regla: son el mismo `@PasswordSegura` del lado del backend, y dos copias
  * acabarían divergiendo.

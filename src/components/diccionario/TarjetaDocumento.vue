@@ -17,7 +17,7 @@ import { formatearFecha } from '@/lib/fecha'
  * de entradas serían una decena de `<iframe>` de YouTube cargando a la vez.
  *
  * Debajo del nombre va el lugar del documento en la base de la IA
- * (`BaseIaDocumento`): el estado y, para el SUPERADMIN, las acciones.
+ * (`BaseIaDocumento`): el estado y, para el ADMINISTRADOR, las acciones.
  */
 const props = defineProps<{
   documento: DocumentoDiccionario

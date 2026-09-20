@@ -23,8 +23,9 @@ const nav = computed(() => {
     { label: 'Proyectos', icon: 'pi pi-folder', to: { name: 'proyectos' } },
     { label: 'Diccionario', icon: 'pi pi-book', to: { name: 'diccionario' } },
   ]
-  if (auth.esSuperadmin) {
+  if (auth.esAdministrador) {
     items.push({ label: 'Usuarios', icon: 'pi pi-users', to: { name: 'usuarios' } })
+    items.push({ label: 'Bitácora', icon: 'pi pi-history', to: { name: 'auditoria' } })
   }
   return items
 })
@@ -133,8 +134,8 @@ const claseLinkActivo =
               </p>
               <p class="text-xs text-surface-600 dark:text-surface-400 truncate">{{ auth.usuario?.email }}</p>
               <Tag
-                v-if="auth.esSuperadmin"
-                value="Superadmin"
+                v-if="auth.esAdministrador"
+                value="Administrador"
                 severity="info"
                 class="mt-2 text-xs"
               />

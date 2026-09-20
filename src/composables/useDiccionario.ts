@@ -14,7 +14,7 @@ export const CLAVE_DICCIONARIO = ['diccionario'] as const
 
 /**
  * El diccionario es del sistema, no de un proyecto: la misma lista para todos.
- * `staleTime` alto porque cambia muy de vez en cuando —solo un SUPERADMIN lo
+ * `staleTime` alto porque cambia muy de vez en cuando —solo un ADMINISTRADOR lo
  * edita— y se visita desde el menú una y otra vez.
  */
 export function useDiccionario(categoria: MaybeRefOrGetter<CategoriaDiccionario | null>) {

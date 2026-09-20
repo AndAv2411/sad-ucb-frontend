@@ -8,6 +8,7 @@ import Button from 'primevue/button'
 import ProgressBar from 'primevue/progressbar'
 import ProgressSpinner from 'primevue/progressspinner'
 import PageHeader from '@/components/PageHeader.vue'
+import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import PanelEquipo from '@/components/proyecto/PanelEquipo.vue'
 import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
@@ -44,7 +45,7 @@ const indice = useIndiceFases(proyectoId)
 // Hallazgos y evaluación piden ser miembro; el listado de evaluaciones, además,
 // solo se le muestra a los revisores (ver la nota de `PanelEvaluaciones`).
 const { rol } = useRolEnProyecto(proyectoId)
-const { esMiembro, puedeRevisar } = usePermisos(rol)
+const { esMiembro, puedeRevisar, soloLecturaPorAdministracion } = usePermisos(rol)
 
 /**
  * El progreso mide **contenido cargado** (sub-fases con estado != null), no
@@ -79,6 +80,8 @@ const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
         <EditarProyecto :proyecto="proyecto.data.value" />
       </template>
     </PageHeader>
+
+    <AvisoSoloLectura v-if="soloLecturaPorAdministracion" contexto="proyecto" />
 
     <!--
       `min-w-0` en las dos columnas no es decorativo: un item de grid tiene

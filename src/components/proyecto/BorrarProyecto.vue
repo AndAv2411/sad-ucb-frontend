@@ -37,7 +37,7 @@ const abierto = ref(false)
 const confirmacion = ref('')
 const errorServidor = ref<string | null>(null)
 
-const bloqueo = computed(() => motivoBloqueoBorrarProyecto(auth.esSuperadmin, props.fases))
+const bloqueo = computed(() => motivoBloqueoBorrarProyecto(auth.esAdministrador, props.fases))
 const resumen = computed(() => resumenDeLoQueSeBorra(props.fases))
 
 /** Comparación tolerante a espacios sobrantes, pero no al contenido. */
@@ -70,7 +70,7 @@ async function confirmar() {
   <!-- Solo se muestra a quien puede borrar. Al resto no se le ofrece una acción
        que el servidor le va a rechazar. -->
   <section
-    v-if="auth.esSuperadmin"
+    v-if="auth.esAdministrador"
     class="mt-6 rounded-lg border border-red-200 dark:border-red-900/50 p-4"
   >
     <div class="flex flex-wrap items-start justify-between gap-3">

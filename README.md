@@ -29,7 +29,7 @@ npm run dev                   # http://localhost:5173
 
 El backend debe estar corriendo en `http://localhost:8080` (ver `CLAUDE.md` →
 "Cómo levantar el backend en local"). El puerto 5173 ya está permitido por el CORS
-del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
+del backend. Usuario ADMINISTRADOR de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Scripts
 
@@ -46,7 +46,9 @@ del backend. Usuario SUPERADMIN de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **431 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **520 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 110
+comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
@@ -98,7 +100,9 @@ src/
 │   │               useEvidencias, useUsuarios, useCiclos, useDashboard, useNotificaciones
 │   │               y uno por formulario de contenido (useEntornoExterno, …)
 │   ├── useDebounce.ts     Retardo del texto de los buscadores (300 ms)
-│   ├── usePermisos.ts     RBAC dinámico (el rol depende del proyecto)
+│   ├── usePermisos.ts     RBAC dinámico (el rol depende del proyecto). El ADMINISTRADOR
+│   │                      ve todo pero no firma nada donde no es miembro
+│   ├── useAuditoria.ts    Bitácora del sistema (solo lectura, sin mutaciones)
 │   └── useTema.ts         Modo claro/oscuro (clase `.app-dark`, persistido)
 ├── lib/            Helpers transversales sin dependencia del framework
 │   ├── errores.ts    mensajeError / mostrarError (toast) / erroresPorCampo
@@ -107,7 +111,8 @@ src/
 │   │                  ni al mostrarlos ni al sembrar un DatePicker — ver deFechaIso)
 │   ├── fases.ts       Reglas puras de la máquina de estados + qué contenido tiene cada sub-fase
 │   ├── periodo.ts     Período académico del proyecto (formato AAAA-N) y centinela SIN_PERIODO
-│   ├── usuarios.ts    Guard para que un SUPERADMIN no se quite el acceso a sí mismo
+│   ├── usuarios.ts    Guard para que un ADMINISTRADOR no se quite el acceso a sí mismo
+│   ├── auditoria.ts   Traduce la bitácora a lenguaje corriente (acción + detalle JSON)
 │   ├── proyectos.ts   Reglas de borrado de proyecto y de cambio de rol de un miembro
 │   │                  (guarda contra la autopromoción, que el backend no aplica)
 │   ├── riesgo.ts      Bandas del mapa de calor (1-5 / 6-12 / 15-25) y grilla 5x5
@@ -118,7 +123,7 @@ src/
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso
 ├── layouts/        AppLayout (con sesión) y BlankLayout (auth)
-├── router/         Rutas + guard (sesión, soloSuperadmin)
+├── router/         Rutas + guard (sesión, soloAdministrador)
 ├── schemas/        Esquemas Zod de formularios (espejo de los *Request del backend)
 │   └── limites.ts    Largos máximos que impone la BDD. Varias columnas son VARCHAR(n)
 │                     con n chico y el backend no siempre valida: pasarse da un 500
@@ -130,7 +135,7 @@ src/
 │   ├── api.ts        ProblemDetail, Page<T>
 │   └── domain.ts     Enums del dominio: roles, estados de fase, catálogo de 11 sub-fases
 └── views/          Una carpeta por área (auth, dashboard, perfil, notificaciones,
-                    proyectos, fases, usuarios, diccionario)
+                    proyectos, fases, usuarios, diccionario, auditoria)
 ```
 
 **Ya no queda ninguna pantalla en placeholder.** Están conectados de verdad: auth, panel, **perfil**
@@ -139,9 +144,9 @@ período, crear, editar, borrar, y el detalle con el índice de las 11 sub-fases
 cambio de rol e historial de invitaciones—, los **hallazgos** y la **evaluación del equipo**), **fases** (máquina de estados y contenido propio en
 **las 11**: formularios en 1.1/1.2/2.1/2.2, subida con ciclos en 3.1/3.2/5.1, materialidad en 4.1,
 muestreo en 3 pasos en 4.2, matriz de riesgos con mapa de calor en 4.3 y el panel del MPA en 5.2),
-**usuarios** (CRUD completo con búsqueda, solo SUPERADMIN; la UI impide que uno se quite el acceso a
+**usuarios** (CRUD completo con búsqueda, solo ADMINISTRADOR; la UI impide que uno se quite el acceso a
 sí mismo — ver `lib/usuarios.ts`) y el **diccionario** (listado agrupado, búsqueda, descarga de
-documentos y reproducción de videos; alta y borrado solo para SUPERADMIN).
+documentos y reproducción de videos; alta y borrado solo para ADMINISTRADOR).
 
 El recorrido de planificación se puede completar de principio a fin. Qué contenido corresponde a
 cada `codigo` se decide en `lib/fases.ts`.

@@ -5,8 +5,8 @@ import type { RolSistema } from '@/types/domain'
 /**
  * Gestión de usuarios del sistema (GUIA_FRONTEND.md, Figura 27).
  *
- * Todo el módulo es **exclusivo de SUPERADMIN**, gateado en el `SecurityConfig`
- * del backend (`/api/v1/usuarios/**` → `hasRole("SUPERADMIN")`), no con un
+ * Todo el módulo es **exclusivo de ADMINISTRADOR**, gateado en el `SecurityConfig`
+ * del backend (`/api/v1/usuarios/**` → `hasRole("ADMINISTRADOR")`), no con un
  * `@PreAuthorize` por endpoint: cualquier otro rol recibe 403 en todos.
  */
 
@@ -71,7 +71,7 @@ export function listarUsuarios({ page, size, q, activo }: FiltrosUsuarios = {}) 
 }
 
 /**
- * Única forma de crear a alguien con rol `SUPERADMIN`: el registro público
+ * Única forma de crear a alguien con rol `ADMINISTRADOR`: el registro público
  * (`POST /auth/register`) siempre da `USUARIO`.
  */
 export function crearUsuario(body: UsuarioCreate) {

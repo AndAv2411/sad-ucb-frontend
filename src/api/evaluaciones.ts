@@ -16,7 +16,7 @@ import { http } from '@/api/http'
  * - La autoevaluación **está permitida**: un revisor puede ponerse nota a sí mismo.
  *
  * **`GET` y `POST` exigen los dos rol revisor**: un operativo recibe 403 en
- * ambos, y un SUPERADMIN pasa por su bypass habitual. Hasta el 2026-09-08 el
+ * ambos, y un ADMINISTRADOR pasa por su bypass habitual. Hasta el 2026-09-08 el
  * `GET` estaba abierto a cualquier miembro —un estudiante podía leer las notas
  * de todo el equipo llamando a la API— y que no las viera dependía de que la UI
  * no se las dibujara. El backend lo cerró y se verificó; que

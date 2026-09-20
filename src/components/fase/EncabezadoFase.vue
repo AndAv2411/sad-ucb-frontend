@@ -8,6 +8,7 @@ import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
 import { useConfirm } from 'primevue/useconfirm'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
+import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import { useHistorialFase, useTransicionFase } from '@/composables/useFases'
 import { usePermisos } from '@/composables/usePermisos'
 import { mostrarError } from '@/lib/errores'
@@ -52,6 +53,8 @@ const { preparar, aprobar, observar } = useTransicionFase(() => props.fase.id)
 
 const estado = computed(() => props.fase.estado)
 const aprobada = computed(() => contenidoBloqueado(estado.value))
+/** Administrador del sistema mirando una sub-fase de un proyecto que no es suyo. */
+const soloLecturaPorAdministracion = computed(() => permisos.soloLecturaPorAdministracion.value)
 
 // La transición tiene que estar habilitada por el estado Y por el rol.
 const transiciones = computed(() => transicionesDisponibles(estado.value))
@@ -149,6 +152,7 @@ const historial = useHistorialFase(
 <template>
   <Card>
     <template #content>
+      <AvisoSoloLectura v-if="soloLecturaPorAdministracion" contexto="fase" />
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div>

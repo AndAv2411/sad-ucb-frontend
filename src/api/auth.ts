@@ -86,7 +86,7 @@ export interface CambiarPasswordRequest {
 
 /**
  * Cambia la contraseña de **la cuenta autenticada**; el id sale del token, no
- * de un parámetro. No es un endpoint de administración: un SUPERADMIN no puede
+ * de un parámetro. No es un endpoint de administración: un ADMINISTRADOR no puede
  * cambiar la de otra persona por acá (ni por ninguna otra, hoy).
  *
  * Responde `204`. Errores: **401** si la contraseña actual no coincide, **400**

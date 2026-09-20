@@ -16,7 +16,7 @@ import type { DocumentoDiccionario } from '@/api/diccionario'
  *
  * Solo `http` y `https`. La guarda existe porque `v-bind:href` **no sanea**:
  * una url guardada como `javascript:…` se ejecutaría al hacer clic. Hoy solo un
- * SUPERADMIN puede dar de alta un video, así que el riesgo es bajo, pero
+ * ADMINISTRADOR puede dar de alta un video, así que el riesgo es bajo, pero
  * depender de eso sería confiar en que ninguna cuenta de administrador se
  * comprometa nunca.
  */
@@ -85,7 +85,7 @@ export const SIN_CATEGORIA = 'Sin clasificar'
 
 /**
  * Agrupa el listado por `descripcion`, que en este módulo funciona como
- * "nomenclatura libre": el SUPERADMIN escribe ahí a qué familia pertenece el
+ * "nomenclatura libre": el ADMINISTRADOR escribe ahí a qué familia pertenece el
  * documento ("Plantillas del MPA", "Normativa NIA") y eso arma las secciones.
  *
  * Se compara sin distinguir mayúsculas ni espacios de más, para que
