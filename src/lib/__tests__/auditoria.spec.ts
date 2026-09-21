@@ -116,3 +116,55 @@ describe('lib/auditoria · detalle', () => {
     expect(resumirDetalle({ ...base, detalle: null, proyectoId: 5 })).toBe('Proyecto #5')
   })
 })
+
+/**
+ * Las dos acciones del restablecimiento de contraseña. Sin entrada propia
+ * caerían en el nombre crudo de la constante y en el volcado genérico del
+ * detalle — que es exactamente lo que esta capa existe para evitar.
+ */
+describe('las acciones de contraseña', () => {
+  it('traduce las dos acciones', () => {
+    expect(etiquetaAccion('USUARIO_PASSWORD_RESETEADO')).toBe('Contraseña restablecida')
+    expect(etiquetaAccion('USUARIO_PASSWORD_DEFINIDA')).toBe('Contraseña definida')
+  })
+
+  /**
+   * Restablecer la de otro es poder entrar a su cuenta, así que se destaca como
+   * el cambio de rol. Definir la propia es lo que se espera que pase.
+   */
+  it('destaca el restablecimiento y no el cambio voluntario', () => {
+    expect(severidadAccion('USUARIO_PASSWORD_RESETEADO')).toBe('warn')
+    expect(severidadAccion('USUARIO_PASSWORD_DEFINIDA')).toBe('info')
+  })
+
+  it('resume el restablecimiento con el correo del afectado', () => {
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'USUARIO_PASSWORD_RESETEADO',
+        detalle: '{"usuarioId": 12, "email": "ana@ucb.edu.bo"}',
+      }),
+    ).toBe('ana@ucb.edu.bo')
+  })
+
+  /**
+   * Esta la escribe el propio interesado, así que no hay correo en el detalle:
+   * lo que aporta la fila es si cierra un restablecimiento o fue voluntario.
+   */
+  it('distingue si la contraseña se definió tras un restablecimiento', () => {
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'USUARIO_PASSWORD_DEFINIDA',
+        detalle: '{"usuarioId": 12, "trasReseteo": true}',
+      }),
+    ).toMatch(/tras un restablecimiento/i)
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'USUARIO_PASSWORD_DEFINIDA',
+        detalle: '{"usuarioId": 12, "trasReseteo": false}',
+      }),
+    ).toMatch(/decisión propia/i)
+  })
+})

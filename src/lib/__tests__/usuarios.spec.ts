@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { esUnoMismo, motivoBloqueoDesactivar, motivoBloqueoEditar } from '@/lib/usuarios'
+import {
+  esUnoMismo,
+  motivoBloqueoDesactivar,
+  motivoBloqueoEditar,
+  motivoBloqueoResetear,
+} from '@/lib/usuarios'
 
 /**
- * Reglas que evitan que un ADMINISTRADOR se deje afuera del sistema.
+ * Reglas de la pantalla de usuarios: cuándo una acción sobre una fila no tiene
+ * sentido, y con qué palabras decirlo.
  *
- * No es una preferencia de diseño: el backend permite el auto-bloqueo y no hay
- * vuelta atrás sin tocar la base de datos. Verificado el 2026-09-04 contra el
- * backend real — `DELETE /usuarios/{miId}` devolvió 204, el token quedó
- * inservible (401) y el login volvió a dar 401. Y el sembrado automático de
- * ADMINISTRADOR no rescata: comprueba `existsByRolSistema`, que no mira `activo`,
- * así que ve la fila desactivada y no crea a nadie.
- *
- * La invariante que sostienen estas funciones: si nadie puede quitarse el
- * acceso a sí mismo, siempre queda al menos un ADMINISTRADOR activo — justamente
- * el que está haciendo el cambio.
+ * Nacieron el 2026-09-04 como parche de UI, cuando el backend efectivamente
+ * permitía el auto-bloqueo (verificado contra el backend real: `DELETE
+ * /usuarios/{miId}` devolvía 204 y dejaba el sistema sin administrador). Desde
+ * el 2026-09-07 el backend responde 409, así que **ya no son la única defensa**;
+ * siguen haciendo falta porque ofrecer un botón que siempre va a fallar es peor
+ * interfaz que explicar por adelantado por qué no está.
  */
 
 const YO = { id: 1, activo: true, rolSistema: 'ADMINISTRADOR' as const }
@@ -60,6 +62,51 @@ describe('lib/usuarios', () => {
     /** El resto de los campos (nombre, correo) se editan igual: no bloquea el formulario entero. */
     it('el bloqueo es un motivo, no una prohibición de editar', () => {
       expect(typeof motivoBloqueoEditar(YO, 1)).toBe('string')
+    })
+  })
+
+  /**
+   * Restablecer la contraseña de alguien. A diferencia de las de arriba, esta
+   * regla no espeja solo un guard del backend: el motivo de la cuenta inactiva
+   * es criterio de la interfaz, porque el backend sí dejaría hacerlo.
+   */
+  describe('motivoBloqueoResetear', () => {
+    /** El backend responde 409: cerraría la sesión de quien lo pide en el acto. */
+    it('bloquea la propia cuenta y remite al perfil', () => {
+      expect(motivoBloqueoResetear(YO, 1)).toMatch(/tu propia cuenta/i)
+      expect(motivoBloqueoResetear(YO, 1)).toMatch(/perfil/i)
+    })
+
+    /**
+     * Generarle una contraseña a alguien desactivado produce un secreto inútil:
+     * no puede iniciar sesión igual. El texto dice qué hacer primero, no solo
+     * que no se puede.
+     */
+    it('bloquea las cuentas inactivas y dice qué hacer antes', () => {
+      expect(motivoBloqueoResetear({ ...OTRO, activo: false }, 1)).toMatch(/reactívalo primero/i)
+    })
+
+    it('permite restablecer la de otro usuario activo', () => {
+      expect(motivoBloqueoResetear(OTRO, 1)).toBeNull()
+    })
+
+    /**
+     * `OTRO` es ADMINISTRADOR: el sistema admite varios y ninguno manda sobre
+     * otro. La contraparte de esa libertad es que la acción queda registrada y
+     * el resto de los administradores recibe un aviso.
+     */
+    it('permite restablecer la de otro administrador activo', () => {
+      expect(OTRO.rolSistema).toBe('ADMINISTRADOR')
+      expect(motivoBloqueoResetear(OTRO, 1)).toBeNull()
+    })
+
+    /**
+     * Sin saber quién soy no se puede bloquear por cuenta propia, pero lo de la
+     * cuenta inactiva no depende de eso y sigue valiendo.
+     */
+    it('sin usuario actual sigue bloqueando por cuenta inactiva', () => {
+      expect(motivoBloqueoResetear({ ...OTRO, activo: false }, null)).toMatch(/inactivo/i)
+      expect(motivoBloqueoResetear(OTRO, null)).toBeNull()
     })
   })
 

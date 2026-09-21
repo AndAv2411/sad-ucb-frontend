@@ -7,8 +7,9 @@ import type { RolSistema } from '@/types/domain'
  * `UsuarioUpdateRequest` del backend.
  *
  * La diferencia entre los dos esquemas es la contraseña: se fija **solo al
- * crear**. El backend no tiene forma de cambiar la contraseña de otro usuario,
- * así que el formulario de edición ni siquiera muestra el campo.
+ * crear**. Restablecer la de otra persona sí se puede, pero no por acá: es una
+ * acción con sus propios efectos (`POST /usuarios/{id}/resetear-password`), y
+ * la contraseña la genera el backend, no este formulario.
  */
 
 // Array mutable a propósito: el prop `options` de PrimeVue rechaza `readonly`.

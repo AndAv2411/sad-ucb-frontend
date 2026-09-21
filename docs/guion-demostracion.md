@@ -218,6 +218,23 @@ Cerrar sesión del docente y **Entrar** como `admin@ucb.edu.bo` en esa ventana.
 - [ ] **Usuarios:** buscar `demo` (la lista completa tiene usuarios de pruebas). **Nuevo usuario**;
       **Desactivar** uno (ya no puede entrar) y **Reactivar**. En la propia fila del admin, el botón
       de desactivar está bloqueado, con el motivo: nadie puede dejarse a sí mismo sin acceso.
+- [ ] **Restablecer una contraseña.** En la fila de un usuario demo, el botón de la **llave**. Leer
+      en voz alta el diálogo de confirmación —nombra las cuatro consecuencias antes del clic— y
+      confirmar. **Anotar la contraseña** que aparece: se muestra una sola vez, y el diálogo no se
+      cierra con Escape ni haciendo clic al costado a propósito. La fila queda etiquetada
+      "Contraseña temporal".
+      Después, en una ventana InPrivate, entrar con esa contraseña: cae directo en "Define tu
+      contraseña", **sin barra de navegación**, y escribir `/proyectos` a mano no lleva a ningún
+      lado. Al definir una propia, entra al panel con normalidad.
+      _Puntos a mencionar:_ (1) el sistema **no manda correos**, así que un "olvidé mi contraseña"
+      autogestionado no puede existir; esto es su reemplazo y es deliberadamente manual; (2) la
+      contraseña es **temporal por diseño** — si no, el administrador quedaría conociendo una
+      credencial válida de otra persona, y eso vacía la autoría que el sistema entero existe para
+      registrar (NIST SP 800-63B lo pide para todo secreto generado por el sistema y entregado por
+      un tercero); (3) la obligación **la aplica el servidor**, no la pantalla: con esa marca puesta
+      la API responde 403 a todo salvo ver el perfil, cambiar la contraseña y cerrar sesión.
+      _Si se hace sobre `docente.demo`, al definir la contraseña nueva poner otra vez `Demo2026`_
+      para no romper el resto del guion.
 - [ ] **Bitácora** (menú superior, solo administración). Se ve arriba lo que se acaba de hacer en
       Usuarios: quién, cuándo, y el detalle en palabras ("de Usuario a Administrador"), no el JSON.
       Filtrar por acción, por rango de fechas y **por quién lo hizo**: escribir un correo en el

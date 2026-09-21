@@ -125,7 +125,12 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </Message>
     </div>
 
-    <!-- Solo al crear: el backend no ofrece cambiar la contraseña de otro. -->
+    <!--
+      Solo al crear. Cambiarle la contraseña a alguien no se hace editándolo:
+      es una acción aparte, con otros efectos (cierra sus sesiones, queda en la
+      bitácora, lo obliga a elegir una propia), y vive en el botón de la llave
+      de la tabla.
+    -->
     <div v-if="!editando" class="flex flex-col gap-1.5">
       <div class="flex items-baseline justify-between gap-3">
         <label for="usuarioPassword" :class="claseLabel">Contraseña</label>
@@ -146,7 +151,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         {{ errores.password }}
       </Message>
       <p v-else class="text-xs text-surface-600 dark:text-surface-400">
-        Comunícasela a la persona: después no se puede consultar ni restablecer desde el sistema.
+        Comunícasela a la persona: después no se puede volver a consultar. Si se pierde, se
+        restablece desde la tabla.
       </p>
     </div>
 

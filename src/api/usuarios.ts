@@ -16,6 +16,13 @@ export interface Usuario {
   email: string
   rolSistema: RolSistema
   activo: boolean
+  /**
+   * `true` mientras la contraseña vigente sea la que generó un administrador al
+   * restablecerla. Esa cuenta puede iniciar sesión, pero el backend le responde
+   * 403 en todo salvo ver su perfil, cambiar su contraseña y cerrar sesión,
+   * hasta que defina una propia. Acá sirve para mostrar a quién le falta hacerlo.
+   */
+  passwordTemporal: boolean
 }
 
 export interface UsuarioCreate {
@@ -28,8 +35,9 @@ export interface UsuarioCreate {
 /**
  * `PUT` reemplaza los cuatro campos juntos — no hay PATCH parcial, así que el
  * formulario de edición tiene que mandar también los valores que no se tocaron.
- * Ojo: **no** incluye `password`; el backend no ofrece forma de resetear la
- * contraseña de otro usuario.
+ * Ojo: **no** incluye `password`. Restablecer la contraseña de alguien no se
+ * hace editándolo: es una acción aparte, con sus propios efectos y su propio
+ * endpoint (`resetearPassword`, más abajo).
  */
 export interface UsuarioUpdate {
   nombre: string
@@ -89,4 +97,32 @@ export function actualizarUsuario(id: number, body: UsuarioUpdate) {
  */
 export function desactivarUsuario(id: number) {
   return http.delete(`/usuarios/${id}`).then(() => undefined)
+}
+
+/** Lo que devuelve `resetearPassword`. El único valor secreto que entrega esta API. */
+export interface PasswordTemporal {
+  password: string
+}
+
+/**
+ * Restablece la contraseña de otro usuario: el backend genera una al azar y la
+ * devuelve **en claro, una sola vez**, para que quien administra se la entregue
+ * a mano. Existe porque el sistema no manda correos, así que no hay ni puede
+ * haber un "olvidé mi contraseña".
+ *
+ * **No se puede volver a consultar**: de la base solo sale el hash. Si se
+ * pierde antes de entregarla, la salida es generar otra — la anterior deja de
+ * servir. Por eso el diálogo que la muestra no se cierra por accidente.
+ *
+ * Efectos del lado del backend: cierra todas las sesiones abiertas del
+ * afectado, queda en la bitácora (sin la contraseña), se le notifica, y si es
+ * administrador se avisa a los demás. La cuenta queda con `passwordTemporal` en
+ * `true` hasta que la persona defina una propia.
+ *
+ * Errores: **409** (`title: "Auto-bloqueo"`) si un administrador intenta
+ * restablecer la suya — cerraría su propia sesión en el acto; para eso está
+ * `cambiarPassword` del perfil. **404** si el usuario no existe.
+ */
+export function resetearPassword(id: number) {
+  return http.post<PasswordTemporal>(`/usuarios/${id}/resetear-password`).then((r) => r.data)
 }

@@ -46,8 +46,8 @@ del backend. Usuario ADMINISTRADOR de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **520 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
-Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 110
+Unit + component con Vitest, **565 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 123
 comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
@@ -94,7 +94,8 @@ src/
 │   │                 FormInvitacion, SelectorPeriodo, EditarProyecto, BorrarProyecto,
 │   │                 PanelHallazgos, PanelEvaluaciones
 │   ├── diccionario/  FormDocumento (alta), TarjetaDocumento (descarga o reproducción)
-│   ├── usuario/      FormUsuario (alta y edición)
+│   ├── usuario/      FormUsuario (alta y edición), DialogoPasswordTemporal (la contraseña
+│   │                 generada, visible una sola vez)
 │   └── perfil/       CambiarPassword
 ├── composables/    Un módulo por recurso: useProyectos, useFases, useInvitaciones,
 │   │               useEvidencias, useUsuarios, useCiclos, useDashboard, useNotificaciones
@@ -111,7 +112,8 @@ src/
 │   │                  ni al mostrarlos ni al sembrar un DatePicker — ver deFechaIso)
 │   ├── fases.ts       Reglas puras de la máquina de estados + qué contenido tiene cada sub-fase
 │   ├── periodo.ts     Período académico del proyecto (formato AAAA-N) y centinela SIN_PERIODO
-│   ├── usuarios.ts    Guard para que un ADMINISTRADOR no se quite el acceso a sí mismo
+│   ├── usuarios.ts    Reglas por fila de la pantalla de usuarios: no quitarse el acceso a
+│   │                  uno mismo, y no restablecer la contraseña de una cuenta inactiva
 │   ├── auditoria.ts   Traduce la bitácora a lenguaje corriente (acción + detalle JSON)
 │   ├── proyectos.ts   Reglas de borrado de proyecto y de cambio de rol de un miembro
 │   │                  (guarda contra la autopromoción, que el backend no aplica)
@@ -145,8 +147,21 @@ cambio de rol e historial de invitaciones—, los **hallazgos** y la **evaluaci�
 **las 11**: formularios en 1.1/1.2/2.1/2.2, subida con ciclos en 3.1/3.2/5.1, materialidad en 4.1,
 muestreo en 3 pasos en 4.2, matriz de riesgos con mapa de calor en 4.3 y el panel del MPA en 5.2),
 **usuarios** (CRUD completo con búsqueda, solo ADMINISTRADOR; la UI impide que uno se quite el acceso a
-sí mismo — ver `lib/usuarios.ts`) y el **diccionario** (listado agrupado, búsqueda, descarga de
-documentos y reproducción de videos; alta y borrado solo para ADMINISTRADOR).
+sí mismo — ver `lib/usuarios.ts`— y permite **restablecer la contraseña** de alguien, que es lo que
+reemplaza al "olvidé mi contraseña" que no puede existir sin correo), el **diccionario** (listado agrupado, búsqueda, descarga de
+documentos y reproducción de videos; alta y borrado solo para ADMINISTRADOR) y la **bitácora**
+(registro del sistema, solo lectura, con filtros por autor, acción y fechas).
+
+El `ADMINISTRADOR` entra a cualquier proyecto **solo a mirar**: si no es miembro, los formularios
+salen deshabilitados y las acciones de la máquina de estados no se ofrecen (`usePermisos`,
+`AvisoSoloLectura`). Espeja lo que aplica el backend, que responde 403 a toda escritura.
+
+**Contraseña temporal.** Como no hay servicio de correo, no puede haber un "olvidé mi contraseña":
+en su lugar, un administrador restablece la de otra persona desde la tabla de usuarios y le entrega
+a mano la contraseña generada, que se muestra **una sola vez**. Quien la recibe entra con ella y no
+puede ir a ninguna pantalla hasta definir una propia (`/definir-password` + guard del router). Igual
+que arriba, es un espejo: el backend responde 403 a toda la API para esa cuenta salvo ver el perfil,
+cambiar la contraseña y cerrar sesión.
 
 El recorrido de planificación se puede completar de principio a fin. Qué contenido corresponde a
 cada `codigo` se decide en `lib/fases.ts`.

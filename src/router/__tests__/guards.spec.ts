@@ -30,11 +30,18 @@ const USUARIO: UsuarioActual = {
   email: 't@ucb.edu.bo',
   rolSistema: 'USUARIO',
   activo: true,
+  passwordTemporal: false,
 }
 
 function loguear(rol: 'USUARIO' | 'ADMINISTRADOR' = 'USUARIO') {
   session.setTokens({ accessToken: 'a', refreshToken: 'r' })
   useAuthStore().usuario = { ...USUARIO, rolSistema: rol }
+}
+
+/** Sesión de alguien a quien le restablecieron la contraseña y todavía no definió la suya. */
+function loguearConPasswordTemporal() {
+  session.setTokens({ accessToken: 'a', refreshToken: 'r' })
+  useAuthStore().usuario = { ...USUARIO, passwordTemporal: true }
 }
 
 beforeEach(async () => {
@@ -93,6 +100,56 @@ describe('guard de sesión del router', { timeout: 20_000 }, () => {
     loguear()
     await router.push({ name: 'dashboard' })
     await router.push({ name: 'login' })
+    expect(router.currentRoute.value.name).toBe('dashboard')
+  })
+})
+
+/**
+ * Candado de contraseña temporal: quien entró con la contraseña que le generó un
+ * administrador no puede ir a ninguna pantalla hasta definir una propia. Espeja
+ * lo que el backend ya aplica (403 en todo salvo perfil, cambio de contraseña y
+ * cierre de sesión).
+ *
+ * Las cuatro mitades se prueban por separado porque cada una falla distinto: una
+ * de menos deja la pantalla huérfana, otra produce un **bucle de redirección**
+ * que rompe la aplicación entera, y la última dejaría a alguien encerrado sin
+ * poder ni siquiera cerrar sesión.
+ */
+describe('guard de contraseña temporal', { timeout: 20_000 }, () => {
+  it('manda a definir-password desde cualquier ruta privada', async () => {
+    loguearConPasswordTemporal()
+    await router.push({ name: 'proyectos' })
+    expect(router.currentRoute.value.name).toBe('definir-password')
+  })
+
+  /** Sin excluir la propia ruta, el guard se redirige a sí mismo para siempre. */
+  it('no se redirige a sí misma', async () => {
+    loguearConPasswordTemporal()
+    await router.push({ name: 'definir-password' })
+    expect(router.currentRoute.value.name).toBe('definir-password')
+  })
+
+  /**
+   * La salida de emergencia, para quien anotó mal la contraseña y no puede
+   * avanzar. **Es cerrar sesión, no navegar al login**: con sesión abierta el
+   * guard preexistente rebota el login al panel, y desde ahí este guard lo
+   * devolvería acá. Por eso el botón de la pantalla llama a `logout()` primero;
+   * recién sin sesión el login queda alcanzable.
+   */
+  it('deja salir cerrando sesión', async () => {
+    loguearConPasswordTemporal()
+    await router.push({ name: 'definir-password' })
+
+    useAuthStore().limpiar()
+    await router.push({ name: 'login' })
+
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  /** La otra mitad: sin esto la pantalla queda alcanzable a mano cuando ya no aplica. */
+  it('rebota al panel a quien ya definió su contraseña', async () => {
+    loguear()
+    await router.push({ name: 'definir-password' })
     expect(router.currentRoute.value.name).toBe('dashboard')
   })
 })

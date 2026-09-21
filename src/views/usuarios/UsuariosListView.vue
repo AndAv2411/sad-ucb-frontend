@@ -15,15 +15,17 @@ import Select from 'primevue/select'
 import PageHeader from '@/components/PageHeader.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import FormUsuario from '@/components/usuario/FormUsuario.vue'
+import DialogoPasswordTemporal from '@/components/usuario/DialogoPasswordTemporal.vue'
 import { useDebounce } from '@/composables/useDebounce'
 import {
   useUsuarios,
   useCrearUsuario,
   useActualizarUsuario,
   useDesactivarUsuario,
+  useResetearPassword,
 } from '@/composables/useUsuarios'
 import { useAuthStore } from '@/stores/auth'
-import { esUnoMismo, motivoBloqueoDesactivar } from '@/lib/usuarios'
+import { esUnoMismo, motivoBloqueoDesactivar, motivoBloqueoResetear } from '@/lib/usuarios'
 import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { Usuario, UsuarioCreate, UsuarioUpdate } from '@/api/usuarios'
@@ -74,6 +76,7 @@ const query = useUsuarios(pagina, filtros, TAMANO)
 const crear = useCrearUsuario()
 const actualizar = useActualizarUsuario()
 const desactivar = useDesactivarUsuario()
+const resetear = useResetearPassword()
 
 const filas = computed(() => query.data.value?.content ?? [])
 const total = computed(() => query.data.value?.page.totalElements ?? 0)
@@ -176,8 +179,52 @@ async function reactivar(usuario: Usuario) {
   }
 }
 
+// --- Restablecer contraseña -------------------------------------------------
+
+/** La contraseña recién generada, mientras se está mostrando. `null` = sin diálogo. */
+const passwordGenerada = ref<string | null>(null)
+const nombreAfectado = ref('')
+
+/**
+ * El sistema no manda correos, así que restablecer una contraseña es un
+ * procedimiento manual: el administrador la genera acá y se la pasa a la
+ * persona por fuera del sistema.
+ *
+ * Las consecuencias se nombran **antes** del clic, igual que al suspender. Son
+ * cuatro y ninguna es obvia: la contraseña que la persona tenía deja de
+ * funcionar, sus sesiones abiertas se cierran, la acción queda registrada, y
+ * —la que más sorprende— la contraseña nueva se muestra una sola vez y hay que
+ * tener listo cómo entregarla.
+ */
+function confirmarResetear(usuario: Usuario) {
+  confirm.require({
+    header: 'Restablecer contraseña',
+    message:
+      `Se generará una contraseña nueva para ${usuario.nombre}. La que tenía dejará de funcionar ` +
+      'y sus sesiones abiertas se cerrarán. La nueva se muestra una sola vez en esta pantalla: ' +
+      'tendrás que comunicársela tú. Al entrar, el sistema le pedirá que defina una propia. Queda ' +
+      'registrado en la bitácora.',
+    icon: 'pi pi-key',
+    rejectProps: { label: 'Cancelar', severity: 'secondary', text: true },
+    acceptProps: { label: 'Generar contraseña', severity: 'warn' },
+    accept: async () => {
+      try {
+        const { password } = await resetear.mutateAsync(usuario.id)
+        nombreAfectado.value = usuario.nombre
+        passwordGenerada.value = password
+      } catch (e) {
+        mostrarError(e, 'No se pudo restablecer')
+      }
+    },
+  })
+}
+
 function bloqueoDesactivar(usuario: Usuario) {
   return motivoBloqueoDesactivar(usuario, auth.usuario?.id)
+}
+
+function bloqueoResetear(usuario: Usuario) {
+  return motivoBloqueoResetear(usuario, auth.usuario?.id)
 }
 
 function esMiFila(usuario: Usuario) {
@@ -292,16 +339,30 @@ function esMiFila(usuario: Usuario) {
       </template>
     </Column>
 
-    <Column field="activo" header="Estado" class="w-32">
+    <!--
+      Dos etiquetas apiladas y no en línea: "Contraseña temporal" no entra al
+      lado de "Activo" ni con la columna ensanchada, y partirla en dos renglones
+      dentro de la misma etiqueta se lee peor que ponerlas una debajo de la otra.
+    -->
+    <Column field="activo" header="Estado" class="w-44">
       <template #body="{ data }">
-        <Tag
-          :value="data.activo ? 'Activo' : 'Inactivo'"
-          :severity="data.activo ? 'success' : 'danger'"
-        />
+        <div class="flex flex-col items-start gap-1">
+          <Tag
+            :value="data.activo ? 'Activo' : 'Inactivo'"
+            :severity="data.activo ? 'success' : 'danger'"
+          />
+          <Tag
+            v-if="data.passwordTemporal"
+            value="Contraseña temporal"
+            severity="warn"
+            class="text-xs"
+            v-tooltip.top="'Le restablecieron la contraseña y todavía no definió una propia.'"
+          />
+        </div>
       </template>
     </Column>
 
-    <Column header="Acciones" class="w-44">
+    <Column header="Acciones" class="w-56">
       <template #body="{ data }">
         <div class="flex items-center gap-1">
           <Button
@@ -312,6 +373,18 @@ function esMiFila(usuario: Usuario) {
             aria-label="Editar"
             v-tooltip.top="'Editar'"
             @click="abrirEdicion(data)"
+          />
+          <Button
+            icon="pi pi-key"
+            text
+            rounded
+            size="small"
+            severity="warn"
+            aria-label="Restablecer contraseña"
+            :disabled="!!bloqueoResetear(data)"
+            :loading="resetear.isPending.value"
+            v-tooltip.top="bloqueoResetear(data) ?? 'Restablecer contraseña'"
+            @click="confirmarResetear(data)"
           />
           <Button
             v-if="data.activo"
@@ -358,4 +431,10 @@ function esMiFila(usuario: Usuario) {
       @cancelar="dialogoAbierto = false"
     />
   </Dialog>
+
+  <DialogoPasswordTemporal
+    :password="passwordGenerada"
+    :nombre="nombreAfectado"
+    @cerrar="passwordGenerada = null"
+  />
 </template>

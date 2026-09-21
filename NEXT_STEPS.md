@@ -20,12 +20,13 @@
 
 ## Estado actual
 
-**Última actualización:** 20 de septiembre de 2026 (el administrador del sistema: renombre,
-separación de funciones y bitácora — ver notas al final)
+**Última actualización:** 20 de septiembre de 2026 (restablecimiento de contraseña por un
+administrador, con contraseña temporal obligatoria — ver notas al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
 **F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Todo
-commiteado hasta `9817103`, con el árbol de trabajo limpio.
+commiteado hasta `7e29347`; encima de eso está **sin commitear** el restablecimiento de contraseña
+(ver notas al final) y la documentación de la sesión anterior.
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
 propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
@@ -48,8 +49,11 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
 - ~~El administrador del sistema~~ — **hecho el 20 de septiembre.** El rol `SUPERADMIN` pasó a
   llamarse `ADMINISTRADOR`, su acceso a proyectos ajenos quedó en **solo lectura**, y se sumó la
   pantalla **Bitácora**. Detalle en las notas del final
+- ~~Restablecer la contraseña de un usuario~~ — **hecho el 20 de septiembre.** Cerraba el agujero de
+  que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
+  contraseña". Detalle en las notas del final
 
-**Calidad medida:** **541 tests**. **Ojo:** `type-check` y `lint` fallan por errores previos y
+**Calidad medida:** **565 tests** (backend: 283). **Ojo:** `type-check` y `lint` fallan por errores previos y
 ajenos a lo último que se tocó — comprobado sobre HEAD limpio el 2026-09-19. `type-check`: dos specs
 (`ErrorDeCarga.spec.ts`, `EstadoVacio.spec.ts`). `lint`: **7 errores** en cuatro archivos —
 `escapeEnDialogos.spec.ts`, `ErrorDeCarga.spec.ts` y `useCambiosSinGuardar.spec.ts` (falta el
@@ -67,6 +71,11 @@ automáticas, todas en cero:
 - **Movimiento** — 13 pantallas **con y sin `prefers-reduced-motion`**: nada queda atascado
   invisible, ninguna clase de transición se cuelga, ninguna animación pasa de 300 ms
   (`scratchpad/movimiento.mjs`)
+
+> **Las cuatro auditorías cubren 21 pantallas, y desde el 2026-09-20 hay 22:** la **Bitácora** es
+> posterior y no pasó por ellas. Se verificó a mano (375 px sin desborde, consola limpia, contraste
+> del tema oscuro a ojo), pero no está medida. Si se vuelven a correr los scripts del scratchpad, hay
+> que sumarla a la lista de rutas.
 
 **Guardas automáticas que conviene conocer antes de tocar plantillas**
 (`src/components/__tests__/invariantesDeFormulario.spec.ts`): fallan si aparece un campo sin `id` ni
@@ -184,7 +193,7 @@ son en realidad enum fijo / texto libre respectivamente; los botones de IA van a
 | **Errores de API** | Todo error es `ProblemDetail`. `normalizarError()` ya existe. Falta: un helper que muestre `detail` como `Toast` (errores generales) y mapee `errors` por campo (errores de formulario). |
 | **Estados de carga/vacío/error** | TanStack Query da `isPending`/`isError`/`data`; un componente `<QueryState :query>` con slots para no repetir spinner/mensaje/empty en cada vista. Pendiente crear en F1. |
 | **Fechas** | El backend manda `TIMESTAMPTZ` en UTC. El frontend convierte a `America/La_Paz` para mostrar. Elegir approach (Intl nativo vs. date-fns vs. dayjs) en F1. |
-| **Permisos** | `usePermisos(rolEnProyecto)` para todo lo project-scoped. El rol sale de `GET /proyectos/{id}` o de la lista de miembros, **no** del perfil global. `SUPERADMIN` hace bypass. |
+| **Permisos** | `usePermisos(rolEnProyecto)` para todo lo project-scoped. El rol sale de `GET /proyectos/{id}` o de la lista de miembros, **no** del perfil global. **[ACTUALIZACIÓN — 2026-09-20]** El `ADMINISTRADOR` ya **no** hace bypass de todo: solo puede **ver** el proyecto y borrarlo; preparar, aprobar y editar contenido dependen de su rol *en el proyecto*, como para cualquiera. `soloLecturaPorAdministracion` distingue "administrador mirando de afuera" de "miembro sin ese rol", y es lo que dispara el `AvisoSoloLectura`. |
 | **Sumar gente a un proyecto** | Vía **invitaciones** (`POST /proyectos/{id}/invitaciones` con `{email, rol}`), no agregado directo — el frontend no puede resolver `usuarioId` (`GET /usuarios` es solo SUPERADMIN). El invitado ve la invitación en el dashboard y la acepta/rechaza (`POST /invitaciones/{id}/aceptar|rechazar`). `GET /invitaciones` = mías pendientes; `GET /proyectos/{id}/invitaciones` = las del proyecto. La tarjeta de invitación del dashboard hay que **cruzarla a mano**: `GET /notificaciones` es solo texto, sin id de invitación. Ver `GUIA_FRONTEND.md` §3.2. |
 | **Progreso %** | `GET /proyectos/{id}/fases` trae `progresoPorcentaje` por fase padre. Hoy es un **placeholder fijo** en el backend (cálculo real = deuda técnica). Definición pretendida: `% de sub-fases con estado != null` (contenido cargado, no aprobado) — un padre puede estar 100% y "En revisión" a la vez. No hay estado agregado por fase padre; si se muestra uno, es criterio del front (ej. la sub-fase más avanzada). |
 | **Máquina de estados de fase** | `null`→`PREPARADO` (operativo) · `PREPARADO`→`APROBADO` (revisor, **terminal**) · `PREPARADO`→`OBSERVADO` (revisor, comentario obligatorio) · `OBSERVADO`→`PREPARADO` (operativo). **No hay desbloqueo secuencial.** Fase `APROBADO` = solo lectura (deshabilitar todos los `PUT`/subidas → el backend responde 409). |
@@ -377,8 +386,11 @@ formulario en diálogo + confirmación de borrado) que se repite en casi todos l
       "ningún usuario coincide" con botón de limpiar
 
 **Lo que NO cubre** (no está en el contrato del backend): la búsqueda **no ignora acentos** ("Perez"
-no encuentra a "Pérez" — decisión asumida del backend, avisada en la UI), no hay forma de
-restablecer la contraseña de nadie, y el borrado es siempre lógico — la fila nunca se elimina.
+no encuentra a "Pérez" — decisión asumida del backend, avisada en la UI) y el borrado es siempre
+lógico — la fila nunca se elimina.
+
+> Esta lista decía también "no hay forma de restablecer la contraseña de nadie". **Dejó de ser
+> cierto el 2026-09-20**: ver el sprint de restablecimiento de contraseña más abajo.
 
 ---
 
@@ -941,7 +953,7 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-07 | **Borrar proyecto solo para SUPERADMIN**, aunque el backend lo permita a cualquier revisor del proyecto (`esRevisor` = SUPERADMIN, GERENTE o SUPERVISOR) | En este sistema los roles de proyecto los tienen **estudiantes**, y el guard del servidor solo protege el trabajo *aprobado*: un equipo con ocho fases preparadas y ninguna aprobada podría perderlo entero por un clic de su propio gerente. El riesgo es asimétrico — el caso legítimo (proyecto creado por error) cuesta pedírselo al administrador; el caso malo cuesta medio semestre. Si algún día se decide abrirlo a los revisores, lo correcto es **endurecer la regla en el backend** (ninguna fase con estado distinto de `null`), no aflojarla en el cliente. La confirmación exige **escribir el nombre del proyecto**: el borrado es físico y en cascada, así que un "¿Estás seguro?" es poco. Con fases aprobadas el botón sale deshabilitado con el motivo, en vez de dejar chocar con el 409 — el chequeo del cliente es comodidad, la autoridad sigue siendo el servidor |
 | 2026-09-04 | **Período académico del proyecto** (`"2026-2"`): campo obligatorio al crear, columna en la lista y tercer filtro del buscador, poblado desde `GET /proyectos/periodos` | Cada semestre entra una cohorte nueva y la lista crece para siempre. Se descartó resolverlo borrando lo viejo: son trabajos calificados y el historial de fases es la evidencia de lo que hizo cada alumno. Agrupar por cohorte deja la lista manejable **sin destruir nada** y sirve además para mostrar trabajos de años anteriores. El período **no se escribe a mano**: `SelectorPeriodo.vue` lo arma con dos desplegables (año + semestre) porque el backend valida el formato con `@Pattern` y rechaza todo lo demás con un 400 — hasta un espacio al final—, así que un campo de texto sería regalarle al usuario un error evitable. Preseleccionado al semestre en curso (corte en julio, aproximación al calendario UCB, editable). **Decisión del usuario:** la lista **no** arranca filtrada, para que un proyecto de un semestre anterior no parezca haber desaparecido |
 | 2026-09-04 | La UI **avisa que la búsqueda distingue acentos** cuando hay texto escrito | El backend decidió no usar `unaccent` (desproporcionado para una tabla administrativa) y lo documentó. Callarlo en la UI haría que un resultado incompleto pareciera un bug; decirlo convierte la limitación en algo que el usuario puede sortear escribiendo el acento |
-| 2026-09-04 | **Un solo SUPERADMIN por ahora**, apoyándose en el guard de auto-bloqueo en vez de en un segundo administrador | Decisión del usuario. El sistema **sí** permite varios (`POST /usuarios` con `rolSistema: SUPERADMIN` es la única forma de crearlos), pero mientras todo sea local el riesgo es bajo: `AdminBootstrapRunner` vuelve a sembrar el admin si no queda ninguno — siempre que se aplique el arreglo de que compruebe `activo`. **Reconsiderar en el despliegue**, donde el runner no corre (`@Profile("dev")`). Lo que un segundo admin NO resolvería igual: **no existe recuperación de contraseña en todo el sistema** (sin endpoint de cambio ni reseteo, y `UsuarioUpdateRequest` no lleva `password`), así que un admin único que olvide su contraseña deja el sistema sin administrar y el guard no lo evita — la contraseña guardada en un gestor **es** el plan de recuperación. Si algún día se suman más admins, tener en cuenta que SUPERADMIN tiene bypass total sobre todos los proyectos y que **las acciones de gestión de usuarios no se auditan**: `@Auditable` solo cubre preparar/aprobar/observar fases |
+| 2026-09-04 | ~~**Un solo SUPERADMIN por ahora**~~ **(revertida el 2026-09-20)**, apoyándose en el guard de auto-bloqueo en vez de en un segundo administrador | Decisión del usuario. El sistema **sí** permite varios (`POST /usuarios` con `rolSistema: SUPERADMIN` es la única forma de crearlos), pero mientras todo sea local el riesgo es bajo: `AdminBootstrapRunner` vuelve a sembrar el admin si no queda ninguno — siempre que se aplique el arreglo de que compruebe `activo`. **Reconsiderar en el despliegue**, donde el runner no corre (`@Profile("dev")`). Lo que un segundo admin NO resolvería igual: **no existe recuperación de contraseña en todo el sistema** (sin endpoint de cambio ni reseteo, y `UsuarioUpdateRequest` no lleva `password`), así que un admin único que olvide su contraseña deja el sistema sin administrar y el guard no lo evita — la contraseña guardada en un gestor **es** el plan de recuperación. Si algún día se suman más admins, tener en cuenta que SUPERADMIN tiene bypass total sobre todos los proyectos y que **las acciones de gestión de usuarios no se auditan**: `@Auditable` solo cubre preparar/aprobar/observar fases |
 | 2026-09-04 | **La UI impide que un SUPERADMIN se quite el acceso a sí mismo** (`lib/usuarios.ts`): en la fila propia, "Desactivar" queda deshabilitado con el motivo en el tooltip, y en el diálogo de edición se bloquean el rol y el interruptor de activo | El backend **no protege** contra esto: `DELETE /usuarios/{miId}` devuelve 204, el token muere en el acto y el login siguiente da 401 (verificado con un SUPERADMIN descartable, no con la cuenta real). Y el sembrado de arranque no rescata, porque `existsByRolSistema` no mira `activo`: ve la fila desactivada y no crea a nadie → el último SUPERADMIN puede dejar el sistema sin administrador de forma permanente. Basta con bloquear el auto-bloqueo: si solo se puede desactivar o degradar a **otros**, siempre queda al menos un SUPERADMIN activo, el que hace el cambio. Es comodidad, no seguridad — por la API directa sigue siendo posible |
 | 2026-09-04 | La política de contraseña del frontend baja de **100 a 72** caracteres y suma un límite de **72 bytes UTF-8** | El backend implementó `@PasswordSegura` con máximo 72 (límite duro de bcrypt), no 100: mantener 100 en el frontend habría dejado pasar contraseñas que la API rechaza. El límite extra en bytes cubre un bug del backend, que cuenta caracteres donde bcrypt cuenta bytes y devuelve 500 con contraseñas acentuadas largas — ver deuda técnica |
 
@@ -960,6 +972,11 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 | 2026-09-16 | **Los mensajes de error que arma el cliente son genéricos**: sin puertos, sin la palabra "backend", sin textos crudos de axios. El detalle técnico va a la consola, solo en desarrollo (`pistaDesarrollo` en `api/http.ts`) | Pedido del usuario por seguridad: el mensaje de red decía "¿El backend está corriendo en :8080?", que le cuenta a cualquiera cómo está armado el sistema. **No es una protección real** —la URL de la API está en el JavaScript compilado y en la pestaña de red—, pero no hay por qué anunciarla en pantalla. El mismo criterio se aplicó en el backend el mismo día |
 | 2026-09-16 | **El MPA (5.2) se bloquea al marcar la sub-fase como preparada, no al subir la versión final**, con confirmación que nombra los archivos que se entregan. Una observación lo desbloquea | Decisión del usuario: un documento equivocado por error humano quedaba como el final sin forma de corregirlo. Preparar es entregar a revisión, así que es ahí donde tiene sentido fijarlo. El backend lo hace cumplir (409 "MPA bloqueado") y deriva `bloqueado` del estado de la fase |
 | 2026-09-16 | **Cambios sin guardar en los formularios de fase**: "Marcar preparada" guarda antes lo pendiente (y no prepara si el guardado falla), y salir de la página con cambios pide confirmación. **Sin autoguardado mientras se escribe** | Pedido del usuario: lo escrito se perdía sin pulsar Guardar. Preparar con cambios sin guardar mandaba a revisión la versión vieja. El autoguardado se descartó: con dos personas en la misma sub-fase, guardar cada pocos segundos haría saltar el 409 de bloqueo optimista sin que nadie hubiera pulsado nada |
+| 2026-09-17 | **La 4.3 valora el riesgo de control y deriva el de incorrección material**; el mapa de calor pasa a leerse como el **riesgo inherente**. Y 3.1/3.2 se reorganizan **por ciclo** (`EvidenciasPorCiclo`) en vez de un selector suelto | Decisión del usuario sobre dos alternativas. Pedir los tres riesgos a mano dejaba dos escalas que podían contradecirse en la misma pantalla; la NIA 315 valora el inherente por verosimilitud y magnitud, que es lo que la matriz ya pedía. En 3.1/3.2, el selector hacía de filtro y de etiqueta a la vez y su opción por defecto era "Todos los ciclos" |
+| 2026-09-19 | **El marco regulatorio y el normativo son dos campos en la 1.1**, con ayuda persistente que nombra al otro, y el formulario pasa al patrón `CAMPOS` | Pedido de la cátedra: un solo campo mezclaba el entorno legal del negocio con las normas contables y de auditoría. La ayuda va en un `<p>` y no en el `placeholder` porque el placeholder desaparece con la primera tecla, justo cuando más se necesita |
+| 2026-09-20 | **El `ADMINISTRADOR` deja de tener bypass de escritura sobre proyectos ajenos** (`usePermisos` solo le habilita ver y borrar; `AvisoSoloLectura` lo explica en pantalla) | Espeja la separación de funciones del backend. Si la UI no lo espejara, seguiría dibujando botones que el servidor rechaza con 403, que es la peor forma de comunicar un permiso. El aviso además dice **cómo salir** de la situación: pedir que lo inviten al proyecto |
+| 2026-09-20 | **Revierte la decisión del 2026-09-04 ("un solo administrador por ahora")**: el sistema admite varios y la UI lo acompaña — confirmación al suspender a un administrador nombrando la consecuencia, y aviso a los demás | Un administrador único es un punto de falla y el rescate exige reiniciar el servidor. ISO/IEC 27001 A.8.2 y NIST SP 800-53 AC-2/AC-6 no piden jerarquías entre administradores sino controles alrededor del privilegio: acción reversible, registro y monitoreo |
+| 2026-09-20 | **La bitácora traduce acción y detalle a lenguaje corriente** (`lib/auditoria.ts`) y **no esconde lo que no conoce**: una acción sin traducción se muestra con su nombre crudo legible, y un detalle que no parsea no rompe la pantalla | Mostrar `USUARIO_ROL_CAMBIADO` y un JSON crudo convertiría la pantalla en un volcado de base de datos. Y una bitácora que esconde lo que no sabe explicar no sirve como prueba de nada |
 
 ## Deuda técnica y pendientes
 
@@ -2420,4 +2437,67 @@ existía desde el primer sprint y **no había forma de leerla sin entrar a la ba
 **541 tests** (520 + 21: `usePermisos`, `lib/auditoria` y `api/auditoria`). `type-check` sigue
 fallando solo por los dos specs previos y `lint` por los 7 errores previos y ajenos. El ensayo E2E
 sigue en **110/110** sin tocarlo: ningún paso dependía del pase de escritura del administrador.
-Sin commitear.
+Commiteado en `7e29347` («Bitácora del sistema y administrador en solo lectura»); el backend, en
+`37fb374` («Renombre a ADMINISTRADOR, separación de funciones y bitácora»).
+
+---
+
+**Sesión 20 de septiembre de 2026 (segunda parte) — restablecer la contraseña de un usuario.**
+A pedido del usuario: *"como de momento el sistema no tiene un correo que envíe reseteos de
+contraseña, ¿podrías implementar en la pantalla de gestión de usuarios, para los administradores,
+que permita resetear contraseña de los usuarios, dándoles una nueva generada aleatoriamente?"*
+
+**El agujero que cierra.** Sin correo no puede existir un "olvidé mi contraseña", así que una
+contraseña perdida era una **cuenta perdida**: la única salida era crear otra cuenta, y la persona
+perdía su historial mientras las fases seguían apuntando al usuario viejo (`preparado_por`,
+`revisado_por`). Estaba previsto como hueco, no como olvido — `HANDOFF.md` decía textualmente *"no
+hay endpoint todavía"*, y la lista de "lo que NO cubre" de F2 lo nombraba.
+
+**Decisión de fondo del usuario, consultada antes de empezar: la contraseña generada es _temporal_.**
+La persona entra con ella y lo primero y único que puede hacer es definir una propia. Sin ese paso
+el administrador quedaría conociendo indefinidamente una credencial válida de otra persona, lo que
+vacía la autoría que este sistema existe para registrar. Es además lo que pide NIST SP 800-63B para
+un secreto generado por el sistema y entregado por un tercero. El usuario eligió también los cuatro
+efectos: cerrar las sesiones abiertas del afectado, registrar en la bitácora, **avisarle al
+afectado** y avisar a los demás administradores si el afectado administra.
+
+**Lo que se construyó.**
+
+- **Backend:** migración `V22` (`usuario.password_temporal`), `GeneradorPasswordTemporal`,
+  `POST /usuarios/{id}/resetear-password`, y `PasswordTemporalFilter` — ver `HANDOFF.md` §10, nota
+  del 2026-09-20, que tiene el detalle y los porqués.
+- **Frontend:** botón de la llave en la tabla de usuarios con confirmación previa,
+  `DialogoPasswordTemporal.vue` (la contraseña se ve **una sola vez**, con botón de copiar y sin
+  forma de cerrarlo por accidente), etiqueta "Contraseña temporal" en la fila, ruta
+  `/definir-password` fuera del `AppLayout` con su guard, y `esContrasenaTemporalPendiente()` en
+  `lib/errores.ts`.
+
+**Tres cosas que aparecieron y conviene no perder.**
+
+1. **El candado también va en el backend, no solo en el guard del router.** Un guard de router se
+   saltea llamando la API directo; si la obligación viviera solo ahí, "está obligado a cambiarla"
+   sería falso y se caería el motivo entero de que la contraseña sea temporal. Mismo criterio que
+   `AvisoSoloLectura` / `ProyectoSecurity`: el frontend espeja lo que el servidor aplica.
+2. **Los dos 403 hay que distinguirlos.** `sesionRechazada()` trataba cualquier 403 como sesión
+   inválida, y `auth.restaurar()` borra los tokens cuando eso da `true`. Con un 403 genérico, el
+   candado **expulsaba** al usuario en vez de encerrarlo. Se resolvió con un `title` propio desde el
+   backend y `esContrasenaTemporalPendiente()` del lado del cliente, con su test.
+3. **`getServletPath()` devuelve cadena vacía** cuando el servlet está mapeado en la raíz, que es el
+   caso. La lista blanca del filtro no coincidía con nada y bloqueaba también las tres rutas de
+   salida — encerrando al usuario sin poder ni siquiera cerrar sesión. Lo atraparon los tests del
+   candado; se usa `getRequestURI()` menos el context path.
+
+**Verificación.** Backend **283 tests** (263 + 20). Frontend **565** (541 + 24). El ensayo contra el
+backend real pasó de 110 a **123/123**, con el ciclo completo del restablecimiento incluido — es lo
+único que ejercita el candado de punta a punta con HTTP real. Además, dos comprobaciones que ninguna
+suite cubre: que el 403 llegue **con cabeceras de CORS** (con `curl` no se ve; sin ellas el navegador
+reporta un error de CORS en vez del 403) y el recorrido entero por navegador headless, incluido que
+el diálogo de la contraseña no se cierre con Escape. `type-check` y `lint` siguen fallando **solo**
+por los 2 + 7 errores previos y ajenos.
+
+**Fuera de alcance a propósito**, por si se retoma: marcar como temporal también la contraseña que
+el administrador inventa al crear una cuenta (una línea, cierra el mismo agujero, pero cambia el
+alta de usuarios y no es lo que se pidió); vencimiento de la contraseña temporal (sin correo,
+"venció" y "pedile otra al administrador" son la misma cosa); y `@Version` en `Usuario`, que solo
+haría falta para el caso de dos administradores restableciendo a la misma persona a la vez — hoy
+gana el último y el otro se queda con un papel inservible, anotado como limitación asumida.

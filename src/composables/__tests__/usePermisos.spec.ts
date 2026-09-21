@@ -26,6 +26,7 @@ function sesion(rolSistema: RolSistema) {
     email: 'x@ucb.edu.bo',
     rolSistema,
     activo: true,
+    passwordTemporal: false,
   } satisfies UsuarioActual
 }
 

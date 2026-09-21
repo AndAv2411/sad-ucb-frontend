@@ -15,6 +15,13 @@ export interface UsuarioActual {
   email: string
   rolSistema: RolSistema
   activo: boolean
+  /**
+   * `true` si la contraseña vigente es la que un administrador generó al
+   * restablecerla. Mientras lo sea, el backend responde 403 en todo salvo este
+   * endpoint, `cambiarPassword` y `logout`, así que el guard del router manda a
+   * `/definir-password` y no deja ir a ninguna otra pantalla.
+   */
+  passwordTemporal: boolean
 }
 
 export interface LoginRequest {
@@ -86,8 +93,14 @@ export interface CambiarPasswordRequest {
 
 /**
  * Cambia la contraseña de **la cuenta autenticada**; el id sale del token, no
- * de un parámetro. No es un endpoint de administración: un ADMINISTRADOR no puede
- * cambiar la de otra persona por acá (ni por ninguna otra, hoy).
+ * de un parámetro. No es un endpoint de administración: un ADMINISTRADOR no
+ * puede cambiar la de otra persona por acá — para eso está
+ * `resetearPassword` en `api/usuarios.ts`, que es otra cosa (genera una
+ * temporal y obliga a cambiarla).
+ *
+ * Es además **la única forma de levantar la marca de contraseña temporal**: si
+ * un administrador restableció esta contraseña, la cuenta recibe 403 en el
+ * resto de la API hasta que se llame acá, con la temporal como `passwordActual`.
  *
  * Responde `204`. Errores: **401** si la contraseña actual no coincide, **400**
  * si la nueva no cumple la política o es igual a la actual.

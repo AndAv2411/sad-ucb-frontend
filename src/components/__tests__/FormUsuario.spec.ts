@@ -18,6 +18,7 @@ const YO: Usuario = {
   email: 'admin@ucb.edu.bo',
   rolSistema: 'ADMINISTRADOR',
   activo: true,
+  passwordTemporal: false,
 }
 const OTRO: Usuario = { ...YO, id: 2, nombre: 'Ana Pérez', email: 'ana@ucb.edu.bo' }
 

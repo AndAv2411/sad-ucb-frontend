@@ -25,6 +25,15 @@ const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
   USUARIO_ROL_CAMBIADO: { etiqueta: 'Rol cambiado' },
   USUARIO_DESACTIVADO: { etiqueta: 'Usuario suspendido' },
   USUARIO_REACTIVADO: { etiqueta: 'Usuario reactivado' },
+  USUARIO_PASSWORD_RESETEADO: {
+    etiqueta: 'Contraseña restablecida',
+    descripcion:
+      'Un administrador le generó una contraseña temporal. La contraseña en sí nunca se registra.',
+  },
+  USUARIO_PASSWORD_DEFINIDA: {
+    etiqueta: 'Contraseña definida',
+    descripcion: 'La persona eligió su propia contraseña. Cierra un restablecimiento anterior.',
+  },
 }
 
 /** Nombre legible de la acción; si no se conoce, el crudo con los guiones bajos deshechos. */
@@ -48,7 +57,11 @@ export function descripcionAccion(accion: string): string | null {
  */
 export function severidadAccion(accion: string): 'danger' | 'warn' | 'info' | 'secondary' {
   if (accion === 'PROYECTO_ELIMINADO' || accion === 'USUARIO_DESACTIVADO') return 'danger'
-  if (accion === 'USUARIO_ROL_CAMBIADO') return 'warn'
+  // Restablecer la contraseña de alguien es poder entrar a su cuenta, así que va
+  // destacada como el cambio de rol y no con el resto de las USUARIO_*, que caen
+  // en `info` por el `startsWith` de abajo. Definir la propia, en cambio, es lo
+  // que se espera que pase: no hay nada que mirar dos veces.
+  if (accion === 'USUARIO_ROL_CAMBIADO' || accion === 'USUARIO_PASSWORD_RESETEADO') return 'warn'
   if (accion.startsWith('USUARIO_')) return 'info'
   return 'secondary'
 }
@@ -72,7 +85,15 @@ export function resumirDetalle(entrada: EntradaBitacora): string {
       return `${quien ?? 'Un usuario'}: de ${rol(datos.de)} a ${rol(datos.a)}`
     case 'USUARIO_DESACTIVADO':
     case 'USUARIO_REACTIVADO':
+    case 'USUARIO_PASSWORD_RESETEADO':
       return quien ?? 'Un usuario'
+    // La escribe el propio interesado, así que no hay email en el detalle: la
+    // columna "Quién" ya dice de quién se trata. Lo que aporta esta fila es si
+    // cierra un restablecimiento o si fue un cambio por voluntad propia.
+    case 'USUARIO_PASSWORD_DEFINIDA':
+      return datos.trasReseteo === true
+        ? 'Tras un restablecimiento hecho por un administrador'
+        : 'Cambio por decisión propia'
     default:
       return generico(entrada, datos)
   }

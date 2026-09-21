@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
-import { erroresPorCampo, mensajeError, mostrarError, sinErroresDeLista } from '@/lib/errores'
+import {
+  erroresPorCampo,
+  esContrasenaTemporalPendiente,
+  mensajeError,
+  mostrarError,
+  sesionRechazada,
+  sinErroresDeLista,
+} from '@/lib/errores'
 import * as toast from '@/lib/toast'
 
 /**
@@ -117,5 +124,47 @@ describe('sinErroresDeLista', () => {
 
   it('no rompe con un mapa vacío', () => {
     expect(sinErroresDeLista({}, 'equipo')).toEqual({})
+  })
+})
+
+/**
+ * Los dos 403 que existen en la aplicación significan lo contrario, y hay que
+ * poder distinguirlos: "no tienes permiso" es un callejón, y el candado de
+ * contraseña temporal es un desvío con salida.
+ *
+ * **Confundirlos tiene una consecuencia concreta**, no teórica: `sesionRechazada`
+ * trata cualquier 403 como sesión inválida, y `auth.restaurar()` borra los
+ * tokens cuando eso da `true`. Sin la distinción, el candado expulsaría al
+ * usuario al login en vez de mandarlo a definir su contraseña — justo a la
+ * persona que está haciendo lo correcto.
+ */
+describe('el candado de contraseña temporal', () => {
+  const candado = axiosErr(403, {
+    title: 'Contraseña temporal',
+    detail: 'Define una propia para volver a usar el sistema.',
+  })
+  const sinPermiso = axiosErr(403, {
+    title: 'Acceso denegado',
+    detail: 'No tienes permisos para esta operación',
+  })
+
+  it('reconoce el 403 del candado', () => {
+    expect(esContrasenaTemporalPendiente(candado)).toBe(true)
+  })
+
+  /** El que más importa: un 403 de permisos NO es el candado. */
+  it('no confunde un 403 de falta de permiso', () => {
+    expect(esContrasenaTemporalPendiente(sinPermiso)).toBe(false)
+  })
+
+  it('tampoco confunde un 401', () => {
+    expect(esContrasenaTemporalPendiente(axiosErr(401, { title: 'Sesión inválida' }))).toBe(false)
+  })
+
+  /** La razón de ser de la distinción: la sesión del candado es válida. */
+  it('no cuenta como sesión rechazada, y el 403 de permisos sí', () => {
+    expect(sesionRechazada(candado)).toBe(false)
+    expect(sesionRechazada(sinPermiso)).toBe(true)
+    expect(sesionRechazada(axiosErr(401, { title: 'Sesión inválida' }))).toBe(true)
   })
 })

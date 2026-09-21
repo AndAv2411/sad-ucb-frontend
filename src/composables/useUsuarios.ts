@@ -5,6 +5,7 @@ import {
   crearUsuario,
   desactivarUsuario,
   listarUsuarios,
+  resetearPassword,
   type UsuarioCreate,
   type UsuarioUpdate,
 } from '@/api/usuarios'
@@ -86,6 +87,21 @@ export function useDesactivarUsuario() {
   const invalidar = useInvalidarUsuarios()
   return useMutation({
     mutationFn: (id: number) => desactivarUsuario(id),
+    onSuccess: invalidar,
+  })
+}
+
+/**
+ * Restablece la contraseña de otro usuario y devuelve la generada, en claro y
+ * por única vez. Ver `api/usuarios.ts` para los efectos.
+ *
+ * Se invalida el listado porque la fila cambia: esa cuenta pasa a tener
+ * `passwordTemporal: true` y la tabla lo muestra.
+ */
+export function useResetearPassword() {
+  const invalidar = useInvalidarUsuarios()
+  return useMutation({
+    mutationFn: (id: number) => resetearPassword(id),
     onSuccess: invalidar,
   })
 }

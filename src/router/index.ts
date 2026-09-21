@@ -34,6 +34,31 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    /**
+     * Fuera del AppLayout a propósito: quien llega acá no puede ir a ningún
+     * lado hasta definir su contraseña, así que ofrecerle una barra de
+     * navegación sería mentirle. Y de paso evita que la campana de
+     * notificaciones dispare consultas que el backend va a rechazar con 403.
+     *
+     * **No lleva `meta.publica`**: marcarla pública haría `requiereSesion`
+     * falso y la dejaría abierta a cualquiera. Hace falta sesión iniciada —
+     * justamente la que se abrió con la contraseña temporal.
+     */
+    path: '/definir-password',
+    component: () => import('@/layouts/BlankLayout.vue'),
+    children: [
+      {
+        // El nombre va en el hijo y no en el padre: vue-router avisa que una
+        // ruta con hijos no debería tener nombre propio, porque navegar a ella
+        // renderizaría el layout vacío. Mismo patrón que /auth.
+        path: '',
+        name: 'definir-password',
+        component: () => import('@/views/auth/DefinirPasswordView.vue'),
+        meta: { titulo: 'Define tu contraseña' },
+      },
+    ],
+  },
+  {
     path: '/',
     component: () => import('@/layouts/AppLayout.vue'),
     children: [
@@ -155,6 +180,29 @@ router.beforeEach(async (to) => {
 
   if (requiereSesion && !auth.autenticado) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  /**
+   * Candado de contraseña temporal. Va antes del chequeo de rol: a alguien que
+   * todavía no definió su contraseña no le importa si además es administrador.
+   *
+   * Espeja lo que el backend ya aplica (`PasswordTemporalFilter`, 403 en todo
+   * salvo perfil, cambio de contraseña y cierre de sesión). Acá no es seguridad
+   * —eso lo pone el servidor—, es no dejar a nadie mirando pantallas que van a
+   * fallar enteras.
+   *
+   * Las tres condiciones hacen falta: sin excluir la propia ruta habría bucle
+   * de redirección, y sin excluir las públicas quedaría atrapado quien quiera
+   * volver al login.
+   */
+  if (auth.usuario?.passwordTemporal && to.name !== 'definir-password' && !to.meta.publica) {
+    return { name: 'definir-password' }
+  }
+
+  // La otra mitad: sin esto la pantalla queda huérfana y alcanzable a mano
+  // cuando ya no aplica.
+  if (!auth.usuario?.passwordTemporal && to.name === 'definir-password') {
+    return { name: 'dashboard' }
   }
 
   if (to.meta.soloAdministrador && !auth.esAdministrador) {

@@ -23,7 +23,7 @@ vi.mock('@/api/http', () => ({
   },
 }))
 
-const { listarUsuarios, crearUsuario, actualizarUsuario, desactivarUsuario } =
+const { listarUsuarios, crearUsuario, actualizarUsuario, desactivarUsuario, resetearPassword } =
   await import('@/api/usuarios')
 
 describe('api/usuarios', () => {
@@ -106,9 +106,10 @@ describe('api/usuarios', () => {
   })
 
   /**
-   * El `PUT` NO lleva contraseña: el backend no tiene forma de cambiar la de
-   * otro usuario. Si algún día se agrega el campo al formulario de edición,
-   * este test avisa que el contrato cambió.
+   * El `PUT` NO lleva contraseña, y eso no cambió al agregarse el
+   * restablecimiento: esa es una acción aparte, con su propio endpoint y sus
+   * propios efectos. Si alguna vez apareciera un `password` en el body de la
+   * edición, este test avisa que el contrato se mezcló.
    */
   it('actualizarUsuario manda los cuatro campos y ninguna contraseña', async () => {
     put.mockResolvedValue({ data: { id: 7 } })
@@ -135,5 +136,22 @@ describe('api/usuarios', () => {
     del.mockResolvedValue({ data: null })
     await desactivarUsuario(9)
     expect(del).toHaveBeenCalledWith('/usuarios/9')
+  })
+
+  /**
+   * La contraseña la genera el backend, no el cliente: este `POST` no manda
+   * cuerpo. Si alguna vez el frontend empezara a proponer la contraseña, dejaría
+   * de haber una sola fuente de la política (`@PasswordSegura`) y el generador
+   * dictable del backend quedaría sin usar.
+   */
+  it('resetearPassword pega en la ruta del id y no manda cuerpo', async () => {
+    post.mockResolvedValue({ data: { password: 'kfru-3mqp-7xtz' } })
+
+    const resultado = await resetearPassword(4)
+
+    const [url, body] = post.mock.calls[0]!
+    expect(url).toBe('/usuarios/4/resetear-password')
+    expect(body).toBeUndefined()
+    expect(resultado).toEqual({ password: 'kfru-3mqp-7xtz' })
   })
 })

@@ -38,8 +38,9 @@ const auth = useAuthStore()
       </dl>
 
       <p class="mt-6 text-xs text-surface-600 dark:text-surface-400">
-        No hay recuperación de contraseña olvidada: si la pierdes, un administrador tiene que
-        crearte una cuenta nueva.
+        No hay recuperación automática de contraseña: el sistema no envía correos. Si la olvidas,
+        pídele a un administrador que te la restablezca — te dará una temporal y al entrar
+        elegirás una nueva.
       </p>
     </template>
   </Card>

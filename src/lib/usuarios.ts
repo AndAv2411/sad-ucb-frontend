@@ -1,23 +1,22 @@
 import type { RolSistema } from '@/types/domain'
 
 /**
- * Reglas para no quedarse afuera del sistema.
+ * Reglas de la pantalla de usuarios: cuándo una acción sobre una fila no tiene
+ * sentido, y con qué palabras decirlo.
  *
- * El backend **no protege** contra esto (verificado el 2026-09-04):
- * `DELETE /usuarios/{id}` sobre uno mismo devuelve 204, el token muere en el
- * acto y el siguiente login da 401. Peor todavía, el sembrado de ADMINISTRADOR de
- * arranque no rescata la situación: `AdminBootstrapRunner` sale temprano si
- * `existsByRolSistema(ADMINISTRADOR)` —que **no** mira `activo`— encuentra la fila
- * desactivada. O sea que el último ADMINISTRADOR puede dejar el sistema sin
- * administrador de forma permanente, y sin tocar la base no se sale de ahí.
+ * **Historia, porque cambió:** estas reglas nacieron el 2026-09-04 como parche
+ * de UI, cuando el backend efectivamente no protegía contra el auto-bloqueo
+ * (`DELETE /usuarios/{id}` sobre uno mismo devolvía 204 y dejaba el sistema sin
+ * administrador). Desde el 2026-09-07 sí protege: esos tres casos responden 409
+ * (`AutoBloqueoAdministradorException`). Así que **ya no son la única defensa**
+ * —el texto que decía "comodidad, no seguridad" quedó viejo—, pero siguen
+ * haciendo falta: ofrecer un botón que siempre va a fallar es peor interfaz que
+ * explicar por adelantado por qué no está disponible.
  *
- * Mientras el backend no ponga el guard, estas reglas lo evitan desde la UI.
- * Son **comodidad, no seguridad**: quien llame a la API directamente sigue
- * pudiendo hacerlo. Ver NEXT_STEPS (deuda técnica).
- *
- * Alcanza con impedir que alguien se quite el acceso **a sí mismo**: si un
- * ADMINISTRADOR solo puede desactivar o degradar a otros, siempre queda al menos
- * uno activo — el que está haciendo el cambio.
+ * No todas espejan un guard del backend. `motivoBloqueoResetear` bloquea además
+ * las cuentas inactivas, que el backend sí permite restablecer: generarle una
+ * contraseña a alguien que no puede iniciar sesión produce un secreto inútil.
+ * Eso es criterio de la interfaz, no una regla de seguridad.
  */
 
 /** Cuenta que se está por modificar, en lo mínimo que hace falta para decidir. */
@@ -53,6 +52,29 @@ export function motivoBloqueoEditar(
 ): string | null {
   if (idUsuarioActual != null && usuario.id === idUsuarioActual) {
     return 'Es tu propia cuenta: no puedes quitarte el rol de administrador ni desactivarte, porque perderías el acceso al sistema.'
+  }
+  return null
+}
+
+/**
+ * Restablecer la contraseña de alguien. Dos motivos para no ofrecerlo:
+ *
+ * - **La cuenta propia.** El backend responde 409: la acción cerraría la sesión
+ *   de quien la pide en el mismo request que le devuelve la contraseña.
+ * - **Una cuenta inactiva.** Acá el backend *sí* deja, pero no serviría de
+ *   nada: un usuario desactivado no puede iniciar sesión, así que la
+ *   contraseña generada nacería inútil y el diálogo pediría guardar un secreto
+ *   que no abre nada.
+ */
+export function motivoBloqueoResetear(
+  usuario: Pick<UsuarioAfectado, 'id' | 'activo'>,
+  idUsuarioActual: number | null | undefined,
+): string | null {
+  if (idUsuarioActual != null && usuario.id === idUsuarioActual) {
+    return 'Es tu propia cuenta: cámbiala desde tu perfil, así no pierdes la sesión.'
+  }
+  if (!usuario.activo) {
+    return 'Está inactivo: reactívalo primero, o no podrá usar la contraseña nueva.'
   }
   return null
 }

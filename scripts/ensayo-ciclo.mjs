@@ -704,6 +704,46 @@ try {
   r = await llamar(A, 'DELETE', `/usuarios/${(await llamar(A, 'GET', '/auth/me')).data.id}`)
   ok('ADMINISTRADOR no puede desactivarse a sí mismo (409)', r.status === 409, det(r))
 
+  // Restablecer contraseña: el único camino cuando alguien la olvida, porque el
+  // sistema no manda correos. Se ejercita el ciclo entero —generar, entrar con
+  // la temporal, chocar contra el candado, definir la propia, volver a
+  // trabajar— porque el candado es lo que no se puede probar de otra forma:
+  // cambia el comportamiento de TODA la API para ese usuario.
+  const sesionPrevia = await entrar(nu.email, PASS)
+  ok('el usuario tiene una sesión abierta antes del reset', !!sesionPrevia)
+  r = await llamar(A, 'POST', `/usuarios/${nu.id}/resetear-password`)
+  ok('admin restablece la contraseña', r.status === 200, det(r))
+  const passTemporal = r.data?.password
+  ok('devuelve una contraseña dictable (xxxx-xxxx-xxxx)', /^[a-z2-9]{4}(-[a-z2-9]{4}){2}$/.test(passTemporal ?? ''), passTemporal)
+  ok('la contraseña anterior deja de servir', !(await entrar(nu.email, PASS)))
+  // `entrar` devuelve el par de tokens, no el string: sin `.accessToken` el header
+  // sale como "Bearer [object Object]" y todo responde 401.
+  const T = (await entrar(nu.email, passTemporal))?.accessToken
+  ok('se entra con la temporal', !!T)
+  r = await llamar(T, 'GET', '/proyectos')
+  ok('con contraseña temporal, el resto de la API responde 403', r.status === 403, det(r))
+  ok('y el 403 se distingue del de permisos', r.data?.title === 'Contraseña temporal', det(r))
+  r = await llamar(T, 'GET', '/auth/me')
+  ok('el perfil sí se puede ver', r.status === 200 && r.data?.passwordTemporal === true, det(r))
+  r = await llamar(T, 'POST', '/auth/cambiar-password', {
+    json: { passwordActual: passTemporal, passwordNueva: PASS },
+  })
+  ok('define una contraseña propia', r.status === 204 || r.status === 200, det(r))
+  const YA = (await entrar(nu.email, PASS))?.accessToken
+  r = await llamar(YA, 'GET', '/proyectos')
+  ok('tras definirla, la API vuelve a funcionar', r.status === 200, det(r))
+  r = await llamar(YA, 'GET', '/auth/me')
+  ok('y la marca de temporal se apagó', r.data?.passwordTemporal === false, det(r))
+  r = await llamar(A, 'GET', '/auditoria', { params: { accion: 'USUARIO_PASSWORD_RESETEADO' } })
+  ok(
+    'el reset quedó en la bitácora SIN la contraseña',
+    r.data?.content?.some((e) => e.detalle?.includes(nu.email)) &&
+      !r.data?.content?.some((e) => e.detalle?.includes(passTemporal)),
+    det(r),
+  )
+  r = await llamar(A, 'POST', `/usuarios/${(await llamar(A, 'GET', '/auth/me')).data.id}/resetear-password`)
+  ok('un ADMINISTRADOR no puede restablecer la suya (409)', r.status === 409, det(r))
+
   // ───────────────────────────── Perfil y borrado de proyecto
   sec('8. Perfil y borrado de proyecto')
   r = await llamar(E, 'POST', '/auth/cambiar-password', {

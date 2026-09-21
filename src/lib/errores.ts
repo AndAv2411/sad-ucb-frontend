@@ -43,6 +43,27 @@ export function esConflictoDeEdicion(error: unknown): boolean {
 }
 
 /**
+ * ¿El 403 es el candado de contraseña temporal?
+ *
+ * Cuando un administrador restablece la contraseña de alguien, esa cuenta puede
+ * iniciar sesión pero el backend le responde 403 en todo salvo ver su perfil,
+ * cambiar su contraseña y cerrar sesión, hasta que defina una propia.
+ *
+ * **Hay que distinguirlo de un 403 de permisos, y no es un detalle cosmético.**
+ * Los dos son 403, pero significan lo contrario: "no tienes permiso para esto"
+ * es un callejón, y este otro es un desvío con salida. Sin distinguirlos, el
+ * candado terminaría **expulsando** al usuario en vez de encerrarlo — ver
+ * `sesionRechazada` acá abajo, que trata cualquier 403 como sesión inválida.
+ *
+ * Se reconoce por el `title`, igual que `esConflictoDeEdicion`. El backend lo
+ * manda a propósito distinto del 403 genérico (`PasswordTemporalFilter`).
+ */
+export function esContrasenaTemporalPendiente(error: unknown): boolean {
+  const e = normalizarError(error)
+  return e.status === 403 && /contraseña temporal/i.test(e.title ?? '')
+}
+
+/**
  * ¿El servidor **rechazó la sesión**, o simplemente no se pudo preguntar?
  *
  * Son cosas distintas y conviene no confundirlas: un 401/403 dice que las
@@ -53,9 +74,15 @@ export function esConflictoDeEdicion(error: unknown): boolean {
  * Tratarlos igual tenía una consecuencia concreta: con el backend apagado, la
  * aplicación **borraba los tokens** y mandaba al login (verificado el
  * 2026-09-09, cortando la API con el navegador).
+ *
+ * El 403 del candado de contraseña temporal queda afuera a propósito: ahí la
+ * sesión es perfectamente válida — de hecho hace falta que lo sea para poder
+ * definir la contraseña nueva. Cerrarla sería expulsar a alguien por estar
+ * justo donde tiene que estar.
  */
 export function sesionRechazada(error: unknown): boolean {
   const status = normalizarError(error).status
+  if (status === 403 && esContrasenaTemporalPendiente(error)) return false
   return status === 401 || status === 403
 }
 

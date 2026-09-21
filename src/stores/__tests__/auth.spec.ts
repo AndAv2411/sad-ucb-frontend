@@ -22,6 +22,7 @@ const USUARIO: UsuarioActual = {
   email: 'ana@ucb.edu.bo',
   rolSistema: 'USUARIO',
   activo: true,
+  passwordTemporal: false,
 }
 const TOKENS = { accessToken: 'acc', refreshToken: 'ref', tokenType: 'Bearer' }
 
