@@ -5,6 +5,7 @@ import {
   contenidoDe,
   sinImplementar,
   transicionesDisponibles,
+  estadoAlRetirar,
 } from '@/lib/fases'
 import { CATALOGO_SUBFASES, type EstadoFase } from '@/types/domain'
 
@@ -103,6 +104,7 @@ describe('lib/fases', () => {
     it('desde "Por iniciar" (null) solo se puede preparar', () => {
       expect(transicionesDisponibles(null)).toEqual({
         preparar: true,
+        retirar: false,
         aprobar: false,
         observar: false,
       })
@@ -117,13 +119,14 @@ describe('lib/fases', () => {
     })
 
     /**
-     * No existe "despreparar": una vez enviada a revisión, el operativo que se
-     * equivocó necesita que un revisor la observe para poder volver a tocarla.
-     * Es deliberado del backend, no un olvido.
+     * En revisión, el revisor la aprueba u observa, y el operativo que la marcó
+     * por error puede retirarla (2026-09-22). Hasta esa fecha no había
+     * "despreparar" y dependía de que un revisor la observara.
      */
-    it('desde PREPARADO solo se aprueba u observa — no hay "despreparar"', () => {
+    it('desde PREPARADO se aprueba, se observa o se retira de revisión', () => {
       expect(transicionesDisponibles('PREPARADO')).toEqual({
         preparar: false,
+        retirar: true,
         aprobar: true,
         observar: true,
       })
@@ -137,9 +140,27 @@ describe('lib/fases', () => {
     it('APROBADO es terminal: ninguna transición sale de ahí', () => {
       expect(transicionesDisponibles('APROBADO')).toEqual({
         preparar: false,
+        retirar: false,
         aprobar: false,
         observar: false,
       })
+    })
+  })
+
+  describe('estadoAlRetirar', () => {
+    /** El caso típico: la marcó por error recién terminada. */
+    it('sin observación vuelve a "Por iniciar"', () => {
+      expect(estadoAlRetirar({ comentarioObservacion: null })).toBeNull()
+    })
+
+    /**
+     * Venía de una observación que todavía no se corrigió: volver a "Por
+     * iniciar" escondería lo que el revisor pidió.
+     */
+    it('con observación vuelve a OBSERVADO', () => {
+      expect(estadoAlRetirar({ comentarioObservacion: 'Falta el marco normativo' })).toBe(
+        'OBSERVADO',
+      )
     })
   })
 

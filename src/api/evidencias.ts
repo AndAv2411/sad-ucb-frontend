@@ -6,7 +6,10 @@ import type { ContextoEvidencia } from '@/types/domain'
  * Subida genérica de archivos asociados a una sub-fase (GUIA_FRONTEND.md §5).
  *
  * `faseId`, `contexto` y `cicloId` se mandan como **query params**, y el
- * multipart lleva solo `archivo`.
+ * multipart lleva `archivo` y, si se escribió, `descripcion`. La descripción va
+ * en el cuerpo y no en la URL porque es texto libre del usuario: con tildes y
+ * hasta 500 caracteres, no tiene nada que hacer en la query string (ni en los
+ * logs de acceso que la registran).
  *
  * Aclaración, porque el OpenAPI puede confundir: el backend los declara con
  * `@RequestParam`, que en una petición multipart Spring resuelve **tanto** de
@@ -24,6 +27,8 @@ export interface Evidencia {
   cicloId: number | null
   contexto: ContextoEvidencia
   nombreArchivo: string
+  /** Opcional, desde el 2026-09-22 (V24). `null` si no se escribió. */
+  descripcion: string | null
   tipoMime: string
   tamanoBytes: number
   /** Solo el id numérico — cruzar contra `GET /proyectos/{id}/miembros` para el nombre. */
@@ -36,11 +41,15 @@ export interface SubirEvidenciaArgs {
   faseId: number
   contexto: ContextoEvidencia
   cicloId?: number | null
+  /** En blanco no se manda: el backend lo guardaría como `null` de todas formas. */
+  descripcion?: string | null
 }
 
-export function subirEvidencia({ archivo, faseId, contexto, cicloId }: SubirEvidenciaArgs) {
+export function subirEvidencia({ archivo, faseId, contexto, cicloId, descripcion }: SubirEvidenciaArgs) {
   const form = new FormData()
   form.append('archivo', archivo)
+  const texto = descripcion?.trim()
+  if (texto) form.append('descripcion', texto)
   return http
     .post<Evidencia>('/evidencias', form, {
       params: { faseId, contexto, ...(cicloId ? { cicloId } : {}) },

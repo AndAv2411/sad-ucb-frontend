@@ -74,6 +74,9 @@ export const MAX_FACTOR_CONFIANZA = 20
 export const MAX_DESVIACIONES_ESPERADAS = 60
 export const MAX_REDUCCION_RIESGO = 60
 
+/** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
+export const MAX_DESCRIPCION_EVIDENCIA = 500
+
 /** `riesgo.categoria` / `.referencia_nia` — ya estaban bien en `schemas/riesgo`. */
 export const MAX_CATEGORIA_RIESGO = 60
 export const MAX_REFERENCIA_NIA = 50

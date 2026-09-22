@@ -14,7 +14,7 @@ import { usePermisos } from '@/composables/usePermisos'
 import { mostrarError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
-import { contenidoBloqueado, transicionesDisponibles } from '@/lib/fases'
+import { contenidoBloqueado, estadoAlRetirar, transicionesDisponibles } from '@/lib/fases'
 import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
 import type { Fase } from '@/api/fases'
 import type { ConfirmacionPreparar } from '@/lib/mpa'
@@ -28,8 +28,10 @@ import type { ResultadoGuardarPendientes } from '@/composables/useCambiosSinGuar
  * - Preparar: solo operativos, y solo desde "Por iniciar" u "Observado".
  * - Aprobar / observar: solo revisores, y solo sobre "En revisión".
  * - APROBADO es terminal: no hay desaprobar, y el contenido queda bloqueado.
- * - No hay "despreparar": el operativo que se equivocó necesita que un revisor
- *   observe la fase para poder volver a tocarla.
+ * - Retirar de revisión: solo operativos, y solo sobre "En revisión"
+ *   (2026-09-22). Deshace un "Marcar preparada" por error sin depender de que
+ *   un revisor la observe. Ocupa el lugar de "Marcar preparada", que en ese
+ *   estado no se puede usar.
  */
 const props = defineProps<{
   fase: Fase
@@ -49,7 +51,7 @@ const props = defineProps<{
 
 const confirm = useConfirm()
 const permisos = usePermisos(toRef(props, 'rol'))
-const { preparar, aprobar, observar } = useTransicionFase(() => props.fase.id)
+const { preparar, retirar, aprobar, observar } = useTransicionFase(() => props.fase.id)
 
 const estado = computed(() => props.fase.estado)
 const aprobada = computed(() => contenidoBloqueado(estado.value))
@@ -62,6 +64,8 @@ const puedePrepararAhora = computed(
   () => permisos.puedePreparar.value && transiciones.value.preparar,
 )
 const puedeRevisarAhora = computed(() => permisos.puedeRevisar.value && transiciones.value.aprobar)
+// Mismo permiso que preparar: es quien preparó el que se equivoca, no el revisor.
+const puedeRetirarAhora = computed(() => permisos.puedePreparar.value && transiciones.value.retirar)
 
 function onPreparar() {
   const aviso = props.confirmacionPreparar
@@ -107,6 +111,32 @@ async function ejecutarPreparar() {
   } finally {
     preparando.value = false
   }
+}
+
+// --- Retirar de revisión ---------------------------------------------------
+
+function onRetirar() {
+  const destino = estadoAlRetirar(props.fase)
+  const vuelve =
+    destino === 'OBSERVADO'
+      ? 'Vuelve a "Observada", con la observación del revisor a la vista,'
+      : 'Vuelve a "Por iniciar"'
+  confirm.require({
+    header: 'Retirar de revisión',
+    message: `${vuelve} y puedes seguir editándola. Se avisará a los revisores de que ya no está en revisión.`,
+    icon: 'pi pi-undo',
+    acceptProps: { label: 'Retirar de revisión' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await retirar.mutateAsync()
+        toastExito('Puedes seguir editándola.', 'Retirada de revisión')
+      } catch (e) {
+        // El caso típico es que un revisor la aprobó u observó justo antes: el 409 lo explica.
+        mostrarError(e)
+      }
+    },
+  })
 }
 
 async function onAprobar() {
@@ -176,7 +206,17 @@ const historial = useHistorialFase(
 
         <div class="flex flex-wrap items-center gap-2">
           <Button
-            v-if="!aprobada"
+            v-if="puedeRetirarAhora"
+            label="Retirar de revisión"
+            icon="pi pi-undo"
+            severity="secondary"
+            outlined
+            size="small"
+            :loading="retirar.isPending.value"
+            @click="onRetirar"
+          />
+          <Button
+            v-else-if="!aprobada"
             label="Marcar preparada"
             icon="pi pi-check"
             size="small"
@@ -229,6 +269,9 @@ const historial = useHistorialFase(
         :closable="false"
       >
         En revisión. Solo un revisor (gerente o supervisor) puede aprobarla u observarla.
+        <template v-if="puedeRetirarAhora">
+          Si la marcaste por error, puedes retirarla de revisión.
+        </template>
       </Message>
     </template>
   </Card>
@@ -287,6 +330,10 @@ const historial = useHistorialFase(
         :key="h.id"
         class="border-l-2 border-surface-200 dark:border-surface-700 pl-3"
       >
+        <!-- Sin esta línea, retirar una sub-fase observada se leería como una observación del revisor. -->
+        <p v-if="h.retirada" class="text-xs font-medium text-surface-700 dark:text-surface-200">
+          <i class="pi pi-undo text-xs mr-1" aria-hidden="true" />Retirada de revisión
+        </p>
         <p class="text-sm">
           <span class="text-surface-600 dark:text-surface-400">{{ etiquetaEstadoFase(h.estadoAnterior) }}</span>
           <i class="pi pi-arrow-right text-xs mx-2 text-surface-600 dark:text-surface-400" />

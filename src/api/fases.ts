@@ -7,7 +7,9 @@ import type { EstadoFase } from '@/types/domain'
  * `NULL`/`OBSERVADO` → `PREPARADO` → `APROBADO`. `APROBADO` es **terminal**:
  * no hay endpoint para desaprobar, y con la fase aprobada todos los endpoints
  * de contenido (PUT del formulario, subir/borrar evidencia) responden 409.
- * Tampoco hay "despreparar": de `PREPARADO` solo se sale aprobando u observando.
+ * De `PREPARADO` se sale aprobando u observando (revisores) o **retirándola de
+ * revisión** (operativos, desde el 2026-09-22), que la devuelve al estado que
+ * tenía antes de prepararla.
  */
 
 /** Fila del índice de fases del proyecto. */
@@ -53,6 +55,12 @@ export interface FaseHistorial {
   estadoAnterior: EstadoFase
   estadoNuevo: EstadoFase
   comentario: string | null
+  /**
+   * El operativo la retiró de revisión (V25). Hace falta para leer bien el
+   * historial: retirar una sub-fase observada deja `PREPARADO → OBSERVADO`, la
+   * misma fila que escribe un revisor al observar.
+   */
+  retirada: boolean
   usuarioId: number
   creadoEn: string
 }
@@ -72,6 +80,15 @@ export function getHistorialFase(faseId: number) {
 /** Solo operativos (SENIOR/JUNIOR) del proyecto — ADMINISTRADOR tiene bypass. */
 export function prepararFase(faseId: number) {
   return http.post<Fase>(`/fases/${faseId}/preparar`).then((r) => r.data)
+}
+
+/**
+ * Solo operativos, y solo desde `PREPARADO`: deshace un "preparar" por error.
+ * Vuelve a `OBSERVADO` si venía de una observación, o a "Por iniciar" si no
+ * (ver `estadoAlRetirar`). 409 desde cualquier otro estado, incluido `APROBADO`.
+ */
+export function retirarFase(faseId: number) {
+  return http.post<Fase>(`/fases/${faseId}/retirar`).then((r) => r.data)
 }
 
 /** Solo revisores (GERENTE/SUPERVISOR). Transición terminal. */

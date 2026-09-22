@@ -20,6 +20,7 @@ const archivo = (id: number, cicloId: number | null, contexto: ContextoEvidencia
   cicloId,
   contexto,
   nombreArchivo: `archivo-${id}.pdf`,
+  descripcion: null,
   tipoMime: 'application/pdf',
   tamanoBytes: 1024,
   subidoPor: 3,

@@ -21,7 +21,7 @@ function montarDialogo(opciones: { conBotonCerrar?: boolean } = {}) {
 
   const cerrar = document.createElement('button')
   cerrar.className = 'p-dialog-close-button'
-  const alCerrar = vi.fn(() => dialogo.remove())
+  const alCerrar = vi.fn<() => void>(() => dialogo.remove())
   cerrar.addEventListener('click', alCerrar)
   if (conBotonCerrar) dialogo.appendChild(cerrar)
 

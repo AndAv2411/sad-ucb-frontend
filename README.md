@@ -46,10 +46,17 @@ permitido por el CORS del backend. Usuario ADMINISTRADOR de arranque: `admin@ucb
 | `npm run lint` | oxlint + ESLint con `--fix` |
 | `npm run format` | Prettier sobre `src/` |
 
+## Integración continua
+
+`.github/workflows/ci.yaml` corre en cada push y PR a `main`, con Node 24: `npm ci`, oxlint y ESLint
+**sin `--fix`** (los scripts `lint:*` corrigen en silencio, que en CI escondería el problema),
+`vue-tsc`, los tests de Vitest y el build de producción. No necesita backend: la API está mockeada en
+los tests. El ensayo del ciclo completo sí lo necesita, y por eso queda fuera de la CI.
+
 ## Tests
 
-Unit + component con Vitest, **576 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
-Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 124
+Unit + component con Vitest, **598 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 125
 comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
@@ -93,7 +100,8 @@ src/
 │   ├── esqueleto/    Placeholders de carga con la forma de lo que va a aparecer
 │   ├── fase/         EncabezadoFase (máquina de estados), los formularios de contenido de
 │   │                 las 11 sub-fases, MatrizRiesgos + MapaCalorRiesgos, MuestreoPanel
-│   │                 (3 pasos), MpaPanel, SubidaEvidencias, AvisoConflicto (409)
+│   │                 (3 pasos), MpaPanel, SubidaEvidencias + EvidenciasPorCiclo (3.1/3.2)
+│   │                 con DialogoSubirArchivo (descripción opcional), AvisoConflicto (409)
 │   ├── proyecto/     PanelEquipo (miembros, cambio de rol, historial de invitaciones y
 │   │                 cancelación de las pendientes),
 │   │                 FormInvitacion, SelectorPeriodo, EditarProyecto, BorrarProyecto,
@@ -133,6 +141,7 @@ src/
 │   ├── mpa.ts         Textos de la confirmación al preparar la 5.2
 │   ├── notificaciones.ts  Empareja una notificación con su invitación
 │   ├── listaEditable.ts   Identidad estable de las filas que se editan en memoria
+│   ├── objetivos.ts   Objetivos específicos de 2.1: texto (uno por línea) ⇄ lista
 │   ├── escapeEnDialogos.ts  Que Escape cierre un diálogo aunque el foco esté en un Select
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso

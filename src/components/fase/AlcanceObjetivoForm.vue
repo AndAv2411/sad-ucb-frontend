@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
@@ -12,6 +12,7 @@ import { useMiembros } from '@/composables/useProyectos'
 import { alcanceObjetivoSchema } from '@/schemas/alcanceObjetivo'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
+import { partirObjetivos, unirObjetivos } from '@/lib/objetivos'
 import { toastExito, toastInfo } from '@/lib/toast'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
 import type { AlcanceObjetivo } from '@/api/alcanceObjetivo'
@@ -22,7 +23,7 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
 /**
  * Sub-fase 2.1 — Alcance y objetivos (Figura 23).
  *
- * Tres textos más el **equipo del encargo**, que es un roster **descriptivo**
+ * Dos textos, la **lista de objetivos específicos** y el **equipo del encargo**, que es un roster **descriptivo**
  * del papel de trabajo: nombre, cargo y responsabilidad en texto libre. No es
  * el RBAC del proyecto y no otorga ningún permiso — por eso se puede escribir
  * a mano gente que ni siquiera tiene cuenta en el sistema.
@@ -34,6 +35,12 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
  *
  * La lista es **reemplazo completo** en el backend (borra e inserta), así que
  * se edita en memoria y se guarda entera de una vez.
+ *
+ * Los **objetivos específicos** se editan como lista, un campo por objetivo y
+ * numerados por la pantalla (2026-09-22). En la base siguen siendo un solo
+ * texto, un objetivo por línea: se parte al cargar y se une al guardar
+ * (`lib/objetivos`). Los datos escritos antes a mano se leen solos, sin la
+ * numeración que traigan.
  */
 const props = defineProps<{ faseId: number; proyectoId: number; bloqueado?: boolean }>()
 
@@ -47,9 +54,13 @@ interface FilaEquipo {
   responsabilidad: string
 }
 
+interface FilaObjetivo {
+  texto: string
+}
+
 const form = reactive({
   objetivoPrincipal: '',
-  objetivosEspecificos: '',
+  objetivos: [] as ConClave<FilaObjetivo>[],
   alcanceTrabajo: '',
   equipo: [] as ConClave<FilaEquipo>[],
 })
@@ -76,7 +87,13 @@ watch(
     if (!datos) return
     versionCargada.value = datos.version
     form.objetivoPrincipal = datos.objetivoPrincipal ?? ''
-    form.objetivosEspecificos = datos.objetivosEspecificos ?? ''
+    const objetivos = partirObjetivos(datos.objetivosEspecificos)
+    // Vacío arranca con un campo listo para escribir: una lista sin ningún campo
+    // no se lee como algo que se puede llenar. Se siembra antes de
+    // `marcarGuardado`, así que no cuenta como un cambio.
+    form.objetivos = conClaves(
+      (objetivos.length || props.bloqueado ? objetivos : ['']).map((texto) => ({ texto })),
+    )
     form.alcanceTrabajo = datos.alcanceTrabajo ?? ''
     form.equipo = conClaves(datos.equipo.map((m) => ({
       nombre: m.nombre,
@@ -89,6 +106,27 @@ watch(
 )
 
 const soloLectura = computed(() => props.bloqueado === true)
+
+// --- Objetivos específicos ---------------------------------------------------
+
+const idObjetivo = (clave: number) => `objetivo-${clave}`
+
+/** Agrega un objetivo después de `indice` (al final si no se pasa) y le da el foco. */
+async function agregarObjetivo(indice = form.objetivos.length - 1) {
+  const nuevo = conClave({ texto: '' })
+  form.objetivos.splice(indice + 1, 0, nuevo)
+  await nextTick()
+  document.getElementById(idObjetivo(nuevo.claveLocal))?.focus()
+}
+
+/** Enter no envía el formulario: agrega el siguiente objetivo, como en cualquier lista. */
+function onEnterEnObjetivo(indice: number) {
+  if (!soloLectura.value) void agregarObjetivo(indice)
+}
+
+function quitarObjetivo(indice: number) {
+  form.objetivos.splice(indice, 1)
+}
 
 function agregarIntegrante() {
   form.equipo.push(conClave({ nombre: '', cargo: '', responsabilidad: '' }))
@@ -124,6 +162,7 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
 
   const resultado = alcanceObjetivoSchema.safeParse({
     ...form,
+    objetivosEspecificos: unirObjetivos(form.objetivos.map((o) => o.texto)),
     equipo: form.equipo.map((m, i) => ({
       nombre: m.nombre,
       cargo: m.cargo.trim() || null,
@@ -167,17 +206,15 @@ async function recargar() {
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
-const TEXTOS = [
+const TEXTOS_ANTES = [
   {
     id: 'objetivoPrincipal',
     etiqueta: 'Objetivo principal',
     ayuda: 'Qué se busca lograr con la auditoría, en una frase.',
   },
-  {
-    id: 'objetivosEspecificos',
-    etiqueta: 'Objetivos específicos',
-    ayuda: 'Los objetivos concretos que desagregan al principal.',
-  },
+] as const
+
+const TEXTOS_DESPUES = [
   {
     id: 'alcanceTrabajo',
     etiqueta: 'Alcance del trabajo',
@@ -206,7 +243,93 @@ const TEXTOS = [
         </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
-          <div v-for="campo in TEXTOS" :key="campo.id" class="flex flex-col gap-1.5">
+          <div v-for="campo in TEXTOS_ANTES" :key="campo.id" class="flex flex-col gap-1.5">
+            <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
+            <Textarea
+              :id="campo.id"
+              v-model="form[campo.id]"
+              rows="3"
+              auto-resize
+              fluid
+              :disabled="soloLectura"
+              :invalid="!!errores[campo.id]"
+            />
+            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+              {{ errores[campo.id] }}
+            </Message>
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
+          </div>
+
+          <section class="flex flex-col gap-2" aria-labelledby="tituloObjetivos">
+            <div>
+              <h3 id="tituloObjetivos" :class="claseLabel">Objetivos específicos</h3>
+              <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+                Los objetivos concretos que desagregan al principal<template v-if="!soloLectura"
+                  >, uno por campo. Enter agrega el siguiente</template
+                >.
+              </p>
+            </div>
+
+            <p v-if="!form.objetivos.length" class="text-sm text-surface-600 dark:text-surface-400">
+              Todavía no hay objetivos específicos.
+            </p>
+
+            <TransitionGroup v-else name="lista" tag="ol" class="relative flex flex-col gap-2">
+              <li
+                v-for="(objetivo, i) in form.objetivos"
+                :key="objetivo.claveLocal"
+                class="flex items-start gap-2"
+              >
+                <span
+                  class="w-6 shrink-0 pt-2.5 text-right text-sm tabular-nums text-surface-600 dark:text-surface-400"
+                  aria-hidden="true"
+                  >{{ i + 1 }}.</span
+                >
+                <!-- Textarea de una fila que crece, y no InputText: un objetivo suele ser una
+                     frase larga, y en una sola línea se corta. Enter no mete un salto: agrega
+                     el siguiente objetivo, porque en la base cada línea es un objetivo. -->
+                <Textarea
+                  :id="idObjetivo(objetivo.claveLocal)"
+                  v-model="objetivo.texto"
+                  rows="1"
+                  auto-resize
+                  fluid
+                  :disabled="soloLectura"
+                  :invalid="!!errores.objetivosEspecificos"
+                  :placeholder="i === 0 ? 'Por ejemplo: verificar la existencia de las cuentas por cobrar' : ''"
+                  :aria-label="`Objetivo específico ${i + 1}`"
+                  @keydown.enter.prevent="onEnterEnObjetivo(i)"
+                />
+                <Button
+                  v-if="!soloLectura"
+                  type="button"
+                  icon="pi pi-trash"
+                  text
+                  rounded
+                  severity="danger"
+                  :aria-label="`Quitar el objetivo ${i + 1}`"
+                  @click="quitarObjetivo(i)"
+                />
+              </li>
+            </TransitionGroup>
+
+            <Message v-if="errores.objetivosEspecificos" severity="error" size="small" variant="simple">
+              {{ errores.objetivosEspecificos }}
+            </Message>
+
+            <div v-if="!soloLectura">
+              <Button
+                type="button"
+                label="Agregar objetivo"
+                icon="pi pi-plus"
+                text
+                size="small"
+                @click="agregarObjetivo()"
+              />
+            </div>
+          </section>
+
+          <div v-for="campo in TEXTOS_DESPUES" :key="campo.id" class="flex flex-col gap-1.5">
             <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
             <Textarea
               :id="campo.id"
@@ -247,7 +370,7 @@ const TEXTOS = [
               v-if="!form.equipo.length"
               icono="pi pi-users"
               titulo="Todavía no hay integrantes"
-              detalle="Agregalos uno por uno, o traé de una vez el equipo del proyecto con el botón de arriba."
+              detalle="Agrégalos uno por uno, o trae de una vez el equipo del proyecto con el botón de arriba."
               compacto
             />
 

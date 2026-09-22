@@ -37,7 +37,7 @@ async function llamar(token, metodo, ruta, { json, form, params, crudo } = {}) {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(json)
   } else if (form) body = form
-  const r = await fetch(url, { method: metodo, headers, body })
+  const r = await fetch(url, body === undefined ? { method: metodo, headers } : { method: metodo, headers, body })
   if (crudo)
     return { status: r.status, buf: Buffer.from(await r.arrayBuffer()), headers: r.headers }
   const texto = await r.text()
@@ -260,7 +260,22 @@ try {
     },
   })
   ok('1.2 guarda naturaleza de la entidad', r.status === 200, det(r))
-  await subir('1.2', 'ANALISIS_RIESGO', '1.2-analisis-riesgo-entidad.pdf')
+  // Desde el 2026-09-22, 1.2 no tiene bloque propio de análisis de riesgo: va a los documentos de
+  // respaldo, con una descripción que dice qué es. La descripción viaja en el multipart, como en la UI.
+  {
+    const form = archivo('1.2-analisis-riesgo-entidad.pdf', PDF)
+    form.append('descripcion', '  Análisis de riesgo preliminar de la entidad  ')
+    const rr = await llamar(E, 'POST', '/evidencias', {
+      form,
+      params: { faseId: fases['1.2'], contexto: 'OTRO' },
+    })
+    ok('1.2 sube un documento de respaldo con descripción', rr.status === 201, det(rr))
+    ok(
+      'la descripción vuelve recortada',
+      rr.data?.descripcion === 'Análisis de riesgo preliminar de la entidad',
+      det(rr),
+    )
+  }
 
   r = await llamar(E, 'PUT', `/fases/${fases['2.1']}/alcance-objetivo`, {
     json: {
@@ -508,7 +523,6 @@ try {
   ok('estudiante NO puede aprobar (403)', r.status === 403, det(r))
   r = await llamar(D, 'GET', '/notificaciones')
   ok('docente recibe notificación de fase preparada', r.data?.content?.length > 0, det(r))
-  const notif = r.data?.content?.[0]
   r = await llamar(D, 'POST', `/fases/${fases['1.1']}/observar`, { json: { comentario: '' } })
   ok('observar sin comentario → 400', r.status === 400, det(r))
   r = await llamar(D, 'POST', `/fases/${fases['1.1']}/observar`, {

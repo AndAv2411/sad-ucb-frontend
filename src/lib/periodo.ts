@@ -55,12 +55,16 @@ export function etiquetaPeriodo(periodo: string): string {
 }
 
 /**
- * Años ofrecidos al crear un proyecto: el actual, el anterior y el siguiente.
+ * Años ofrecidos al crear un proyecto: el anterior, el actual y los tres
+ * siguientes.
  *
- * El anterior porque a inicio de gestión se cargan cosas de la anterior; el
- * siguiente porque en diciembre ya se planifica el año que viene.
+ * El anterior porque a inicio de gestión se cargan cosas de la anterior; los
+ * siguientes para poder planificar con margen (en 2026 llega hasta 2029). Es
+ * una ventana relativa y no un año fijo, para que no haya que tocarla cada año.
  */
+export const ANIOS_HACIA_ADELANTE = 3
+
 export function aniosDisponibles(hoy: Date = new Date()): number[] {
   const actual = hoy.getFullYear()
-  return [actual - 1, actual, actual + 1]
+  return Array.from({ length: ANIOS_HACIA_ADELANTE + 2 }, (_, i) => actual - 1 + i)
 }

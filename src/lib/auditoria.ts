@@ -15,6 +15,10 @@ import type { EntradaBitacora } from '@/api/auditoria'
 
 const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
   FASE_PREPARADA: { etiqueta: 'Fase preparada' },
+  FASE_RETIRADA: {
+    etiqueta: 'Fase retirada de revisión',
+    descripcion: 'Quien la preparó la devolvió al estado anterior antes de que la revisaran.',
+  },
   FASE_APROBADA: { etiqueta: 'Fase aprobada' },
   FASE_OBSERVADA: { etiqueta: 'Fase observada' },
   PROYECTO_ELIMINADO: {

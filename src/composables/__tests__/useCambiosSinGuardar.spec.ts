@@ -15,7 +15,7 @@ import {
 describe('crearRegistroFormularios', () => {
   it('sin cambios no guarda nada', async () => {
     const registro = crearRegistroFormularios()
-    const guardar = vi.fn(async () => true)
+    const guardar = vi.fn<() => Promise<boolean>>(async () => true)
     registro.registrar({ hayCambios: () => false, guardar })
 
     expect(registro.hayCambios()).toBe(false)
@@ -25,8 +25,8 @@ describe('crearRegistroFormularios', () => {
 
   it('guarda solo los formularios con cambios', async () => {
     const registro = crearRegistroFormularios()
-    const conCambios = vi.fn(async () => true)
-    const sinCambios = vi.fn(async () => true)
+    const conCambios = vi.fn<() => Promise<boolean>>(async () => true)
+    const sinCambios = vi.fn<() => Promise<boolean>>(async () => true)
     registro.registrar({ hayCambios: () => true, guardar: conCambios })
     registro.registrar({ hayCambios: () => false, guardar: sinCambios })
 

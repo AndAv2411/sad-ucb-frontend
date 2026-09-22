@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import PrimeVue from 'primevue/config'
-import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import ErrorDeCarga, { type ConsultaConError } from '@/components/ErrorDeCarga.vue'
 
 /**
  * `<ErrorDeCarga>` es el error de carga de **toda** la aplicación: lo usan
@@ -13,16 +13,16 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
  * botón para reintentar y que ese botón repita la petición de verdad.
  */
 
-function consultaRota(overrides: Record<string, unknown> = {}) {
+function consultaRota(overrides: Partial<ConsultaConError> = {}) {
   return {
     error: ref<unknown>(new Error('se cayó la red')),
     isFetching: ref(false),
-    refetch: vi.fn(),
+    refetch: vi.fn<() => unknown>(),
     ...overrides,
   }
 }
 
-const montar = (props: Record<string, unknown>) =>
+const montar = (props: { consulta: ConsultaConError; mensaje?: string }) =>
   mount(ErrorDeCarga, { props, global: { plugins: [PrimeVue] } })
 
 describe('ErrorDeCarga', () => {

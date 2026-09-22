@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Instalar dependencias (exactas, según package-lock.json)
+        run: npm ci
+
+      # Sin --fix a propósito: los scripts `lint:*` de package.json corrigen en silencio,
+      # que en local está bien pero acá escondería el problema en vez de reportarlo.
+      - name: Lint (oxlint)
+        run: npx oxlint .
+
+      - name: Lint (eslint)
+        run: npx eslint . --max-warnings 0
+
+      - name: Tipos (vue-tsc)
+        run: npm run type-check
+
+      # Los tests no necesitan backend: la API está mockeada. El ensayo del ciclo completo
+      # (scripts/ensayo-ciclo.mjs) sí lo necesita y por eso no corre acá.
+      - name: Tests unitarios (vitest)
+        run: npx vitest run
+
+      - name: Build de producción
+        run: npm run build-only

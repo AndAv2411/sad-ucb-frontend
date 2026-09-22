@@ -7,6 +7,7 @@ import {
   getIndiceFases,
   observarFase,
   prepararFase,
+  retirarFase,
 } from '@/api/fases'
 import { CLAVE_PROYECTOS } from '@/composables/useProyectos'
 
@@ -56,14 +57,18 @@ export function useTransicionFase(faseId: MaybeRefOrGetter<number>) {
     qc.invalidateQueries({ queryKey: CLAVE_FASES })
     qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
     qc.invalidateQueries({ queryKey: ['dashboard'] })
-    // El bloqueo del MPA sale del estado de la 5.2: preparar lo bloquea y
-    // observar lo desbloquea. `['mpa']` y no `CLAVE_MPA` para no importar el
+    // El bloqueo del MPA sale del estado de la 5.2: preparar lo bloquea, y
+    // observar o retirar lo desbloquean. `['mpa']` y no `CLAVE_MPA` para no importar el
     // módulo del MPA desde el de fases.
     qc.invalidateQueries({ queryKey: ['mpa'] })
   }
 
   const preparar = useMutation({
     mutationFn: () => prepararFase(toValue(faseId)),
+    onSuccess: invalidar,
+  })
+  const retirar = useMutation({
+    mutationFn: () => retirarFase(toValue(faseId)),
     onSuccess: invalidar,
   })
   const aprobar = useMutation({
@@ -75,5 +80,5 @@ export function useTransicionFase(faseId: MaybeRefOrGetter<number>) {
     onSuccess: invalidar,
   })
 
-  return { preparar, aprobar, observar }
+  return { preparar, retirar, aprobar, observar }
 }

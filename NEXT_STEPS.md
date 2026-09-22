@@ -20,13 +20,14 @@
 
 ## Estado actual
 
-**Última actualización:** 21 de septiembre de 2026 (restablecimiento de contraseña por un
-administrador, cierre real de sesión en el logout, y la deuda técnica de código al día — ver notas
-al final)
+**Última actualización:** 22 de septiembre de 2026 (integración continua, con lint y tipos en
+verde; años de gestión hasta tres por delante; espacio entre las acciones del encabezado; 1.2 sin
+bloque propio de análisis de riesgo y descripción opcional en los archivos; retirar una sub-fase de
+revisión; objetivos específicos como lista — ver notas al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
-**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Todo
-commiteado hasta `cd58fc7`, con el árbol de trabajo limpio.
+**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Lo del
+2026-09-22 queda sin commitear al cierre de la sesión.
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
 propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
@@ -53,15 +54,11 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **576 tests** (backend: 298; ensayo contra el backend real: 124/124). **Ojo:**
-`type-check` y `lint` fallan por errores previos y ajenos a lo último que se tocó — comprobado sobre
-HEAD limpio el 2026-09-19 y vuelto a verificar el 2026-09-21. `type-check`: dos specs
-(`ErrorDeCarga.spec.ts`, `EstadoVacio.spec.ts`). `lint`: **7 errores** en cuatro archivos —
-`escapeEnDialogos.spec.ts`, `ErrorDeCarga.spec.ts` y `useCambiosSinGuardar.spec.ts` (falta el
-parámetro de tipo en `vi.fn()`) y dos en `scripts/ensayo-ciclo.mjs` (una variable sin usar y un
-`fetch` GET con `body`). Son arreglos de una línea cada uno, nadie los hizo todavía. El build de Vite
-(`build-only`) compila. Cuatro auditorías
-automáticas, todas en cero:
+**Calidad medida:** **598 tests** (backend: 313; ensayo contra el backend real: 125/125).
+`type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
+**integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
+tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
+parte de `npm run lint`. Cuatro auditorías automáticas, todas en cero:
 
 - **Visual** — 21 pantallas × 2 anchos × 2 temas: sin desbordes, sin blancos de clic bajo 24 px, sin
   texto bajo 11 px, consola limpia (`scratchpad/auditar.mjs`)
@@ -2638,3 +2635,124 @@ queda vacío y sin aviso; en la 1055 del proyecto 97 (editable) llega precargado
 hint. Las dos fases tenían el valor en `NULL` en la base antes de abrirlas.
 
 **576 tests** (570 + 6). `type-check` y `lint` sin moverse de su línea base.
+
+---
+
+### 2026-09-22 — Integración continua, años de gestión y encabezado
+
+**Integración continua** (`.github/workflows/ci.yaml`), pedida para que el frontend tenga el mismo
+control que el backend: en cada push y PR a `main` corre `npm ci`, oxlint, ESLint con
+`--max-warnings 0`, `vue-tsc`, Vitest y el build, con Node 24. El lint va **sin `--fix`**: los
+scripts `lint:*` corrigen en silencio, y en la CI eso escondería el problema en vez de reportarlo.
+Los tests se probaron antes con `TZ=UTC`, la zona del runner de GitHub, porque en local corren con
+la de Bolivia y hay tests de fechas: pasan igual.
+
+**Para poder activarla hubo que dejar todo en verde primero**, porque habría salido roja desde el
+primer push. Se corrigieron los 2 errores de `type-check` (`ErrorDeCarga.spec.ts` y
+`EstadoVacio.spec.ts` tipaban las props como `Record<string, unknown>`) y los 7 de lint (los
+`vi.fn()` sin parámetro de tipo, una variable sin usar en el ensayo y un `fetch` que armaba `body`
+también en los GET). Prettier quedó **fuera** de la CI: 19 archivos ya estaban sin formatear y no es
+parte de `npm run lint`; si se quiere sumar, primero hay que correr `npm run format` en un commit
+aparte.
+
+**Años de gestión** (`aniosDisponibles` en `lib/periodo.ts`): el selector ofrecía el año anterior, el
+actual y el siguiente; ahora llega a **tres por delante** (en 2026, hasta 2029). Es una ventana
+relativa y no un año fijo, para que no haya que tocarla cada año. El backend acepta cualquier año de
+cuatro dígitos, así que no hubo cambio del otro lado.
+
+**Encabezado de página** (`PageHeader.vue`): el contenedor de acciones no separaba sus elementos, y
+en la pantalla del proyecto la etiqueta de estado quedaba pegada al botón "Editar". Ahora es flex con
+`gap-3`. Las demás páginas ponen un solo botón ahí, así que no cambian.
+
+**577 tests** (576 + 1). `type-check`, `lint` y build en verde.
+
+### 2026-09-22 — 1.2 sin "Análisis de riesgo" propio, y descripción opcional en los archivos
+
+1.2 tenía **dos bloques de subida**: su "Análisis de riesgo" y los documentos de respaldo, y el
+primero repetía el nombre del de 4.3. A pedido del usuario quedó solo el de documentos de respaldo
+(`lib/fases.ts`), y a **todos** los archivos se les puede poner una descripción opcional. El backend
+lo acompañó con la V24, que además pasó a documentos de respaldo los 11 archivos que ya estaban
+subidos como análisis de riesgo en 1.2, para que no quedaran invisibles.
+
+- **`DialogoSubirArchivo.vue`** (nuevo, `components/fase/`): elegir el archivo ya no lo sube de
+  inmediato; abre un diálogo con el nombre y el peso del archivo y un campo "Descripción
+  (opcional)". Es el mismo diálogo en `SubidaEvidencias` y en `EvidenciasPorCiclo`, para que subir se
+  sienta igual en todas las sub-fases. Se eligió un diálogo y no un campo suelto junto al botón
+  porque en 3.1/3.2 hay un botón por ciclo, y un campo al lado de cada uno recargaba la pantalla. De
+  paso, deja confirmar que se eligió el archivo correcto. Si la subida falla, el diálogo queda
+  abierto con lo escrito, para poder reintentar.
+- La descripción se muestra debajo del nombre del archivo, en las dos listas.
+- `api/evidencias.ts`: `descripcion` va en el **multipart** y no en la query (es texto libre del
+  usuario, con tildes y hasta 500 caracteres); en blanco no se manda. `Evidencia.descripcion: string |
+  null`. El tope vive en `schemas/limites.ts` (`MAX_DESCRIPCION_EVIDENCIA = 500`), con el mismo
+  criterio que los demás largos de columna.
+- Verificado en el navegador (CDP) contra la base real: en la 1.2 aprobada del proyecto 97 ya no
+  hay bloque de análisis de riesgo, y su archivo migrado aparece en documentos de respaldo. En la 1.2
+  editable del proyecto 72 hay un solo botón de subida; elegir el archivo abre el diálogo sin subir
+  nada; al subir, el archivo queda en la lista con su descripción y en la base como `OTRO` con el
+  texto recortado. El archivo de prueba se borró al terminar.
+
+9 tests nuevos (7 del diálogo, incluido el que fija que un archivo nuevo **no** arrastra la
+descripción del anterior, y 2 de la API). **586 tests.** `type-check`, `lint` y build en verde. El
+ensayo sube ahora el archivo de 1.2 como documento de respaldo con descripción, y comprueba que la
+descripción vuelve recortada: **125/125** (una comprobación reemplazada, dos nuevas).
+
+### 2026-09-22 — Retirar de revisión
+
+Quien marcaba una sub-fase como preparada por error dependía de que un revisor la observara. Ahora
+el operativo puede **retirarla de revisión**. El backend agregó `POST /fases/{id}/retirar` y la V25.
+
+- **`EncabezadoFase.vue`**: cuando la sub-fase está en revisión y quien mira es operativo, el botón
+  "Retirar de revisión" ocupa el lugar de "Marcar preparada", que en ese estado no se podía usar. Pide
+  confirmación y dice a qué estado vuelve: "Por iniciar", o "Observada" con la observación a la vista.
+  El aviso de "En revisión" suma "Si la marcaste por error, puedes retirarla de revisión". En el
+  historial, un retiro se marca "Retirada de revisión": sin eso, retirar una sub-fase observada se
+  leería como una observación del revisor.
+- **`lib/fases.ts`**:
+  - `transicionesDisponibles` suma `retirar` (solo desde `PREPARADO`). Sus tests dejaron de decir que
+    no existe "despreparar".
+  - Nuevo `estadoAlRetirar`, con la misma regla del backend: si hay observación, vuelve a
+    `OBSERVADO`.
+- **Otros archivos:**
+  - `api/fases.ts`: `retirarFase`, y `FaseHistorial.retirada`.
+  - `useTransicionFase`: `retirar`, que invalida lo mismo que las demás transiciones, incluido el
+    bloqueo del MPA.
+  - `lib/auditoria.ts`: etiqueta para `FASE_RETIRADA`.
+- **Verificado en el navegador**, contra la base real, en la 1.2 del proyecto 72, donde el
+  administrador es SENIOR:
+  - en "Por iniciar" no se ofrece retirar;
+  - al marcarla preparada aparece "Retirar de revisión";
+  - la confirmación dice que vuelve a "Por iniciar";
+  - después de retirarla, la base queda en `NULL` y el historial muestra el retiro;
+  - "Aprobar" y "Observar" siguen deshabilitados para ese rol.
+
+  La sub-fase quedó como estaba ("Por iniciar"), con dos filas de prueba en su historial.
+
+**588 tests** (586 + 2). `type-check`, `lint` y build en verde. Backend: **307 tests**.
+
+### 2026-09-22 — Objetivos específicos como lista
+
+"Objetivos específicos" (2.1) era un área de texto libre. Ahora es una **lista**: un campo por
+objetivo, numerados por la pantalla, con "Agregar objetivo" y un botón para quitar cada uno. **Enter
+agrega el siguiente** y le pasa el foco, en vez de enviar el formulario. Vacía, la lista arranca con
+un campo listo para escribir; en solo lectura no hay campo vacío ni ayuda de Enter.
+
+- **La base no cambió:** sigue siendo un solo texto, un objetivo por línea.
+  - `lib/objetivos.ts` convierte en los dos sentidos. `partirObjetivos` quita la numeración escrita
+    a mano, solo si la sigue un espacio. `unirObjetivos` descarta los vacíos y aplana los saltos de
+    línea internos, que partirían un objetivo en dos al volver a cargar.
+  - Es la misma regla que `ObjetivosEspecificos.java`, que el backend usa para imprimirlos numerados
+    en el borrador del MPA.
+- **Cada objetivo es un `Textarea` de una fila que crece, y no un `InputText`**: la primera versión
+  cortaba los objetivos largos, y en la pantalla se vio que el 2 del proyecto 97 casi no entraba.
+- **Voseo corregido de paso:** el estado vacío del equipo decía *"Agregalos uno por uno, o traé…"*.
+- **Verificado en el navegador (CDP), contra la base real:**
+  - En la 2.1 aprobada del proyecto 97, su lista numerada a mano se lee como 5 objetivos, sin la
+    numeración vieja, en solo lectura y sin ninguno cortado.
+  - En la 2.1 del proyecto 72, la lista arranca con un campo vacío. Enter agrega el siguiente sin
+    guardar y "Agregar objetivo" suma al final. Al guardar queda un objetivo por línea, sin el vacío.
+    Al recargar se ven numerados 1 y 2, y quitar uno deja el otro.
+  - Al terminar, la 2.1 del proyecto 72 quedó otra vez sin objetivos.
+
+10 tests nuevos en `objetivos.spec.ts`. **598 tests.** `type-check`, `lint` y build en verde.
+Backend: **313 tests**.

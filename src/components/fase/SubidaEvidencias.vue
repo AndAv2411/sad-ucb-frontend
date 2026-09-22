@@ -17,10 +17,14 @@ import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA, type ContextoEvidencia } from '@/types/domain'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
 
 /**
- * Subida genérica de archivos de una sub-fase: el análisis de riesgo (1.2 y 4.3), los estados
+ * Subida genérica de archivos de una sub-fase: el análisis de riesgo (4.3), los estados
  * financieros (4.1), los programas de auditoría (5.1) y los documentos de respaldo de las once.
+ *
+ * Elegir el archivo no lo sube todavía: abre `DialogoSubirArchivo`, que deja escribirle una
+ * descripción opcional (2026-09-22).
  *
  * **3.1 y 3.2 no pasan por acá**: se organizan por ciclo de negocio y usan `EvidenciasPorCiclo`.
  * Hasta el 2026-09-17 este componente tenía además un selector de ciclo que servía a la vez de
@@ -64,6 +68,8 @@ function nombreDe(usuarioId: number): string {
 
 const inputArchivo = ref<HTMLInputElement | null>(null)
 const errorArchivo = ref('')
+/** El archivo elegido y ya validado, esperando la descripción. `null` = diálogo cerrado. */
+const archivoPendiente = ref<File | null>(null)
 
 const accept = MIME_EVIDENCIA.join(',')
 
@@ -83,6 +89,12 @@ async function onArchivoElegido(evento: Event) {
     return
   }
 
+  archivoPendiente.value = archivo
+}
+
+async function onSubir(descripcion: string) {
+  const archivo = archivoPendiente.value
+  if (!archivo) return
   try {
     await subir.mutateAsync({
       archivo,
@@ -90,9 +102,12 @@ async function onArchivoElegido(evento: Event) {
       contexto: props.contexto,
       // Sin ciclo: donde el ciclo significa algo (3.1 y 3.2) se usa `EvidenciasPorCiclo`.
       cicloId: null,
+      descripcion,
     })
+    archivoPendiente.value = null
     toastExito(`Se subió ${archivo.name}.`, 'Archivo cargado')
   } catch (e) {
+    // El diálogo queda abierto, con lo escrito, para poder reintentar.
     mostrarError(e)
   }
 }
@@ -179,7 +194,12 @@ function onBorrar(evidencia: Evidencia) {
       <DataTable v-else :value="evidencias.data.value" size="small" class="text-sm">
         <Column field="nombreArchivo" header="Archivo">
           <template #body="{ data }">
-            <span class="font-medium">{{ data.nombreArchivo }}</span>
+            <span class="font-medium break-all">{{ data.nombreArchivo }}</span>
+            <span
+              v-if="data.descripcion"
+              class="block text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line"
+              >{{ data.descripcion }}</span
+            >
             <span class="block text-xs text-surface-600 dark:text-surface-400">{{
               formatearBytes(data.tamanoBytes)
             }}</span>
@@ -221,4 +241,10 @@ function onBorrar(evidencia: Evidencia) {
       </DataTable>
     </template>
   </Card>
+
+  <DialogoSubirArchivo
+    v-model:archivo="archivoPendiente"
+    :subiendo="subir.isPending.value"
+    @subir="onSubir"
+  />
 </template>

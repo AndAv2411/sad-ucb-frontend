@@ -12,6 +12,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
 import { useCiclos, useCrearCiclo, useActualizarCiclo, useBorrarCiclo } from '@/composables/useCiclos'
 import { useEvidencias, useSubirEvidencia, useBorrarEvidencia } from '@/composables/useEvidencias'
 import { useIndiceFases } from '@/composables/useFases'
@@ -119,6 +120,8 @@ const accept = MIME_EVIDENCIA.join(',')
  * ciclo equivocado, así que tiene test propio.
  */
 const cicloDestino = ref<number | null>(null)
+/** El archivo elegido y ya validado, esperando la descripción (2026-09-22). `null` = diálogo cerrado. */
+const archivoPendiente = ref<File | null>(null)
 
 function elegirArchivo(cicloId: number) {
   errorArchivo.value = ''
@@ -142,15 +145,24 @@ async function onArchivoElegido(evento: Event) {
     return
   }
 
+  archivoPendiente.value = archivo
+}
+
+async function onSubir(descripcion: string) {
+  const archivo = archivoPendiente.value
+  if (!archivo || cicloDestino.value == null) return
   try {
     await subir.mutateAsync({
       archivo,
       faseId: props.faseId,
       contexto: props.contexto,
       cicloId: cicloDestino.value,
+      descripcion,
     })
+    archivoPendiente.value = null
     toastExito(`Se subió ${archivo.name}.`, 'Archivo cargado')
   } catch (e) {
+    // El diálogo queda abierto, con lo escrito, para poder reintentar.
     mostrarError(e)
   }
 }
@@ -411,6 +423,12 @@ const ETIQUETA_ESTADO = computed(() => ({
                     <p class="text-sm break-all" :title="archivo.nombreArchivo">
                       {{ archivo.nombreArchivo }}
                     </p>
+                    <p
+                      v-if="archivo.descripcion"
+                      class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line"
+                    >
+                      {{ archivo.descripcion }}
+                    </p>
                     <p class="text-xs text-surface-600 dark:text-surface-400">
                       {{ formatearBytes(archivo.tamanoBytes) }} · {{ nombreDe(archivo.subidoPor) }} ·
                       {{ formatearFechaHora(archivo.subidoEn) }}
@@ -511,9 +529,17 @@ const ETIQUETA_ESTADO = computed(() => ({
               :key="archivo.id"
               class="flex items-start justify-between gap-2"
             >
-              <p class="text-sm break-all min-w-0" :title="archivo.nombreArchivo">
-                {{ archivo.nombreArchivo }}
-              </p>
+              <div class="min-w-0">
+                <p class="text-sm break-all" :title="archivo.nombreArchivo">
+                  {{ archivo.nombreArchivo }}
+                </p>
+                <p
+                  v-if="archivo.descripcion"
+                  class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line"
+                >
+                  {{ archivo.descripcion }}
+                </p>
+              </div>
               <div class="flex items-center gap-1 shrink-0">
                 <Button
                   icon="pi pi-download"
@@ -540,6 +566,12 @@ const ETIQUETA_ESTADO = computed(() => ({
       </div>
     </template>
   </Card>
+
+  <DialogoSubirArchivo
+    v-model:archivo="archivoPendiente"
+    :subiendo="subir.isPending.value"
+    @subir="onSubir"
+  />
 
   <Dialog
     v-model:visible="dialogoCiclo"

@@ -1,5 +1,5 @@
 import type { ContextoEvidencia, EstadoFase } from '@/types/domain'
-import type { FaseIndice, FaseResumen } from '@/api/fases'
+import type { Fase, FaseIndice, FaseResumen } from '@/api/fases'
 
 /**
  * Qué contenido le corresponde a cada sub-fase.
@@ -37,12 +37,12 @@ export interface ContenidoSubFase {
 
 export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
   '1.1': { formulario: 'entorno-externo' },
-  // 1.2 acepta además el análisis de riesgo como archivo adjunto (GUIA_FRONTEND, Figura 22).
-  '1.2': {
-    formulario: 'naturaleza-entidad',
-    evidencia: 'ANALISIS_RIESGO',
-    tituloEvidencia: 'Análisis de riesgo',
-  },
+  // 1.2 tenía además su propio bloque de "Análisis de riesgo" (GUIA_FRONTEND, Figura 22). Se quitó
+  // el 2026-09-22 a pedido del usuario: junto a los documentos de respaldo eran dos bloques de
+  // subida en la misma pantalla, y uno repetía el nombre del de 4.3. Lo que se adjunte acá va a los
+  // documentos de respaldo, y la descripción de cada archivo dice qué es. La migración V24 del
+  // backend pasó a 'OTRO' lo que ya se había subido.
+  '1.2': { formulario: 'naturaleza-entidad' },
   '2.1': { formulario: 'alcance-objetivo' },
   '2.2': { formulario: 'tiempo-recurso' },
   '3.1': {
@@ -87,6 +87,8 @@ export function sinImplementar(codigo: string | undefined): boolean {
 
 export interface TransicionesFase {
   preparar: boolean
+  /** Retirar de revisión: deshacer un "preparar" por error (2026-09-22). */
+  retirar: boolean
   aprobar: boolean
   observar: boolean
 }
@@ -96,15 +98,28 @@ export interface TransicionesFase {
  * (eso lo agrega `usePermisos` aparte). Espejo de lo que valida el backend:
  *
  * - `null` / `OBSERVADO` → se puede preparar.
- * - `PREPARADO` → un revisor la aprueba u observa. No hay "despreparar".
- * - `APROBADO` → terminal, no sale de ahí por API.
+ * - `PREPARADO` → un revisor la aprueba u observa, o el operativo la retira
+ *   de revisión (desde el 2026-09-22; antes no había "despreparar" y quien se
+ *   equivocaba dependía de que un revisor la observara).
+ * - `APROBADO` → terminal, no sale de ahí por API. Retirar tampoco.
  */
 export function transicionesDisponibles(estado: EstadoFase): TransicionesFase {
   return {
     preparar: estado === null || estado === 'OBSERVADO',
+    retirar: estado === 'PREPARADO',
     aprobar: estado === 'PREPARADO',
     observar: estado === 'PREPARADO',
   }
+}
+
+/**
+ * A qué estado vuelve una sub-fase al retirarla de revisión. Es la misma regla
+ * del backend (`FaseService.retirar`): si tiene una observación, venía de ahí y
+ * vuelve a `OBSERVADO` con la observación a la vista; si no, a "Por iniciar".
+ * Sirve para decirlo en la confirmación **antes** de hacerlo.
+ */
+export function estadoAlRetirar(fase: Pick<Fase, 'comentarioObservacion'>): EstadoFase {
+  return fase.comentarioObservacion ? 'OBSERVADO' : null
 }
 
 /**

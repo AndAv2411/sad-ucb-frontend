@@ -86,7 +86,11 @@ describe('lib/periodo', () => {
   })
 
   /** El año anterior (se cargan cosas de la gestión pasada) y el siguiente (en diciembre ya se planifica). */
-  it('aniosDisponibles ofrece el anterior, el actual y el siguiente', () => {
-    expect(aniosDisponibles(new Date(2026, 8, 4))).toEqual([2025, 2026, 2027])
+  it('aniosDisponibles ofrece el anterior, el actual y los tres siguientes', () => {
+    expect(aniosDisponibles(new Date(2026, 8, 4))).toEqual([2025, 2026, 2027, 2028, 2029])
+  })
+
+  it('aniosDisponibles se corre con el calendario', () => {
+    expect(aniosDisponibles(new Date(2028, 0, 1))).toEqual([2027, 2028, 2029, 2030, 2031])
   })
 })

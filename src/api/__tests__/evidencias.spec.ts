@@ -50,6 +50,27 @@ describe('api/evidencias', () => {
       expect(form.get('archivo')).toBe(archivo)
       expect(form.get('faseId')).toBeNull()
       expect(form.get('contexto')).toBeNull()
+      expect(form.get('descripcion')).toBeNull()
+    })
+
+    it('manda la descripción en el multipart, recortada, y no en la URL', async () => {
+      post.mockResolvedValue({ data: { id: 1 } })
+      const archivo = new File(['x'], 'acta.pdf', { type: 'application/pdf' })
+
+      await subirEvidencia({ archivo, faseId: 3, contexto: 'OTRO', descripcion: '  Acta de inicio  ' })
+
+      const [, body, config] = post.mock.calls[0]!
+      expect((body as FormData).get('descripcion')).toBe('Acta de inicio')
+      expect((config as { params: Record<string, unknown> }).params).not.toHaveProperty('descripcion')
+    })
+
+    it('omite una descripción en blanco', async () => {
+      post.mockResolvedValue({ data: { id: 1 } })
+      const archivo = new File(['x'], 'acta.pdf', { type: 'application/pdf' })
+
+      await subirEvidencia({ archivo, faseId: 3, contexto: 'OTRO', descripcion: '   ' })
+
+      expect((post.mock.calls[0]![1] as FormData).has('descripcion')).toBe(false)
     })
 
     /**

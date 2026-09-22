@@ -10,7 +10,15 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
  * falta, que pueda ofrecer la acción para llenarlo, y que el icono no ensucie
  * lo que oye un lector de pantalla.
  */
-const montar = (props: Record<string, unknown>, slots = {}) =>
+interface Props {
+  icono: string
+  titulo: string
+  detalle?: string
+  compacto?: boolean
+  enmarcado?: boolean
+}
+
+const montar = (props: Props, slots = {}) =>
   mount(EstadoVacio, { props, slots })
 
 describe('EstadoVacio', () => {
