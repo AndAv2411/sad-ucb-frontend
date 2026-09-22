@@ -2,7 +2,7 @@
 
 > **Para qué sirve este documento.** Mapea cada pantalla del [canvas de mockups](https://claude.ai/code/artifact/7b2bafde-03d7-4a13-a6b7-8e58d14eec11) (22 pantallas, corregidas y anotadas contra el backend real) a los endpoints exactos que necesita: cuándo se llaman, con qué datos, qué devuelven, qué rol hace falta, y qué errores hay que manejar. Es un complemento de `HANDOFF.md` (contexto de dominio completo) y `PARA_FRONTEND_CLAUDE.md` (bootstrap del repo) — este archivo va al detalle pantalla por pantalla.
 >
-> **Fuente de verdad real:** siempre `GET /v3/api-docs` (OpenAPI generado del código) o `/swagger-ui.html` con la app corriendo. Este documento se armó leyendo los DTOs, controllers y validaciones reales, última vez actualizado el 2026-09-07 — si algo no calza, el código manda.
+> **Fuente de verdad real:** siempre `GET /v3/api-docs` (OpenAPI generado del código) o `/swagger-ui.html` con la app corriendo **en el perfil `dev`** (fuera de dev están apagados desde el 2026-09-22 y dan 404). Este documento se armó leyendo los DTOs, controllers y validaciones reales, última vez actualizado el 2026-09-07 — si algo no calza, el código manda.
 >
 > Las pantallas están numeradas como en el canvas (Figura 13 a Figura 34, más la adenda de invitaciones). La Figura 26 (Flujogramas) no tenía número en el documento de tesis original; la Figura 28 (Gestión de preguntas CI) quedó retirada — no tiene backend.
 >

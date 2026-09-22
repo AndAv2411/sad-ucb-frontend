@@ -53,7 +53,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **576 tests** (backend: 297; ensayo contra el backend real: 124/124). **Ojo:**
+**Calidad medida:** **576 tests** (backend: 298; ensayo contra el backend real: 124/124). **Ojo:**
 `type-check` y `lint` fallan por errores previos y ajenos a lo último que se tocó — comprobado sobre
 HEAD limpio el 2026-09-19 y vuelto a verificar el 2026-09-21. `type-check`: dos specs
 (`ErrorDeCarga.spec.ts`, `EstadoVacio.spec.ts`). `lint`: **7 errores** en cuatro archivos —

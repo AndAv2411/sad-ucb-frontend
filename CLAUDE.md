@@ -39,7 +39,7 @@ Usuario ADMINISTRADOR de arranque (solo perfil `dev`, sembrado automático si no
 ## Contrato de la API
 
 - **Base URL local:** `http://localhost:8080`
-- **Documentación viva** (fuente de verdad real, generada del código — más confiable que cualquier resumen escrito a mano): `http://localhost:8080/swagger-ui.html` (interactiva) o `http://localhost:8080/v3/api-docs` (OpenAPI JSON crudo, para generar un cliente tipado si hace falta)
+- **Documentación viva** (fuente de verdad real, generada del código — más confiable que cualquier resumen escrito a mano): `http://localhost:8080/swagger-ui.html` (interactiva) o `http://localhost:8080/v3/api-docs` (OpenAPI JSON crudo, para generar un cliente tipado si hace falta) Solo en el perfil `dev`: fuera de él están apagados a propósito y responden 404.
 - **Auth** (`/api/v1/auth`, sin token): `POST /register`, `POST /login`, `POST /refresh`, `POST /logout`, `GET /me` (con token)
 - **Todo el resto de endpoints** requiere header `Authorization: Bearer <accessToken>`
 - **Vida de los tokens:** access token 30 min, refresh token 7 días, con **rotación** — cada llamada a `/refresh` invalida el refresh token usado y devuelve uno nuevo (no reusar un refresh token ya canjeado, falla) El **logout revoca el par completo** desde el 2026-09-21 (access + el refresh de ese mismo par), sin que el cliente tenga que mandar nada: cierra la sesión de ese dispositivo, no las de los demás.
