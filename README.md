@@ -27,9 +27,11 @@ npm install
 npm run dev                   # http://localhost:5173
 ```
 
-El backend debe estar corriendo en `http://localhost:8080` (ver `CLAUDE.md` →
-"Cómo levantar el backend en local"). El puerto 5173 ya está permitido por el CORS
-del backend. Usuario ADMINISTRADOR de arranque: `admin@ucb.edu.bo` / `admin123`.
+El backend debe estar corriendo en `http://localhost:8080`, **en el perfil `dev`**. Cómo
+levantarlo está en el `README.md` del backend, incluida la variante para PowerShell (ahí el
+argumento `-Dspring-boot.run.profiles=dev` va entre comillas, o falla). El puerto 5173 ya está
+permitido por el CORS del backend. Usuario ADMINISTRADOR de arranque: `admin@ucb.edu.bo` /
+`admin123`.
 
 ## Scripts
 
@@ -80,12 +82,15 @@ src/
 │   ├── materialidad.ts / muestreo.ts / mpa.ts   Sub-fases 4.1, 4.2 y 5.2
 │   ├── hallazgos.ts / evaluaciones.ts  Módulos del proyecto (no de una fase)
 │   ├── diccionario.ts  Catálogo del sistema: plantillas, normativa y videos
+│   ├── auditoria.ts  Bitácora del sistema (solo lectura)
 │   └── entornoExterno.ts / naturalezaEntidad.ts / alcanceObjetivo.ts /
 │       tiempoRecurso.ts    Contenido de las sub-fases 1.1, 1.2, 2.1 y 2.2
 ├── assets/
 │   ├── theme.ts      Preset de PrimeVue (definePreset sobre Aura): color, superficies, radios
 │   └── main.css       Integración Tailwind v4 + PrimeVue (capas), fuente, transiciones
-├── components/     Reutilizables: PageHeader, QueryState, EstadoFaseTag, TopProgressBar…
+├── components/     Reutilizables: PageHeader, QueryState, EstadoFaseTag, TopProgressBar,
+│   │               AvisoSoloLectura (el cartel del administrador en proyectos ajenos)…
+│   ├── esqueleto/    Placeholders de carga con la forma de lo que va a aparecer
 │   ├── fase/         EncabezadoFase (máquina de estados), los formularios de contenido de
 │   │                 las 11 sub-fases, MatrizRiesgos + MapaCalorRiesgos, MuestreoPanel
 │   │                 (3 pasos), MpaPanel, SubidaEvidencias, AvisoConflicto (409)
@@ -100,6 +105,8 @@ src/
 ├── composables/    Un módulo por recurso: useProyectos, useFases, useInvitaciones,
 │   │               useEvidencias, useUsuarios, useCiclos, useDashboard, useNotificaciones
 │   │               y uno por formulario de contenido (useEntornoExterno, …)
+│   ├── useCambiosSinGuardar.ts  Avisa antes de perder lo escrito (salir de la página,
+│   │                      cambiar de paso en 4.2) y guarda lo pendiente antes de preparar
 │   ├── useDebounce.ts     Retardo del texto de los buscadores (300 ms)
 │   ├── usePermisos.ts     RBAC dinámico (el rol depende del proyecto). El ADMINISTRADOR
 │   │                      ve todo pero no firma nada donde no es miembro
@@ -116,19 +123,25 @@ src/
 │   │                  uno mismo, y no restablecer la contraseña de una cuenta inactiva
 │   ├── auditoria.ts   Traduce la bitácora a lenguaje corriente (acción + detalle JSON)
 │   ├── proyectos.ts   Reglas de borrado de proyecto y de cambio de rol de un miembro
-│   │                  (guarda contra la autopromoción, que el backend no aplica)
+│   │                  (nadie cambia su propio rol: el backend también lo rechaza con 409)
 │   ├── riesgo.ts      Bandas del mapa de calor (1-5 / 6-12 / 15-25) y grilla 5x5
 │   ├── materialidad.ts  Cálculo en vivo; aísla la doble escala de porcentaje del contrato
 │   ├── muestreo.ts    Mapeo de columnas del Excel; aísla la doble convención de índices
 │   ├── diccionario.ts Enlaces seguros, videos incrustables y agrupación del catálogo
 │   ├── formato.ts     Tamaños de archivo, montos y el separador decimal del navegador
+│   ├── ciclos.ts      Ciclos de negocio de 3.1/3.2 con el estado de emparejamiento de cada uno
+│   ├── mpa.ts         Textos de la confirmación al preparar la 5.2
+│   ├── notificaciones.ts  Empareja una notificación con su invitación
+│   ├── listaEditable.ts   Identidad estable de las filas que se editan en memoria
+│   ├── escapeEnDialogos.ts  Que Escape cierre un diálogo aunque el foco esté en un Select
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso
-├── layouts/        AppLayout (con sesión) y BlankLayout (auth)
+├── layouts/        AppLayout (con sesión) y BlankLayout (login, registro y definir contraseña:
+│                   pantallas sin navegación)
 ├── router/         Rutas + guard (sesión, soloAdministrador, contraseña temporal)
 ├── schemas/        Esquemas Zod de formularios (espejo de los *Request del backend)
-│   └── limites.ts    Largos máximos que impone la BDD. Varias columnas son VARCHAR(n)
-│                     con n chico y el backend no siempre valida: pasarse da un 500
+│   └── limites.ts    Largos máximos que impone la BDD. El backend también los valida
+│                     (400 nombrando el campo); acá avisan mientras se escribe
 ├── stores/
 │   └── auth.ts      Store Pinia de sesión y perfil
 ├── test/
@@ -137,7 +150,7 @@ src/
 │   ├── api.ts        ProblemDetail, Page<T>
 │   └── domain.ts     Enums del dominio: roles, estados de fase, catálogo de 11 sub-fases
 └── views/          Una carpeta por área (auth, dashboard, perfil, notificaciones,
-                    proyectos, fases, usuarios, diccionario, auditoria)
+                    proyectos, fases, usuarios, diccionario, auditoria, error)
 ```
 
 **Ya no queda ninguna pantalla en placeholder.** Están conectados de verdad: auth, panel, **perfil**
@@ -145,7 +158,7 @@ src/
 período, crear, editar, borrar, y el detalle con el índice de las 11 sub-fases, el equipo —con
 cambio de rol e historial de invitaciones—, los **hallazgos** y la **evaluación del equipo**), **fases** (máquina de estados y contenido propio en
 **las 11**: formularios en 1.1/1.2/2.1/2.2, subida con ciclos en 3.1/3.2/5.1, materialidad en 4.1,
-muestreo en 3 pasos en 4.2, matriz de riesgos con mapa de calor en 4.3 y el panel del MPA en 5.2),
+muestreo en 3 pasos en 4.2 —que sugiere el valor monetario desde la población cargada—, matriz de riesgos con mapa de calor en 4.3 y el panel del MPA en 5.2),
 **usuarios** (CRUD completo con búsqueda, solo ADMINISTRADOR; la UI impide que uno se quite el acceso a
 sí mismo — ver `lib/usuarios.ts`— y permite **restablecer la contraseña** de alguien, que es lo que
 reemplaza al "olvidé mi contraseña" que no puede existir sin correo), el **diccionario** (listado agrupado, búsqueda, descarga de
@@ -174,7 +187,8 @@ Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) 
 - **Idioma español** en dominio, UI y nombres de variables que reflejen el negocio
   (el backend está en español). Ver `CLAUDE.md`.
 - La forma exacta de request/response de la API es la de `http://localhost:8080/v3/api-docs`
-  — los tipos en `src/api/*` y `src/types/domain.ts` son la mejor aproximación a partir
-  de `HANDOFF.md`; confirmarlos contra el OpenAPI real al implementar cada pantalla.
+  (con el backend en el perfil `dev`: fuera de él no existe). Los tipos de `src/api/*` se
+  escriben a mano y cada uno se confirmó contra el backend real al construir su pantalla; si
+  se agrega un endpoint, hay que hacer lo mismo — no hay generación automática de tipos.
 - Endpoints de IA (`sugerencias-ia`, `candidatos-ia`) **todavía no existen** en el backend:
   las pantallas 4.2 y 4.3 deben funcionar sin ellos.
