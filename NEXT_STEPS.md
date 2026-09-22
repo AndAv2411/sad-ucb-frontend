@@ -1029,9 +1029,13 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       2026-09-16 se nota más:** aceptar desde la notificación lleva al proyecto, y la lista de
       notificaciones ya pidió ese proyecto (para su nombre) cuando todavía no eras miembro, así que
       se aterriza en un 403 durante hasta un minuto. Reproducido en el navegador
-- [ ] **4.2: precargar el valor monetario de la población** con `totalMontoPoblacion` cuando está
-      vacío. Hoy hay que escribirlo a mano y, si no, "Ejecutar muestreo" responde 400 (con un mensaje
-      claro). Mejora de uso, no defecto
+- [x] ~~**4.2: precargar el valor monetario de la población**~~ — **hecho el 2026-09-21.** Si el
+      campo está vacío y ya se conoce `totalMontoPoblacion` (población cargada), se sugiere ese valor
+      con un hint ("Sugerido a partir del total de la población cargada"). La sugerencia se registra
+      como un cambio sin guardar de verdad, no como un dato ya persistido: reusa
+      `useCambiosSinGuardar`, así que "Marcar preparada" la guarda sola y salir sin confirmarla avisa,
+      igual que con cualquier otro campo tocado a mano. **No se sugiere nada en solo lectura** — ver
+      la nota de la sesión. Seis tests en `MuestreoConfiguracion.spec.ts`
 
 - [x] ~~**Pedirle al backend que cierre el cambio de rol de miembros**~~ — **implementado y
       verificado el 2026-09-08.** `PUT /proyectos/{id}/miembros/{usuarioId}` exige `esRevisor` y
@@ -2598,3 +2602,34 @@ línea base sin que nadie lo notara hasta correr la suite completa otra vez.
 
 Backend **297 tests**. Frontend **570** (565 + 5 de `MuestreoPanel`). `type-check` y `lint` de
 vuelta en los 2 y 7 errores previos y ajenos. Ensayo contra el backend real: **124/124**.
+
+---
+
+**Sesión 21 de septiembre de 2026 (cuarta parte) — la mejora de 4.2.** A pedido del usuario:
+precargar el valor monetario de la población cuando ya se conoce por la población subida, en vez de
+obligar a escribirlo a mano y arriesgarse al 400 de "Ejecutar muestreo".
+
+**La decisión que importa no es que se precargue, sino que la precarga cuente como un cambio sin
+guardar de verdad.** La alternativa más simple —marcarla como ya guardada al sembrar el formulario—
+tenía un agujero: alguien podría "Marcar preparada" viendo un número en pantalla que nunca se
+persistió, y quien revisara después vería el campo en blanco. Se resolvió aplicando la precarga
+**después** de `marcarGuardado()`, no antes, para que quede como una edición pendiente real y el
+mecanismo que ya existe (`useCambiosSinGuardar`) la guarde sola antes de preparar.
+
+Verificado además el contrato real: `GET /fases/{id}/muestreo` trae `totalMontoPoblacion` con el
+nombre y el tipo que ya se asumían en `api/muestreo.ts`, así que no hizo falta tocar los tipos.
+
+**Un defecto propio que solo apareció al mirar la pantalla.** La primera versión precargaba también
+en **solo lectura**: un revisor —o el administrador entrando a un proyecto ajeno— abría la sub-fase y
+veía el número sugerido como si fuera el dato guardado, sin poder guardarlo. Es el mismo problema que
+el comentario del código decía evitar, pero al revés: en vez de preparar algo que no se guardó, era
+*revisar* algo que nunca se guardó. Los seis tests de componente no lo habrían encontrado solos,
+porque ninguno montaba el formulario con `bloqueado`. Lo encontró la comprobación por CDP contra la
+base real, sobre la fase 1363 del proyecto 125 — donde el admin no es miembro. Corregido y fijado con
+un test propio.
+
+Verificado en el navegador de los dos lados, con datos reales: en la 1363 (solo lectura) el campo
+queda vacío y sin aviso; en la 1055 del proyecto 97 (editable) llega precargado con el total y con el
+hint. Las dos fases tenían el valor en `NULL` en la base antes de abrirlas.
+
+**576 tests** (570 + 6). `type-check` y `lint` sin moverse de su línea base.

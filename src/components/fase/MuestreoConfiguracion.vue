@@ -90,8 +90,42 @@ watch(
     form.reduccionRiesgoPruebasControles = d.reduccionRiesgoPruebasControles ?? ''
     form.reduccionRiesgoOtrosProcedimientos = d.reduccionRiesgoOtrosProcedimientos ?? ''
     marcarGuardado()
+
+    /**
+     * Precarga (2026-09-21): si todavía no se escribió el valor monetario de la
+     * población pero ya se conoce el total (población cargada), se usa como
+     * sugerencia inicial. Antes había que escribirlo a mano, y si no, "Ejecutar
+     * muestreo" respondía 400 con el motivo — molesto cuando el dato ya estaba
+     * en la propia población subida.
+     *
+     * Va **después** de `marcarGuardado()` a propósito, no antes: así la
+     * sugerencia queda registrada como un cambio sin guardar de verdad —no como
+     * si ya viniera persistida—, y el mecanismo que ya existe para eso
+     * (`useCambiosSinGuardar`) se encarga de guardarla antes de "Marcar
+     * preparada" o de avisar si se sale de la sub-fase sin confirmarla. Sin
+     * este orden, alguien podría marcar la fase preparada viendo un número en
+     * pantalla que nunca llegó a guardarse, y quien revise después vería el
+     * campo en blanco.
+     *
+     * **No se sugiere nada en solo lectura**, y esto se descubrió mirando la
+     * pantalla, no los tests: quien revisa una sub-fase ajena o ya aprobada
+     * tiene que ver **lo que está guardado**, no una sugerencia que nadie
+     * confirmó y que él ni siquiera puede guardar. Precargar ahí es peor que no
+     * precargar: presenta como dato del registro algo que no lo es.
+     */
+    if (!soloLectura.value && form.valorMonetarioPoblacion == null && d.totalMontoPoblacion != null) {
+      form.valorMonetarioPoblacion = d.totalMontoPoblacion
+    }
   },
   { immediate: true },
+)
+
+/**
+ * Sigue en `true` mientras la sugerencia no se haya guardado: se apoya en el
+ * dato del servidor (no en `form`) para no depender de si el usuario la editó.
+ */
+const valorPrecargado = computed(
+  () => query.data.value?.valorMonetarioPoblacion == null && query.data.value?.totalMontoPoblacion != null,
 )
 
 const hayPoblacion = computed(() => (query.data.value?.totalRegistrosPoblacion ?? 0) > 0)
@@ -218,6 +252,12 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             >
               {{ errores.valorMonetarioPoblacion }}
             </Message>
+            <p
+              v-else-if="valorPrecargado && !soloLectura"
+              class="text-xs text-surface-600 dark:text-surface-400"
+            >
+              Sugerido a partir del total de la población cargada — puedes ajustarlo.
+            </p>
           </div>
 
           <div class="flex flex-col gap-1.5">
