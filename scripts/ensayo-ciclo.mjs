@@ -784,10 +784,11 @@ try {
   ok('logout con el header Authorization (204)', r.status === 204, det(r))
   r = await llamar(doc.accessToken, 'GET', '/auth/me')
   ok('access token revocado tras logout', r.status === 401, det(r))
+  // Esta línea fue una nota informativa hasta el 2026-09-21, porque el backend revocaba solo el
+  // access token y el refresh seguía canjeable siete días más — o sea que cerrar sesión no cerraba
+  // la sesión. Ya es una comprobación de verdad.
   r = await llamar(null, 'POST', '/auth/refresh', { json: { refreshToken: doc.refreshToken } })
-  console.log(
-    `  ℹ refresh token tras logout: ${r.status} (200 = el backend no lo revoca, reportado)`,
-  )
+  ok('el refresh token también muere con el logout', r.status === 401, det(r))
 
   console.log(
     `\nProyecto del ensayo: ${P}  ·  docente ${docenteEmail}  ·  estudiante ${estudianteEmail} (${docId}/${estId})`,

@@ -56,7 +56,7 @@ function boton(marca: string): HTMLElement {
 }
 
 /** jsdom no trae `navigator.clipboard`: se define por test según lo que se quiera probar. */
-function conPortapapeles(writeText: () => Promise<void>) {
+function conPortapapeles(writeText: (texto: string) => Promise<void>) {
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText },
     configurable: true,

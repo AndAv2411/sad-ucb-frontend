@@ -2,14 +2,19 @@
  * Largos máximos que impone la **base de datos** del backend.
  *
  * Existen porque varias columnas son `VARCHAR(n)` con `n` chico, y **Postgres
- * no recorta: rechaza**. Cuando el DTO del backend no tiene `@Size` —les falta
- * en las fases 1 y 2—, ese rechazo sale como un `500 "Ocurrió un error
- * inesperado"` que no le dice nada a nadie. Verificado el 2026-09-08: 61
- * caracteres en "estructura de propiedad" bastan para provocarlo.
+ * no recorta: rechaza**.
  *
- * El caso feo es justamente ese: **60 caracteres es menos que una frase**.
- * "Sociedad anónima con capital dividido en acciones ordinarias" son exactamente
- * 60. Cualquiera que conteste ese campo con honestidad se pasa.
+ * **[2026-09-21] El backend ya valida estos largos.** Hasta esta fecha los DTO
+ * de las fases 1 y 2 no tenían `@Size`, así que pasarse salía como un `500
+ * "Ocurrió un error inesperado"` que no le decía nada a nadie. Ahora responde
+ * 400 nombrando el campo. Estos topes **siguen haciendo falta acá**: avisan
+ * mientras se escribe, en vez de después de pulsar Guardar. Lo que cambió es
+ * que ya no son la única defensa.
+ *
+ * De paso se descubrió algo peor en el mismo lugar: las listas anidadas
+ * (competidores, equipo, sucursales) se declaraban sin `@Valid`, así que sus
+ * `@NotBlank` **nunca se estaban evaluando** — se podía guardar un competidor
+ * sin nombre.
  *
  * Están todos juntos acá, y no repartidos por los esquemas, por dos razones:
  *
@@ -21,10 +26,10 @@
  *    datos realistas. Un solo lugar que se pueda comparar con el DDL hace que
  *    la próxima discrepancia salte.
  *
- * ⚠️ Si el backend agranda una columna, hay que actualizarlo acá también. Lo
- * ideal sería que el backend expusiera estos límites, o al menos que tuviera
- * `@Size` en todos los DTO para que el error fuese un 400 con su motivo — está
- * pedido.
+ * ⚠️ Si el backend agranda una columna, hay que actualizarlo acá también: son
+ * dos listas que hay que mantener a mano en sincronía. Del lado del backend, el
+ * tope de los campos `TEXT` vive en `common/Limites.java`; los de columna van
+ * como literal en el `@Size` de cada campo, al lado de su nombre.
  */
 
 /** `entorno_externo_competidor.razon_social` */

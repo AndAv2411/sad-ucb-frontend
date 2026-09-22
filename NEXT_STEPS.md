@@ -72,10 +72,13 @@ automáticas, todas en cero:
   invisible, ninguna clase de transición se cuelga, ninguna animación pasa de 300 ms
   (`scratchpad/movimiento.mjs`)
 
-> **Las cuatro auditorías cubren 21 pantallas, y desde el 2026-09-20 hay 22:** la **Bitácora** es
-> posterior y no pasó por ellas. Se verificó a mano (375 px sin desborde, consola limpia, contraste
-> del tema oscuro a ojo), pero no está medida. Si se vuelven a correr los scripts del scratchpad, hay
-> que sumarla a la lista de rutas.
+> **Las cuatro auditorías cubren 21 pantallas, y desde el 2026-09-21 hay 23:** la **Bitácora**
+> (`/auditoria`) y **Define tu contraseña** (`/definir-password`) son posteriores y no pasaron por
+> ellas. Las dos se verificaron a mano —sin desborde a 375 px, consola limpia, contraste del tema
+> oscuro a ojo— pero **no están medidas**. Si se vuelven a correr los scripts del scratchpad, hay que
+> sumar las dos rutas. Ojo con `/definir-password`: para llegar hace falta una cuenta con la marca
+> `passwordTemporal` puesta, así que el script tiene que restablecerle la contraseña a un usuario
+> descartable antes de navegar.
 
 **Guardas automáticas que conviene conocer antes de tocar plantillas**
 (`src/components/__tests__/invariantesDeFormulario.spec.ts`): fallan si aparece un campo sin `id` ni
@@ -208,6 +211,14 @@ son en realidad enum fijo / texto libre respectivamente; los botones de IA van a
 
 > Cada sprint deja la app compilando, con tests y verificada manualmente contra el backend real
 > corriendo en local — mismo criterio que el backend. No pasar al siguiente con algo a medio hacer.
+
+> ⚠️ **Las casillas `- [ ]` de un sprint marcado como completo son historia, no pendientes.** Se
+> escribieron al planificarlo y nunca se fueron tachando una por una; lo que dice si un sprint está
+> hecho es la tabla de estado de acá abajo y la sección "Estado actual" del principio, no las
+> casillas. Verificado el 2026-09-21: de las 34 casillas sin marcar de este archivo, la enorme
+> mayoría describe cosas que existen hace semanas (`api/proyectos.ts` con PUT y DELETE, la
+> materialidad, la matriz de riesgos, el mapa de calor, la pantalla de notificaciones…).
+> **Para saber qué falta de verdad, mirar "Deuda técnica y pendientes" y las tandas C/D/E de F9.**
 
 Estrategia elegida (2026-09-01): **vertical slice primero** (Sprint FV), después rellenar módulo por
 módulo. Después de FV hay algo demostrable de punta a punta para el Dr. Mendoza.
@@ -870,8 +881,11 @@ pero ningún pipeline de deploy ni proyecto de GCP).
       necesita CORS y el `Content-Disposition` puede faltar (ahí se vuelve load-bearing el
       completado de extensión de `api/descargas.ts`). El propio backend documenta ese camino como
       nunca ejecutado
-- [ ] **Timeout explícito en axios**: hoy `api/http.ts` no define ninguno (infinito por defecto), y
-      Cloud Run escala a cero — la primera petición puede tardar varios segundos
+- [x] ~~**Timeout explícito en axios**~~ — **ya está, y la nota quedó vieja** (verificado el
+      2026-09-21). `api/http.ts` define dos topes: 30 s general y 5 min para archivos. Lo que sigue
+      valiendo del apunte original es el motivo por el que importa: Cloud Run escala a cero y la
+      primera petición tras un rato puede tardar varios segundos, así que al desplegar conviene
+      comprobar que 30 s alcanzan para un arranque en frío
 
 #### Tanda E — Cablear la IA ⬜ (bloqueada por el pago de Gemini)
 
@@ -985,18 +999,25 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       y la edición de un riesgo **no**: tienen `@Version` en la entidad pero el DTO no la lleva, así
       que gana quien guarda último sin aviso. Necesita el backend (campo `version` + comparación,
       mismo molde que `EntornoExternoService`) y después mandarla desde el frontend
-- [ ] **4.2: cambiar de paso descarta la configuración sin guardar** (anotado 2026-09-16).
-      `MuestreoPanel` monta cada paso con `v-if`, así que ir a "Población" desmonta el cuestionario.
-      El aviso de salida cubre irse de la página, no cambiar de paso dentro de ella
+- [x] ~~**4.2: cambiar de paso descarta la configuración sin guardar**~~ — **hecho el 2026-09-21.**
+      `MuestreoPanel` ahora consulta el mismo registro que usa `FaseView`
+      (`usarRegistroFormularios`, nuevo en `useCambiosSinGuardar.ts`) y, si hay cambios sin guardar,
+      pregunta con el mismo diálogo y las mismas palabras que el aviso de salida de la página, antes
+      de desmontar el paso. Cinco tests fijan las tres ramas: sin cambios no pregunta nada, con
+      cambios pregunta y espera, y tanto cancelar como cerrar con Escape dejan el paso donde estaba
 - [ ] **Decidir si registro e invitaciones deben dejar de confirmar qué correos tienen cuenta**
       (2026-09-16, anotado también en el backend). "Ya existe un usuario registrado con el email…" y
       "No existe una cuenta con el correo…" permiten averiguar qué correos están registrados. No se
       cambió porque afecta cómo funcionan esas dos pantallas: es una decisión de producto. El login
       ya está bien ("Email o contraseña incorrectos" en los dos casos)
-- [ ] 🔴 **Pedirle al backend que el logout revoque también el refresh token** (hallado el
-      2026-09-16). `POST /auth/logout` revoca solo el access token del header: el refresh token sigue
-      canjeable en `/auth/refresh` hasta 7 días después de cerrar sesión. Verificado con `curl`
-      (logout 204, `/me` 401, `/refresh` **200**). El frontend no puede revocarlo por su cuenta
+- [x] ~~🔴 **Pedirle al backend que el logout revoque también el refresh token**~~ — **hecho el
+      2026-09-21.** (Hallado el 2026-09-16.) `POST /auth/logout` revocaba solo el access token, así
+      que el refresh seguía canjeable siete días: cerrar sesión no cerraba la sesión. Se resolvió
+      **sin cambiar el contrato**: el access token ahora lleva grabado cuál es su refresh (claims
+      `rjti`/`rexp`) y el servidor revoca los dos, así que el frontend no manda nada nuevo. Cierra
+      solo este dispositivo, a propósito. Detalle en `HANDOFF.md` §10, nota del 2026-09-21.
+      En el ensayo, la línea del refresh tras el logout dejó de ser una nota informativa y es una
+      comprobación: **124/124**
 - [x] ~~**Pedirle al backend que invalide `ProyectoMembresiaCache`**~~ — **hecho el 2026-09-16**
       desde esta sesión, con autorización del usuario (ver la nota de ese día). (Hallado el 2026-09-16.) Caffeine
       con 60 s de vida y **ningún `@CacheEvict`**: al cambiar un rol, quitar a un miembro o aceptar
@@ -1029,20 +1050,20 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
 - [x] ~~**Que `estructura_propiedad` sea `TEXT`**~~ — **implementado (migración `V16`) y verificado**:
       guarda 2000 caracteres sin problema. El campo del frontend volvió a ser un `Textarea` con su
       ayuda completa, y se retiró el contador `n/60` que era el parche provisional
-- [ ] **Que `estructura_propiedad` sea `TEXT`** como sus dos hermanas de la misma tabla. 60
-      caracteres no alcanzan para describir la estructura de propiedad de una sociedad; el frontend
-      ya adaptó el control, pero es un parche sobre una columna mal dimensionada
-- [ ] **Pedirle al backend `@Size` en los DTO de las fases 1 y 2.** Hoy pasarse del largo de columna
-      en `estructuraPropiedad`, `competidor.razonSocial`, `equipo.nombre|cargo|responsabilidad` o
-      `sucursal.nombreSucursal` da un **500 opaco**; los DTO de la fase 4 sí lo tienen y por eso
-      devuelven un 400 con su motivo. El frontend ya lo ataja (`schemas/limites.ts`), pero eso no
-      protege a nadie que llame a la API directamente. **Y conviene revisar si
-      `naturaleza_entidad.estructura_propiedad` no debería ser `TEXT`**: 60 caracteres no alcanzan
-      para describir la estructura de propiedad de una sociedad
-- [ ] **Un valor de enum inválido en `PUT /fases/{id}/muestreo` responde 500**, no 400 (probado con
-      `riesgoIncorreccionMaterial: "MEDIO"`, que no existe — el enum es ALTO/MODERADO/BAJO). Es la
-      misma clase que los 500 del diccionario ya corregidos. No se llega desde la UI, que usa un
-      `Select`
+- [x] ~~**Que `estructura_propiedad` sea `TEXT`**~~ — **entrada duplicada, borrada el 2026-09-21.**
+      Era la misma pedida de la línea de arriba, que ya está hecha (`V16`, verificada). Quedó
+      abierta por descuido y hacía parecer pendiente algo resuelto
+- [x] ~~**Pedirle al backend `@Size` en los DTO de las fases 1 y 2**~~ — **hecho el 2026-09-21.**
+      Pasarse del largo ahora devuelve un 400 que nombra el campo, y los campos `TEXT` ganaron un
+      tope de cordura de 5000 (el mismo que aplica `schemas/limites.ts`). **De paso apareció algo
+      peor que lo que se venía a arreglar:** las tres listas anidadas —`competidores`, `equipo`,
+      `sucursales`— se declaraban sin `@Valid`, así que sus `@NotBlank` **nunca se estaban
+      evaluando** y se podía guardar un competidor sin nombre. Lo de
+      `naturaleza_entidad.estructura_propiedad` ya estaba resuelto desde `V16`
+- [x] ~~**Un valor de enum inválido en `PUT /fases/{id}/muestreo` responde 500**~~ — **ya no, y hacía
+      rato.** El reporte es del 2026-09-09; el handler que lo arregla (`HttpMessageNotReadableException`)
+      entró el 2026-09-11. La nota siguió abierta dos semanas de más por no tener un test que lo
+      fijara. Ahora lo tiene (`MuestreoControllerTest.riesgoIncorreccionMaterialInvalidoDevuelve400`)
 - [x] ~~`components/ViewPendiente.vue` quedó sin usar al terminar F8~~ — **borrado en la tanda B**
       (2026-09-09), junto con su verificación de que no quedaran referencias
 - [x] ~~**Pedirle al backend cuatro cosas que salieron de la verificación de F8**~~ — **las cuatro
@@ -1059,10 +1080,13 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       archivo original). **Los registros anteriores a la migración siguen bajando sin ella** —
       comprobado con los que había en la base—, así que el completado de extensión de
       `descargarArchivo` se queda: para lo nuevo no hace nada, para lo viejo lo salva
-- [ ] Los tipos de los `src/api/*.ts` **que todavía no se implementaron** salen de `HANDOFF.md` +
-      `GUIA_FRONTEND.md`, no del OpenAPI real. Confirmar cada uno contra `/v3/api-docs` al implementar
-      su pantalla — FV ya encontró una diferencia real (los query params de `POST /evidencias`).
-      Evaluar generar tipos con `openapi-typescript`
+- [x] ~~Los tipos de los `src/api/*.ts` **que todavía no se implementaron**~~ — **la premisa ya no
+      aplica** (verificado el 2026-09-21): los 24 módulos de `api/` están implementados y no queda
+      ninguna pantalla en placeholder, así que cada tipo ya se confirmó contra el backend real al
+      construir su pantalla. FV había encontrado una diferencia real (los query params de
+      `POST /evidencias`), y ese fue el motivo de la nota. **Lo que sigue en pie como idea, no como
+      deuda:** generar los tipos con `openapi-typescript` en vez de mantenerlos a mano — hoy son dos
+      listas que se sincronizan por disciplina, igual que `limites.ts`
 - [x] ~~`GUIA_FRONTEND.md` §1 estaría mal en el punto de subida de archivos~~ — **falsa alarma,
       aclarado el 2026-09-04**: el backend usa `@RequestParam`, que en multipart Spring resuelve de
       la query string **y** de las partes del formulario. Las dos formas devuelven `201`. La guía no
@@ -2501,3 +2525,76 @@ alta de usuarios y no es lo que se pidió); vencimiento de la contraseña tempor
 "venció" y "pedile otra al administrador" son la misma cosa); y `@Version` en `Usuario`, que solo
 haría falta para el caso de dos administradores restableciendo a la misma persona a la vez — hoy
 gana el último y el otro se queda con un papel inservible, anotado como limitación asumida.
+
+**Dos correcciones del 21 de septiembre, las dos señaladas por el usuario leyendo la pantalla** —
+ninguna la atrapó un test, y las dos son del mismo tipo: texto que estaba mal, no código que
+fallara.
+
+1. **Voseo.** El diálogo de confirmación del reset decía *"La nueva se muestra una sola vez, acá en
+   pantalla: vas a tener que comunicársela vos"*. La convención del proyecto es español neutro,
+   tuteo, nunca voseo, y `HANDOFF.md` §15 ya advertía que **no hay test ni lint que lo atrape**.
+   Había dos más del lado del backend (el 409 de cuenta propia y el aviso al afectado). Corregidos
+   los tres; el resto de los "acá" que aparecen en un grep son **comentarios de código**, donde la
+   convención sí permite voseo. De paso salió "Selecciónala con el mouse" del aviso del
+   portapapeles: en una pantalla táctil no aplica.
+
+2. **El aviso al afectado pedía algo que ya estaba hecho.** Decía *"La próxima vez que entres
+   tendrás que definir una nueva"*, pero ese aviso es **imposible de leer antes de haberlo hecho**:
+   con la contraseña temporal puesta, `GET /notificaciones` responde 403 y el guard no deja salir de
+   `/definir-password`, que no tiene campana. Recién después de definir la contraseña se llega a la
+   bandeja, y entonces la instrucción en futuro sonaba a que quedaba algo pendiente. Ahora es un
+   hecho más una salida: *"X restableció tu contraseña. Si no lo pediste, avisa a un administrador"*.
+   Es lo que encaja con para lo que el aviso existe — no guiar a nadie, que de eso ya se encarga el
+   candado, sino ser el rastro ante un restablecimiento que nadie pidió.
+
+**Señalado y no hecho:** la pantalla de definir contraseña dice *"Un administrador restableció tu
+contraseña"*, en genérico. Nombrar **quién** sería el primer momento en que alguien podría notar
+algo raro, pero pide un dato que `/auth/me` hoy no trae. Queda como opción.
+
+**Sin cambios en los números:** backend **283 tests**, frontend **565**, ensayo **123/123**.
+
+---
+
+**Sesión 21 de septiembre de 2026 (segunda parte) — deuda técnica.** A pedido del usuario, tras
+repasar el registro: se atacaron la única deuda 🔴 (el logout) y los 500 que debían ser 400.
+
+Del lado del frontend el cambio es mínimo —`scripts/ensayo-ciclo.mjs` y el comentario de cabecera de
+`src/schemas/limites.ts`—, porque las dos correcciones son del backend. Lo que sí conviene que quede
+acá, porque afecta cómo leer este archivo:
+
+- **Dos de las entradas de deuda ya estaban resueltas.** El 500 del enum del muestreo se arregló el
+  2026-09-11 y la nota siguió abierta hasta hoy; `estructura_propiedad` figuraba a la vez como hecha
+  y como pendiente. Sumadas a las dos de ayer, **la lista de deuda de este archivo exagera el
+  trabajo pendiente**: conviene verificar contra el código antes de estimar a partir de ella.
+- **Apareció un defecto que no estaba en ninguna lista**, y era peor que los anotados: las listas
+  anidadas de las fases 1 y 2 no tenían `@Valid`, así que sus `@NotBlank` no se evaluaban desde el
+  baseline. Se podía guardar un competidor sin nombre.
+- **`schemas/limites.ts` ya no es la única defensa.** El backend valida estos largos desde hoy y
+  responde 400 nombrando el campo. Los topes del frontend siguen haciendo falta —avisan mientras se
+  escribe, no después de Guardar—, pero el comentario del archivo decía que el backend no validaba,
+  y eso quedó corregido.
+
+Backend **293 tests** (eran 263 al empezar el día). Frontend **565**, sin cambios. Ensayo contra el
+backend real: **124/124**.
+
+---
+
+**Sesión 21 de septiembre de 2026 (tercera parte) — las tres deudas restantes.** A pedido del
+usuario. Dos son del backend (documentadas ahí); del lado del frontend, **4.2 ya no pierde la
+configuración al cambiar de paso sin guardar**.
+
+`MuestreoPanel` monta sus tres pasos con `v-if`, así que ir de "Configuración" a "Población"
+desmontaba el formulario y lo escrito se perdía en silencio. La página tiene el mecanismo para
+esto desde el 2026-09-16 (`useCambiosSinGuardar`), pero solo cubría salir de la página, no moverse
+dentro de ella. Se expuso el registro (`usarRegistroFormularios`, nuevo) para que el panel pueda
+preguntarle si hay cambios sin guardar, y reusa el mismo diálogo y las mismas palabras que ya usa
+`FaseView` — no un aviso propio con otro tono.
+
+De paso se encontraron y corrigieron **dos errores propios** que se me habían pasado en el trabajo
+de contraseña temporal de esta misma sesión: dos `vi.fn()` sin parámetro de tipo (lint) y una firma
+de helper de test que no coincidía con el mock que la llamaba (type-check). Ninguno afectaba el
+comportamiento — los tres tests seguían pasando—, pero `type-check` y `lint` habían subido de la
+línea base sin que nadie lo notara hasta correr la suite completa otra vez.
+
+Backend **297 tests**. Frontend **570** (565 + 5 de `MuestreoPanel`). `type-check` y `lint` de
+vuelta en los 2 y 7 errores previos y ajenos. Ensayo contra el backend real: **124/124**.

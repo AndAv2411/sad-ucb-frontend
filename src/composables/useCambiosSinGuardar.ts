@@ -52,6 +52,19 @@ export function crearRegistroFormularios(): RegistroFormularios {
   }
 }
 
+/**
+ * El registro de la sub-fase, para quien necesite preguntarle algo sin ser un
+ * formulario. Devuelve `null` fuera de `FaseView` (en un test, por ejemplo).
+ *
+ * Lo usa `MuestreoPanel` para no descartar en silencio lo escrito al cambiar de
+ * paso: sus tres pasos se montan con `v-if`, así que salir de la configuración
+ * desmonta el formulario. El aviso de `FaseView` no cubría ese caso porque no
+ * se sale de la página.
+ */
+export function usarRegistroFormularios(): RegistroFormularios | null {
+  return inject(CLAVE, null)
+}
+
 export function proveerFormulariosDeFase(): RegistroFormularios {
   const registro = crearRegistroFormularios()
   provide(CLAVE, registro)

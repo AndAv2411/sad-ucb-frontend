@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useConfirm } from 'primevue/useconfirm'
 import Card from 'primevue/card'
 import Steps from 'primevue/steps'
 import MuestreoPoblacion from '@/components/fase/MuestreoPoblacion.vue'
 import MuestreoConfiguracion from '@/components/fase/MuestreoConfiguracion.vue'
 import MuestreoResultado from '@/components/fase/MuestreoResultado.vue'
 import { useConfiguracionMuestreo } from '@/composables/useMuestreo'
+import { usarRegistroFormularios } from '@/composables/useCambiosSinGuardar'
 
 /**
  * Sub-fase 4.2 — Muestreo de auditoría (Figuras 31-33).
@@ -20,6 +22,13 @@ import { useConfiguracionMuestreo } from '@/composables/useMuestreo'
  *
  * Al ejecutar el muestreo se salta al resultado: es lo que la persona quiere
  * ver en ese momento.
+ *
+ * **Cambiar de paso con cambios sin guardar avisa antes.** Los tres pasos se
+ * montan con `v-if`, así que ir a "Población" desmonta el formulario de
+ * configuración y se pierde lo escrito. El aviso de `FaseView` no cubre este
+ * caso —no se sale de la página— y hasta el 2026-09-21 se descartaba en
+ * silencio. Se usa el mismo texto y la misma convención que ese aviso, incluida
+ * la de que cerrar con Escape cuenta como quedarse.
  */
 const props = defineProps<{ faseId: number; bloqueado?: boolean; proyectoId?: number }>()
 
@@ -27,7 +36,42 @@ const configuracion = useConfiguracionMuestreo(() => props.faseId)
 
 const PASOS = [{ label: 'Población' }, { label: 'Configuración' }, { label: 'Resultado' }]
 
-const paso = ref(0)
+const confirm = useConfirm()
+const registro = usarRegistroFormularios()
+
+/**
+ * El paso real. `paso` (abajo) es la puerta por la que pasa el stepper, que
+ * puede rechazar el cambio; los saltos que decide el propio panel —el
+ * posicionamiento inicial y el salto al resultado tras ejecutar— escriben acá
+ * directamente, porque no hay nada que preguntar.
+ */
+const pasoActual = ref(0)
+
+const paso = computed({
+  get: () => pasoActual.value,
+  set: (nuevo) => void intentarCambiarDePaso(nuevo),
+})
+
+async function intentarCambiarDePaso(nuevo: number) {
+  if (nuevo === pasoActual.value) return
+  if (registro?.hayCambios() && !(await confirmarCambioDePaso())) return
+  pasoActual.value = nuevo
+}
+
+function confirmarCambioDePaso(): Promise<boolean> {
+  return new Promise((resolver) => {
+    confirm.require({
+      header: 'Cambios sin guardar',
+      message: 'Tienes cambios sin guardar en este paso. Si cambias de paso ahora, se pierden.',
+      icon: 'pi pi-exclamation-triangle',
+      acceptProps: { label: 'Cambiar sin guardar', severity: 'danger', outlined: true },
+      rejectProps: { label: 'Seguir editando' },
+      accept: () => resolver(true),
+      reject: () => resolver(false),
+      onHide: () => resolver(false),
+    })
+  })
+}
 
 /**
  * Al abrir, se arranca en el paso donde está el trabajo: si ya hay muestra, en
@@ -39,8 +83,8 @@ watch(
   (d) => {
     if (!d || yaPosicionado.value) return
     yaPosicionado.value = true
-    if (d.tamanoMuestra != null) paso.value = 2
-    else if ((d.totalRegistrosPoblacion ?? 0) > 0) paso.value = 1
+    if (d.tamanoMuestra != null) pasoActual.value = 2
+    else if ((d.totalRegistrosPoblacion ?? 0) > 0) pasoActual.value = 1
   },
   { immediate: true },
 )
@@ -68,7 +112,7 @@ const titulo = computed(() => `Muestreo de auditoría · ${PASOS[paso.value]!.la
           :fase-id="faseId"
           :proyecto-id="proyectoId"
           :bloqueado="bloqueado"
-          @ejecutado="paso = 2"
+          @ejecutado="pasoActual = 2"
         />
 
         <MuestreoResultado v-else :fase-id="faseId" :bloqueado="bloqueado" />
