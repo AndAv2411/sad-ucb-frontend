@@ -39,6 +39,26 @@ export interface PoblacionResumen {
   totalMontoPoblacion: number | null
 }
 
+/** Un cliente que no se importó por no tener saldo. */
+export interface FilaOmitida {
+  filaExcel: number
+  numeroRegistro: number | null
+  cliente: string | null
+}
+
+/**
+ * Lo que devuelve la importación (2026-09-22): el resumen más lo que quedó
+ * afuera o no entra a la muestra. No se guarda: se muestra una vez, al importar.
+ */
+export interface ResumenImportacion extends PoblacionResumen {
+  omitidasSinSaldo: FilaOmitida[]
+  /** Filas del Excel sin número, código ni cliente: totales o subtotales. */
+  filasNoDatos: number[]
+  /** Se importan y suman al total, pero no entran a la muestra (ni sorteo ni partida específica). */
+  saldosNegativos: number
+  saldosEnCero: number
+}
+
 export interface ConfiguracionMuestreo {
   valorMonetarioPoblacion: number | null
   materialidadEjecucion: number | null
@@ -75,18 +95,37 @@ export interface ElementoMuestra {
   saldo: number | null
 }
 
+/** Una hoja visible del Excel. `indice` es su posición en el libro, contando las ocultas. */
+export interface HojaExcel {
+  indice: number
+  nombre: string
+}
+
+export interface VistaPreviaPoblacion {
+  /** Solo las visibles: una oculta suele ser una tabla auxiliar, no la población. */
+  hojas: HojaExcel[]
+  /** La que se previsualizó; hay que mandar la misma al importar. */
+  hoja: number
+  filas: FilaPreview[]
+}
+
 /**
  * Paso 1: lee las primeras filas **sin persistir nada**, para que el usuario
  * vea el archivo crudo y diga dónde está la cabecera y qué es cada columna.
+ *
+ * `hoja` (2026-09-22) es opcional: sin ella el backend usa la primera hoja
+ * visible, y la respuesta dice cuáles hay para poder elegir otra.
  */
-export function vistaPreviaPoblacion(faseId: number, archivo: File) {
+export function vistaPreviaPoblacion(faseId: number, archivo: File, hoja?: number | null) {
   const form = new FormData()
   form.append('archivo', archivo)
   return http
-    .post<{ filas: FilaPreview[] }>(`/fases/${faseId}/muestreo/poblacion/vista-previa`, form, {
+    .post<VistaPreviaPoblacion>(`/fases/${faseId}/muestreo/poblacion/vista-previa`, form, {
+      // `!= null` y no un `if (hoja)`: la hoja 0 es una hoja.
+      ...(hoja != null ? { params: { hoja } } : {}),
       timeout: TIMEOUT_ARCHIVOS_MS,
     })
-    .then((r) => r.data.filas)
+    .then((r) => r.data)
 }
 
 export interface ImportarPoblacionArgs extends MapeoColumnas {
@@ -94,6 +133,8 @@ export interface ImportarPoblacionArgs extends MapeoColumnas {
   /** Índice base 0 de la primera fila de datos — ver `lib/muestreo.ts`. */
   filaHeader: number
   nombrePoblacion?: string | null
+  /** La misma hoja que se previsualizó. Sin ella, la primera visible. */
+  hoja?: number | null
 }
 
 /**
@@ -108,13 +149,16 @@ export function importarPoblacion(faseId: number, args: ImportarPoblacionArgs) {
   const form = new FormData()
   form.append('archivo', args.archivo)
   return http
-    .post<PoblacionResumen>(`/fases/${faseId}/muestreo/poblacion`, form, {
+    .post<ResumenImportacion>(`/fases/${faseId}/muestreo/poblacion`, form, {
       params: {
         filaHeader: args.filaHeader,
-        colNumeroFila: args.colNumeroFila,
-        colCodigo: args.colCodigo,
-        colCliente: args.colCliente,
+        // Sin columna no se manda: el backend las declara opcionales. `!= null`
+        // y no un `if`: la columna A es el índice 0.
+        ...(args.colNumeroFila != null ? { colNumeroFila: args.colNumeroFila } : {}),
+        ...(args.colCodigo != null ? { colCodigo: args.colCodigo } : {}),
+        ...(args.colCliente != null ? { colCliente: args.colCliente } : {}),
         colSaldo: args.colSaldo,
+        ...(args.hoja != null ? { hoja: args.hoja } : {}),
         ...(args.nombrePoblacion ? { nombrePoblacion: args.nombrePoblacion } : {}),
       },
       // Una población real puede traer decenas de miles de filas: subirla y

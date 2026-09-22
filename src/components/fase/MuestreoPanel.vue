@@ -47,6 +47,18 @@ const registro = usarRegistroFormularios()
  */
 const pasoActual = ref(0)
 
+/**
+ * Remonta el stepper cuando un cambio de paso **no** se hace (2026-09-22).
+ *
+ * `Steps` de PrimeVue guarda su propio paso activo y lo cambia apenas se pulsa,
+ * antes de que el panel decida. Si el cambio se cancelaba, el stepper quedaba
+ * marcando el paso pedido mientras la pantalla seguía en el anterior, y volver a
+ * pulsarlo no hacía nada: para el componente ya estaba ahí. Así quedaba
+ * atascado quien intentaba volver del paso 2 al 1 con el valor monetario
+ * precargado. Remontarlo lo resincroniza con `pasoActual`.
+ */
+const versionPasos = ref(0)
+
 const paso = computed({
   get: () => pasoActual.value,
   set: (nuevo) => void intentarCambiarDePaso(nuevo),
@@ -54,21 +66,41 @@ const paso = computed({
 
 async function intentarCambiarDePaso(nuevo: number) {
   if (nuevo === pasoActual.value) return
-  if (registro?.hayCambios() && !(await confirmarCambioDePaso())) return
+  if (registro?.hayCambios()) {
+    const decision = await confirmarCambioDePaso()
+    if (decision === 'quedarse') return quedarse()
+    // Si no se pudo guardar, el motivo ya está a la vista en el formulario: no se cambia de paso.
+    if (decision === 'guardar' && (await registro.guardarPendientes()) === 'fallo') return quedarse()
+  }
   pasoActual.value = nuevo
 }
 
-function confirmarCambioDePaso(): Promise<boolean> {
+function quedarse() {
+  versionPasos.value++
+}
+
+type DecisionCambioDePaso = 'guardar' | 'descartar' | 'quedarse'
+
+/**
+ * Tres salidas (2026-09-22). Antes eran dos —seguir editando o perder lo
+ * escrito— y la útil faltaba: guardar e irse. Es además la que conviene cuando
+ * lo "pendiente" es solo el valor monetario que la pantalla precargó.
+ *
+ * PrimeVue llama a `accept`/`reject` antes de cerrar, así que `onHide` (la X o
+ * Escape) solo gana si no se pulsó ningún botón: cerrar cuenta como quedarse.
+ */
+function confirmarCambioDePaso(): Promise<DecisionCambioDePaso> {
   return new Promise((resolver) => {
     confirm.require({
       header: 'Cambios sin guardar',
-      message: 'Tienes cambios sin guardar en este paso. Si cambias de paso ahora, se pierden.',
+      message:
+        'Hay cambios sin guardar en este paso. Puedes guardarlos antes de cambiar, o cambiar de paso y descartarlos.',
       icon: 'pi pi-exclamation-triangle',
-      acceptProps: { label: 'Cambiar sin guardar', severity: 'danger', outlined: true },
-      rejectProps: { label: 'Seguir editando' },
-      accept: () => resolver(true),
-      reject: () => resolver(false),
-      onHide: () => resolver(false),
+      acceptProps: { label: 'Guardar y cambiar' },
+      rejectProps: { label: 'Descartar y cambiar', severity: 'danger', outlined: true },
+      accept: () => resolver('guardar'),
+      reject: () => resolver('descartar'),
+      onHide: () => resolver('quedarse'),
     })
   })
 }
@@ -98,6 +130,7 @@ const titulo = computed(() => `Muestreo de auditoría · ${PASOS[paso.value]!.la
     <template #content>
       <div class="flex flex-col gap-5 mt-1">
         <Steps
+          :key="versionPasos"
           v-model:activeStep="paso"
           :model="PASOS"
           :readonly="false"

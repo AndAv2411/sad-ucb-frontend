@@ -55,7 +55,7 @@ los tests. El ensayo del ciclo completo sí lo necesita, y por eso queda fuera d
 
 ## Tests
 
-Unit + component con Vitest, **598 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **611 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 125
 comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
@@ -82,7 +82,7 @@ src/
 │   ├── descargas.ts  Descarga de archivos con header Authorization (fetch → Blob)
 │   ├── auth.ts / dashboard.ts / notificaciones.ts   Sesión, panel, notificaciones
 │   ├── proyectos.ts / invitaciones.ts / usuarios.ts  Proyectos, equipo, usuarios
-│   ├── fases.ts      Índice de fases y máquina de estados (preparar/aprobar/observar)
+│   ├── fases.ts      Índice de fases y máquina de estados (preparar/retirar/aprobar/observar)
 │   ├── evidencias.ts Subida genérica de archivos por sub-fase
 │   ├── ciclos.ts     Catálogo de ciclos de auditoría, por proyecto (3.1 y 3.2)
 │   ├── riesgos.ts    Matriz de riesgos y mapa de calor (4.3)

@@ -14,11 +14,12 @@ const requireConfirm = vi.fn<(opciones: Record<string, unknown>) => void>()
 vi.mock('primevue/useconfirm', () => ({ useConfirm: () => ({ require: requireConfirm }) }))
 
 const hayCambios = vi.fn<() => boolean>(() => false)
+const guardarPendientes = vi.fn<() => Promise<'sin-cambios' | 'guardado' | 'fallo'>>(async () => 'guardado')
 vi.mock('@/composables/useCambiosSinGuardar', () => ({
   usarRegistroFormularios: () => ({
     hayCambios,
     registrar: () => () => {},
-    guardarPendientes: vi.fn<() => Promise<'sin-cambios'>>(),
+    guardarPendientes,
   }),
   useCambiosSinGuardar: () => ({ hayCambios: ref(false), marcarGuardado: vi.fn<() => void>() }),
 }))
@@ -53,8 +54,20 @@ async function pedirPaso(w: ReturnType<typeof montar>, destino: number) {
 
 beforeEach(() => {
   hayCambios.mockReturnValue(false)
+  guardarPendientes.mockReset()
+  guardarPendientes.mockResolvedValue('guardado')
   requireConfirm.mockReset()
 })
+
+/** Deja correr la promesa del aviso y, si hay, la del guardado. */
+async function resolver() {
+  await Promise.resolve()
+  await Promise.resolve()
+  await nextTick()
+}
+
+const pasoMarcado = (w: ReturnType<typeof montar>) =>
+  w.findAll('.p-steps-item').findIndex((i) => i.classes('p-steps-item-active'))
 
 describe('MuestreoPanel · cambiar de paso', () => {
   it('sin cambios pendientes cambia de paso sin preguntar nada', async () => {
@@ -76,26 +89,39 @@ describe('MuestreoPanel · cambiar de paso', () => {
     expect(w.find('[data-test="paso-poblacion"]').exists()).toBe(true)
   })
 
-  it('si se confirma, cambia de paso', async () => {
+  it('"Guardar y cambiar" guarda lo pendiente y después cambia', async () => {
     hayCambios.mockReturnValue(true)
     const w = montar()
     await pedirPaso(w, 1)
     ;(requireConfirm.mock.calls[0]![0].accept as () => void)()
-    // Dos vueltas: una para que se resuelva la promesa del aviso, otra para el DOM.
-    await Promise.resolve()
-    await nextTick()
+    await resolver()
 
+    expect(guardarPendientes).toHaveBeenCalledTimes(1)
     expect(w.find('[data-test="paso-configuracion"]').exists()).toBe(true)
   })
 
-  it('si se cancela, se queda donde estaba', async () => {
+  /** El motivo del fallo ya está en el formulario; irse lo escondería. */
+  it('si guardar falla, se queda donde estaba', async () => {
+    hayCambios.mockReturnValue(true)
+    guardarPendientes.mockResolvedValue('fallo')
+    const w = montar()
+    await pedirPaso(w, 1)
+    ;(requireConfirm.mock.calls[0]![0].accept as () => void)()
+    await resolver()
+
+    expect(w.find('[data-test="paso-poblacion"]').exists()).toBe(true)
+    expect(pasoMarcado(w)).toBe(0)
+  })
+
+  it('"Descartar y cambiar" cambia sin guardar', async () => {
     hayCambios.mockReturnValue(true)
     const w = montar()
     await pedirPaso(w, 1)
     ;(requireConfirm.mock.calls[0]![0].reject as () => void)()
-    await nextTick()
+    await resolver()
 
-    expect(w.find('[data-test="paso-poblacion"]').exists()).toBe(true)
+    expect(guardarPendientes).not.toHaveBeenCalled()
+    expect(w.find('[data-test="paso-configuracion"]').exists()).toBe(true)
   })
 
   /** Cerrar con Escape cuenta como quedarse — misma convención que el aviso de FaseView. */
@@ -104,8 +130,32 @@ describe('MuestreoPanel · cambiar de paso', () => {
     const w = montar()
     await pedirPaso(w, 1)
     ;(requireConfirm.mock.calls[0]![0].onHide as () => void)()
-    await nextTick()
+    await resolver()
 
     expect(w.find('[data-test="paso-poblacion"]').exists()).toBe(true)
+  })
+
+  /**
+   * El atasco (2026-09-22): el stepper se marcaba en el paso pedido aunque el
+   * cambio no se hiciera, y volver a pulsarlo no hacía nada. Tiene que quedar
+   * marcando el paso donde de verdad se está, y aceptar el mismo pedido otra vez.
+   */
+  it('al quedarse, el stepper vuelve a marcar el paso real y se puede volver a pedir', async () => {
+    hayCambios.mockReturnValue(true)
+    const w = montar()
+    // Un clic de verdad en el paso, y no el evento: el estado interno de `Steps`
+    // cambia en su manejador de clic, que es justo lo que quedaba desincronizado.
+    const clicEnPaso = async (i: number) => {
+      await w.findAll('.p-steps-item-link')[i]!.trigger('click')
+      await nextTick()
+    }
+    await clicEnPaso(1)
+    ;(requireConfirm.mock.calls[0]![0].onHide as () => void)()
+    await resolver()
+
+    expect(pasoMarcado(w)).toBe(0)
+
+    await clicEnPaso(1)
+    expect(requireConfirm).toHaveBeenCalledTimes(2)
   })
 })

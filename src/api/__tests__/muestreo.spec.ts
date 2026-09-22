@@ -44,7 +44,7 @@ const XLSX = new File(['x'], 'poblacion.xlsx', {
 
 describe('api/muestreo', () => {
   it('la vista previa no lleva mapeo: solo el archivo', async () => {
-    post.mockResolvedValue({ data: { filas: [] } })
+    post.mockResolvedValue({ data: { hojas: [], hoja: 0, filas: [] } })
     await vistaPreviaPoblacion(700, XLSX)
 
     const [url, body, config] = post.mock.calls[0]!
@@ -55,6 +55,49 @@ describe('api/muestreo', () => {
     // `config === undefined`, que era un proxy frágil — dejó de valer en cuanto
     // la llamada sumó un `timeout`, sin que nada del contrato hubiera cambiado.
     expect((config as { params?: unknown } | undefined)?.params).toBeUndefined()
+  })
+
+  /** La hoja 0 es una hoja: un `if (hoja)` la descartaría y el backend leería la primera visible. */
+  it('la vista previa pide la hoja elegida, incluida la 0', async () => {
+    post.mockResolvedValue({ data: { hojas: [], hoja: 2, filas: [] } })
+    await vistaPreviaPoblacion(700, XLSX, 2)
+    expect((post.mock.calls[0]![2] as { params: unknown }).params).toEqual({ hoja: 2 })
+
+    post.mockClear()
+    await vistaPreviaPoblacion(700, XLSX, 0)
+    expect((post.mock.calls[0]![2] as { params: unknown }).params).toEqual({ hoja: 0 })
+  })
+
+  it('la importación lleva la misma hoja que se previsualizó', async () => {
+    post.mockResolvedValue({ data: {} })
+    await importarPoblacion(700, {
+      archivo: XLSX,
+      hoja: 0,
+      filaHeader: 3,
+      colNumeroFila: 0,
+      colCodigo: 1,
+      colCliente: 2,
+      colSaldo: 3,
+    })
+    expect((post.mock.calls[0]![2] as { params: Record<string, unknown> }).params.hoja).toBe(0)
+  })
+
+  /** Una columna que el Excel no tiene no viaja: el backend la trata como ausente. */
+  it('no manda las columnas que el Excel no tiene', async () => {
+    post.mockResolvedValue({ data: {} })
+    await importarPoblacion(700, {
+      archivo: XLSX,
+      filaHeader: 7,
+      colNumeroFila: null,
+      colCodigo: null,
+      colCliente: 5,
+      colSaldo: 10,
+    })
+    const params = (post.mock.calls[0]![2] as { params: Record<string, unknown> }).params
+    expect(params).not.toHaveProperty('colNumeroFila')
+    expect(params).not.toHaveProperty('colCodigo')
+    expect(params.colCliente).toBe(5)
+    expect(params.colSaldo).toBe(10)
   })
 
   it('la importación manda el mapeo como query params y el archivo en el multipart', async () => {

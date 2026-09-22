@@ -20,6 +20,7 @@ import { NIVELES_RIESGO_OPCIONES } from '@/types/domain'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
+import { motivoFactorConfianza } from '@/lib/muestreo'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
@@ -133,6 +134,9 @@ const yaEjecutado = computed(() => query.data.value?.tamanoMuestra != null)
 
 /** Errores por campo del esquema. Vacío = el formulario está bien. */
 const errores = ref<Record<string, string>>({})
+
+/** Se avisa mientras se escribe: si no, el porcentaje en vez del factor recién saltaba al ejecutar. */
+const motivoFactor = computed(() => motivoFactorConfianza(form.factorConfianza))
 
 /**
  * Valida y devuelve `false` si algo está mal, dejando los mensajes por campo.
@@ -288,12 +292,20 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               v-model="form.factorConfianza"
               fluid
               :disabled="soloLectura"
+              :invalid="!!(errores.factorConfianza || motivoFactor)"
             />
-            <Message v-if="errores.factorConfianza" severity="error" size="small" variant="simple">
-              {{ errores.factorConfianza }}
+            <Message
+              v-if="errores.factorConfianza || motivoFactor"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.factorConfianza || motivoFactor }}
             </Message>
+            <!-- El factor, no el porcentaje: la confusión que motivó la ayuda (2026-09-22). -->
             <p class="text-xs text-surface-600 dark:text-surface-400">
-              Tiene que ser un número: el servidor lo usa para dividir.
+              Es el factor de confiabilidad, no el porcentaje: 3 para un 95 % de confianza, 2,31 para
+              90 %, 4,61 para 99 %. Puedes anotar el porcentaje detrás, por ejemplo «3 (95 %)».
             </p>
           </div>
 

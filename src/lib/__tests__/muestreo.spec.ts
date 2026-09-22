@@ -6,6 +6,9 @@ import {
   letraColumna,
   motivoMapeoInvalido,
   totalColumnas,
+  columnaParaApi,
+  motivoFactorConfianza,
+  SIN_COLUMNA,
   type FilaPreview,
 } from '@/lib/muestreo'
 
@@ -108,11 +111,67 @@ describe('lib/muestreo', () => {
       ).toMatch(/columna distinta/i)
     })
 
+    /** "(no tiene)" en código y cliente, y numeración automática: se pueden repetir. */
+    it('acepta campos sin columna, aunque sean varios', () => {
+      expect(
+        motivoMapeoInvalido({
+          colNumeroFila: SIN_COLUMNA,
+          colCodigo: SIN_COLUMNA,
+          colCliente: SIN_COLUMNA,
+          colSaldo: 3,
+        }),
+      ).toBeNull()
+    })
+
+    it('el saldo no puede quedar sin columna', () => {
+      expect(
+        motivoMapeoInvalido({ colNumeroFila: 0, colCodigo: 1, colCliente: 2, colSaldo: SIN_COLUMNA }),
+      ).toMatch(/saldo es obligatorio/i)
+    })
+
+    /** Sin elegir (null) no es lo mismo que "no tiene" (SIN_COLUMNA). */
+    it('sin elegir sigue siendo incompleto', () => {
+      expect(
+        motivoMapeoInvalido({ colNumeroFila: null, colCodigo: 1, colCliente: 2, colSaldo: 3 }),
+      ).toMatch(/cada campo/i)
+    })
+
+    it('columnaParaApi pasa "no tiene" a null y deja la columna 0', () => {
+      expect(columnaParaApi(SIN_COLUMNA)).toBeNull()
+      expect(columnaParaApi(0)).toBe(0)
+    })
+
     /** La columna 0 es válida: `!valor` la habría descartado por falsedad. */
     it('acepta la columna A (índice 0) como valor legítimo', () => {
       expect(
         motivoMapeoInvalido({ colNumeroFila: 0, colCodigo: 1, colCliente: 2, colSaldo: 3 }),
       ).toBeNull()
     })
+  })
+})
+
+/** Los mismos casos que `FactorConfianzaTest.java` del backend. */
+describe('motivoFactorConfianza', () => {
+  it('acepta el factor con punto o coma, y con notas detrás', () => {
+    for (const valido of ['3', '3.0', '3,0', ' 4,61 ', '2,31 (90 %)', '3 - 95% de confianza']) {
+      expect(motivoFactorConfianza(valido)).toBeNull()
+    }
+  })
+
+  /** La pregunta que motivó el control: ¿95 o 0,95? Ninguno de los dos. */
+  it('rechaza el porcentaje en vez del factor', () => {
+    for (const porcentaje of ['95', '0,95', '0.95', '95%']) {
+      expect(motivoFactorConfianza(porcentaje)).toMatch(/es el factor, no el porcentaje/i)
+    }
+  })
+
+  it('rechaza lo que no empieza con un número', () => {
+    expect(motivoFactorConfianza('abc')).toMatch(/empezar con un número/i)
+    expect(motivoFactorConfianza('(95 %) 3')).toMatch(/empezar con un número/i)
+  })
+
+  it('vacío no es un error: la configuración se puede guardar a medias', () => {
+    expect(motivoFactorConfianza('')).toBeNull()
+    expect(motivoFactorConfianza('   ')).toBeNull()
   })
 })

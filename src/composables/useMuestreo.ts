@@ -59,7 +59,8 @@ function useInvalidarTodo(faseId: MaybeRefOrGetter<number>) {
 /** No persiste nada: solo lee el archivo para armar el mapeo. */
 export function useVistaPreviaPoblacion(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
-    mutationFn: (archivo: File) => vistaPreviaPoblacion(toValue(faseId), archivo),
+    mutationFn: ({ archivo, hoja }: { archivo: File; hoja?: number | null }) =>
+      vistaPreviaPoblacion(toValue(faseId), archivo, hoja),
   })
 }
 

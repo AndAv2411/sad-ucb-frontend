@@ -23,7 +23,8 @@
 **Última actualización:** 22 de septiembre de 2026 (integración continua, con lint y tipos en
 verde; años de gestión hasta tres por delante; espacio entre las acciones del encabezado; 1.2 sin
 bloque propio de análisis de riesgo y descripción opcional en los archivos; retirar una sub-fase de
-revisión; objetivos específicos como lista — ver notas al final)
+revisión; objetivos específicos como lista; elegir la hoja del Excel de población; importar planillas reales como la de BEBA; volver de paso en el muestreo y el factor de
+confianza — ver notas al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
 **F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Lo del
@@ -54,7 +55,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **598 tests** (backend: 313; ensayo contra el backend real: 125/125).
+**Calidad medida:** **611 tests** (backend: 332; ensayo contra el backend real: 125/125).
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
@@ -2756,3 +2757,118 @@ un campo listo para escribir; en solo lectura no hay campo vacío ni ayuda de En
 
 10 tests nuevos en `objetivos.spec.ts`. **598 tests.** `type-check`, `lint` y build en verde.
 Backend: **313 tests**.
+
+### 2026-09-22 — Elegir la hoja del Excel de población (4.2)
+
+Hasta hoy el backend leía siempre la primera hoja, y la pantalla no decía nada si había otras.
+Ahora, si el libro tiene más de una hoja **visible**, aparece un selector **"Hoja"** encima de la
+vista previa. Con una sola hoja no aparece nada nuevo.
+
+- **Cambiar de hoja** vuelve a pedir la vista previa de esa hoja y reinicia el mapeo: vuelve a
+  proponer la fila de cabecera y deja las cuatro columnas sin elegir. Las columnas de otra hoja son
+  otras, y dejar las anteriores importaría la hoja nueva con el mapeo de la vieja.
+- **La importación lleva la misma hoja** que se previsualizó.
+- **`api/muestreo.ts`**:
+  - `vistaPreviaPoblacion` devuelve la respuesta entera (`hojas`, `hoja`, `filas`) y acepta `hoja`.
+  - `ImportarPoblacionArgs.hoja` es la hoja que viaja con la importación.
+  - Las dos usan `!= null`, porque la hoja 0 es una hoja; hay tests que lo fijan.
+- **Verificado en el navegador (CDP)**, en la 4.2 del proyecto 72, con un .xlsx de tres hojas:
+  carátula, una oculta y la población.
+  - El selector aparece y arranca en la carátula.
+  - Ofrece solo "Carátula" y "Poblacion".
+  - Al elegir "Poblacion" se ve la población y la cabecera propuesta pasa a la fila 3.
+  - **No se importó nada:** la población de la fase quedó igual. La importación de la hoja elegida
+    la cubren los tests del backend.
+- Nota para quien escriba scripts de CDP: `.click()` sobre una opción de un `Select` de PrimeVue no
+  la selecciona. Hace falta un clic real (`Input.dispatchMouseEvent`).
+
+2 tests nuevos en `api/__tests__/muestreo.spec.ts`. **600 tests.** `type-check`, `lint` y build en
+verde. Backend: **317 tests**.
+
+### 2026-09-22 — Importación de población con la planilla real de BEBA (4.2)
+
+Con la práctica de BEBA la importación se cortaba: primero por un cliente sin saldo, y después se
+habría cortado por la fila de totales y por un saldo negativo escrito como texto. El detalle de lo
+que cambió en el backend está en su `NEXT_STEPS.md`. En la pantalla:
+
+- **Columnas opcionales.** N° de registro ofrece "Numerar automáticamente (n.º de fila del Excel)",
+  y código y cliente ofrecen "(no tiene)". El saldo sigue siendo obligatorio.
+  - En el desplegable, "sin columna" es `SIN_COLUMNA` (−1) y no `null`, porque `null` es lo que deja
+    un `Select` sin elegir y hay que distinguir "todavía no lo dijo" de "dijo que no hay".
+  - `columnaParaApi` convierte −1 en `null`, y el cliente de la API no manda esos parámetros.
+  - "(no tiene)" se puede repetir en varios campos; lo que no se puede es que dos campos lean la
+    misma columna.
+- **Aviso después de importar**, que queda a la vista hasta la próxima carga porque el servidor no
+  lo guarda:
+  - los clientes sin saldo que no se importaron, con nombre y fila (hasta 10, y el resto contado);
+  - las filas saltadas por no identificar a nadie (totales);
+  - los saldos negativos y en cero, que suman al total pero no entran a la muestra. Un saldo
+    negativo en cuentas por cobrar es acreedor y se revisa aparte.
+- **Un error propio corregido antes de publicarlo.** La primera versión del aviso decía "márcalos
+  como partidas específicas", pero `ejecutar` también descarta los saldos no positivos de las
+  partidas específicas, así que ese consejo no servía.
+- **Verificado en el navegador** con el archivo real, en un proyecto temporal que después se borró:
+  - hoja "LISTA DE CLIENTES", cabecera en la fila 7, código "(no tiene)";
+  - 462 importados;
+  - los tres avisos (Comextro en la fila 73, la fila 472 y 4 negativos);
+  - el registro 374 en −2.181,61;
+  - los códigos vacíos;
+  - el total de 1.594.858,84.
+
+5 tests nuevos (4 en `lib/muestreo.spec.ts` y 1 en `api/muestreo.spec.ts`). **605 tests.**
+`type-check`, `lint` y build en verde. Backend: **328 tests**.
+
+### 2026-09-22 — Volver del paso 2 al 1 en el muestreo, y el factor de confianza
+
+**Un atasco en el stepper de 4.2.** Con la población recién cargada, el paso 2 precarga el valor
+monetario, que cuenta a propósito como cambio pendiente, así que volver al paso 1 pedía
+confirmación. Hasta ahí, bien. El problema: `Steps` de PrimeVue **cambia su paso activo apenas se lo
+pulsa**, antes de que el panel decida. Si se elegía "Seguir editando", el stepper quedaba marcando
+el paso 1 mientras la pantalla seguía en el 2, y pulsar el paso 1 otra vez no hacía nada, porque
+para el componente ya estaba ahí.
+
+- **`MuestreoPanel.vue`**: el stepper se remonta (`:key="versionPasos"`) cada vez que un cambio de
+  paso no se concreta, así vuelve a marcar el paso real.
+- **La confirmación tiene ahora tres salidas:**
+  - **"Guardar y cambiar"**: usa `guardarPendientes`; si falla, se queda donde está, con el error a
+    la vista en el formulario.
+  - **"Descartar y cambiar"**.
+  - **Cerrar con la X o Escape**, que es quedarse.
+
+  Antes solo había "Seguir editando" y "Cambiar sin guardar", y faltaba la salida útil: guardar e
+  irse. Es también la que conviene cuando lo pendiente es solo el valor precargado.
+- **El test del atasco hace clic de verdad en el paso** (`.p-steps-item-link`). La primera versión
+  emitía el evento directo y pasaba también sin la corrección, porque el estado interno de `Steps`
+  cambia en su manejador de clic. Se comprobó que la versión nueva falla sin el arreglo.
+
+**Factor de confianza.** Ahora hay una ayuda bajo el campo: "Es el factor de confiabilidad, no el
+porcentaje: 3 para un 95 % de confianza, 2,31 para 90 %, 4,61 para 99 %". Y hay un aviso mientras se
+escribe (`motivoFactorConfianza` en `lib/muestreo.ts`, la misma regla que `FactorConfianza.java`):
+se toma el número del comienzo, con coma o punto, y tiene que estar entre 1 y 10.
+
+**Verificado en el navegador**, en un proyecto temporal que después se borró:
+- escribir 95 muestra el aviso;
+- volver al paso 1 pregunta, con las tres salidas;
+- Escape deja el stepper en el paso 2;
+- pulsar el paso 1 otra vez vuelve a preguntar; antes no hacía nada;
+- "Guardar y cambiar" lleva a Población y deja guardado el valor precargado;
+- ir de nuevo al paso 2 ya no pregunta.
+
+6 tests nuevos (2 del panel y 4 del factor). **611 tests.** `type-check`, `lint` y build en verde.
+Backend: **332 tests**.
+
+### 2026-09-22 — El comentario de la evaluación, legible
+
+Pedido del usuario: en la pantalla del proyecto, el comentario que deja el revisor al calificar se
+veía con la letra más chica del panel (`text-xs`) y el color más apagado, el mismo de los datos
+secundarios, cuando es justamente lo que la persona evaluada necesita leer.
+
+- Pasó a `text-sm`, el mismo tamaño que el nombre del miembro, con más contraste y una barra
+  lateral que lo separa de la autoría.
+- **Y la fila se reorganizó en dos renglones.** Subir el tamaño dejó al descubierto lo otro: el
+  comentario compartía renglón con la nota y el botón, así que en el panel lateral del proyecto
+  quedaba en una columna de tres palabras de ancho. Ahora va debajo, a todo el ancho.
+- Verificado en el navegador, en un proyecto temporal que después se borró: 14 px, el mismo tamaño
+  que el nombre, y el texto entero en cuatro renglones en vez de diez.
+
+Sin tests nuevos: es solo presentación, y el panel no tiene tests de componente. **611 tests.**

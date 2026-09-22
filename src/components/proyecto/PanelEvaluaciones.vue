@@ -142,42 +142,51 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </p>
 
       <ul v-else class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
-        <li
-          v-for="fila in filas"
-          :key="fila.miembro.usuarioId"
-          class="flex items-center justify-between gap-3 py-3"
-        >
-          <div class="min-w-0 flex-1">
-            <p class="text-sm font-medium truncate">{{ fila.miembro.nombre }}</p>
-            <p class="text-xs text-surface-600 dark:text-surface-400 truncate">
-              {{ ETIQUETA_ROL_PROYECTO[fila.miembro.rol] }}
-            </p>
+        <!--
+          Dos renglones y no uno (2026-09-22): el comentario ocupa el ancho entero, debajo de la
+          nota, en vez de la columna angosta que quedaba a su izquierda. En el panel lateral del
+          proyecto esa columna dejaba el comentario en tiras de tres palabras.
+        -->
+        <li v-for="fila in filas" :key="fila.miembro.usuarioId" class="flex flex-col gap-2 py-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium truncate">{{ fila.miembro.nombre }}</p>
+              <p class="text-xs text-surface-600 dark:text-surface-400 truncate">
+                {{ ETIQUETA_ROL_PROYECTO[fila.miembro.rol] }}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <Tag
+                v-if="fila.evaluacion"
+                :value="`${fila.evaluacion.nota} / 100`"
+                severity="info"
+                class="tabular-nums"
+              />
+              <span v-else class="text-xs text-surface-600 dark:text-surface-400">Sin nota</span>
+              <Button
+                :label="fila.evaluacion ? 'Cambiar' : 'Poner nota'"
+                size="small"
+                :outlined="!!fila.evaluacion"
+                @click="abrir(fila)"
+              />
+            </div>
+          </div>
+
+          <!-- El comentario es lo que la persona evaluada necesita leer, así que va al mismo
+               tamaño que su nombre y no al de los datos secundarios (pedido del usuario,
+               2026-09-22). La barra lateral lo separa de la autoría, que sí es secundaria. -->
+          <div v-if="fila.evaluacion" class="min-w-0">
             <p
-              v-if="fila.evaluacion?.comentario"
-              class="text-xs text-surface-600 dark:text-surface-400 mt-1 whitespace-pre-line"
+              v-if="fila.evaluacion.comentario"
+              class="text-sm text-surface-800 dark:text-surface-100 whitespace-pre-line border-l-2 border-surface-300 dark:border-surface-600 pl-2"
             >
               {{ fila.evaluacion.comentario }}
             </p>
-            <p v-if="fila.evaluacion" class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+            <p class="text-xs text-surface-600 dark:text-surface-400 mt-1">
               {{ nombreDe(fila.evaluacion.evaluadoPor) }} ·
               {{ formatearFechaHora(fila.evaluacion.creadoEn) }}
             </p>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <Tag
-              v-if="fila.evaluacion"
-              :value="`${fila.evaluacion.nota} / 100`"
-              severity="info"
-              class="tabular-nums"
-            />
-            <span v-else class="text-xs text-surface-600 dark:text-surface-400">Sin nota</span>
-            <Button
-              :label="fila.evaluacion ? 'Cambiar' : 'Poner nota'"
-              size="small"
-              :outlined="!!fila.evaluacion"
-              @click="abrir(fila)"
-            />
           </div>
         </li>
       </ul>

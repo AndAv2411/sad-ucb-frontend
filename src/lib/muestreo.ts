@@ -26,12 +26,30 @@ export interface FilaPreview {
   celdas: string[]
 }
 
-/** Qué columna corresponde a cada campo. Índices base 0 dentro de `celdas`. */
+/**
+ * Qué columna corresponde a cada campo. Índices base 0 dentro de `celdas`.
+ *
+ * `null` en número de registro, código o cliente = el Excel no trae esa columna
+ * (2026-09-22). Sin número de registro, el backend usa el de la fila del Excel.
+ * El saldo nunca es opcional: sin saldo no hay muestreo monetario.
+ */
 export interface MapeoColumnas {
-  colNumeroFila: number
-  colCodigo: number
-  colCliente: number
+  colNumeroFila: number | null
+  colCodigo: number | null
+  colCliente: number | null
   colSaldo: number
+}
+
+/**
+ * Valor del desplegable para "no tiene" / "numerar automáticamente". No puede
+ * ser `null`, que es lo que deja un `Select` **sin elegir**: hay que distinguir
+ * "todavía no lo dijo" de "dijo que no hay".
+ */
+export const SIN_COLUMNA = -1
+
+/** Pasa el valor del desplegable a lo que espera la API: `SIN_COLUMNA` → `null`. */
+export function columnaParaApi(valor: number): number | null {
+  return valor === SIN_COLUMNA ? null : valor
 }
 
 /**
@@ -95,8 +113,33 @@ export function motivoMapeoInvalido(
   const campos = ['colNumeroFila', 'colCodigo', 'colCliente', 'colSaldo'] as const
   const valores = campos.map((c) => mapeo[c])
   if (valores.some((v) => v == null)) return 'Indica qué columna corresponde a cada campo.'
-  if (new Set(valores).size !== valores.length) {
+  if (mapeo.colSaldo === SIN_COLUMNA) return 'El saldo es obligatorio: sin él no hay muestreo.'
+  // "(no tiene)" puede repetirse: lo que no puede es que dos campos lean la misma columna.
+  const columnas = valores.filter((v) => v !== SIN_COLUMNA)
+  if (new Set(columnas).size !== columnas.length) {
     return 'Cada campo tiene que apuntar a una columna distinta.'
+  }
+  return null
+}
+
+/**
+ * ¿El factor de confianza escrito parece un factor? Devuelve el motivo, o `null` (2026-09-22).
+ *
+ * Misma regla que `FactorConfianza.java` del backend, para avisar mientras se
+ * escribe y no recién al ejecutar: se toma el número del comienzo —con coma o
+ * punto decimal, así "2,31 (90 %)" vale— y tiene que estar entre 1 y 10. Fuera
+ * de eso es casi seguro el porcentaje (95 o 0,95) en vez del factor (3).
+ *
+ * Vacío no es un error acá: se puede guardar la configuración a medias.
+ */
+export function motivoFactorConfianza(texto: string): string | null {
+  const limpio = texto.trim()
+  if (!limpio) return null
+  const m = /^(\d+(?:[.,]\d+)?)/.exec(limpio)
+  if (!m) return 'Tiene que empezar con un número, por ejemplo 3 para un 95 % de confianza.'
+  const factor = Number(m[1]!.replace(',', '.'))
+  if (factor < 1 || factor > 10) {
+    return 'Es el factor, no el porcentaje: para un 95 % de confianza es 3; para 90 %, 2,31; para 99 %, 4,61.'
   }
   return null
 }

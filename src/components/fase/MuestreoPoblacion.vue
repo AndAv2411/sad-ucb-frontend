@@ -18,10 +18,13 @@ import {
   filaHeaderDesdeCabecera,
   motivoMapeoInvalido,
   totalColumnas,
+  columnaParaApi,
+  SIN_COLUMNA,
   type FilaPreview,
 } from '@/lib/muestreo'
 import { nombrePoblacionSchema } from '@/schemas/muestreo'
 import { mensajeError, mostrarError } from '@/lib/errores'
+import type { HojaExcel, ResumenImportacion } from '@/api/muestreo'
 import { toastExito } from '@/lib/toast'
 import { formatearMonto } from '@/lib/formato'
 
@@ -37,6 +40,10 @@ import { formatearMonto } from '@/lib/formato'
  *
  * Importar es **reemplazo completo**: borra la población anterior, las partidas
  * específicas y cualquier muestra ya calculada. Por eso se avisa antes.
+ *
+ * **Hoja** (2026-09-22): si el libro tiene más de una hoja visible, se elige en
+ * cuál está la población. Hasta esa fecha el backend leía siempre la primera, y
+ * un Excel con una carátula delante se importaba mal sin ningún aviso.
  */
 const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
 
@@ -58,6 +65,9 @@ const hayPoblacion = computed(() => (poblacion.data.value?.totalElementos ?? 0) 
 const inputArchivo = ref<HTMLInputElement | null>(null)
 const archivo = ref<File | null>(null)
 const filas = ref<FilaPreview[]>([])
+/** Las hojas visibles del libro y la que se está previsualizando. */
+const hojas = ref<HojaExcel[]>([])
+const hoja = ref<number | null>(null)
 const errorArchivo = ref('')
 
 const mapeo = reactive({
@@ -85,6 +95,50 @@ const OPCIONES_COLUMNA = computed(() =>
   })),
 )
 
+/**
+ * Qué ofrece cada desplegable (2026-09-22). Los Excel reales no siempre traen
+ * número, código o cliente, así que esos tres tienen una opción para decirlo;
+ * el saldo no, porque sin saldo no hay muestreo monetario.
+ */
+const CAMPOS_COLUMNA = computed(() => [
+  {
+    clave: 'colNumeroFila' as const,
+    etiqueta: 'Columna: N° de registro',
+    opciones: [
+      { valor: SIN_COLUMNA, etiqueta: 'Numerar automáticamente (n.º de fila del Excel)' },
+      ...OPCIONES_COLUMNA.value,
+    ],
+  },
+  {
+    clave: 'colCodigo' as const,
+    etiqueta: 'Columna: código',
+    opciones: [{ valor: SIN_COLUMNA, etiqueta: '(no tiene)' }, ...OPCIONES_COLUMNA.value],
+  },
+  {
+    clave: 'colCliente' as const,
+    etiqueta: 'Columna: cliente',
+    opciones: [{ valor: SIN_COLUMNA, etiqueta: '(no tiene)' }, ...OPCIONES_COLUMNA.value],
+  },
+  { clave: 'colSaldo' as const, etiqueta: 'Columna: saldo', opciones: OPCIONES_COLUMNA.value },
+])
+
+/** Lo que dejó afuera la última importación. Se muestra hasta la próxima. */
+const ultimaImportacion = ref<ResumenImportacion | null>(null)
+
+/** Hasta cuántos clientes omitidos se listan por nombre; el resto se cuenta. */
+const MAX_OMITIDAS_LISTADAS = 10
+
+const hayAvisosImportacion = computed(() => {
+  const r = ultimaImportacion.value
+  return (
+    !!r &&
+    (r.omitidasSinSaldo.length > 0 ||
+      r.filasNoDatos.length > 0 ||
+      r.saldosNegativos > 0 ||
+      r.saldosEnCero > 0)
+  )
+})
+
 const motivoInvalido = computed(() => {
   if (!archivo.value) return 'Elige un archivo .xlsx.'
   if (mapeo.filaCabecera == null) return 'Indica en qué fila está la cabecera.'
@@ -107,16 +161,47 @@ async function onArchivoElegido(evento: Event) {
   }
   archivo.value = elegido
   nombrePoblacion.value = elegido.name.replace(/\.xlsx$/i, '')
+  ultimaImportacion.value = null
+  hojas.value = []
+  hoja.value = null
 
   try {
-    filas.value = await vistaPrevia.mutateAsync(elegido)
-    // Suposición razonable, editable: la primera fila con varias celdas con
-    // texto suele ser la cabecera.
-    const probable = filas.value.find((f) => f.celdas.filter((c) => c.trim()).length >= 3)
-    mapeo.filaCabecera = probable?.numeroFilaExcel ?? filas.value[0]?.numeroFilaExcel ?? null
+    await previsualizar(null)
   } catch (e) {
     errorArchivo.value = mensajeError(e)
     archivo.value = null
+  }
+}
+
+/**
+ * Pide la vista previa de una hoja (`null` = la que elija el backend, la
+ * primera visible) y reinicia el mapeo: las columnas de otra hoja son otras, y
+ * dejar las anteriores elegidas importaría la hoja nueva con el mapeo de la vieja.
+ */
+async function previsualizar(indice: number | null) {
+  if (!archivo.value) return
+  const vista = await vistaPrevia.mutateAsync({ archivo: archivo.value, hoja: indice })
+  hojas.value = vista.hojas
+  hoja.value = vista.hoja
+  filas.value = vista.filas
+  mapeo.colNumeroFila = null
+  mapeo.colCodigo = null
+  mapeo.colCliente = null
+  mapeo.colSaldo = null
+  // Suposición razonable, editable: la primera fila con varias celdas con
+  // texto suele ser la cabecera.
+  const probable = filas.value.find((f) => f.celdas.filter((c) => c.trim()).length >= 3)
+  mapeo.filaCabecera = probable?.numeroFilaExcel ?? filas.value[0]?.numeroFilaExcel ?? null
+}
+
+const OPCIONES_HOJA = computed(() => hojas.value.map((h) => ({ valor: h.indice, etiqueta: h.nombre })))
+
+async function onCambiarHoja(indice: number) {
+  errorArchivo.value = ''
+  try {
+    await previsualizar(indice)
+  } catch (e) {
+    errorArchivo.value = mensajeError(e)
   }
 }
 
@@ -136,13 +221,17 @@ async function onImportar() {
     const resumen = await importar.mutateAsync({
       archivo: archivo.value,
       filaHeader: filaHeaderDesdeCabecera(mapeo.filaCabecera!),
-      colNumeroFila: mapeo.colNumeroFila!,
-      colCodigo: mapeo.colCodigo!,
-      colCliente: mapeo.colCliente!,
+      colNumeroFila: columnaParaApi(mapeo.colNumeroFila!),
+      colCodigo: columnaParaApi(mapeo.colCodigo!),
+      colCliente: columnaParaApi(mapeo.colCliente!),
       colSaldo: mapeo.colSaldo!,
       nombrePoblacion: nombrePoblacion.value.trim() || null,
+      hoja: hoja.value,
     })
+    ultimaImportacion.value = resumen
     filas.value = []
+    hojas.value = []
+    hoja.value = null
     archivo.value = null
     pagina.value = 0
     toastExito(`${resumen.totalRegistrosPoblacion ?? 0} registros importados.`, 'Población cargada')
@@ -252,6 +341,48 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         {{ errorArchivo }}
       </Message>
 
+      <!-- Lo que la última importación dejó afuera o no entra al sorteo. No se guarda en el
+           servidor: es la única vez que se puede ver, así que se queda hasta la próxima carga. -->
+      <Message
+        v-if="hayAvisosImportacion && ultimaImportacion"
+        severity="warn"
+        size="small"
+        @close="ultimaImportacion = null"
+      >
+        <p class="font-medium">Revisa lo que no se importó o no entra a la muestra:</p>
+        <ul class="list-disc pl-5 mt-1 flex flex-col gap-0.5">
+          <li v-if="ultimaImportacion.omitidasSinSaldo.length">
+            {{ ultimaImportacion.omitidasSinSaldo.length }}
+            {{ ultimaImportacion.omitidasSinSaldo.length === 1 ? 'cliente sin saldo no se importó' : 'clientes sin saldo no se importaron' }}:
+            <template
+              v-for="(o, i) in ultimaImportacion.omitidasSinSaldo.slice(0, MAX_OMITIDAS_LISTADAS)"
+              :key="o.filaExcel"
+              >{{ i ? ', ' : '' }}{{ o.cliente ?? 'sin nombre' }} (fila {{ o.filaExcel }})</template
+            ><template v-if="ultimaImportacion.omitidasSinSaldo.length > MAX_OMITIDAS_LISTADAS">
+              y {{ ultimaImportacion.omitidasSinSaldo.length - MAX_OMITIDAS_LISTADAS }} más</template
+            >.
+          </li>
+          <li v-if="ultimaImportacion.filasNoDatos.length">
+            Se saltaron {{ ultimaImportacion.filasNoDatos.length === 1 ? 'la fila' : 'las filas' }}
+            {{ ultimaImportacion.filasNoDatos.join(', ') }}: no identifican a ningún cliente (suelen ser
+            totales o subtotales).
+          </li>
+          <li v-if="ultimaImportacion.saldosNegativos || ultimaImportacion.saldosEnCero">
+            <template v-if="ultimaImportacion.saldosNegativos"
+              >{{ ultimaImportacion.saldosNegativos }}
+              {{ ultimaImportacion.saldosNegativos === 1 ? 'saldo negativo' : 'saldos negativos' }}</template
+            ><template v-if="ultimaImportacion.saldosNegativos && ultimaImportacion.saldosEnCero">
+              y </template
+            ><template v-if="ultimaImportacion.saldosEnCero"
+              >{{ ultimaImportacion.saldosEnCero }}
+              {{ ultimaImportacion.saldosEnCero === 1 ? 'saldo en cero' : 'saldos en cero' }}</template
+            >: suman al total de la población, pero no entran a la muestra, ni por sorteo ni como partida
+            específica. Un saldo negativo en cuentas por cobrar es un saldo acreedor: si hay que
+            revisarlo, se hace aparte.
+          </li>
+        </ul>
+      </Message>
+
       <Message
         v-if="hayPoblacion && !filas.length"
         severity="secondary"
@@ -269,6 +400,26 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <h3 :class="claseLabel">Vista previa del archivo</h3>
         <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
           Todavía no se importó nada. Indica dónde está la cabecera y qué significa cada columna.
+        </p>
+      </div>
+
+      <!-- Solo con más de una hoja: con una sola no hay nada que elegir. -->
+      <div v-if="hojas.length > 1" class="flex flex-col gap-1.5 sm:max-w-sm">
+        <label for="hojaPoblacion" :class="claseLabel">Hoja</label>
+        <Select
+          input-id="hojaPoblacion"
+          :model-value="hoja"
+          :options="OPCIONES_HOJA"
+          option-label="etiqueta"
+          option-value="valor"
+          :loading="vistaPrevia.isPending.value"
+          :disabled="vistaPrevia.isPending.value"
+          fluid
+          @update:model-value="onCambiarHoja"
+        />
+        <p class="text-xs text-surface-600 dark:text-surface-400">
+          El archivo tiene {{ hojas.length }} hojas. Elige la que tiene la población; cambiarla
+          vuelve a pedir el mapeo de columnas.
         </p>
       </div>
 
@@ -327,21 +478,12 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </Message>
         </div>
 
-        <div
-          v-for="campo in [
-            { clave: 'colNumeroFila', etiqueta: 'Columna: N° de registro' },
-            { clave: 'colCodigo', etiqueta: 'Columna: código' },
-            { clave: 'colCliente', etiqueta: 'Columna: cliente' },
-            { clave: 'colSaldo', etiqueta: 'Columna: saldo' },
-          ]"
-          :key="campo.clave"
-          class="flex flex-col gap-1.5"
-        >
+        <div v-for="campo in CAMPOS_COLUMNA" :key="campo.clave" class="flex flex-col gap-1.5">
           <label :for="campo.clave" :class="claseLabel">{{ campo.etiqueta }}</label>
           <Select
             :input-id="campo.clave"
-            v-model="mapeo[campo.clave as keyof typeof mapeo]"
-            :options="OPCIONES_COLUMNA"
+            v-model="mapeo[campo.clave]"
+            :options="campo.opciones"
             option-label="etiqueta"
             option-value="valor"
             placeholder="Elegir"
