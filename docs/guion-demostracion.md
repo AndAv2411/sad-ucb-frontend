@@ -8,7 +8,7 @@ aprueba y califica. Al final, la administración del sistema.
 - **Versión corta (25 min):** actos 1, 2, 3, 6 (solo 4.1 y 4.3), 8, 9 y 10. El resto se muestra ya
   resuelto en el proyecto 99.
 
-Ensayado de punta a punta contra el backend real el **20 de septiembre de 2026**: 110 comprobaciones
+Ensayado de punta a punta contra el backend real el **21 de septiembre de 2026**: 124 comprobaciones
 en verde (ver "Resultado del ensayo" al final).
 
 ---
@@ -292,7 +292,7 @@ Cerrar sesión del docente y **Entrar** como `admin@ucb.edu.bo` en esa ventana.
 Script `scripts/ensayo-ciclo.mjs` contra el backend real, con usuarios propios. Para repetirlo el
 día de la demo, con el backend arriba: `node scripts/ensayo-ciclo.mjs` (unos 2 minutos; cada corrida
 deja un proyecto "Ensayo ciclo completo …" que no se puede borrar, pero los usuarios demo no lo ven).
-Resultado: **109 de 109 comprobaciones
+Resultado: **124 de 124 comprobaciones
 en verde**. Cubre registro y política de contraseña, rotación del refresh token, proyecto,
 invitaciones, autoscoping, las 11 sub-fases con relectura de lo guardado, conflicto de edición (409),
 ciclos, materialidad (625.000 / 472.500), muestreo completo con Excel real, matriz y mapa de calor,

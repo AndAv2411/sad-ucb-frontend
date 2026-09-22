@@ -20,13 +20,13 @@
 
 ## Estado actual
 
-**Última actualización:** 20 de septiembre de 2026 (restablecimiento de contraseña por un
-administrador, con contraseña temporal obligatoria — ver notas al final)
+**Última actualización:** 21 de septiembre de 2026 (restablecimiento de contraseña por un
+administrador, cierre real de sesión en el logout, y la deuda técnica de código al día — ver notas
+al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
 **F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Todo
-commiteado hasta `7e29347`; encima de eso está **sin commitear** el restablecimiento de contraseña
-(ver notas al final) y la documentación de la sesión anterior.
+commiteado hasta `b061fde`, con el árbol de trabajo limpio.
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
 propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
@@ -53,8 +53,9 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **565 tests** (backend: 283). **Ojo:** `type-check` y `lint` fallan por errores previos y
-ajenos a lo último que se tocó — comprobado sobre HEAD limpio el 2026-09-19. `type-check`: dos specs
+**Calidad medida:** **576 tests** (backend: 297; ensayo contra el backend real: 124/124). **Ojo:**
+`type-check` y `lint` fallan por errores previos y ajenos a lo último que se tocó — comprobado sobre
+HEAD limpio el 2026-09-19 y vuelto a verificar el 2026-09-21. `type-check`: dos specs
 (`ErrorDeCarga.spec.ts`, `EstadoVacio.spec.ts`). `lint`: **7 errores** en cuatro archivos —
 `escapeEnDialogos.spec.ts`, `ErrorDeCarga.spec.ts` y `useCambiosSinGuardar.spec.ts` (falta el
 parámetro de tipo en `vi.fn()`) y dos en `scripts/ensayo-ciclo.mjs` (una variable sin usar y un
@@ -1005,11 +1006,15 @@ marcado "(propuesto)". No se pueden tipar los DTOs por adelantado; hay que verif
       pregunta con el mismo diálogo y las mismas palabras que el aviso de salida de la página, antes
       de desmontar el paso. Cinco tests fijan las tres ramas: sin cambios no pregunta nada, con
       cambios pregunta y espera, y tanto cancelar como cerrar con Escape dejan el paso donde estaba
-- [ ] **Decidir si registro e invitaciones deben dejar de confirmar qué correos tienen cuenta**
-      (2026-09-16, anotado también en el backend). "Ya existe un usuario registrado con el email…" y
-      "No existe una cuenta con el correo…" permiten averiguar qué correos están registrados. No se
-      cambió porque afecta cómo funcionan esas dos pantallas: es una decisión de producto. El login
-      ya está bien ("Email o contraseña incorrectos" en los dos casos)
+- [x] ~~**Decidir si registro e invitaciones deben dejar de confirmar qué correos tienen cuenta**~~ —
+      **decidido el 2026-09-21: se dejan como están.** (Planteado el 2026-09-16, anotado también en el
+      backend, donde está el razonamiento completo.) En corto: **invitar** exige ser miembro del proyecto,
+      así que no es enumeración anónima y el mensaje hace falta; **registrarse** sí es público, pero sin
+      servicio de correo no se puede a la vez avisarle a quien ya tiene cuenta y ocultárselo a quien
+      enumera. Un mensaje vago no cierra nada (el 409 se distingue del 400 igual) y deja al usuario sin
+      saber qué pasó. La mitigación real —limitar intentos por IP— va en el despliegue, no en el código.
+      El login, que es el caso que más importa, **ya está bien**: "Email o contraseña incorrectos" en
+      los dos casos
 - [x] ~~🔴 **Pedirle al backend que el logout revoque también el refresh token**~~ — **hecho el
       2026-09-21.** (Hallado el 2026-09-16.) `POST /auth/logout` revocaba solo el access token, así
       que el refresh seguía canjeable siete días: cerrar sesión no cerraba la sesión. Se resolvió

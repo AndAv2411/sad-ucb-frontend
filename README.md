@@ -46,8 +46,8 @@ del backend. Usuario ADMINISTRADOR de arranque: `admin@ucb.edu.bo` / `admin123`.
 
 ## Tests
 
-Unit + component con Vitest, **565 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
-Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 123
+Unit + component con Vitest, **576 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 124
 comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
@@ -125,7 +125,7 @@ src/
 │   ├── query.ts       queryClient de TanStack Query
 │   └── progreso.ts    Estado de "navegando" para la barra de progreso
 ├── layouts/        AppLayout (con sesión) y BlankLayout (auth)
-├── router/         Rutas + guard (sesión, soloAdministrador)
+├── router/         Rutas + guard (sesión, soloAdministrador, contraseña temporal)
 ├── schemas/        Esquemas Zod de formularios (espejo de los *Request del backend)
 │   └── limites.ts    Largos máximos que impone la BDD. Varias columnas son VARCHAR(n)
 │                     con n chico y el backend no siempre valida: pasarse da un 500
