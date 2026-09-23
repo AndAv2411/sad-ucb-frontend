@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  descripcionAccion,
-  etiquetaAccion,
-  resumirDetalle,
-  severidadAccion,
-} from '@/lib/auditoria'
+import { descripcionAccion, etiquetaAccion, resumirDetalle, severidadAccion } from '@/lib/auditoria'
 import type { EntradaBitacora } from '@/api/auditoria'
 
 /**
@@ -39,13 +34,15 @@ describe('lib/auditoria · etiquetas', () => {
 
   it('solo destaca lo que quita acceso o borra', () => {
     expect(severidadAccion('PROYECTO_ELIMINADO')).toBe('danger')
+    expect(severidadAccion('EVIDENCIA_ELIMINADA')).toBe('danger')
     expect(severidadAccion('USUARIO_DESACTIVADO')).toBe('danger')
     expect(severidadAccion('USUARIO_ROL_CAMBIADO')).toBe('warn')
     expect(severidadAccion('FASE_PREPARADA')).toBe('secondary')
   })
 
-  it('solo el borrado de proyecto lleva aclaración', () => {
+  it('los borrados llevan aclaración de qué significa "borrado" acá', () => {
     expect(descripcionAccion('PROYECTO_ELIMINADO')).toMatch(/cascada/i)
+    expect(descripcionAccion('EVIDENCIA_ELIMINADA')).toMatch(/lógico/i)
     expect(descripcionAccion('FASE_APROBADA')).toBeNull()
   })
 })
@@ -55,7 +52,8 @@ describe('lib/auditoria · detalle', () => {
     const texto = resumirDetalle({
       ...base,
       accion: 'USUARIO_ROL_CAMBIADO',
-      detalle: '{"usuarioId": 12, "email": "juan@ucb.edu.bo", "de": "USUARIO", "a": "ADMINISTRADOR"}',
+      detalle:
+        '{"usuarioId": 12, "email": "juan@ucb.edu.bo", "de": "USUARIO", "a": "ADMINISTRADOR"}',
     })
     expect(texto).toContain('juan@ucb.edu.bo')
     expect(texto).toContain('de Usuario a Administrador')
@@ -108,6 +106,22 @@ describe('lib/auditoria · detalle', () => {
         detalle: '{"usuarioId": 143}',
       }),
     ).toBe('Proyecto #30')
+  })
+
+  /**
+   * `EVIDENCIA_ELIMINADA` tiene caso propio y no cae en `generico()` a propósito: ahí la clave
+   * `id` se traduce como "Proyecto" (lo que significa en `PROYECTO_ELIMINADO`), y acá el `id` es
+   * el de la evidencia borrada. Sin este caso, la fila diría "Proyecto: 55" sobre un archivo.
+   */
+  it('nombra el archivo por su id, sin confundirlo con el proyecto', () => {
+    const texto = resumirDetalle({
+      ...base,
+      accion: 'EVIDENCIA_ELIMINADA',
+      proyectoId: 30,
+      detalle: '{"id": 55, "usuarioId": 143}',
+    })
+    expect(texto).toBe('Archivo #55')
+    expect(texto).not.toContain('Proyecto')
   })
 
   /** Un JSON roto no puede tumbar la pantalla entera. */

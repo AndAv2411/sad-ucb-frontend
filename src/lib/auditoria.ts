@@ -25,6 +25,11 @@ const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
     etiqueta: 'Proyecto eliminado',
     descripcion: 'El borrado es físico y en cascada: esta fila es lo único que queda.',
   },
+  EVIDENCIA_ELIMINADA: {
+    etiqueta: 'Evidencia eliminada',
+    descripcion:
+      'Borrado lógico: el archivo sigue en el storage, solo deja de listarse y de poder descargarse.',
+  },
   USUARIO_CREADO: { etiqueta: 'Usuario creado' },
   USUARIO_ROL_CAMBIADO: { etiqueta: 'Rol cambiado' },
   USUARIO_DESACTIVADO: { etiqueta: 'Usuario suspendido' },
@@ -60,7 +65,12 @@ export function descripcionAccion(accion: string): string | null {
  * si todo tuviera color, el color dejaría de señalar nada.
  */
 export function severidadAccion(accion: string): 'danger' | 'warn' | 'info' | 'secondary' {
-  if (accion === 'PROYECTO_ELIMINADO' || accion === 'USUARIO_DESACTIVADO') return 'danger'
+  if (
+    accion === 'PROYECTO_ELIMINADO' ||
+    accion === 'EVIDENCIA_ELIMINADA' ||
+    accion === 'USUARIO_DESACTIVADO'
+  )
+    return 'danger'
   // Restablecer la contraseña de alguien es poder entrar a su cuenta, así que va
   // destacada como el cambio de rol y no con el resto de las USUARIO_*, que caen
   // en `info` por el `startsWith` de abajo. Definir la propia, en cambio, es lo
@@ -98,6 +108,13 @@ export function resumirDetalle(entrada: EntradaBitacora): string {
       return datos.trasReseteo === true
         ? 'Tras un restablecimiento hecho por un administrador'
         : 'Cambio por decisión propia'
+    // El aspecto solo captura los parámetros del método (`id` de la evidencia, `usuarioId`), no el
+    // nombre del archivo: no hay forma de decir más sin ir a buscarlo, y para entonces la fila ya
+    // no está en el listado normal. Caso propio, no genérico: en `generico()`, la clave `id` se
+    // muestra como "Proyecto" (es lo que significa en PROYECTO_ELIMINADO), y acá significaría otra
+    // cosa por completo.
+    case 'EVIDENCIA_ELIMINADA':
+      return datos.id != null ? `Archivo #${datos.id}` : 'Un archivo'
     default:
       return generico(entrada, datos)
   }

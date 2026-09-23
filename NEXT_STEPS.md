@@ -2962,3 +2962,24 @@ dos mezclados, y no aparece mientras la sesión no cargó—, con `setActivePini
 
 **629 tests.** `type-check`, `lint` y build en verde. Backend: revisar su propio `NEXT_STEPS.md`
 para el número final de esta sesión.
+
+---
+
+### 2026-09-22 — El borrado de evidencias, traducido en la bitácora
+
+Pregunta del usuario, sobre el cambio anterior: ¿queda en la bitácora que ven los administradores?
+No quedaba —el backend no lo registraba—, y ahora sí (`EVIDENCIA_ELIMINADA`, ver el
+`NEXT_STEPS.md` del backend). `lib/auditoria.ts` le da traducción propia:
+
+- **Etiqueta y color**: "Evidencia eliminada", en `danger` (borra algo, mismo criterio que
+  `PROYECTO_ELIMINADO`), con la aclaración de que es borrado lógico.
+- **Resumen del detalle, caso propio y no genérico.** El detalle trae `{id, usuarioId}`, donde
+  `id` es el de la **evidencia**. El volcado genérico (`generico()`) traduce la clave `id` como
+  "Proyecto" —es lo que significa en `PROYECTO_ELIMINADO`, la única otra acción con esa forma—, así
+  que sin un caso propio la fila habría dicho "Proyecto: 55" sobre un archivo borrado. Ahora dice
+  "Archivo #55".
+
+`lib/__tests__/auditoria.spec.ts` suma un test dedicado a esa trampa (que el texto no contenga
+"Proyecto") y dos aserciones más en tests ya existentes (`severidadAccion`, `descripcionAccion`).
+**630 tests.** `type-check`, `lint` y build en verde. Backend: **365 tests**.
+
