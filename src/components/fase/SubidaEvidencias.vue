@@ -9,6 +9,8 @@ import Column from 'primevue/column'
 import { useConfirm } from 'primevue/useconfirm'
 import { useEvidencias, useBorrarEvidencia, useSubirEvidencia } from '@/composables/useEvidencias'
 import { useMiembros } from '@/composables/useProyectos'
+import { useAuthStore } from '@/stores/auth'
+import { esAutorDeEvidencia } from '@/lib/evidencias'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
 import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -47,6 +49,7 @@ const props = defineProps<{
 }>()
 
 const confirm = useConfirm()
+const auth = useAuthStore()
 
 // Se acota a esta sub-fase: el listado del backend es por proyecto, y sin este
 // recorte los documentos de respaldo de una fase se verían en todas las demás.
@@ -181,7 +184,11 @@ function onBorrar(evidencia: Evidencia) {
 
       <EsqueletoTabla v-if="evidencias.isPending.value" :filas="3" />
 
-      <ErrorDeCarga v-else-if="evidencias.isError.value" :consulta="evidencias" mensaje="No se pudieron cargar los archivos." />
+      <ErrorDeCarga
+        v-else-if="evidencias.isError.value"
+        :consulta="evidencias"
+        mensaje="No se pudieron cargar los archivos."
+      />
 
       <EstadoVacio
         v-else-if="!evidencias.data.value?.length"
@@ -225,7 +232,7 @@ function onBorrar(evidencia: Evidencia) {
                 @click="onDescargar(data)"
               />
               <Button
-                v-if="!bloqueado"
+                v-if="!bloqueado && esAutorDeEvidencia(data, auth.usuario?.id)"
                 text
                 rounded
                 size="small"

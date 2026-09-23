@@ -138,6 +138,23 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
   <form class="flex flex-col gap-5 max-w-3xl" @submit.prevent="onSubmit">
     <Card>
+      <template #title>Período académico</template>
+      <template #content>
+        <p class="text-sm text-surface-600 dark:text-surface-400 -mt-2 mb-4">
+          Es un registro del sistema, no un dato del encargo de auditoría: agrupa los proyectos por
+          semestre para encontrarlos después. Va aparte para que no se confunda con las fechas
+          reales de la auditoría, más abajo.
+        </p>
+        <div class="flex flex-col gap-1.5 max-w-sm">
+          <SelectorPeriodo v-model="form.periodo" :invalid="!!errores.periodo" />
+          <Message v-if="errores.periodo" severity="error" size="small" variant="simple">
+            {{ errores.periodo }}
+          </Message>
+        </div>
+      </template>
+    </Card>
+
+    <Card>
       <template #title>Datos generales</template>
       <template #content>
         <div class="grid gap-4 sm:grid-cols-2 mt-2">
@@ -178,6 +195,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               show-icon
               icon-display="input"
               fluid
+              :max-date="form.fechaFin ?? undefined"
               :invalid="!!errores.fechaInicio"
             />
             <Message v-if="errores.fechaInicio" severity="error" size="small" variant="simple">
@@ -194,6 +212,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               show-icon
               icon-display="input"
               fluid
+              :min-date="form.fechaInicio ?? undefined"
               :invalid="!!errores.fechaFin"
             />
             <Message v-if="errores.fechaFin" severity="error" size="small" variant="simple">
@@ -240,22 +259,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
           <div class="flex flex-col gap-1.5 sm:col-span-2">
             <div class="flex items-baseline justify-between gap-3">
-              <label for="periodoAnio" :class="claseLabel">Período académico</label>
-              <span class="text-xs text-surface-600 dark:text-surface-400">La cohorte a la que pertenece</span>
-            </div>
-            <SelectorPeriodo v-model="form.periodo" :invalid="!!errores.periodo" />
-            <Message v-if="errores.periodo" severity="error" size="small" variant="simple">
-              {{ errores.periodo }}
-            </Message>
-            <p v-else class="text-xs text-surface-600 dark:text-surface-400">
-              Sirve para agrupar los proyectos por semestre y encontrarlos después.
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-1.5 sm:col-span-2">
-            <div class="flex items-baseline justify-between gap-3">
               <label for="rolCreador" :class="claseLabel">Tu rol en este proyecto</label>
-              <span class="text-xs text-surface-600 dark:text-surface-400"> Revisor aprueba · Operativo prepara </span>
+              <span class="text-xs text-surface-600 dark:text-surface-400">
+                Revisor aprueba · Operativo prepara
+              </span>
             </div>
             <Select
               input-id="rolCreador"
@@ -270,7 +277,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               <template #option="{ option }">
                 <div class="flex items-center justify-between gap-3 w-full">
                   <span>{{ option.etiqueta }}</span>
-                  <span class="text-xs text-surface-600 dark:text-surface-400">{{ option.grupo }}</span>
+                  <span class="text-xs text-surface-600 dark:text-surface-400">{{
+                    option.grupo
+                  }}</span>
                 </div>
               </template>
             </Select>

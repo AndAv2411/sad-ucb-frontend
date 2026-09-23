@@ -13,10 +13,17 @@ import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
-import { useCiclos, useCrearCiclo, useActualizarCiclo, useBorrarCiclo } from '@/composables/useCiclos'
+import {
+  useCiclos,
+  useCrearCiclo,
+  useActualizarCiclo,
+  useBorrarCiclo,
+} from '@/composables/useCiclos'
 import { useEvidencias, useSubirEvidencia, useBorrarEvidencia } from '@/composables/useEvidencias'
 import { useIndiceFases } from '@/composables/useFases'
 import { useMiembros } from '@/composables/useProyectos'
+import { useAuthStore } from '@/stores/auth'
+import { esAutorDeEvidencia } from '@/lib/evidencias'
 import { armarCiclosConEmparejamiento, CONTEXTO_PAR, type CicloConEstado } from '@/lib/ciclos'
 import { fasePorCodigo } from '@/lib/fases'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
@@ -48,6 +55,7 @@ const props = defineProps<{
 }>()
 
 const confirm = useConfirm()
+const auth = useAuthStore()
 
 /**
  * Todo lo que cambia entre las dos sub-fases sale del contexto: el par es un hecho del dominio, no
@@ -335,7 +343,9 @@ const ETIQUETA_ESTADO = computed(() => ({
           <template v-else>
             No hay ciclos de auditoría todavía. Crea uno para organizar estos archivos.
           </template>
-          <span class="block text-xs mt-0.5">PDF, imagen, Word o Excel. Hasta 25 MB por archivo.</span>
+          <span class="block text-xs mt-0.5"
+            >PDF, imagen, Word o Excel. Hasta 25 MB por archivo.</span
+          >
         </p>
 
         <Message v-if="bloqueado" severity="info" :closable="false" size="small">
@@ -401,14 +411,19 @@ const ETIQUETA_ESTADO = computed(() => ({
             </div>
           </div>
 
-          <p v-if="c.ciclo.descripcion" class="text-xs text-surface-600 dark:text-surface-400 -mt-1">
+          <p
+            v-if="c.ciclo.descripcion"
+            class="text-xs text-surface-600 dark:text-surface-400 -mt-1"
+          >
             {{ c.ciclo.descripcion }}
           </p>
 
           <div class="grid gap-4 @md:grid-cols-2">
             <!-- Lo de esta sub-fase: es lo único que se puede tocar desde acá. -->
             <div class="flex flex-col gap-2 min-w-0">
-              <h4 class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400">
+              <h4
+                class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400"
+              >
                 {{ textos.propio }}
                 <span v-if="c.propias.length > 1">({{ c.propias.length }} archivos)</span>
               </h4>
@@ -430,7 +445,8 @@ const ETIQUETA_ESTADO = computed(() => ({
                       {{ archivo.descripcion }}
                     </p>
                     <p class="text-xs text-surface-600 dark:text-surface-400">
-                      {{ formatearBytes(archivo.tamanoBytes) }} · {{ nombreDe(archivo.subidoPor) }} ·
+                      {{ formatearBytes(archivo.tamanoBytes) }} ·
+                      {{ nombreDe(archivo.subidoPor) }} ·
                       {{ formatearFechaHora(archivo.subidoEn) }}
                     </p>
                   </div>
@@ -445,7 +461,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                       @click="onDescargar(archivo)"
                     />
                     <Button
-                      v-if="!bloqueado"
+                      v-if="!bloqueado && esAutorDeEvidencia(archivo, auth.usuario?.id)"
                       icon="pi pi-trash"
                       text
                       rounded
@@ -479,7 +495,9 @@ const ETIQUETA_ESTADO = computed(() => ({
             <div
               class="flex flex-col gap-2 min-w-0 @md:border-l @md:border-surface-200 @md:dark:border-surface-700 @md:pl-4"
             >
-              <h4 class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400">
+              <h4
+                class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400"
+              >
                 {{ textos.ajeno }} (en {{ textos.codigoPar }})
               </h4>
               <ul v-if="c.ajenas.length" class="flex flex-col gap-1">
@@ -489,7 +507,10 @@ const ETIQUETA_ESTADO = computed(() => ({
                   class="text-sm break-all text-surface-700 dark:text-surface-200"
                   :title="archivo.nombreArchivo"
                 >
-                  <i class="pi pi-check-circle text-xs text-green-600 dark:text-green-400 mr-1" aria-hidden="true" />
+                  <i
+                    class="pi pi-check-circle text-xs text-green-600 dark:text-green-400 mr-1"
+                    aria-hidden="true"
+                  />
                   {{ archivo.nombreArchivo }}
                 </li>
               </ul>
@@ -550,7 +571,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                   @click="onDescargar(archivo)"
                 />
                 <Button
-                  v-if="!bloqueado"
+                  v-if="!bloqueado && esAutorDeEvidencia(archivo, auth.usuario?.id)"
                   icon="pi pi-trash"
                   text
                   rounded
@@ -584,7 +605,13 @@ const ETIQUETA_ESTADO = computed(() => ({
 
       <div class="flex flex-col gap-1.5">
         <label for="cicloNombre" class="text-sm font-medium">Nombre</label>
-        <InputText id="cicloNombre" v-model="formCiclo.nombre" autofocus fluid placeholder="Compras, Ventas, Nómina…" />
+        <InputText
+          id="cicloNombre"
+          v-model="formCiclo.nombre"
+          autofocus
+          fluid
+          placeholder="Compras, Ventas, Nómina…"
+        />
         <p class="text-xs text-surface-600 dark:text-surface-400">
           El catálogo es del proyecto: este ciclo también aparece en {{ textos.nombrePar }}.
         </p>
@@ -592,7 +619,13 @@ const ETIQUETA_ESTADO = computed(() => ({
 
       <div class="flex flex-col gap-1.5">
         <label for="cicloDescripcion" class="text-sm font-medium">Descripción (opcional)</label>
-        <Textarea id="cicloDescripcion" v-model="formCiclo.descripcion" rows="2" auto-resize fluid />
+        <Textarea
+          id="cicloDescripcion"
+          v-model="formCiclo.descripcion"
+          rows="2"
+          auto-resize
+          fluid
+        />
       </div>
     </form>
 

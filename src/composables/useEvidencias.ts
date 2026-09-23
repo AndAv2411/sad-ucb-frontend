@@ -43,8 +43,7 @@ export function useEvidencias(
         cicloId: toValue(cicloId),
       }),
     enabled: computed(
-      () =>
-        toValue(habilitado) && Number.isInteger(toValue(proyectoId)) && toValue(proyectoId) > 0,
+      () => toValue(habilitado) && Number.isInteger(toValue(proyectoId)) && toValue(proyectoId) > 0,
     ),
   })
 }
@@ -57,7 +56,7 @@ export function useSubirEvidencia() {
   })
 }
 
-/** Cualquier miembro puede borrar. 409 si la fase ya está APROBADO. */
+/** Ver `borrarEvidencia` en `api/evidencias.ts`: borrado lógico, solo el autor. */
 export function useBorrarEvidencia() {
   const qc = useQueryClient()
   return useMutation({

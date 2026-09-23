@@ -67,9 +67,7 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
-const { marcarGuardado } = useCambiosSinGuardar(form, () =>
-  guardarFormulario({ silencioso: true }),
-)
+const { marcarGuardado } = useCambiosSinGuardar(form, () => guardarFormulario({ silencioso: true }))
 
 watch(
   () => query.data.value,
@@ -154,13 +152,56 @@ async function recargar() {
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
-const FECHAS = [
-  { id: 'fechaInicio', etiqueta: 'Inicio de la auditoría' },
-  { id: 'fechaFin', etiqueta: 'Fin de la auditoría' },
-  { id: 'fechaTrabajoCampoInicio', etiqueta: 'Inicio del trabajo de campo' },
-  { id: 'fechaTrabajoCampoFin', etiqueta: 'Fin del trabajo de campo' },
+type ClaveFecha =
+  | 'fechaInicio'
+  | 'fechaFin'
+  | 'fechaTrabajoCampoInicio'
+  | 'fechaTrabajoCampoFin'
+  | 'fechaReunionCierreGerencia'
+
+/**
+ * Las cinco fechas, y qué otra fecha limita a cada una en el calendario.
+ *
+ * Son dos pares —el encargo y el trabajo de campo— y cada uno se limita a sí
+ * mismo en los dos sentidos: elegido el inicio, el calendario del fin no deja
+ * elegir nada anterior, y al revés. Un rango que termina antes de empezar deja
+ * de ser algo que el usuario escribe y el sistema le rechaza después: no se
+ * puede ni elegir.
+ *
+ * Mover un rango entero hacia adelante obliga a cambiar primero el fin y
+ * después el inicio. Es un orden distinto, no un callejón: el fin nunca tiene
+ * tope superior.
+ *
+ * **No se encadena nada más.** Que el trabajo de campo caiga dentro del
+ * encargo, o que la reunión de cierre venga después, parece razonable, pero es
+ * una suposición sobre cómo trabaja cada equipo (decisión del usuario,
+ * 2026-09-22). El backend valida exactamente estos dos pares y nada más.
+ */
+const FECHAS: {
+  id: ClaveFecha
+  etiqueta: string
+  noAntesDe?: ClaveFecha
+  noDespuesDe?: ClaveFecha
+}[] = [
+  { id: 'fechaInicio', etiqueta: 'Inicio de la auditoría', noDespuesDe: 'fechaFin' },
+  { id: 'fechaFin', etiqueta: 'Fin de la auditoría', noAntesDe: 'fechaInicio' },
+  {
+    id: 'fechaTrabajoCampoInicio',
+    etiqueta: 'Inicio del trabajo de campo',
+    noDespuesDe: 'fechaTrabajoCampoFin',
+  },
+  {
+    id: 'fechaTrabajoCampoFin',
+    etiqueta: 'Fin del trabajo de campo',
+    noAntesDe: 'fechaTrabajoCampoInicio',
+  },
   { id: 'fechaReunionCierreGerencia', etiqueta: 'Reunión de cierre con gerencia' },
-] as const
+]
+
+/** El tope que impone la otra fecha del par, o ninguno mientras esa otra no se haya elegido. */
+function limite(clave: ClaveFecha | undefined): Date | undefined {
+  return clave ? (form[clave] ?? undefined) : undefined
+}
 
 const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
 </script>
@@ -171,7 +212,11 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
     <template #content>
       <EsqueletoFormulario v-if="query.isPending.value" :campos="2" con-lista />
 
-      <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
+      <ErrorDeCarga
+        v-else-if="query.isError.value"
+        :consulta="query"
+        mensaje="No se pudo cargar el contenido de la fase."
+      />
 
       <!-- El aviso de conflicto va dentro del mismo `v-else`: si quedara suelto,
            rompería la cadena y el formulario se mostraría también mientras carga
@@ -181,7 +226,11 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
              abajo. El fundido corto evita que el salto se lea como un error de la
              pantalla en vez de como el aviso que es. -->
         <Transition name="aparecer">
-          <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
+          <AvisoConflicto
+            v-if="conflicto"
+            :cargando="query.isFetching.value"
+            @recargar="recargar"
+          />
         </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
@@ -227,6 +276,8 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
                 icon-display="input"
                 show-button-bar
                 fluid
+                :min-date="limite(campo.noAntesDe)"
+                :max-date="limite(campo.noDespuesDe)"
                 :disabled="soloLectura"
                 :invalid="!!errores[campo.id]"
               />
@@ -253,34 +304,34 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
                 :key="sucursal.claveLocal"
                 class="flex items-start gap-2"
               >
-              <div class="flex flex-col gap-1 flex-1">
-                <InputText
-                  v-model="sucursal.nombreSucursal"
-                  placeholder="Nombre de la sucursal"
-                  fluid
-                  :disabled="soloLectura"
-                  :invalid="!!errores[`sucursales.${i}.nombreSucursal`]"
-                  :aria-label="`Sucursal ${i + 1}`"
+                <div class="flex flex-col gap-1 flex-1">
+                  <InputText
+                    v-model="sucursal.nombreSucursal"
+                    placeholder="Nombre de la sucursal"
+                    fluid
+                    :disabled="soloLectura"
+                    :invalid="!!errores[`sucursales.${i}.nombreSucursal`]"
+                    :aria-label="`Sucursal ${i + 1}`"
+                  />
+                  <Message
+                    v-if="errores[`sucursales.${i}.nombreSucursal`]"
+                    severity="error"
+                    size="small"
+                    variant="simple"
+                  >
+                    {{ errores[`sucursales.${i}.nombreSucursal`] }}
+                  </Message>
+                </div>
+                <Button
+                  v-if="!soloLectura"
+                  type="button"
+                  icon="pi pi-trash"
+                  text
+                  rounded
+                  severity="danger"
+                  :aria-label="`Quitar sucursal ${i + 1}`"
+                  @click="quitarSucursal(i)"
                 />
-                <Message
-                  v-if="errores[`sucursales.${i}.nombreSucursal`]"
-                  severity="error"
-                  size="small"
-                  variant="simple"
-                >
-                  {{ errores[`sucursales.${i}.nombreSucursal`] }}
-                </Message>
-              </div>
-              <Button
-                v-if="!soloLectura"
-                type="button"
-                icon="pi pi-trash"
-                text
-                rounded
-                severity="danger"
-                :aria-label="`Quitar sucursal ${i + 1}`"
-                @click="quitarSucursal(i)"
-              />
               </div>
             </TransitionGroup>
 

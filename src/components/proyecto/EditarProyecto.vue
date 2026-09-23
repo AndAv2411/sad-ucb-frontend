@@ -124,6 +124,23 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <form class="flex flex-col gap-4 pt-1" @submit.prevent="guardar">
       <Message v-if="errorServidor" severity="error" size="small">{{ errorServidor }}</Message>
 
+      <div class="flex flex-col gap-2 pb-4 border-b border-surface-200 dark:border-surface-800">
+        <p class="text-xs text-surface-600 dark:text-surface-400">
+          Registro del sistema, no un dato del encargo de auditoría — va aparte del resto.
+        </p>
+        <div class="flex items-center gap-2">
+          <Checkbox v-model="conPeriodo" input-id="editConPeriodo" binary />
+          <label for="editConPeriodo" class="text-sm">Asignar un período académico</label>
+        </div>
+        <SelectorPeriodo v-if="conPeriodo" v-model="form.periodo" :invalid="!!errores.periodo" />
+        <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+          El proyecto quedará sin cohorte y aparecerá bajo "Sin período asignado" en la lista.
+        </p>
+        <Message v-if="errores.periodo" severity="error" size="small" variant="simple">
+          {{ errores.periodo }}
+        </Message>
+      </div>
+
       <div class="flex flex-col gap-1.5">
         <label for="editNombre" :class="claseLabel">Nombre del proyecto</label>
         <InputText id="editNombre" v-model="form.nombre" fluid :invalid="!!errores.nombre" />
@@ -155,6 +172,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             show-icon
             icon-display="input"
             fluid
+            :max-date="form.fechaFin ?? undefined"
             :invalid="!!errores.fechaInicio"
           />
         </div>
@@ -168,6 +186,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             show-icon
             icon-display="input"
             fluid
+            :min-date="form.fechaInicio ?? undefined"
             :invalid="!!errores.fechaFin"
           />
           <Message v-if="errores.fechaFin" severity="error" size="small" variant="simple">
@@ -198,20 +217,6 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             fluid
           />
         </div>
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-2">
-          <Checkbox v-model="conPeriodo" input-id="editConPeriodo" binary />
-          <label for="editConPeriodo" class="text-sm">Asignar un período académico</label>
-        </div>
-        <SelectorPeriodo v-if="conPeriodo" v-model="form.periodo" :invalid="!!errores.periodo" />
-        <p v-else class="text-xs text-surface-600 dark:text-surface-400">
-          El proyecto quedará sin cohorte y aparecerá bajo "Sin período asignado" en la lista.
-        </p>
-        <Message v-if="errores.periodo" severity="error" size="small" variant="simple">
-          {{ errores.periodo }}
-        </Message>
       </div>
 
       <div class="flex justify-end gap-2 pt-1">

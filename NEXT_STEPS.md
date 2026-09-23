@@ -2872,3 +2872,93 @@ secundarios, cuando es justamente lo que la persona evaluada necesita leer.
   que el nombre, y el texto entero en cuatro renglones en vez de diez.
 
 Sin tests nuevos: es solo presentación, y el panel no tiene tests de componente. **611 tests.**
+
+---
+
+### 2026-09-22 — Los rangos de fecha no dejan elegir un intervalo inválido
+
+Pedido del usuario: el backend ya rechazaba los intervalos al guardar, pero enterarse ahí es tarde —
+ya elegiste las dos fechas. Ahora el día inválido está deshabilitado en el calendario.
+
+Son **cuatro rangos** en toda la aplicación, y los cuatro se limitan en los dos sentidos con
+`:min-date` / `:max-date` de PrimeVue:
+
+| Pantalla | Rango |
+|---|---|
+| `ProyectoNuevoView` | inicio / fin del proyecto |
+| `EditarProyecto` | inicio / fin del proyecto |
+| `TiempoRecursoForm` (2.2) | encargo, y trabajo de campo |
+| `BitacoraView` | filtros desde / hasta |
+
+**En los dos sentidos, no solo hacia adelante.** Elegido el inicio, el calendario del fin no deja
+elegir nada anterior; y al revés. Mover un rango entero hacia adelante obliga a cambiar primero el
+fin y después el inicio: es un orden distinto, no un callejón sin salida, porque el fin nunca tiene
+tope superior.
+
+**En 2.2, solo los dos pares.** Las cinco fechas se arman con un `v-for`, así que el catálogo
+`FECHAS` ahora dice, por fecha, cuál es su pareja (`noAntesDe` / `noDespuesDe`). La reunión de cierre
+queda libre: encadenarla al trabajo de campo sería suponer cómo trabaja cada equipo (decisión del
+usuario). El backend valida exactamente los mismos dos pares — antes no validaba ninguno.
+
+`RangosDeFecha.spec.ts`: 5 casos montando 2.2 (que cada calendario reciba el tope de su pareja, que
+sin la otra fecha no haya tope, y que la reunión de cierre siga libre) y 6 estáticos para los otros
+tres rangos, leyendo el `.vue` — montarlos arrastraría router, query y sesión para comprobar dos
+atributos, y lo que se quiere atajar es que alguien los borre al editar el formulario.
+
+**622 tests.** `type-check`, `lint` y build en verde. Backend: **360 tests**.
+
+---
+
+### 2026-09-22 — El período académico, aparte y hasta arriba
+
+Pedido del usuario: el registro del período académico no es un dato del encargo de auditoría —es
+un dato del sistema, para agrupar proyectos por semestre y encontrarlos después—, así que no debe
+mezclarse con los campos reales de la auditoría (nombre, razón social, fechas, presupuesto). Pidió
+que aparezca separado y arriba de todo, en las dos pantallas donde se toca.
+
+**Nuevo proyecto** (`ProyectoNuevoView.vue`): el selector de período salió de la Card "Datos
+generales" y pasó a su propia Card, primera del formulario, con un párrafo que explica por qué está
+aparte. "Datos generales" queda con los campos que sí son del encargo.
+
+**Editar proyecto** (`EditarProyecto.vue`): es un diálogo de un solo formulario, sin Cards. El
+bloque de período (casilla "Asignar un período académico" + selector) pasó de estar cerca del final
+—después de fechas y moneda— a ser el primer campo del formulario, separado del resto con un
+`border-b` (mismo criterio que usan `MaterialidadForm`, `MatrizRiesgos` y otros para separar
+sub-secciones dentro de un formulario) y una línea que aclara que es un registro del sistema.
+
+Ningún test dependía del orden de estos campos; `RangosDeFecha.spec.ts` sigue en verde porque
+comprueba los `:min-date`/`:max-date` de las fechas, no la posición del período. Sin tests nuevos:
+es solo reordenar markup, no hay lógica nueva. **622 tests.** `type-check`, `lint` y build en
+verde.
+
+---
+
+### 2026-09-22 — El botón de borrar un archivo, solo para quien lo subió
+
+Pedido del usuario, junto con el cambio de fondo en el backend: antes cualquier miembro del
+proyecto veía el botón de borrar sobre **cualquier** archivo, no solo el suyo, y recién al pulsarlo
+se enteraba (o no: el backend lo permitía sin más hasta hoy). El backend ya rechaza con 403 al que
+no es el autor (`ProyectoSecurity.esAutorDeEvidencia`); acá se ocultó el botón para no ofrecer una
+acción que va a fallar.
+
+`lib/evidencias.ts` suma `esAutorDeEvidencia(evidencia, usuarioId)`, una función pura: compara
+`evidencia.subidoPor` contra el id del usuario actual (`useAuthStore().usuario?.id`), y da `false`
+mientras el perfil todavía no cargó (`usuario` arranca en `null`) — no se es autor de nada hasta
+saber quién sos.
+
+Se usa en las tres pantallas que muestran el botón de borrar un archivo: `SubidaEvidencias.vue`
+(las sub-fases genéricas), `EvidenciasPorCiclo.vue` (3.1/3.2, dos veces: los archivos con ciclo y
+los sueltos) y `MpaPanel.vue` (5.2, las versiones del MPA final). El `v-if` que ya tenían por
+`bloqueado`/`editable` ahora suma `&& esAutorDeEvidencia(...)`.
+
+**No se tocó** el borrado de ciclos de auditoría (`useBorrarCiclo`, en la misma pantalla de 3.1/3.2):
+un ciclo es un catálogo del proyecto, no una evidencia subida por alguien, y no era parte de lo
+reportado.
+
+`lib/__tests__/evidencias.spec.ts`: 3 tests de la función pura. `SubidaEvidencias.spec.ts` (nuevo):
+4 tests de mount real —el botón aparece en lo propio, no aparece en lo ajeno, filtra bien con los
+dos mezclados, y no aparece mientras la sesión no cargó—, con `setActivePinia`/`createPinia` como en
+`usePermisos.spec.ts`.
+
+**629 tests.** `type-check`, `lint` y build en verde. Backend: revisar su propio `NEXT_STEPS.md`
+para el número final de esta sesión.

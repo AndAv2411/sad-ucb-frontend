@@ -11,6 +11,8 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useMpa, useSubirMpaFinal } from '@/composables/useMpa'
 import { useEvidencias, useBorrarEvidencia } from '@/composables/useEvidencias'
 import { useMiembros } from '@/composables/useProyectos'
+import { useAuthStore } from '@/stores/auth'
+import { esAutorDeEvidencia } from '@/lib/evidencias'
 import { descargarBorradorMpa } from '@/api/mpa'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
 import { mostrarError } from '@/lib/errores'
@@ -51,6 +53,7 @@ const props = defineProps<{
 }>()
 
 const confirm = useConfirm()
+const auth = useAuthStore()
 
 const mpa = useMpa(() => props.faseId)
 const subir = useSubirMpaFinal(() => props.faseId)
@@ -297,7 +300,7 @@ function onBorrar(evidencia: Evidencia) {
                     @click="onDescargar(data)"
                   />
                   <Button
-                    v-if="editable"
+                    v-if="editable && esAutorDeEvidencia(data, auth.usuario?.id)"
                     icon="pi pi-trash"
                     text
                     rounded

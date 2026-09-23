@@ -101,10 +101,7 @@ function onPagina(evento: DataTablePageEvent) {
 </script>
 
 <template>
-  <PageHeader
-    titulo="Bitácora"
-    subtitulo="Qué pasó en el sistema, quién lo hizo y cuándo"
-  />
+  <PageHeader titulo="Bitácora" subtitulo="Qué pasó en el sistema, quién lo hizo y cuándo" />
 
   <!--
     Dos filas y no una: son cinco filtros y en una sola línea el buscador queda
@@ -149,6 +146,7 @@ function onPagina(evento: DataTablePageEvent) {
         placeholder="Desde"
         show-button-bar
         class="@md:w-44"
+        :max-date="hasta ?? undefined"
         aria-label="Desde qué fecha"
       />
       <DatePicker
@@ -157,6 +155,7 @@ function onPagina(evento: DataTablePageEvent) {
         placeholder="Hasta"
         show-button-bar
         class="@md:w-44"
+        :min-date="desde ?? undefined"
         aria-label="Hasta qué fecha"
       />
       <Button
@@ -190,9 +189,7 @@ function onPagina(evento: DataTablePageEvent) {
   <EstadoVacio
     v-else-if="!total"
     :icono="hayFiltros ? 'pi pi-search' : 'pi pi-history'"
-    :titulo="
-      hayFiltros ? 'Nada coincide con el filtro' : 'La bitácora todavía no tiene entradas'
-    "
+    :titulo="hayFiltros ? 'Nada coincide con el filtro' : 'La bitácora todavía no tiene entradas'"
     :detalle="
       hayFiltros
         ? undefined

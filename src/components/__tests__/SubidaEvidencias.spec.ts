@@ -1,0 +1,109 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { ref } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { mount } from '@vue/test-utils'
+import { useAuthStore } from '@/stores/auth'
+import type { Evidencia } from '@/api/evidencias'
+import type { UsuarioActual } from '@/api/auth'
+
+/**
+ * Solo quien subió un archivo ve el botón de borrarlo (pedido del usuario, 2026-09-22).
+ *
+ * Antes el botón se mostraba igual para todos los miembros del proyecto, y el backend recién
+ * rechazaba con 403 al pulsarlo. Mostrar un botón para después rechazarlo es peor que no
+ * mostrarlo, así que la comprobación (`esAutorDeEvidencia`, `lib/evidencias.ts`) vive en la
+ * pantalla — este test prueba el mount real, no solo la función pura.
+ */
+const evidenciasActuales = ref<Evidencia[]>([])
+
+vi.mock('@/composables/useEvidencias', () => ({
+  useEvidencias: () => ({
+    data: evidenciasActuales,
+    isPending: ref(false),
+    isError: ref(false),
+  }),
+  useSubirEvidencia: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
+  useBorrarEvidencia: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
+}))
+
+vi.mock('@/composables/useProyectos', () => ({
+  useMiembros: () => ({ data: ref([]) }),
+}))
+
+const SubidaEvidencias = (await import('@/components/fase/SubidaEvidencias.vue')).default
+
+function evidencia(id: number, subidoPor: number): Evidencia {
+  return {
+    id,
+    proyectoId: 1,
+    faseId: 1,
+    cicloId: null,
+    contexto: 'OTRO',
+    nombreArchivo: `archivo-${id}.pdf`,
+    descripcion: null,
+    tipoMime: 'application/pdf',
+    tamanoBytes: 100,
+    subidoPor,
+    subidoEn: '2026-09-22T10:00:00Z',
+  }
+}
+
+function sesion(id: number) {
+  useAuthStore().usuario = {
+    id,
+    nombre: 'Quien sea',
+    email: 'x@ucb.edu.bo',
+    rolSistema: 'USUARIO',
+    activo: true,
+    passwordTemporal: false,
+  } satisfies UsuarioActual
+}
+
+function montar() {
+  return mount(SubidaEvidencias, {
+    props: { proyectoId: 1, faseId: 1, contexto: 'OTRO', titulo: 'Documentos' },
+  })
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+
+describe('SubidaEvidencias · borrar solo lo propio', () => {
+  it('muestra el botón de borrar en el archivo que subí', () => {
+    sesion(1)
+    evidenciasActuales.value = [evidencia(10, 1)]
+
+    const w = montar()
+
+    expect(w.find('[aria-label="Eliminar"]').exists()).toBe(true)
+  })
+
+  it('no muestra el botón de borrar en el archivo de otro', () => {
+    sesion(1)
+    evidenciasActuales.value = [evidencia(10, 2)]
+
+    const w = montar()
+
+    expect(w.find('[aria-label="Eliminar"]').exists()).toBe(false)
+  })
+
+  it('con archivos de los dos, borra solo el que es mío', () => {
+    sesion(1)
+    evidenciasActuales.value = [evidencia(10, 1), evidencia(11, 2)]
+
+    const w = montar()
+
+    expect(w.findAll('[aria-label="Eliminar"]')).toHaveLength(1)
+  })
+
+  // Mientras el perfil todavía no cargó (`auth.usuario` en null), no se sabe quién sos: no se es
+  // autor de nada, así que ningún botón aparece todavía.
+  it('sin sesión cargada, no muestra ningún botón de borrar', () => {
+    evidenciasActuales.value = [evidencia(10, 1)]
+
+    const w = montar()
+
+    expect(w.find('[aria-label="Eliminar"]').exists()).toBe(false)
+  })
+})

@@ -45,7 +45,13 @@ export interface SubirEvidenciaArgs {
   descripcion?: string | null
 }
 
-export function subirEvidencia({ archivo, faseId, contexto, cicloId, descripcion }: SubirEvidenciaArgs) {
+export function subirEvidencia({
+  archivo,
+  faseId,
+  contexto,
+  cicloId,
+  descripcion,
+}: SubirEvidenciaArgs) {
   const form = new FormData()
   form.append('archivo', archivo)
   const texto = descripcion?.trim()
@@ -83,7 +89,12 @@ export function listarEvidencias(proyectoId: number, args: ListarEvidenciasArgs 
     .then((r) => r.data)
 }
 
-/** Cualquier miembro puede borrar, no solo quien subió. 409 si la fase está APROBADO. */
+/**
+ * Borrado lógico (2026-09-22): el backend conserva la fila y el archivo, solo deja de listarla
+ * y de poder descargarse. **Solo quien la subió puede borrarla** — 403 para cualquier otro
+ * miembro del proyecto, incluido un revisor; `esAutorDeEvidencia` (`lib/evidencias.ts`) decide si
+ * mostrar el botón. 409 si la fase está APROBADO.
+ */
 export function borrarEvidencia(id: number) {
   return http.delete(`/evidencias/${id}`).then(() => undefined)
 }
