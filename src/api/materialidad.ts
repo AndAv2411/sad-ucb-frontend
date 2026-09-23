@@ -26,6 +26,12 @@ export interface MaterialidadCampos {
   rangoPieMax: number | null
   porcentajeSeleccionado: number | null
   valorRedondeado: number | null
+  /**
+   * El rango del % de desempeño, en **puntos porcentuales** como el rango PIE (2026-09-23): se elige primero y
+   * el % usado tiene que caer dentro. `null` en filas guardadas antes de que existiera.
+   */
+  rangoDesempenoMin: number | null
+  rangoDesempenoMax: number | null
   porcentajeDesempeno: number | null
   valorDesempenoRedondeado: number | null
   /**

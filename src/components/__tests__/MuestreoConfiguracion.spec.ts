@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 
@@ -37,6 +37,10 @@ function datos(extra: Record<string, unknown> = {}) {
 
 let datosActuales = datos()
 
+beforeEach(() => {
+  globalCalculada.value = null
+})
+
 vi.mock('@/composables/useMuestreo', () => ({
   useConfiguracionMuestreo: () => ({
     data: ref(datosActuales),
@@ -47,6 +51,16 @@ vi.mock('@/composables/useMuestreo', () => ({
   }),
   useGuardarConfiguracionMuestreo: () => ({ mutateAsync: guardarConfig, isPending: ref(false) }),
   useEjecutarMuestreo: () => ({ mutateAsync: ejecutar, isPending: ref(false) }),
+}))
+
+/**
+ * La materialidad global calculada de 4.1, que 4.2 sugiere como materialidad de ejecución. Es una `ref`
+ * que cada test fija: la real la saca de dos consultas (índice de fases y materialidad de 4.1), que acá
+ * no vienen al caso.
+ */
+const globalCalculada = ref<number | null>(null)
+vi.mock('@/composables/useMaterialidad', () => ({
+  useMaterialidadGlobalCalculada: () => globalCalculada,
 }))
 
 // Sin proyectoId no se monta: evita que la sugerencia de riesgo de la 4.3 pida datos que no vienen al caso.
@@ -120,5 +134,101 @@ describe('MuestreoConfiguracion · precarga del valor monetario', () => {
     const input = w.find('#valorMonetario')
     expect((input.element as HTMLInputElement).value).toBe('')
     expect(w.text()).not.toMatch(/sugerido a partir del total/i)
+  })
+})
+
+/**
+ * La materialidad de ejecución sale de la global calculada de 4.1 (2026-09-22). Los papeles de la
+ * cátedra usan esa, y el campo decía "Viene de la sub-fase 4.1" sin que fuera cierto.
+ */
+describe('MuestreoConfiguracion · materialidad de ejecución sugerida desde 4.1', () => {
+  const valor = (w: ReturnType<typeof montar>) =>
+    (w.find('#materialidadEjecucion').element as HTMLInputElement).value
+
+  it('sugiere la global calculada cuando todavía no hay una guardada', () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    globalCalculada.value = 487500
+    const w = montar()
+
+    expect(valor(w)).toContain('487')
+    expect(w.text()).toMatch(/sugerida: la materialidad global calculada en 4\.1/i)
+  })
+
+  /** "Sigue editable": es una sugerencia, no un enlace. */
+  it('deja el campo editable', () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    globalCalculada.value = 487500
+    const w = montar()
+
+    expect(w.find('#materialidadEjecucion').attributes('disabled')).toBeUndefined()
+  })
+
+  /** Lo que el auditor ya confirmó no se pisa, aunque 4.1 haya cambiado después. */
+  it('no pisa una materialidad ya guardada', () => {
+    datosActuales = datos({ materialidadEjecucion: 15000 })
+    globalCalculada.value = 487500
+    const w = montar()
+
+    expect(valor(w)).toContain('15')
+    expect(valor(w)).not.toContain('487')
+    expect(w.text()).not.toMatch(/sugerida: la materialidad global/i)
+  })
+
+  /** 4.1 llega por su cuenta y después: hay que esperar a las dos cosas, en cualquier orden. */
+  it('la sugiere aunque 4.1 llegue después de la configuración', async () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    const w = montar()
+    expect(valor(w)).toBe('')
+
+    globalCalculada.value = 487500
+    await w.vm.$nextTick()
+
+    expect(valor(w)).toContain('487')
+  })
+
+  it('no sugiere nada si 4.1 todavía no calculó', () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    const w = montar()
+
+    expect(valor(w)).toBe('')
+    expect(w.text()).not.toMatch(/sugerida: la materialidad global/i)
+  })
+
+  /** Quien revisa una sub-fase ajena o aprobada tiene que ver lo guardado, no una sugerencia sin confirmar. */
+  it('no sugiere nada en solo lectura', () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    globalCalculada.value = 487500
+    const w = mount(MuestreoConfiguracion, { props: { faseId: 1, bloqueado: true } })
+
+    expect(valor(w)).toBe('')
+  })
+
+  /** Como el valor monetario: cuenta como cambio sin guardar de verdad y viaja al backend. */
+  it('la sugerencia se guarda con el resto del formulario', async () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    globalCalculada.value = 487500
+    guardarConfig.mockResolvedValue({ version: 'v2' })
+    const w = montar()
+
+    await w.find('form').trigger('submit')
+
+    expect(guardarConfig).toHaveBeenCalledWith(expect.objectContaining({ materialidadEjecucion: 487500 }))
+  })
+
+  /** Si el auditor la borra a propósito, no vuelve a aparecer sola cuando cambia 4.1. */
+  it('no reaparece si el auditor la borra', async () => {
+    datosActuales = datos({ materialidadEjecucion: null })
+    globalCalculada.value = 487500
+    const w = montar()
+    expect(valor(w)).toContain('487')
+
+    const input = w.find('#materialidadEjecucion')
+    ;(input.element as HTMLInputElement).value = ''
+    await input.trigger('input')
+    await input.trigger('blur')
+    globalCalculada.value = 500000
+    await w.vm.$nextTick()
+
+    expect(valor(w)).toBe('')
   })
 })

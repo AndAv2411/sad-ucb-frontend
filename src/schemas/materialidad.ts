@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import { MAX_PUNTO_REFERENCIA, maximo } from '@/schemas/limites'
+import {
+  motivoDesempenoFueraDeRango,
+  motivoPorcentajeFueraDelRango,
+  RANGO_DESEMPENO_PRIMERO,
+} from '@/lib/materialidad'
 
 /**
  * Sub-fase 4.1 — Materialidad (Figura 30).
@@ -31,6 +36,8 @@ export const materialidadSchema = z
       .max(100, 'Máximo 100 %')
       .nullable(),
     valorRedondeado: z.number().min(0, 'No puede ser negativo').nullable(),
+    rangoDesempenoMin: z.number().min(0, 'No puede ser negativo').max(100, 'Máximo 100 %').nullable(),
+    rangoDesempenoMax: z.number().min(0, 'No puede ser negativo').max(100, 'Máximo 100 %').nullable(),
     porcentajeDesempeno: z
       .number()
       .min(0, 'No puede ser negativo')
@@ -43,6 +50,30 @@ export const materialidadSchema = z
   .refine((d) => d.rangoPieMin == null || d.rangoPieMax == null || d.rangoPieMax >= d.rangoPieMin, {
     message: 'El máximo del rango no puede ser menor que el mínimo',
     path: ['rangoPieMax'],
+  })
+
+  .refine(
+    (d) => d.rangoDesempenoMin == null || d.rangoDesempenoMax == null || d.rangoDesempenoMax >= d.rangoDesempenoMin,
+    {
+      message: 'El máximo del rango no puede ser menor que el mínimo',
+      path: ['rangoDesempenoMax'],
+    },
+  )
+  // El % seleccionado tiene que caer dentro del rango PIE elegido (2026-09-22). Va con `superRefine` y
+  // no con `refine` porque el mensaje nombra los tres valores, y `refine` lo recibe fijo.
+  .superRefine((d, ctx) => {
+    const motivo = motivoPorcentajeFueraDelRango(d.porcentajeSeleccionado, d.rangoPieMin, d.rangoPieMax)
+    if (motivo) ctx.addIssue({ code: 'custom', message: motivo, path: ['porcentajeSeleccionado'] })
+
+    // Lo mismo para el % de desempeño y su rango, y **el rango se elige primero** (2026-09-23): un % de
+    // desempeño sin rango elegido no se puede guardar. Es el orden del ejemplo de la cátedra.
+    const motivoDesempeno = motivoDesempenoFueraDeRango(d.porcentajeDesempeno, d.rangoDesempenoMin, d.rangoDesempenoMax)
+    if (motivoDesempeno) {
+      ctx.addIssue({ code: 'custom', message: motivoDesempeno, path: ['porcentajeDesempeno'] })
+    }
+    if (d.porcentajeDesempeno != null && (d.rangoDesempenoMin == null || d.rangoDesempenoMax == null)) {
+      ctx.addIssue({ code: 'custom', message: RANGO_DESEMPENO_PRIMERO, path: ['rangoDesempenoMin'] })
+    }
   })
 
 export type MaterialidadForm = z.infer<typeof materialidadSchema>

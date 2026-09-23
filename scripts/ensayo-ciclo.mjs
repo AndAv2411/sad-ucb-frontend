@@ -337,6 +337,9 @@ try {
       rangoPieMax: 5,
       porcentajeSeleccionado: 0.05,
       valorRedondeado: 630000,
+      // El rango del % de desempeño se elige primero (2026-09-23): 70 %–80 %, y dentro de él el 75 %.
+      rangoDesempenoMin: 70,
+      rangoDesempenoMax: 80,
       porcentajeDesempeno: 0.75,
       valorDesempenoRedondeado: 470000,
     },

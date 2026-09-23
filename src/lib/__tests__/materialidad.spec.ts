@@ -6,6 +6,8 @@ import {
   fraccionAPorcentaje,
   porcentajeAFraccion,
   redondearMonto,
+  motivoPorcentajeFueraDelRango,
+  motivoDesempenoFueraDeRango,
 } from '@/lib/materialidad'
 
 /**
@@ -103,5 +105,73 @@ describe('lib/materialidad', () => {
   it('redondearMonto respeta los decimales pedidos', () => {
     expect(redondearMonto(1234.5678)).toBe(1234.57)
     expect(redondearMonto(0.055, 3)).toBe(0.055)
+  })
+})
+
+/**
+ * El % seleccionado tiene que caer dentro del rango PIE elegido. Los tres valores en unidades de
+ * pantalla: el rango en puntos porcentuales y el porcentaje como porcentaje (5 = 5 %). La misma regla
+ * está en `MaterialidadService` del backend, con los mismos casos en `MaterialidadControllerTest`.
+ */
+describe('motivoPorcentajeFueraDelRango', () => {
+  it('dentro del rango no hay motivo', () => {
+    expect(motivoPorcentajeFueraDelRango(1, 0.5, 2)).toBeNull()
+  })
+
+  /** Los bordes cuentan como dentro: 5 % en un rango de 3 a 5 es válido. */
+  it('los bordes cuentan como dentro', () => {
+    expect(motivoPorcentajeFueraDelRango(3, 3, 5)).toBeNull()
+    expect(motivoPorcentajeFueraDelRango(5, 3, 5)).toBeNull()
+  })
+
+  it('por debajo o por encima da el motivo, con los tres valores', () => {
+    expect(motivoPorcentajeFueraDelRango(0.25, 0.5, 2)).toBe(
+      'El % seleccionado (0,25 %) tiene que estar dentro del rango PIE (0,5 % – 2 %).',
+    )
+    expect(motivoPorcentajeFueraDelRango(5, 0.5, 2)).toMatch(/\(5 %\).*\(0,5 % – 2 %\)/)
+  })
+
+  /** Sin los tres valores no hay nada que comparar: el formulario se puede llenar en cualquier orden. */
+  it('sin rango o sin porcentaje no dice nada', () => {
+    expect(motivoPorcentajeFueraDelRango(5, null, 2)).toBeNull()
+    expect(motivoPorcentajeFueraDelRango(5, 0.5, null)).toBeNull()
+    expect(motivoPorcentajeFueraDelRango(null, 0.5, 2)).toBeNull()
+    expect(motivoPorcentajeFueraDelRango(undefined, undefined, undefined)).toBeNull()
+  })
+
+  /** Ese caso ya tiene su propio error: un segundo aviso encima solo confundiría. */
+  it('con el rango invertido no agrega un segundo error', () => {
+    expect(motivoPorcentajeFueraDelRango(4, 5, 3)).toBeNull()
+  })
+})
+
+/**
+ * El % de desempeño y su rango: el ejemplo de la cátedra es un rango de 70 % a 80 % ("rango % para no
+ * PIE") y un % elegido de 75 %. Es la misma regla que la del % seleccionado, con otros nombres.
+ */
+describe('motivoDesempenoFueraDeRango', () => {
+  it('el ejemplo de la cátedra: 75 % dentro de 70 %–80 %', () => {
+    expect(motivoDesempenoFueraDeRango(75, 70, 80)).toBeNull()
+  })
+
+  it('los bordes cuentan como dentro', () => {
+    expect(motivoDesempenoFueraDeRango(70, 70, 80)).toBeNull()
+    expect(motivoDesempenoFueraDeRango(80, 70, 80)).toBeNull()
+  })
+
+  it('fuera del rango dice de qué % y de qué rango se habla', () => {
+    expect(motivoDesempenoFueraDeRango(60, 70, 80)).toBe(
+      'El % de desempeño (60 %) tiene que estar dentro del rango de desempeño (70 % – 80 %).',
+    )
+    expect(motivoDesempenoFueraDeRango(85, 70, 80)).toMatch(/\(85 %\)/)
+  })
+
+  it('sin rango no compara: pedir el rango es otra regla, la del esquema', () => {
+    expect(motivoDesempenoFueraDeRango(75, null, null)).toBeNull()
+  })
+
+  /** Los textos por defecto siguen siendo los del % seleccionado. */
+  it('sin nombres, la regla general habla del % seleccionado y del rango PIE', () => {
+    expect(motivoPorcentajeFueraDelRango(5, 0.5, 2)).toMatch(/% seleccionado.*rango PIE/)
   })
 })

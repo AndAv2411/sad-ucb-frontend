@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatearBytes, separadorDecimal, formatearMonto, LOCALE_NUMEROS } from '@/lib/formato'
+import {
+  formatearBytes,
+  separadorDecimal,
+  formatearMonto,
+  bloquearSignoMenos,
+  LOCALE_NUMEROS,
+} from '@/lib/formato'
 
 /**
  * Formateo de tamaños de archivo y montos para mostrar en pantalla.
@@ -97,5 +103,24 @@ describe('lib/formato · separadorDecimal', () => {
 
   it('formatearBytes también', () => {
     expect(formatearBytes(1536)).toBe(`1${separadorDecimal()}5 KB`)
+  })
+})
+
+describe('bloquearSignoMenos', () => {
+  const tecla = (key: string) => {
+    const e = new KeyboardEvent('keydown', { key, cancelable: true })
+    bloquearSignoMenos(e)
+    return e.defaultPrevented
+  }
+
+  it('cancela el signo menos, el de la fila de teclas y el del teclado numérico', () => {
+    expect(tecla('-')).toBe(true)
+    expect(tecla('Subtract')).toBe(true)
+  })
+
+  it('no toca ninguna otra tecla', () => {
+    const teclas = ['0', '9', ',', '.', 'Backspace', 'Delete', 'Tab', 'ArrowLeft', '+']
+    // Se compara la lista de las bloqueadas, y no cada una: así el fallo dice cuál fue.
+    expect(teclas.filter(tecla)).toEqual([])
   })
 })

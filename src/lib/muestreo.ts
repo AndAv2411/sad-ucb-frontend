@@ -143,3 +143,21 @@ export function motivoFactorConfianza(texto: string): string | null {
   }
   return null
 }
+
+/**
+ * La materialidad de ejecución que se sugiere en 4.2 (2026-09-22): la **materialidad global calculada**
+ * de 4.1, sin redondear, que es la que usan los papeles de la cátedra (la práctica de BEBA toma
+ * 1.965.925,82162852, con todos sus decimales, y no una cifra redondeada).
+ *
+ * Solo se sugiere si todavía no hay una **guardada**: lo que el auditor ya confirmó no se pisa. Y solo
+ * si es positiva, porque el backend exige `materialidadEjecucion > 0`; una 4.1 vacía, o con base 0, no
+ * sugiere nada en vez de sugerir un valor que después se rechazaría.
+ */
+export function materialidadEjecucionSugerida(
+  guardada: number | null | undefined,
+  globalCalculada: number | null | undefined,
+): number | null {
+  if (guardada != null) return null
+  if (globalCalculada == null || !(globalCalculada > 0)) return null
+  return globalCalculada
+}

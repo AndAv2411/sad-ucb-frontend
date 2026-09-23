@@ -1,6 +1,8 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getMaterialidad, guardarMaterialidad, type MaterialidadCampos } from '@/api/materialidad'
+import { useIndiceFases } from '@/composables/useFases'
+import { fasePorCodigo } from '@/lib/fases'
 
 export const CLAVE_MATERIALIDAD = ['materialidad'] as const
 
@@ -40,4 +42,19 @@ export function useGuardarMaterialidad(faseId: MaybeRefOrGetter<number>) {
       qc.invalidateQueries({ queryKey: [...CLAVE_MATERIALIDAD, toValue(faseId)] })
     },
   })
+}
+
+/**
+ * La materialidad global **calculada** de la sub-fase 4.1 del proyecto, para sugerirla en 4.2. `null`
+ * mientras se carga, si 4.1 todavía no calculó nada, o sin `proyectoId`.
+ *
+ * El id de 4.1 no se puede adivinar: se saca del índice de fases, igual que la sugerencia de riesgo de
+ * 4.3. Las dos consultas quedan en la caché de TanStack Query, así que si 4.1 ya se abrió no hay
+ * pedido nuevo.
+ */
+export function useMaterialidadGlobalCalculada(proyectoId: MaybeRefOrGetter<number | undefined>) {
+  const indice = useIndiceFases(() => toValue(proyectoId) ?? 0)
+  const fase41 = computed(() => fasePorCodigo(indice.data.value, '4.1'))
+  const materialidad = useMaterialidad(() => fase41.value?.id ?? 0)
+  return computed(() => materialidad.data.value?.valorCalculado ?? null)
 }

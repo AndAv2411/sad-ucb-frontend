@@ -46,6 +46,25 @@ export function formatearBytes(bytes: number | null | undefined): string {
  * campo acepta. Antes lo leía del `Intl` por defecto —el del navegador— que era
  * justamente la mitad que podía desincronizarse.
  */
+/**
+ * Impide escribir el signo menos en un campo numérico que no admite negativos (2026-09-22).
+ *
+ * Va en `@keydown` de un `InputNumber`, **en lugar de `:min="0"`**: el proyecto prohíbe `:min`/`:max`
+ * en esos campos (guarda en `invariantesDeFormulario.spec.ts`) porque PrimeVue recorta al límite en
+ * silencio al perder el foco, y un valor cambiado a escondidas es peor que un error visible. Así,
+ * bloquear la tecla evita el negativo al escribirlo, y lo que llegue pegado sigue mostrando el error
+ * del esquema en lugar de convertirse en otro número.
+ *
+ * Además de las reglas del dominio, cumple una necesidad práctica: en un campo con sufijo (" %")
+ * un "-" suelto **no se puede borrar con Backspace**, y lo que se escribe después se le pega
+ * ("-25 %"). Si el "-" nunca entra, el problema no existe.
+ *
+ * Cancelar el `keydown` cancela también el `keypress` que PrimeVue usa para insertar el carácter.
+ */
+export function bloquearSignoMenos(evento: KeyboardEvent): void {
+  if (evento.key === '-' || evento.key === 'Subtract') evento.preventDefault()
+}
+
 export function separadorDecimal(): string {
   return (
     new Intl.NumberFormat(LOCALE_NUMEROS).formatToParts(1.5).find((p) => p.type === 'decimal')

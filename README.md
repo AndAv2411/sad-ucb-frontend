@@ -55,7 +55,7 @@ los tests. El ensayo del ciclo completo sí lo necesita, y por eso queda fuera d
 
 ## Tests
 
-Unit + component con Vitest, **611 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
+Unit + component con Vitest, **676 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
 Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 125
 comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su

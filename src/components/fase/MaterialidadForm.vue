@@ -16,13 +16,15 @@ import {
   diferenciaRedondeo,
   fraccionAPorcentaje,
   porcentajeAFraccion,
+  motivoPorcentajeFueraDelRango,
+  motivoDesempenoFueraDeRango,
 } from '@/lib/materialidad'
 import { materialidadSchema } from '@/schemas/materialidad'
 import { DECIMALES_PORCENTAJE } from '@/schemas/limites'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MaterialidadCampos } from '@/api/materialidad'
-import { LOCALE_NUMEROS } from '@/lib/formato'
+import { LOCALE_NUMEROS, bloquearSignoMenos } from '@/lib/formato'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 
@@ -37,6 +39,12 @@ import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
  *
  * El cálculo se reproduce en vivo para que el número esté a la vista antes de
  * confirmar; el valor que se persiste lo recalcula el backend.
+ *
+ * **Ningún campo numérico admite negativos** (2026-09-22): todos bloquean la tecla del signo
+ * menos con `bloquearSignoMenos`. No era solo cosmético: en los campos con sufijo " %" un "-"
+ * suelto **no se podía borrar con Backspace** y se le pegaba lo que se escribiera después
+ * ("-25 %"). Se hace con la tecla y **no con `:min`**, que el proyecto prohíbe en los
+ * `InputNumber` porque recorta en silencio; lo pegado sigue dando el error visible del esquema.
  *
  * **Cuidado con las escalas de porcentaje.** En la pantalla todo se escribe
  * como porcentaje (`5` = 5 %), pero el contrato mezcla dos formatos: los
@@ -67,6 +75,8 @@ const form = reactive({
   rangoPieMax: null as number | null,
   porcentajeSeleccionado: null as number | null,
   valorRedondeado: null as number | null,
+  rangoDesempenoMin: null as number | null,
+  rangoDesempenoMax: null as number | null,
   porcentajeDesempeno: null as number | null,
   valorDesempenoRedondeado: null as number | null,
 })
@@ -87,6 +97,8 @@ watch(
     form.rangoPieMax = d.rangoPieMax
     form.porcentajeSeleccionado = fraccionAPorcentaje(d.porcentajeSeleccionado)
     form.valorRedondeado = d.valorRedondeado
+    form.rangoDesempenoMin = d.rangoDesempenoMin
+    form.rangoDesempenoMax = d.rangoDesempenoMax
     form.porcentajeDesempeno = fraccionAPorcentaje(d.porcentajeDesempeno)
     form.valorDesempenoRedondeado = d.valorDesempenoRedondeado
     marcarGuardado()
@@ -109,16 +121,6 @@ const difDesempeno = computed(() =>
   diferenciaRedondeo(desempenoCalculado.value, form.valorDesempenoRedondeado),
 )
 
-/**
- * El rango de desempeño sugerido es 70–80 %. Es una sugerencia, no una regla:
- * se avisa pero no se bloquea, porque el auditor puede justificar salirse.
- */
-const desempenoFueraDeRango = computed(
-  () =>
-    form.porcentajeDesempeno != null &&
-    (form.porcentajeDesempeno < 70 || form.porcentajeDesempeno > 80),
-)
-
 /** ¿El redondeo global quedó fuera del rango del criterio? También es solo un aviso. */
 const fueraDelCriterio = computed(() => {
   const v = form.valorRedondeado
@@ -127,23 +129,87 @@ const fueraDelCriterio = computed(() => {
 })
 
 /**
- * Los dos avisos se muestran **con demora**, aunque se calculen al instante.
+ * El aviso se muestra **con demora**, aunque se calcule al instante.
  *
  * El cálculo tiene que ser inmediato —lo consumen las cifras derivadas—, pero
- * mostrarlo en cada tecla hacía parpadear los avisos mientras se escribe:
- * tecleando "75" en el porcentaje de desempeño, con el "7" el valor está fuera
- * del rango sugerido y el aviso aparece, y con el "5" ya está dentro y
- * desaparece. Un aviso que va y viene mientras uno escribe se lee como un error
- * del sistema, no como una sugerencia.
+ * mostrarlo en cada tecla hacía parpadear el aviso mientras se escribe: el
+ * redondeo pasa por valores intermedios que caen fuera del criterio antes de
+ * llegar a la cifra final, y un aviso que va y viene mientras uno escribe se lee
+ * como un error del sistema, no como una sugerencia.
  *
  * Con la demora el aviso espera a que el usuario termine de escribir, que es
  * cuando la cifra significa algo.
+ *
+ * (Hasta el 2026-09-23 había un segundo aviso, el del rango de desempeño de
+ * 70–80 %. Se quitó a pedido del usuario: no viene de la cátedra.)
  */
 const avisoFueraDelCriterio = useDebounce(fueraDelCriterio, 500)
-const avisoDesempenoFueraDeRango = useDebounce(desempenoFueraDeRango, 500)
+
+/**
+ * El % seleccionado fuera del rango PIE elegido (2026-09-22). A diferencia de los avisos de arriba, esto
+ * **no es un aviso**: el esquema lo rechaza al guardar. Se muestra en vivo, con la misma demora, para
+ * que se vea mientras se escribe y no recién al pulsar Guardar.
+ */
+/**
+ * En la materialidad de desempeño el rango se elige **antes** que el % usado (2026-09-23, ejemplo de la
+ * cátedra: rango 70 %–80 %, % elegido 75 %). El campo del % no se habilita hasta que el rango esté completo;
+ * si ya trae un valor (filas guardadas antes de que existiera el rango) queda habilitado, y el esquema
+ * pide completar el rango al guardar.
+ */
+const rangoDesempenoCompleto = computed(
+  () => form.rangoDesempenoMin != null && form.rangoDesempenoMax != null,
+)
+const porcentajeDesempenoBloqueado = computed(
+  () => soloLectura.value || (!rangoDesempenoCompleto.value && form.porcentajeDesempeno == null),
+)
+
+const motivoDesempeno = useDebounce(
+  computed(() =>
+    motivoDesempenoFueraDeRango(form.porcentajeDesempeno, form.rangoDesempenoMin, form.rangoDesempenoMax),
+  ),
+  500,
+)
+
+// Igual que con el % seleccionado: los errores de un intento de guardado anterior se sueltan cuando el
+// valor ya es válido, y no antes.
+watch(
+  () => [form.porcentajeDesempeno, form.rangoDesempenoMin, form.rangoDesempenoMax],
+  () => {
+    const copia = { ...errores.value }
+    if (
+      !motivoDesempenoFueraDeRango(form.porcentajeDesempeno, form.rangoDesempenoMin, form.rangoDesempenoMax)
+    ) {
+      delete copia.porcentajeDesempeno
+    }
+    if (rangoDesempenoCompleto.value || form.porcentajeDesempeno == null) delete copia.rangoDesempenoMin
+    if (Object.keys(copia).length !== Object.keys(errores.value).length) errores.value = copia
+  },
+)
+
+const motivoPorcentaje = useDebounce(
+  computed(() =>
+    motivoPorcentajeFueraDelRango(form.porcentajeSeleccionado, form.rangoPieMin, form.rangoPieMax),
+  ),
+  500,
+)
 
 /** Errores por campo del esquema. Vacío = el formulario está bien. */
 const errores = ref<Record<string, string>>({})
+
+// El error de un intento de guardado anterior se queda hasta el próximo Guardar, y contradiría al aviso en
+// vivo del % seleccionado: cuando se corrige el valor (o el rango contra el que se compara) y **ya es
+// válido**, el error viejo se suelta. Mientras siga fuera del rango se conserva: soltarlo igual escondería
+// el motivo de un guardado que acaba de fallar.
+watch(
+  () => [form.porcentajeSeleccionado, form.rangoPieMin, form.rangoPieMax],
+  () => {
+    if (!errores.value.porcentajeSeleccionado) return
+    if (motivoPorcentajeFueraDelRango(form.porcentajeSeleccionado, form.rangoPieMin, form.rangoPieMax)) return
+    const copia = { ...errores.value }
+    delete copia.porcentajeSeleccionado
+    errores.value = copia
+  },
+)
 
 /** `silencioso`: sin toast de éxito (guardado previo a "Marcar preparada"). */
 async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> {
@@ -167,6 +233,8 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     // A fracción justo antes de enviar: es lo único que espera el backend.
     porcentajeSeleccionado: porcentajeAFraccion(form.porcentajeSeleccionado),
     valorRedondeado: form.valorRedondeado,
+    rangoDesempenoMin: form.rangoDesempenoMin,
+    rangoDesempenoMax: form.rangoDesempenoMax,
     porcentajeDesempeno: porcentajeAFraccion(form.porcentajeDesempeno),
     valorDesempenoRedondeado: form.valorDesempenoRedondeado,
     version: versionCargada.value,
@@ -265,6 +333,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   :locale="LOCALE_NUMEROS"
                   input-id="valorBase"
                   v-model="form.valorBase"
+                  @keydown="bloquearSignoMenos"
                   :max-fraction-digits="2"
                   fluid
                   :disabled="soloLectura"
@@ -272,6 +341,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 <Message v-if="errores.valorBase" severity="error" size="small" variant="simple">
                   {{ errores.valorBase }}
                 </Message>
+                <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+                  Si esta magnitud es negativa (por ejemplo, una pérdida), elige otra base.
+                </p>
               </div>
 
               <!--
@@ -287,6 +359,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     :locale="LOCALE_NUMEROS"
                     input-id="rangoPieMin"
                     v-model="form.rangoPieMin"
+                    @keydown="bloquearSignoMenos"
                     :max-fraction-digits="2"
                     suffix=" %"
                     fluid
@@ -298,6 +371,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     :locale="LOCALE_NUMEROS"
                     input-id="rangoPieMax"
                     v-model="form.rangoPieMax"
+                    @keydown="bloquearSignoMenos"
                     :max-fraction-digits="2"
                     suffix=" %"
                     fluid
@@ -326,18 +400,20 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   :locale="LOCALE_NUMEROS"
                   input-id="porcentajeSeleccionado"
                   v-model="form.porcentajeSeleccionado"
+                  @keydown="bloquearSignoMenos"
                   :max-fraction-digits="DECIMALES_PORCENTAJE"
                   suffix=" %"
                   fluid
                   :disabled="soloLectura"
+                  :invalid="!!(errores.porcentajeSeleccionado || motivoPorcentaje)"
                 />
                 <Message
-                  v-if="errores.porcentajeSeleccionado"
+                  v-if="errores.porcentajeSeleccionado || motivoPorcentaje"
                   severity="error"
                   size="small"
                   variant="simple"
                 >
-                  {{ errores.porcentajeSeleccionado }}
+                  {{ errores.porcentajeSeleccionado || motivoPorcentaje }}
                 </Message>
               </div>
             </div>
@@ -363,6 +439,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 :locale="LOCALE_NUMEROS"
                 input-id="valorRedondeado"
                 v-model="form.valorRedondeado"
+                @keydown="bloquearSignoMenos"
                 :max-fraction-digits="2"
                 fluid
                 :disabled="soloLectura"
@@ -399,32 +476,76 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               valor calculado.
             </p>
 
+            <!--
+              El rango va **antes** que el % usado: primero se elige el umbral y después cuál se usa dentro
+              de él. Lo dice el ejemplo de la cátedra ("Rango % para no PIE" 70 %–80 %, "% elegido" 75 %).
+              Los números no están en el código: el rango lo elige el auditor, como el rango PIE.
+            -->
+            <div class="flex flex-col gap-1.5 sm:max-w-md">
+              <span :class="claseLabel">Rango de desempeño % (min–max)</span>
+              <div class="flex items-center gap-2">
+                <InputNumber
+                  :locale="LOCALE_NUMEROS"
+                  input-id="rangoDesempenoMin"
+                  v-model="form.rangoDesempenoMin"
+                  @keydown="bloquearSignoMenos"
+                  :max-fraction-digits="2"
+                  suffix=" %"
+                  fluid
+                  aria-label="Rango de desempeño, mínimo"
+                  :disabled="soloLectura"
+                />
+                <span class="text-surface-600 dark:text-surface-400">–</span>
+                <InputNumber
+                  :locale="LOCALE_NUMEROS"
+                  input-id="rangoDesempenoMax"
+                  v-model="form.rangoDesempenoMax"
+                  @keydown="bloquearSignoMenos"
+                  :max-fraction-digits="2"
+                  suffix=" %"
+                  fluid
+                  aria-label="Rango de desempeño, máximo"
+                  :disabled="soloLectura"
+                />
+              </div>
+              <Message
+                v-if="errores.rangoDesempenoMin || errores.rangoDesempenoMax"
+                severity="error"
+                size="small"
+                variant="simple"
+              >
+                {{ errores.rangoDesempenoMin ?? errores.rangoDesempenoMax }}
+              </Message>
+              <p
+                v-else-if="!rangoDesempenoCompleto && !soloLectura"
+                class="text-xs text-surface-600 dark:text-surface-400"
+              >
+                Elige el rango antes de indicar el % usado.
+              </p>
+            </div>
+
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="porcentajeDesempeno" :class="claseLabel">% desempeño</label>
               <InputNumber
                 :locale="LOCALE_NUMEROS"
                 input-id="porcentajeDesempeno"
                 v-model="form.porcentajeDesempeno"
+                @keydown="bloquearSignoMenos"
                 :max-fraction-digits="DECIMALES_PORCENTAJE"
                 suffix=" %"
                 fluid
-                :disabled="soloLectura"
+                :disabled="porcentajeDesempenoBloqueado"
+                :invalid="!!(errores.porcentajeDesempeno || motivoDesempeno)"
               />
               <Message
-                v-if="errores.porcentajeDesempeno"
+                v-if="errores.porcentajeDesempeno || motivoDesempeno"
                 severity="error"
                 size="small"
                 variant="simple"
               >
-                {{ errores.porcentajeDesempeno }}
+                {{ errores.porcentajeDesempeno || motivoDesempeno }}
               </Message>
-              <p class="text-xs text-surface-600 dark:text-surface-400">Rango sugerido: 70 % – 80 %.</p>
             </div>
-
-            <Message v-if="avisoDesempenoFueraDeRango" severity="warn" size="small" :closable="false">
-              El porcentaje está fuera del rango sugerido (70 % – 80 %). Es admisible si lo
-              justificas.
-            </Message>
 
             <div class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3">
               <p class="text-sm">
@@ -439,6 +560,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 :locale="LOCALE_NUMEROS"
                 input-id="valorDesempenoRedondeado"
                 v-model="form.valorDesempenoRedondeado"
+                @keydown="bloquearSignoMenos"
                 :max-fraction-digits="2"
                 fluid
                 :disabled="soloLectura"

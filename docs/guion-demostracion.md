@@ -146,10 +146,10 @@ Carpeta: `C:\Users\andre\OneDrive\Documentos\SAD-UCB-demo\archivos`
 
 - [ ] Punto de referencia _Utilidad antes de impuestos_, valor base **12.500.000**, rango 3–5 %,
       porcentaje **5 %**. La materialidad calculada aparece en vivo: **625.000**.
-- [ ] Redondeo manual **630.000**. Desempeño **75 %** → calculado **472.500**; redondeo **470.000**.
-- [ ] Escribir un desempeño de 60 % para mostrar el **aviso** de fuera del rango sugerido (70–80 %).
-      _Punto a mencionar:_ avisa pero no bloquea, porque apartarse es admisible si se justifica.
-      Volver a 75 %.
+- [ ] Redondeo manual **630.000**.
+- [ ] Materialidad de desempeño: primero el **rango de desempeño 70–80 %** (mientras no esté completo, el
+      campo del % está deshabilitado: _se elige el umbral antes del %_), y después **75 %** →
+      calculado **472.500**; redondeo **470.000**. Probar 60 % para mostrar que queda fuera del rango.
 - [ ] Subir `4.1-estados-financieros-2025.pdf` y **Guardar**.
 
 ### 4.3 Evaluación de riesgos (antes que el muestreo, es más visual)

@@ -40,6 +40,8 @@ vi.mock('@/composables/useMaterialidad', () => ({
     rangoPieMax: null,
     porcentajeSeleccionado: null,
     valorRedondeado: null,
+    rangoDesempenoMin: null,
+    rangoDesempenoMax: null,
     porcentajeDesempeno: null,
     valorDesempenoRedondeado: null,
     materialidadCriterioMin: null,
@@ -48,6 +50,8 @@ vi.mock('@/composables/useMaterialidad', () => ({
     valorDesempenoCalculado: null,
   }),
   useGuardarMaterialidad: () => mutacion(guardarMaterialidad),
+  // 4.2 sugiere la materialidad de ejecución desde 4.1; acá no viene al caso (sin sugerencia).
+  useMaterialidadGlobalCalculada: () => ref<number | null>(null),
 }))
 
 vi.mock('@/composables/useMuestreo', () => ({
@@ -107,6 +111,105 @@ describe('MaterialidadForm · validación', () => {
 
     expect(guardarMaterialidad).not.toHaveBeenCalled()
     expect(w.text()).toContain('no puede ser menor que el mínimo')
+  })
+})
+
+describe('MaterialidadForm · % seleccionado dentro del rango PIE', () => {
+  type VmMaterialidad = {
+    form: { rangoPieMin: number; rangoPieMax: number; porcentajeSeleccionado: number }
+  }
+
+  /** El caso que se reportó: 5 % con un rango de 0,5 % a 2 % se podía guardar. */
+  it('no guarda un % seleccionado fuera del rango PIE elegido', async () => {
+    guardarMaterialidad.mockClear()
+    const w = mount(MaterialidadForm, { props: { faseId: 1 } })
+    const vm = w.vm as unknown as VmMaterialidad
+    vm.form.rangoPieMin = 0.5
+    vm.form.rangoPieMax = 2
+    vm.form.porcentajeSeleccionado = 5
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('tiene que estar dentro del rango PIE')
+  })
+
+  it('guarda con el % justo en el borde del rango', async () => {
+    guardarMaterialidad.mockClear()
+    const w = mount(MaterialidadForm, { props: { faseId: 1 } })
+    const vm = w.vm as unknown as VmMaterialidad
+    vm.form.rangoPieMin = 3
+    vm.form.rangoPieMax = 5
+    vm.form.porcentajeSeleccionado = 5
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).toHaveBeenCalledOnce()
+  })
+})
+
+/**
+ * En la materialidad de desempeño se elige primero el rango y después el % usado dentro de él (ejemplo de la
+ * cátedra: 70 %–80 %, 75 %). Pedido del usuario, 2026-09-23.
+ */
+describe('MaterialidadForm · rango de desempeño', () => {
+  type Vm = {
+    form: { rangoDesempenoMin: number | null; rangoDesempenoMax: number | null; porcentajeDesempeno: number | null }
+  }
+  const montar = () => {
+    guardarMaterialidad.mockClear()
+    const w = mount(MaterialidadForm, { props: { faseId: 1 } })
+    return { w, vm: w.vm as unknown as Vm }
+  }
+
+  it('el ejemplo de la cátedra se guarda: rango 70–80 %, % elegido 75 %', async () => {
+    const { w, vm } = montar()
+    vm.form.rangoDesempenoMin = 70
+    vm.form.rangoDesempenoMax = 80
+    vm.form.porcentajeDesempeno = 75
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).toHaveBeenCalledWith(
+      expect.objectContaining({ rangoDesempenoMin: 70, rangoDesempenoMax: 80, porcentajeDesempeno: 0.75 }),
+    )
+  })
+
+  it('no guarda un % de desempeño fuera del rango elegido', async () => {
+    const { w, vm } = montar()
+    vm.form.rangoDesempenoMin = 70
+    vm.form.rangoDesempenoMax = 80
+    vm.form.porcentajeDesempeno = 60
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('tiene que estar dentro del rango de desempeño')
+  })
+
+  /** "Se debe elegir un umbral antes de especificar el usado." */
+  it('no guarda un % de desempeño sin haber elegido el rango', async () => {
+    const { w, vm } = montar()
+    vm.form.porcentajeDesempeno = 75
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Elige el rango de desempeño antes de indicar el % usado')
+  })
+
+  it('un rango de desempeño invertido no se guarda', async () => {
+    const { w, vm } = montar()
+    vm.form.rangoDesempenoMin = 80
+    vm.form.rangoDesempenoMax = 70
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('no puede ser menor que el mínimo')
+  })
+
+  it('sin % de desempeño, el rango solo se puede guardar', async () => {
+    const { w, vm } = montar()
+    vm.form.rangoDesempenoMin = 70
+    vm.form.rangoDesempenoMax = 80
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).toHaveBeenCalledOnce()
   })
 })
 

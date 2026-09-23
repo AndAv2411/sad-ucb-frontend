@@ -22,8 +22,8 @@ vi.mock('@/composables/useEvidencias', () => ({
     isPending: ref(false),
     isError: ref(false),
   }),
-  useSubirEvidencia: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
-  useBorrarEvidencia: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
+  useSubirEvidencia: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
+  useBorrarEvidencia: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
 }))
 
 vi.mock('@/composables/useProyectos', () => ({

@@ -13,6 +13,7 @@ import {
   useEjecutarMuestreo,
 } from '@/composables/useMuestreo'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
+import { useMaterialidadGlobalCalculada } from '@/composables/useMaterialidad'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import SugerenciaRiesgoMuestreo from '@/components/fase/SugerenciaRiesgoMuestreo.vue'
@@ -20,7 +21,7 @@ import { NIVELES_RIESGO_OPCIONES } from '@/types/domain'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
-import { motivoFactorConfianza } from '@/lib/muestreo'
+import { materialidadEjecucionSugerida, motivoFactorConfianza } from '@/lib/muestreo'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
@@ -120,6 +121,43 @@ watch(
   },
   { immediate: true },
 )
+
+/**
+ * La materialidad de ejecución se sugiere desde la **global calculada de 4.1** (2026-09-22): es la que
+ * usan los papeles de la cátedra, y el campo ya decía "Viene de la sub-fase 4.1" sin que fuera cierto.
+ * Sigue siendo editable: es una sugerencia, no un enlace.
+ *
+ * Es un `watch` aparte del que siembra el formulario porque 4.1 llega **por su cuenta y después**: hay
+ * que esperar a la configuración y a la materialidad, en cualquier orden. Se aplica **una sola vez** —
+ * si el auditor borra el campo a propósito, no reaparece— y solo si el formulario sigue vacío. Como la
+ * precarga del valor monetario, va **después** de `marcarGuardado()`, así que cuenta como un cambio sin
+ * guardar de verdad y `useCambiosSinGuardar` se encarga de guardarla o de avisar.
+ *
+ * Sin `proyectoId` (o en solo lectura) no se sugiere nada: quien revisa tiene que ver lo guardado.
+ */
+const materialidadGlobal = useMaterialidadGlobalCalculada(() => props.proyectoId)
+const sugerenciaMaterialidadAplicada = ref(false)
+
+watch(
+  [() => query.data.value, materialidadGlobal],
+  ([d, global]) => {
+    if (sugerenciaMaterialidadAplicada.value || !d || soloLectura.value) return
+    const sugerida = materialidadEjecucionSugerida(d.materialidadEjecucion, global)
+    if (sugerida == null) return
+    sugerenciaMaterialidadAplicada.value = true
+    if (form.materialidadEjecucion == null) form.materialidadEjecucion = sugerida
+  },
+  { immediate: true },
+)
+
+/** Mientras el campo siga con la sugerencia sin guardar; en cuanto se edita o se guarda, deja de decirlo. */
+const materialidadPrecargada = computed(() => {
+  const sugerida = materialidadEjecucionSugerida(
+    query.data.value?.materialidadEjecucion,
+    materialidadGlobal.value,
+  )
+  return sugerida != null && form.materialidadEjecucion === sugerida
+})
 
 /**
  * Sigue en `true` mientras la sugerencia no se haya guardado: se apoya en el
@@ -282,7 +320,16 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             >
               {{ errores.materialidadEjecucion }}
             </Message>
-            <p class="text-xs text-surface-600 dark:text-surface-400">Viene de la sub-fase 4.1.</p>
+            <p
+              v-if="materialidadPrecargada && !soloLectura"
+              class="text-xs text-surface-600 dark:text-surface-400"
+            >
+              Sugerida: la materialidad global calculada en 4.1
+              ({{ formatearMonto(materialidadGlobal) }}) — puedes ajustarla.
+            </p>
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+              El error tolerable. Se sugiere la materialidad global calculada en 4.1.
+            </p>
           </div>
 
           <div class="flex flex-col gap-1.5">

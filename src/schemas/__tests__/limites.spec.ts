@@ -38,6 +38,8 @@ const materialidad = (extra: Record<string, unknown> = {}) => ({
   rangoPieMax: null,
   porcentajeSeleccionado: null,
   valorRedondeado: null,
+  rangoDesempenoMin: null,
+  rangoDesempenoMax: null,
   porcentajeDesempeno: null,
   valorDesempenoRedondeado: null,
   ...extra,

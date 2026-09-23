@@ -76,3 +76,47 @@ export function diferenciaRedondeo(
   if (calculado == null || redondeado == null) return null
   return redondearMonto(redondeado - calculado)
 }
+
+const comoPorcentaje = (n: number) => `${n.toLocaleString('es-BO', { maximumFractionDigits: 2 })} %`
+
+/**
+ * ¿Un % elegido cae dentro del rango elegido para él? Devuelve el motivo, o `null`. Nació para el % seleccionado
+ * y su rango PIE (2026-09-22) y se reutiliza para el % de desempeño y su rango (2026-09-23): `nombre` y
+ * `rango` son los textos del mensaje.
+ *
+ * Los tres valores están **en unidades de pantalla**: el rango va en puntos porcentuales y el porcentaje
+ * como porcentaje (5 = 5 %), así que se comparan tal cual. Es la misma regla del backend
+ * (`MaterialidadService`), que compara con el porcentaje en fracción por 100.
+ *
+ * Los bordes cuentan como dentro: 5 % en un rango de 3 a 5 es válido. Sin los tres valores no hay nada
+ * que comparar, y con el rango invertido tampoco: ese caso ya tiene su propio error y un segundo aviso
+ * encima solo confundiría.
+ */
+export function motivoPorcentajeFueraDelRango(
+  porcentaje: number | null | undefined,
+  rangoMin: number | null | undefined,
+  rangoMax: number | null | undefined,
+  nombre = '% seleccionado',
+  rango = 'rango PIE',
+): string | null {
+  if (porcentaje == null || rangoMin == null || rangoMax == null) return null
+  if (rangoMax < rangoMin) return null
+  if (porcentaje >= rangoMin && porcentaje <= rangoMax) return null
+  return `El ${nombre} (${comoPorcentaje(porcentaje)}) tiene que estar dentro del ${rango} (${comoPorcentaje(rangoMin)} – ${comoPorcentaje(rangoMax)}).`
+}
+
+/** Los textos del % de desempeño y su rango, para que el esquema y el formulario digan lo mismo. */
+export function motivoDesempenoFueraDeRango(
+  porcentaje: number | null | undefined,
+  rangoMin: number | null | undefined,
+  rangoMax: number | null | undefined,
+): string | null {
+  return motivoPorcentajeFueraDelRango(porcentaje, rangoMin, rangoMax, '% de desempeño', 'rango de desempeño')
+}
+
+/**
+ * En la materialidad de desempeño se **elige primero el rango** y después el % usado (ejemplo de la cátedra:
+ * rango 70 %–80 %, % elegido 75 %). Con un % y el rango incompleto, devuelve el motivo.
+ */
+export const RANGO_DESEMPENO_PRIMERO = 'Elige el rango de desempeño antes de indicar el % usado.'
+

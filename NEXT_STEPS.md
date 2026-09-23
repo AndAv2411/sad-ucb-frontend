@@ -24,11 +24,14 @@
 verde; años de gestión hasta tres por delante; espacio entre las acciones del encabezado; 1.2 sin
 bloque propio de análisis de riesgo y descripción opcional en los archivos; retirar una sub-fase de
 revisión; objetivos específicos como lista; elegir la hoja del Excel de población; importar planillas reales como la de BEBA; volver de paso en el muestreo y el factor de
-confianza — ver notas al final)
+confianza; muestreo NIA 530; advertencia de fases previas sin empezar antes de subir el MPA; los
+cuatro rangos de fecha de la app ya no dejan elegir un intervalo inválido; el período académico,
+aparte y arriba de todo en crear/editar proyecto; borrar un archivo, solo quien lo subió; y ese
+borrado traducido en la bitácora — ver notas al final)
 
 **El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
 **F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Lo del
-2026-09-22 queda sin commitear al cierre de la sesión.
+2026-09-22 ya está commiteado (`abc4e43`, `c70a6eb`).
 
 **Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
 propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
@@ -55,7 +58,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **611 tests** (backend: 332; ensayo contra el backend real: 125/125).
+**Calidad medida:** **676 tests** (backend: 380; ensayo contra el backend real: 125/125).
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
@@ -2983,3 +2986,104 @@ No quedaba —el backend no lo registraba—, y ahora sí (`EVIDENCIA_ELIMINADA`
 "Proyecto") y dos aserciones más en tests ya existentes (`severidadAccion`, `descripcionAccion`).
 **630 tests.** `type-check`, `lint` y build en verde. Backend: **365 tests**.
 
+### 2026-09-22 — Materialidad: el signo menos, y un Backspace que no borraba
+
+A raíz de dos observaciones del usuario sobre 4.1: el valor base dejaba escribir negativos, y en los
+campos del rango PIE **lo que se escribía no se quitaba con Backspace**.
+
+**Se reprodujo antes de tocar nada.** En los campos con sufijo `" %"` (el rango PIE mínimo y máximo,
+y los dos porcentajes), una vez escrito un `-` **el Backspace ya no lo borraba** (quedaba `-` por
+más que se pulsara), y lo que se escribía después se le pegaba (`-25 %`). Sin sufijo (valor base)
+sí se borraba. Los cuatro campos con sufijo están todos en 4.1.
+
+- **`bloquearSignoMenos`** (`lib/formato.ts`), en `@keydown` de los siete `InputNumber` numéricos de
+  4.1: cancela la tecla del signo menos. Si el `-` nunca entra, el problema del Backspace tampoco
+  existe.
+- **Por qué no `:min="0"`.** Fue lo primero que se puso, y **el test de invariantes lo atrapó**
+  (`invariantesDeFormulario.spec.ts`): el proyecto prohíbe `:min`/`:max` en los `InputNumber` desde el
+  2026-09-09, porque PrimeVue recorta al límite **en silencio** al perder el foco (ya mordió en el
+  campo de nota: escribir 87,5 guardaba 100). Se rehízo con el manejador de la tecla, que cumple la
+  regla.
+- **Lo pegado sigue dando un error visible.** Comprobado en el navegador: pegar `-5` en el rango PIE
+  lo deja como `-5 %` (no lo recorta a 0) y al guardar aparece *"No puede ser negativo"*.
+- Verificado con teclas reales en el navegador: el `-` no entra y el Backspace borra todo, con
+  y sin sufijo.
+- **Ayuda bajo el valor base:** *"Si esta magnitud es negativa (por ejemplo, una pérdida), elige otra
+  base."*
+- El backend ahora valida lo mismo (piso en 0 y los techos de las columnas): ver su `NEXT_STEPS.md`.
+
+10 tests nuevos: los de `MaterialidadForm.spec.ts` (los siete campos cancelan la tecla y dejan pasar
+dígitos y separador; se comprobó que falla si a un campo se le quita el bloqueo) y los de
+`bloquearSignoMenos` en `formato.spec.ts`. Backspace y Delete no se prueban en Vitest, porque
+PrimeVue cancela ese `keydown` por su cuenta: se comprobaron en el navegador.
+
+**640 tests** (backend: 373). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — 4.2 sugiere la materialidad de ejecución desde 4.1, y el % seleccionado dentro del rango
+
+**1. La materialidad de ejecución de 4.2 se sugiere desde la global calculada de 4.1.** Pedido del
+usuario, porque los papeles de la cátedra usan esa (la práctica de BEBA toma 1.965.925,82162852, con
+todos sus decimales, no una cifra redondeada). El campo ya decía *"Viene de la sub-fase 4.1"* sin que
+fuera cierto.
+
+- Se toma **`valorCalculado`, no el redondeado** (487.500 con los datos del proyecto 99, no 490.000).
+- **Sigue editable**: es una sugerencia, no un enlace. Solo se sugiere si todavía no hay una guardada
+  (lo que el auditor confirmó no se pisa), si 4.1 ya calculó algo y si el valor es positivo (el backend
+  exige `> 0`). Se aplica **una sola vez**: si el auditor borra el campo, no reaparece. En solo lectura no
+  se sugiere nada.
+- Como la precarga del valor monetario, va **después** de `marcarGuardado()`: cuenta como cambio sin
+  guardar de verdad, y `useCambiosSinGuardar` la guarda al marcar preparada o avisa.
+- Nuevo `useMaterialidadGlobalCalculada` (`composables/useMaterialidad.ts`): saca el id de 4.1 del índice
+  de fases, como la sugerencia de riesgo de 4.3. Va en un composable aparte para poder simularlo en los
+  tests. Regla pura en `lib/muestreo.ts` (`materialidadEjecucionSugerida`).
+- Verificado en el navegador, en un proyecto temporal que se borró: 4.1 calcula 487.500; 4.2 abre con
+  487.500 y el aviso; se edita a 500.000, se guarda y al reabrir queda 500.000 sin volver a sugerir.
+- **Los tests de `ValidacionFormulariosFase.spec.ts` no simulaban el composable nuevo** y 4 fallaron
+  (`MuestreoConfiguracion` ya lo llama); se agregó a su mock.
+
+**2. El % seleccionado tiene que estar dentro del rango PIE elegido.** Pedido del usuario: se podía
+guardar 5 % con un rango de 0,5 % a 2 %.
+
+- `motivoPorcentajeFueraDelRango` (`lib/materialidad.ts`), **una sola función** que usan el esquema
+  (`superRefine`, que bloquea el guardado) y el formulario (aviso en vivo, con la misma demora de 500 ms
+  que los otros). Los bordes cuentan como dentro. La misma regla está en el backend.
+- **Un defecto propio que salió al probarlo en pantalla:** tras corregir el valor, el aviso rojo se
+  quedaba pegado, porque es el error del intento de guardado anterior y solo se limpiaba en el próximo
+  Guardar. Ahora se suelta cuando el valor **ya es válido**. Una primera versión lo soltaba siempre y el
+  test del formulario la rechazó: escondía el motivo de un guardado que acababa de fallar.
+
+**660 tests** (backend: 376). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — Materialidad de desempeño: primero el rango, después el %
+
+Dos pedidos seguidos del usuario sobre 4.1, y el segundo explica el primero.
+
+**1. Se quitó el "rango sugerido 70 %–80 %".** Eran dos textos: la ayuda fija bajo el % de desempeño y el
+aviso amarillo al salirse del rango (con su cálculo y su demora, que quedaron sin uso). No venían de la
+cátedra. También salió del guion de demostración el paso que hacía escribir 60 % para mostrar el aviso.
+
+**2. En su lugar, el rango lo elige el auditor** (ejemplo de la cátedra: *"Rango % para no PIE"* 70 %–80 %,
+*"% elegido"* 75 %, monto resultante). Es el mismo esquema que el Rango PIE de la materialidad global.
+
+- **Dos campos nuevos, "Rango de desempeño % (min–max)", antes del "% desempeño".** Mientras el rango no
+  esté completo, el campo del % está **deshabilitado**, con la indicación *"Elige el rango antes de
+  indicar el % usado"*: se elige el umbral antes del usado. Si la fila ya trae un %, queda habilitado
+  (filas guardadas antes de que existiera el rango).
+- **Esquema:** el % de desempeño tiene que caer dentro del rango (bordes incluidos), un % sin rango no se
+  guarda (*"Elige el rango de desempeño antes de indicar el % usado."*) y un rango invertido tampoco.
+  El aviso sale en vivo al escribir, con la misma demora de 500 ms, y el error viejo se suelta cuando el
+  valor ya es válido.
+- **Una sola regla para las dos parejas** (`motivoPorcentajeFueraDelRango`, con los nombres como
+  parámetros; `motivoDesempenoFueraDeRango` fija los del desempeño). Los dos campos nuevos también
+  bloquean el signo menos.
+- El backend guarda el rango (V29) y valida lo mismo, pero **no lo exige**: ver su `NEXT_STEPS.md`.
+- **El "aviso rojo" de un intento de guardado anterior** sigue la regla que ya tenía el % seleccionado:
+  se suelta solo cuando el valor es válido.
+- **Verificado en el navegador**, en un proyecto temporal que se borró, con el ejemplo del guion (base
+  12.500.000, rango PIE 3–5 %, 5 %): sin rango el % está deshabilitado; con solo el mínimo sigue
+  deshabilitado; con 70–80 % se habilita; 60 % avisa y 75 % no; el calculado de desempeño es 472.500; se
+  guarda y al reabrir se ven 70 %, 80 % y 75 %.
+
+15 tests nuevos entre `materialidad.spec.ts`, `ValidacionFormulariosFase.spec.ts` y `MaterialidadForm.spec.ts`
+(se comprobó que los del bloqueo fallan si se lo quita), más el fixture de `limites.spec.ts`, que ahora trae los dos campos nuevos. El ensayo ahora manda el rango de desempeño.
+**676 tests** (backend: 380). `type-check`, `lint` y build en verde.

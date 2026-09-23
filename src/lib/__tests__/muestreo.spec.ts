@@ -8,6 +8,7 @@ import {
   totalColumnas,
   columnaParaApi,
   motivoFactorConfianza,
+  materialidadEjecucionSugerida,
   SIN_COLUMNA,
   type FilaPreview,
 } from '@/lib/muestreo'
@@ -173,5 +174,33 @@ describe('motivoFactorConfianza', () => {
   it('vacío no es un error: la configuración se puede guardar a medias', () => {
     expect(motivoFactorConfianza('')).toBeNull()
     expect(motivoFactorConfianza('   ')).toBeNull()
+  })
+})
+
+describe('materialidadEjecucionSugerida', () => {
+  it('sugiere la global calculada de 4.1 cuando no hay una guardada', () => {
+    expect(materialidadEjecucionSugerida(null, 487500)).toBe(487500)
+    expect(materialidadEjecucionSugerida(undefined, 487500)).toBe(487500)
+  })
+
+  /** Sin redondear: la práctica de BEBA usa todos los decimales de la calculada. */
+  it('no redondea', () => {
+    expect(materialidadEjecucionSugerida(null, 1965925.82)).toBe(1965925.82)
+  })
+
+  /** Lo que el auditor ya confirmó no se pisa, aunque 4.1 haya cambiado después. */
+  it('no pisa una guardada', () => {
+    expect(materialidadEjecucionSugerida(15000, 487500)).toBeNull()
+  })
+
+  it('no sugiere nada si 4.1 todavía no calculó', () => {
+    expect(materialidadEjecucionSugerida(null, null)).toBeNull()
+    expect(materialidadEjecucionSugerida(null, undefined)).toBeNull()
+  })
+
+  /** El backend exige > 0: sugerir 0 sería ofrecer un valor que después se rechaza. */
+  it('no sugiere cero ni negativos', () => {
+    expect(materialidadEjecucionSugerida(null, 0)).toBeNull()
+    expect(materialidadEjecucionSugerida(null, -10)).toBeNull()
   })
 })
