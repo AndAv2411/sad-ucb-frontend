@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
-import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
@@ -20,24 +20,28 @@ import SugerenciaRiesgoMuestreo from '@/components/fase/SugerenciaRiesgoMuestreo
 import { NIVELES_RIESGO_OPCIONES } from '@/types/domain'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
-import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
-import { materialidadEjecucionSugerida, motivoFactorConfianza } from '@/lib/muestreo'
+import {
+  LOCALE_NUMEROS,
+  bloquearSignoMenos,
+  formatearFactor,
+  formatearFraccionComoPorcentaje,
+  formatearMonto,
+} from '@/lib/formato'
+import { materialidadEjecucionSugerida } from '@/lib/muestreo'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
- * Paso B del muestreo (4.2): el cuestionario que define el tamaño de la
- * muestra, y su ejecución.
+ * Paso B del muestreo (4.2): el cuestionario que define el tamaño de la muestra, y su ejecución.
  *
- * `intervaloMuestreoCalculado` y `tamanoMuestra` **los calcula el backend** al
- * ejecutar; acá solo se muestran. No se reproduce el cálculo en la UI —a
- * diferencia de materialidad— porque acá no hay un redondeo que el auditor
- * tenga que confirmar: se ejecuta y se ve el resultado.
+ * **Cuatro decisiones del auditor** (materialidad de ejecución, incorrección esperada, riesgo de incorrección
+ * material, si hay otros procedimientos sustantivos) más la justificación. **Todo lo demás lo calcula el
+ * backend** y esta pantalla lo muestra paso a paso (`calculo`): el riesgo de aceptación incorrecta, el factor de
+ * confiabilidad, el intervalo y el tamaño. Desde el 2026-09-22 el factor ya no se teclea —antes había que saber que
+ * "3" era un 95 % de confianza— y no se reproduce el cálculo acá: hay una sola fuente, el servidor.
  *
- * `POST /ejecutar` responde **400** con el motivo si la configuración está
- * incompleta, el factor de confianza no es numérico o la población está vacía.
- * Ese mensaje se muestra tal cual: explica qué falta mejor que cualquier texto
- * genérico.
+ * `POST /ejecutar` responde **400** con el motivo si falta la materialidad o el riesgo, o si la población está
+ * vacía. Ese mensaje se muestra tal cual, pero antes se avisa en el campo que falta.
  */
 const props = defineProps<{
   faseId: number
@@ -64,17 +68,14 @@ const conflicto = ref(false)
 const versionCargada = ref<string | null>(null)
 
 const form = reactive({
-  valorMonetarioPoblacion: null as number | null,
   materialidadEjecucion: null as number | null,
-  factorConfianza: '',
-  justificacionFactorConfianza: '',
-  desviacionesEsperadas: '',
+  incorreccionEsperada: null as number | null,
   riesgoIncorreccionMaterial: null as ConfiguracionMuestreo['riesgoIncorreccionMaterial'],
-  reduccionRiesgoPruebasControles: '',
-  reduccionRiesgoOtrosProcedimientos: '',
+  otrosProcedimientosSustantivos: false,
+  justificacion: '',
 })
 
-const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+const { hayCambios, marcarGuardado } = useCambiosSinGuardar(form, () =>
   guardarFormulario({ silencioso: true }),
 )
 
@@ -83,57 +84,29 @@ watch(
   (d) => {
     if (!d) return
     versionCargada.value = d.version
-    form.valorMonetarioPoblacion = d.valorMonetarioPoblacion
     form.materialidadEjecucion = d.materialidadEjecucion
-    form.factorConfianza = d.factorConfianza ?? ''
-    form.justificacionFactorConfianza = d.justificacionFactorConfianza ?? ''
-    form.desviacionesEsperadas = d.desviacionesEsperadas ?? ''
+    form.incorreccionEsperada = d.incorreccionEsperada
     form.riesgoIncorreccionMaterial = d.riesgoIncorreccionMaterial
-    form.reduccionRiesgoPruebasControles = d.reduccionRiesgoPruebasControles ?? ''
-    form.reduccionRiesgoOtrosProcedimientos = d.reduccionRiesgoOtrosProcedimientos ?? ''
+    form.otrosProcedimientosSustantivos = d.otrosProcedimientosSustantivos
+    form.justificacion = d.justificacion ?? ''
     marcarGuardado()
-
-    /**
-     * Precarga (2026-09-21): si todavía no se escribió el valor monetario de la
-     * población pero ya se conoce el total (población cargada), se usa como
-     * sugerencia inicial. Antes había que escribirlo a mano, y si no, "Ejecutar
-     * muestreo" respondía 400 con el motivo — molesto cuando el dato ya estaba
-     * en la propia población subida.
-     *
-     * Va **después** de `marcarGuardado()` a propósito, no antes: así la
-     * sugerencia queda registrada como un cambio sin guardar de verdad —no como
-     * si ya viniera persistida—, y el mecanismo que ya existe para eso
-     * (`useCambiosSinGuardar`) se encarga de guardarla antes de "Marcar
-     * preparada" o de avisar si se sale de la sub-fase sin confirmarla. Sin
-     * este orden, alguien podría marcar la fase preparada viendo un número en
-     * pantalla que nunca llegó a guardarse, y quien revise después vería el
-     * campo en blanco.
-     *
-     * **No se sugiere nada en solo lectura**, y esto se descubrió mirando la
-     * pantalla, no los tests: quien revisa una sub-fase ajena o ya aprobada
-     * tiene que ver **lo que está guardado**, no una sugerencia que nadie
-     * confirmó y que él ni siquiera puede guardar. Precargar ahí es peor que no
-     * precargar: presenta como dato del registro algo que no lo es.
-     */
-    if (!soloLectura.value && form.valorMonetarioPoblacion == null && d.totalMontoPoblacion != null) {
-      form.valorMonetarioPoblacion = d.totalMontoPoblacion
-    }
   },
   { immediate: true },
 )
 
 /**
  * La materialidad de ejecución se sugiere desde la **global calculada de 4.1** (2026-09-22): es la que
- * usan los papeles de la cátedra, y el campo ya decía "Viene de la sub-fase 4.1" sin que fuera cierto.
- * Sigue siendo editable: es una sugerencia, no un enlace.
+ * usan los papeles de la cátedra. Sigue siendo editable: es una sugerencia, no un enlace.
  *
  * Es un `watch` aparte del que siembra el formulario porque 4.1 llega **por su cuenta y después**: hay
  * que esperar a la configuración y a la materialidad, en cualquier orden. Se aplica **una sola vez** —
- * si el auditor borra el campo a propósito, no reaparece— y solo si el formulario sigue vacío. Como la
- * precarga del valor monetario, va **después** de `marcarGuardado()`, así que cuenta como un cambio sin
- * guardar de verdad y `useCambiosSinGuardar` se encarga de guardarla o de avisar.
+ * si el auditor borra el campo a propósito, no reaparece— y solo si el formulario sigue vacío. Va
+ * **después** de `marcarGuardado()`, así que cuenta como un cambio sin guardar de verdad y
+ * `useCambiosSinGuardar` se encarga de guardarla antes de "Marcar preparada" o de avisar al salir; sin ese
+ * orden, alguien podría marcar la fase preparada viendo un número que nunca llegó a guardarse.
  *
- * Sin `proyectoId` (o en solo lectura) no se sugiere nada: quien revisa tiene que ver lo guardado.
+ * Sin `proyectoId` (o en solo lectura) no se sugiere nada: quien revisa tiene que ver lo guardado, no una
+ * sugerencia que nadie confirmó y que ni siquiera puede guardar.
  */
 const materialidadGlobal = useMaterialidadGlobalCalculada(() => props.proyectoId)
 const sugerenciaMaterialidadAplicada = ref(false)
@@ -159,22 +132,22 @@ const materialidadPrecargada = computed(() => {
   return sugerida != null && form.materialidadEjecucion === sugerida
 })
 
-/**
- * Sigue en `true` mientras la sugerencia no se haya guardado: se apoya en el
- * dato del servidor (no en `form`) para no depender de si el usuario la editó.
- */
-const valorPrecargado = computed(
-  () => query.data.value?.valorMonetarioPoblacion == null && query.data.value?.totalMontoPoblacion != null,
-)
-
 const hayPoblacion = computed(() => (query.data.value?.totalRegistrosPoblacion ?? 0) > 0)
-const yaEjecutado = computed(() => query.data.value?.tamanoMuestra != null)
+const calculo = computed(() => query.data.value?.calculo ?? null)
+const ejecucion = computed(() => query.data.value?.ejecucion ?? null)
+const yaEjecutado = computed(() => ejecucion.value != null)
+
+/**
+ * La confianza que se busca: lo que el riesgo de aceptación incorrecta deja de riesgo. Es el "95 %" de siempre,
+ * pero **derivado** —con un riesgo moderado y sin otros procedimientos sale 91,67 %, no 95 %—, y por eso se muestra
+ * calculado en vez de dejar que alguien lo teclee.
+ */
+const confianza = computed(() =>
+  calculo.value == null ? null : 1 - calculo.value.riesgoAceptacionIncorrecta,
+)
 
 /** Errores por campo del esquema. Vacío = el formulario está bien. */
 const errores = ref<Record<string, string>>({})
-
-/** Se avisa mientras se escribe: si no, el porcentaje en vez del factor recién saltaba al ejecutar. */
-const motivoFactor = computed(() => motivoFactorConfianza(form.factorConfianza))
 
 /**
  * Valida y devuelve `false` si algo está mal, dejando los mensajes por campo.
@@ -190,16 +163,29 @@ function validar(): boolean {
   return false
 }
 
+/**
+ * Guardar admite el cuestionario a medias, pero correr la muestra no: sin materialidad ni riesgo no hay cálculo.
+ * Se avisa en el campo que falta en vez de esperar el 400 del servidor.
+ */
+function validarParaEjecutar(): boolean {
+  if (!validar()) return false
+  if (form.materialidadEjecucion == null) {
+    errores.value.materialidadEjecucion = 'Indica la materialidad de ejecución para calcular la muestra.'
+  }
+  if (form.riesgoIncorreccionMaterial == null) {
+    errores.value.riesgoIncorreccionMaterial =
+      'Elige el riesgo de incorrección material para calcular la muestra.'
+  }
+  return Object.keys(errores.value).length === 0
+}
+
 function cuerpo(): ConfiguracionMuestreo {
   return {
-    valorMonetarioPoblacion: form.valorMonetarioPoblacion,
     materialidadEjecucion: form.materialidadEjecucion,
-    factorConfianza: form.factorConfianza.trim() || null,
-    justificacionFactorConfianza: form.justificacionFactorConfianza.trim() || null,
-    desviacionesEsperadas: form.desviacionesEsperadas.trim() || null,
+    incorreccionEsperada: form.incorreccionEsperada,
     riesgoIncorreccionMaterial: form.riesgoIncorreccionMaterial,
-    reduccionRiesgoPruebasControles: form.reduccionRiesgoPruebasControles.trim() || null,
-    reduccionRiesgoOtrosProcedimientos: form.reduccionRiesgoOtrosProcedimientos.trim() || null,
+    otrosProcedimientosSustantivos: form.otrosProcedimientosSustantivos,
+    justificacion: form.justificacion.trim() || null,
     version: versionCargada.value,
   }
 }
@@ -245,7 +231,7 @@ async function recargar() {
 async function onEjecutar() {
   errorEjecutar.value = ''
   conflicto.value = false
-  if (!validar()) return
+  if (!validarParaEjecutar()) return
   try {
     await persistir()
     const elementos = await ejecutar.mutateAsync()
@@ -274,34 +260,38 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
       </Transition>
 
+      <!-- La población que se importó: de solo lectura, sale del Excel y de las partidas específicas. -->
+      <div
+        v-if="hayPoblacion"
+        class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-col gap-1 text-sm"
+        data-testid="resumen-poblacion"
+      >
+        <span>
+          <span class="text-surface-600 dark:text-surface-400">Población:</span>
+          <strong class="ml-1">{{ query.data.value?.poblacionNombre }}</strong>
+          ({{ query.data.value?.totalRegistrosPoblacion }} registros · total
+          <span class="tabular-nums">{{ formatearMonto(query.data.value?.totalMontoPoblacion) }}</span
+          >)
+        </span>
+        <span>
+          <span class="text-surface-600 dark:text-surface-400"
+            >Partidas específicas (se examinan al 100 %):</span
+          >
+          <strong class="tabular-nums ml-1">{{ formatearMonto(query.data.value?.valorPartidasEspecificas) }}</strong
+          >
+        </span>
+        <span>
+          <span class="text-surface-600 dark:text-surface-400">Población sujeta a muestreo:</span>
+          <strong class="tabular-nums ml-1">{{ formatearMonto(query.data.value?.valorPoblacionSujetaAMuestreo) }}</strong
+          >
+          <span class="text-surface-600 dark:text-surface-400">
+            — sobre este valor se calcula la muestra.</span
+          >
+        </span>
+      </div>
+
       <form class="flex flex-col gap-4" @submit.prevent="guardarFormulario()">
         <div class="grid gap-4 sm:grid-cols-2">
-          <div class="flex flex-col gap-1.5">
-            <label for="valorMonetario" :class="claseLabel">Valor monetario de la población</label>
-            <InputNumber
-              :locale="LOCALE_NUMEROS"
-              input-id="valorMonetario"
-              v-model="form.valorMonetarioPoblacion"
-              :max-fraction-digits="2"
-              fluid
-              :disabled="soloLectura"
-            />
-            <Message
-              v-if="errores.valorMonetarioPoblacion"
-              severity="error"
-              size="small"
-              variant="simple"
-            >
-              {{ errores.valorMonetarioPoblacion }}
-            </Message>
-            <p
-              v-else-if="valorPrecargado && !soloLectura"
-              class="text-xs text-surface-600 dark:text-surface-400"
-            >
-              Sugerido a partir del total de la población cargada — puedes ajustarlo.
-            </p>
-          </div>
-
           <div class="flex flex-col gap-1.5">
             <label for="materialidadEjecucion" :class="claseLabel">Materialidad de ejecución</label>
             <InputNumber
@@ -311,6 +301,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               :max-fraction-digits="2"
               fluid
               :disabled="soloLectura"
+              @keydown="bloquearSignoMenos"
             />
             <Message
               v-if="errores.materialidadEjecucion"
@@ -333,26 +324,26 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label for="factorConfianza" :class="claseLabel">Factor de confianza</label>
-            <InputText
-              id="factorConfianza"
-              v-model="form.factorConfianza"
+            <label for="incorreccionEsperada" :class="claseLabel">Incorrección esperada</label>
+            <InputNumber
+              :locale="LOCALE_NUMEROS"
+              input-id="incorreccionEsperada"
+              v-model="form.incorreccionEsperada"
+              :max-fraction-digits="2"
               fluid
               :disabled="soloLectura"
-              :invalid="!!(errores.factorConfianza || motivoFactor)"
+              @keydown="bloquearSignoMenos"
             />
             <Message
-              v-if="errores.factorConfianza || motivoFactor"
+              v-if="errores.incorreccionEsperada"
               severity="error"
               size="small"
               variant="simple"
             >
-              {{ errores.factorConfianza || motivoFactor }}
+              {{ errores.incorreccionEsperada }}
             </Message>
-            <!-- El factor, no el porcentaje: la confusión que motivó la ayuda (2026-09-22). -->
-            <p class="text-xs text-surface-600 dark:text-surface-400">
-              Es el factor de confiabilidad, no el porcentaje: 3 para un 95 % de confianza, 2,31 para
-              90 %, 4,61 para 99 %. Puedes anotar el porcentaje detrás, por ejemplo «3 (95 %)».
+            <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+              El monto que esperas encontrar mal en la población. Déjalo vacío si esperas cero errores.
             </p>
           </div>
 
@@ -370,7 +361,16 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               show-clear
               fluid
               :disabled="soloLectura"
+              :invalid="!!errores.riesgoIncorreccionMaterial"
             />
+            <Message
+              v-if="errores.riesgoIncorreccionMaterial"
+              severity="error"
+              size="small"
+              variant="simple"
+            >
+              {{ errores.riesgoIncorreccionMaterial }}
+            </Message>
             <!-- Solo cuando la pantalla sabe de qué proyecto es: el formulario se monta suelto en
                  sus tests, y sin el proyecto no hay forma de llegar a la 4.3. -->
             <SugerenciaRiesgoMuestreo
@@ -383,100 +383,117 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label for="desviaciones" :class="claseLabel">Desviaciones esperadas</label>
-            <InputText
-              id="desviaciones"
-              v-model="form.desviacionesEsperadas"
-              fluid
-              :disabled="soloLectura"
-            />
-            <Message
-              v-if="errores.desviacionesEsperadas"
-              severity="error"
-              size="small"
-              variant="simple"
-            >
-              {{ errores.desviacionesEsperadas }}
-            </Message>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="reduccionControles" :class="claseLabel">
-              Reducción del riesgo por pruebas de controles
-            </label>
-            <InputText
-              id="reduccionControles"
-              v-model="form.reduccionRiesgoPruebasControles"
-              fluid
-              :disabled="soloLectura"
-            />
-            <Message
-              v-if="errores.reduccionRiesgoPruebasControles"
-              severity="error"
-              size="small"
-              variant="simple"
-            >
-              {{ errores.reduccionRiesgoPruebasControles }}
-            </Message>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <label for="reduccionOtros" :class="claseLabel">
-              Reducción del riesgo por otros procedimientos
-            </label>
-            <InputText
-              id="reduccionOtros"
-              v-model="form.reduccionRiesgoOtrosProcedimientos"
-              fluid
-              :disabled="soloLectura"
-            />
-            <Message
-              v-if="errores.reduccionRiesgoOtrosProcedimientos"
-              severity="error"
-              size="small"
-              variant="simple"
-            >
-              {{ errores.reduccionRiesgoOtrosProcedimientos }}
-            </Message>
+            <span :class="claseLabel">Otros procedimientos sustantivos</span>
+            <div class="flex items-start gap-2">
+              <Checkbox
+                v-model="form.otrosProcedimientosSustantivos"
+                input-id="otrosProcedimientos"
+                binary
+                :disabled="soloLectura"
+              />
+              <label for="otrosProcedimientos" class="text-sm">
+                Hay una revisión analítica u otra prueba sustantiva sobre la misma afirmación
+                <span class="block text-xs text-surface-600 dark:text-surface-400">
+                  Si la hay, el muestreo no carga solo con la evidencia y la muestra puede ser menor.
+                </span>
+              </label>
+            </div>
           </div>
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label for="justificacion" :class="claseLabel">
-            Justificación del factor de confianza
-          </label>
+          <label for="justificacion" :class="claseLabel">Justificación</label>
           <Textarea
             id="justificacion"
-            v-model="form.justificacionFactorConfianza"
+            v-model="form.justificacion"
             rows="2"
             auto-resize
             fluid
             :disabled="soloLectura"
           />
-          <Message
-            v-if="errores.justificacionFactorConfianza"
-            severity="error"
-            size="small"
-            variant="simple"
-          >
-            {{ errores.justificacionFactorConfianza }}
+          <Message v-if="errores.justificacion" severity="error" size="small" variant="simple">
+            {{ errores.justificacion }}
           </Message>
+          <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+            El juicio profesional detrás de estas decisiones, para el papel de trabajo.
+          </p>
         </div>
+
+        <!-- Cómo sale el tamaño: cada eslabón, en porcentaje. Lo que antes había que saber de memoria. -->
+        <div
+          v-if="calculo"
+          class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 flex flex-col gap-2 text-sm"
+          data-testid="calculo"
+        >
+          <p class="font-medium text-surface-900 dark:text-surface-100">Cómo se calcula la muestra</p>
+          <p v-if="hayCambios" class="text-xs text-amber-700 dark:text-amber-400">
+            Cambiaste el cuestionario: guarda para actualizar este cálculo.
+          </p>
+          <ol class="flex flex-col gap-1.5 list-decimal pl-5">
+            <li data-testid="paso-riesgo">
+              <strong
+                >Riesgo de aceptación incorrecta:
+                {{ formatearFraccionComoPorcentaje(calculo.riesgoAceptacionIncorrecta) }}</strong
+              >
+              — la probabilidad que aceptas de dar por bueno un saldo con error material. Sale de 5 % ÷
+              (riesgo de incorrección material × otros procedimientos): riesgo alto 100 %, moderado 60 %, bajo
+              30 %; y 100 % si no hay otros procedimientos, 50 % si los hay. Es decir, buscas una
+              <strong>confianza del {{ formatearFraccionComoPorcentaje(confianza) }}</strong>.
+            </li>
+            <li data-testid="paso-factor">
+              <strong>Factor de confiabilidad: {{ formatearFactor(calculo.factorConfiabilidad) }}</strong>
+              — es esa confianza expresada como número (tabla de Poisson: a menor riesgo, mayor factor). No
+              se escribe: lo calcula el sistema.
+            </li>
+            <li v-if="calculo.factorExpansion != null" data-testid="paso-expansion">
+              <strong
+                >Incorrección esperada ajustada:
+                {{ formatearMonto(calculo.incorreccionEsperadaAjustada) }}</strong
+              >
+              — la incorrección esperada por el factor de expansión
+              {{ formatearFactor(calculo.factorExpansion) }}, que cubre el riesgo de que el error real supere
+              al esperado.
+            </li>
+            <li data-testid="paso-intervalo">
+              <strong>Intervalo de muestreo: {{ formatearMonto(calculo.intervalo) }}</strong>
+              —
+              {{
+                calculo.factorExpansion != null
+                  ? '(materialidad de ejecución − incorrección esperada ajustada)'
+                  : 'materialidad de ejecución'
+              }}
+              ÷ factor de confiabilidad. Cada tantas unidades monetarias se elige una.
+            </li>
+            <li data-testid="paso-tamano">
+              <strong>Tamaño de la muestra: {{ calculo.tamanoMuestra }}</strong>
+              — población sujeta a muestreo ÷ intervalo, redondeado hacia arriba. Son unidades monetarias:
+              un saldo mayor que el intervalo cubre varias y se examina una sola vez, así que las filas
+              pueden ser menos.
+            </li>
+          </ol>
+        </div>
+        <p
+          v-else
+          class="text-xs text-surface-600 dark:text-surface-400"
+          data-testid="calculo-pendiente"
+        >
+          Cuando indiques la materialidad de ejecución y el riesgo de incorrección material, aquí aparecerá
+          cómo se calcula el tamaño de la muestra.
+        </p>
 
         <!-- Lo que devuelve el servidor tras ejecutar; vacío hasta entonces. -->
         <div
-          v-if="yaEjecutado"
+          v-if="ejecucion"
           class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
+          data-testid="ejecucion"
         >
           <span>
-            <span class="text-surface-600 dark:text-surface-400">Intervalo de muestreo:</span>
-            <strong class="tabular-nums">
-              {{ formatearMonto(query.data.value?.intervaloMuestreoCalculado ?? 0) }}</strong
-            >
+            <span class="text-surface-600 dark:text-surface-400">Elementos seleccionados:</span>
+            <strong class="tabular-nums ml-1">{{ ejecucion.elementosSeleccionados }}</strong>
           </span>
           <span>
-            <span class="text-surface-600 dark:text-surface-400">Tamaño de la muestra:</span>
-            <strong class="tabular-nums"> {{ query.data.value?.tamanoMuestra }}</strong>
+            <span class="text-surface-600 dark:text-surface-400">Arranque aleatorio:</span>
+            <strong class="tabular-nums ml-1">{{ formatearMonto(ejecucion.arranqueAleatorio) }}</strong>
           </span>
         </div>
 

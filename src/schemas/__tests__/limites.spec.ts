@@ -45,14 +45,11 @@ const materialidad = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 const muestreo = (extra: Record<string, unknown> = {}) => ({
-  valorMonetarioPoblacion: null,
   materialidadEjecucion: null,
-  factorConfianza: '',
-  justificacionFactorConfianza: '',
-  desviacionesEsperadas: '',
+  incorreccionEsperada: null,
   riesgoIncorreccionMaterial: null,
-  reduccionRiesgoPruebasControles: '',
-  reduccionRiesgoOtrosProcedimientos: '',
+  otrosProcedimientosSustantivos: false,
+  justificacion: '',
   ...extra,
 })
 
@@ -89,25 +86,9 @@ describe('límites de columna: cada esquema corta donde corta la base', () => {
       (v) => materialidadSchema.safeParse(materialidad({ puntoReferencia: v })),
     ],
     [
-      '4.2 factorConfianza',
-      L.MAX_FACTOR_CONFIANZA,
-      (v) => configuracionMuestreoSchema.safeParse(muestreo({ factorConfianza: v })),
-    ],
-    [
-      '4.2 desviacionesEsperadas',
-      L.MAX_DESVIACIONES_ESPERADAS,
-      (v) => configuracionMuestreoSchema.safeParse(muestreo({ desviacionesEsperadas: v })),
-    ],
-    [
-      '4.2 reduccionRiesgoPruebasControles',
-      L.MAX_REDUCCION_RIESGO,
-      (v) => configuracionMuestreoSchema.safeParse(muestreo({ reduccionRiesgoPruebasControles: v })),
-    ],
-    [
-      '4.2 reduccionRiesgoOtrosProcedimientos',
-      L.MAX_REDUCCION_RIESGO,
-      (v) =>
-        configuracionMuestreoSchema.safeParse(muestreo({ reduccionRiesgoOtrosProcedimientos: v })),
+      '4.2 justificacion',
+      L.MAX_TEXTO_LARGO,
+      (v) => configuracionMuestreoSchema.safeParse(muestreo({ justificacion: v })),
     ],
     [
       '4.3 riesgo.categoria',
@@ -215,10 +196,29 @@ describe('schemas/muestreo', () => {
     ).toBe(false)
   })
 
-  /** Son texto aunque contengan cifras: el auditor escribe "2,31 (90 %)". */
-  it('trata el factor de confianza como texto, no como número', () => {
+  /** El backend exige la materialidad de ejecución positiva: cero no sirve para dividir. */
+  it('la materialidad de ejecución tiene que ser mayor que cero', () => {
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: 1 })).success).toBe(true)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: 0 })).success).toBe(false)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: -5 })).success).toBe(false)
+  })
+
+  /** Esperar cero errores es lo habitual: la incorrección esperada puede ser 0, pero no negativa. */
+  it('la incorrección esperada puede ser cero, pero no negativa', () => {
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ incorreccionEsperada: 0 })).success).toBe(true)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ incorreccionEsperada: -1 })).success).toBe(false)
+  })
+
+  /** `NUMERIC(14,2)`: doce cifras enteras. Pasarse desbordaría la columna. */
+  it('los montos no pasan de lo que cabe en la columna', () => {
     expect(
-      configuracionMuestreoSchema.safeParse(muestreo({ factorConfianza: '2,31 (90 %)' })).success,
+      configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: L.MAX_MONTO_MUESTREO })).success,
     ).toBe(true)
+    expect(
+      configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: 1_000_000_000_000 })).success,
+    ).toBe(false)
+    expect(
+      configuracionMuestreoSchema.safeParse(muestreo({ incorreccionEsperada: 1_000_000_000_000 })).success,
+    ).toBe(false)
   })
 })

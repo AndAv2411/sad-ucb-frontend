@@ -1,9 +1,7 @@
 import { z } from 'zod'
 import {
-  MAX_DESVIACIONES_ESPERADAS,
-  MAX_FACTOR_CONFIANZA,
+  MAX_MONTO_MUESTREO,
   MAX_POBLACION_NOMBRE,
-  MAX_REDUCCION_RIESGO,
   MAX_TEXTO_LARGO,
   maximo,
 } from '@/schemas/limites'
@@ -11,43 +9,24 @@ import {
 /**
  * Sub-fase 4.2 — Configuración del muestreo (paso B).
  *
- * Este esquema **no existía**: el formulario mandaba lo que se escribiera
- * (encontrado en la auditoría del 2026-09-08).
+ * Desde el 2026-09-22 el cuestionario son cuatro decisiones más la justificación (NIA 530); el factor de
+ * confiabilidad, el intervalo y el tamaño los deriva el backend. Acá no hay ningún texto con cifras dentro: los
+ * dos montos son números, el riesgo es un nivel y lo de "otros procedimientos" es un sí o un no.
  *
- * Acá el backend **sí** valida los largos (`@Size` en el DTO), así que pasarse
- * daba un `400` con su motivo y no un `500` como en las fases 1 y 2. Aun así
- * conviene atajarlo antes: el mensaje del servidor llega en un toast y sin
- * señalar el campo, mientras que este marca el input que está mal.
- *
- * Ojo con `factorConfianza` y `desviacionesEsperadas`: son **texto**, no
- * números, aunque contengan cifras. Así están en la base (`VARCHAR(20)` y
- * `VARCHAR(60)`) y así los espera el contrato — el auditor a veces escribe
- * "2.31" y a veces "2,31 (90 %)".
+ * Los montos son `NUMERIC(14,2)`: pasarse de doce cifras enteras desborda la columna, así que se ataja acá con un
+ * mensaje que señala el campo. La materialidad tiene que ser **mayor que cero** (el backend la exige positiva) y la
+ * incorrección esperada puede ser cero.
  */
+const monto = z
+  .number({ error: 'Debe ser un número' })
+  .max(MAX_MONTO_MUESTREO, 'Es demasiado grande: máximo 999.999.999.999,99')
+
 export const configuracionMuestreoSchema = z.object({
-  valorMonetarioPoblacion: z
-    .number({ error: 'Debe ser un número' })
-    .min(0, 'No puede ser negativo')
-    .nullable(),
-  materialidadEjecucion: z
-    .number({ error: 'Debe ser un número' })
-    .min(0, 'No puede ser negativo')
-    .nullable(),
-  factorConfianza: z.string().trim().max(MAX_FACTOR_CONFIANZA, maximo(MAX_FACTOR_CONFIANZA)),
-  justificacionFactorConfianza: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
-  desviacionesEsperadas: z
-    .string()
-    .trim()
-    .max(MAX_DESVIACIONES_ESPERADAS, maximo(MAX_DESVIACIONES_ESPERADAS)),
+  materialidadEjecucion: monto.gt(0, 'Tiene que ser mayor que cero').nullable(),
+  incorreccionEsperada: monto.min(0, 'No puede ser negativa').nullable(),
   riesgoIncorreccionMaterial: z.enum(['ALTO', 'MODERADO', 'BAJO']).nullable(),
-  reduccionRiesgoPruebasControles: z
-    .string()
-    .trim()
-    .max(MAX_REDUCCION_RIESGO, maximo(MAX_REDUCCION_RIESGO)),
-  reduccionRiesgoOtrosProcedimientos: z
-    .string()
-    .trim()
-    .max(MAX_REDUCCION_RIESGO, maximo(MAX_REDUCCION_RIESGO)),
+  otrosProcedimientosSustantivos: z.boolean(),
+  justificacion: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
 })
 
 export type ConfiguracionMuestreoForm = z.infer<typeof configuracionMuestreoSchema>

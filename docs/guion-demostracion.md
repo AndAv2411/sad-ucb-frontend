@@ -177,9 +177,12 @@ Carpeta: `C:\Users\andre\OneDrive\Documentos\SAD-UCB-demo\archivos`
 - [ ] Marcar como **partidas específicas** los registros **17** (Bs 842.500, primera página) y **43**
       (Bs 615.300, tercera página: la tabla muestra 20 por página), los dos saldos anómalos →
       **Guardar selección**.
-- [ ] **Configuración.** ⚠️ **El valor monetario de la población hay que escribirlo** (no se
-      precarga): **4.646.802,29**, el total que muestra el paso anterior. Materialidad de ejecución
-      **50.000**, factor de confianza **3**, riesgo **Moderado** → **Guardar** → **Ejecutar muestreo**.
+- [ ] **Configuración.** Materialidad de ejecución **50.000** (se sugiere la global calculada de 4.1; aquí se
+      cambia), riesgo **Moderado**, sin otros procedimientos → **Guardar**. _Punto a mencionar:_ **el factor ya no
+      se escribe**: debajo aparece «Cómo se calcula la muestra» con el riesgo de aceptación en porcentaje
+      (**8,33 %**), la confianza que se busca (**91,67 %**), el factor calculado (**2,49**), el intervalo y el
+      tamaño. Marcar «otros procedimientos sustantivos» → **Guardar** y ver cómo el riesgo sube a **16,67 %** →
+      **Ejecutar muestreo**.
 - [ ] **Resultado:** intervalo, tamaño de muestra y la lista con las dos partidas específicas más
       las seleccionadas por sistema → **Confirmar muestra**.
 - [ ] _Punto a mencionar:_ confirmar la muestra **no** manda la fase a revisión; eso sigue siendo

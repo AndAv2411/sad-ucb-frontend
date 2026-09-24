@@ -3,6 +3,8 @@ import {
   formatearBytes,
   separadorDecimal,
   formatearMonto,
+  formatearFactor,
+  formatearFraccionComoPorcentaje,
   bloquearSignoMenos,
   LOCALE_NUMEROS,
 } from '@/lib/formato'
@@ -122,5 +124,45 @@ describe('bloquearSignoMenos', () => {
     const teclas = ['0', '9', ',', '.', 'Backspace', 'Delete', 'Tab', 'ArrowLeft', '+']
     // Se compara la lista de las bloqueadas, y no cada una: así el fallo dice cuál fue.
     expect(teclas.filter(tecla)).toEqual([])
+  })
+})
+
+/**
+ * El backend manda los riesgos en tanto por uno (0,05); en pantalla se muestran como porcentaje, igual que en
+ * 4.1. Es lo que evita que "3" tenga que significar "95 %" para quien lee.
+ */
+describe('formatearFraccionComoPorcentaje', () => {
+  it('pasa la fracción a porcentaje, sin ceros de sobra', () => {
+    expect(formatearFraccionComoPorcentaje(0.05)).toBe('5 %')
+    expect(formatearFraccionComoPorcentaje(0.95)).toBe('95 %')
+    expect(formatearFraccionComoPorcentaje(1)).toBe('100 %')
+  })
+
+  it('conserva hasta dos decimales, con coma', () => {
+    expect(formatearFraccionComoPorcentaje(0.0833)).toBe('8,33 %')
+    expect(formatearFraccionComoPorcentaje(0.1667)).toBe('16,67 %')
+  })
+
+  /** 1 - 0,05 en coma flotante da 0,95 con basura al final: no debe verse. */
+  it('no muestra el ruido del punto flotante', () => {
+    expect(formatearFraccionComoPorcentaje(1 - 0.05)).toBe('95 %')
+    expect(formatearFraccionComoPorcentaje(1 - 0.0833)).toBe('91,67 %')
+  })
+
+  it('un dato que falta se ve como raya, no como NaN', () => {
+    expect(formatearFraccionComoPorcentaje(null)).toBe('—')
+    expect(formatearFraccionComoPorcentaje(undefined)).toBe('—')
+  })
+})
+
+describe('formatearFactor', () => {
+  it('siempre con dos decimales, como en las tablas publicadas', () => {
+    expect(formatearFactor(3)).toBe('3,00')
+    expect(formatearFactor(2.31)).toBe('2,31')
+    expect(formatearFactor(4.61)).toBe('4,61')
+  })
+
+  it('un dato que falta se ve como raya', () => {
+    expect(formatearFactor(null)).toBe('—')
   })
 })

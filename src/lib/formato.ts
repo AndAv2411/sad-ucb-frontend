@@ -81,3 +81,19 @@ export function formatearMonto(monto: number | null | undefined, moneda?: Moneda
   })
   return moneda ? `${ETIQUETA_MONEDA[moneda]} ${numero}` : numero
 }
+
+/**
+ * "5 %", "8,33 %": una **fracción** (0,05) como porcentaje, sin ceros de sobra. El backend manda los
+ * riesgos en tanto por uno; en pantalla se muestran como porcentaje, igual que en 4.1.
+ */
+export function formatearFraccionComoPorcentaje(fraccion: number | null | undefined): string {
+  if (fraccion == null || !Number.isFinite(fraccion)) return '—'
+  const porcentaje = fraccion * 100
+  return `${porcentaje.toLocaleString(LOCALE_NUMEROS, { maximumFractionDigits: 2 })} %`
+}
+
+/** "3,00": un factor con sus dos decimales, como aparece en las tablas publicadas. */
+export function formatearFactor(factor: number | null | undefined): string {
+  if (factor == null || !Number.isFinite(factor)) return '—'
+  return factor.toLocaleString(LOCALE_NUMEROS, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}

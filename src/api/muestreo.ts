@@ -59,15 +59,21 @@ export interface ResumenImportacion extends PoblacionResumen {
   saldosEnCero: number
 }
 
+/**
+ * El cuestionario de muestreo (NIA 530), desde el 2026-09-22: cuatro decisiones del auditor y la
+ * justificación. Todo lo demás —el factor de confiabilidad, el intervalo, el tamaño, el valor de la
+ * población— lo deriva el backend y llega en `calculo`. **El factor ya no se teclea.**
+ */
 export interface ConfiguracionMuestreo {
-  valorMonetarioPoblacion: number | null
+  /** El error tolerable. Normalmente la global calculada de 4.1. Tiene que ser > 0. */
   materialidadEjecucion: number | null
-  factorConfianza: string | null
-  justificacionFactorConfianza: string | null
-  desviacionesEsperadas: string | null
+  /** Monto que se espera encontrar mal. Vacío = esperar cero errores. */
+  incorreccionEsperada: number | null
+  /** Normalmente el que sale de la matriz de 4.3. */
   riesgoIncorreccionMaterial: NivelRiesgo | null
-  reduccionRiesgoPruebasControles: string | null
-  reduccionRiesgoOtrosProcedimientos: string | null
+  /** ¿Hay una revisión analítica u otra prueba sustantiva sobre la misma afirmación? */
+  otrosProcedimientosSustantivos: boolean
+  justificacion: string | null
   /**
    * Bloqueo optimista (desde el 2026-09-16): la que vino al cargar, devuelta tal
    * cual; si no coincide → 409 "Conflicto de edición". Ojo: la fila también
@@ -77,14 +83,40 @@ export interface ConfiguracionMuestreo {
   version: string | null
 }
 
+/**
+ * Cómo sale el tamaño de la muestra, paso por paso. Se calcula al vuelo en el backend; es `null`
+ * mientras falte la materialidad de ejecución o el riesgo.
+ */
+export interface CalculoMuestreo {
+  /** En tanto por uno: 0,05 es un 5 %. */
+  riesgoAceptacionIncorrecta: number
+  factorConfiabilidad: number
+  /** `null` si no se espera ninguna incorrección: no hay nada que ampliar. */
+  factorExpansion: number | null
+  incorreccionEsperadaAjustada: number | null
+  intervalo: number
+  /** Unidades monetarias a seleccionar; las filas que salen pueden ser menos. */
+  tamanoMuestra: number
+}
+
+/** La corrida ya ejecutada. Con el arranque y el intervalo, la muestra se reconstruye (NIA 230). */
+export interface EjecucionMuestreo {
+  arranqueAleatorio: number
+  elementosSeleccionados: number
+}
+
 export interface ConfiguracionMuestreoCompleta extends ConfiguracionMuestreo {
   /** Resumen de la población, de solo lectura. */
   poblacionNombre: string | null
   totalRegistrosPoblacion: number | null
   totalMontoPoblacion: number | null
-  /** Calculados por `POST /ejecutar`; nulos hasta entonces. */
-  intervaloMuestreoCalculado: number | null
-  tamanoMuestra: number | null
+  /** Saldos positivos marcados como partida específica: se examinan al 100 %, no son muestreo. */
+  valorPartidasEspecificas: number | null
+  /** El resto de los saldos positivos: la población que sí se sortea. Sobre ella sale el tamaño. */
+  valorPoblacionSujetaAMuestreo: number | null
+  calculo: CalculoMuestreo | null
+  /** `null` si todavía no se ejecutó, o si algo cambió después (cuestionario, población, partidas). */
+  ejecucion: EjecucionMuestreo | null
 }
 
 export interface ElementoMuestra {

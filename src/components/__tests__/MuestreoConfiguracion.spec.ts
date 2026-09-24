@@ -1,36 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 /**
- * La precarga del valor monetario de la población (2026-09-21): antes había
- * que escribirlo a mano aunque ya se conociera por la población subida, y si
- * no, "Ejecutar muestreo" respondía 400. Ahora se sugiere solo.
+ * El cuestionario de muestreo de 4.2 según la NIA 530 (2026-09-22/23): cuatro decisiones del auditor y el
+ * sistema calcula el resto. **El factor de confianza ya no se teclea**: antes había que saber que "3" era un
+ * 95 % de confianza, y el usuario pidió que eso dejara de ser así.
  *
- * Lo que importa de esta prueba no es que el número aparezca —eso lo ve
- * cualquiera abriendo la pantalla— sino que la sugerencia se registre como un
- * cambio sin guardar de verdad, y no como si ya viniera persistida: es lo que
- * hace que "Marcar preparada" la guarde y que no se pierda en silencio.
+ * Lo que vigilan estas pruebas es lo que no se ve a simple vista: que la pantalla no vuelva a pedir campos que
+ * el backend ya no tiene (mandaba texto que nadie leía), que el cálculo se muestre en porcentaje y que la
+ * materialidad sugerida desde 4.1 se registre como un cambio sin guardar de verdad.
  */
 const guardarConfig = vi.fn<(body: unknown) => Promise<{ version: string }>>()
 const ejecutar = vi.fn<() => Promise<unknown[]>>()
 
+const CALCULO_BASE = {
+  riesgoAceptacionIncorrecta: 0.05,
+  factorConfiabilidad: 3,
+  factorExpansion: null,
+  incorreccionEsperadaAjustada: null,
+  intervalo: 166.67,
+  tamanoMuestra: 5400,
+}
+
 function datos(extra: Record<string, unknown> = {}) {
   return {
-    valorMonetarioPoblacion: null,
     materialidadEjecucion: 500,
-    factorConfianza: null,
-    justificacionFactorConfianza: null,
-    desviacionesEsperadas: null,
+    incorreccionEsperada: null,
     riesgoIncorreccionMaterial: null,
-    reduccionRiesgoPruebasControles: null,
-    reduccionRiesgoOtrosProcedimientos: null,
+    otrosProcedimientosSustantivos: false,
+    justificacion: null,
     version: 'v1',
     poblacionNombre: 'Cuentas por cobrar',
     totalRegistrosPoblacion: 40,
     totalMontoPoblacion: 900000,
-    intervaloMuestreoCalculado: null,
-    tamanoMuestra: null,
+    valorPartidasEspecificas: 100000,
+    valorPoblacionSujetaAMuestreo: 800000,
+    calculo: null,
+    ejecucion: null,
     ...extra,
   }
 }
@@ -39,6 +46,8 @@ let datosActuales = datos()
 
 beforeEach(() => {
   globalCalculada.value = null
+  guardarConfig.mockReset()
+  ejecutar.mockReset()
 })
 
 vi.mock('@/composables/useMuestreo', () => ({
@@ -70,70 +79,270 @@ function montar() {
   return mount(MuestreoConfiguracion, { props: { faseId: 1 } })
 }
 
-describe('MuestreoConfiguracion · precarga del valor monetario', () => {
-  it('sugiere el total de la población cuando el valor está vacío', () => {
-    datosActuales = datos()
-    const w = montar()
+type Vm = {
+  form: {
+    materialidadEjecucion: number | null
+    incorreccionEsperada: number | null
+    riesgoIncorreccionMaterial: 'ALTO' | 'MODERADO' | 'BAJO' | null
+    otrosProcedimientosSustantivos: boolean
+    justificacion: string
+  }
+}
 
-    // El id va directo en el <input> que PrimeVue arma, no en un contenedor.
-    const input = w.find('#valorMonetario')
-    expect((input.element as HTMLInputElement).value).toContain('900')
-  })
-
-  it('avisa que es una sugerencia, no un dato guardado', () => {
-    datosActuales = datos()
-    const w = montar()
-
-    expect(w.text()).toMatch(/sugerido a partir del total/i)
-  })
-
+describe('MuestreoConfiguracion · el cuestionario', () => {
   /**
-   * El punto central. Se pulsa "Guardar" en vez de inspeccionar el estado
-   * interno del componente: lo que importa es que el body que sale hacia el
-   * backend lleve la sugerencia, que es justo lo que pasaría automáticamente
-   * al marcar la fase preparada (mismo mecanismo, `useCambiosSinGuardar`).
+   * Los campos que se fueron con la NIA 530: el factor de confianza, las desviaciones, las dos reducciones de
+   * riesgo y el valor monetario tecleado. Si alguno volviera, la pantalla pediría un dato que el servidor
+   * ignora, y quien lo escribe creería que cuenta.
    */
-  it('la sugerencia se guarda con el resto del formulario', async () => {
-    datosActuales = datos()
-    guardarConfig.mockResolvedValue({ version: 'v2' })
+  it('ya no pide el factor de confianza ni los campos que se fueron', () => {
     const w = montar()
 
+    const reaparecidos = [
+      '#factorConfianza',
+      '#desviaciones',
+      '#reduccionControles',
+      '#reduccionOtros',
+      '#valorMonetario',
+    ].filter((id) => w.find(id).exists())
+    // Se compara la lista de los que reaparecieron: así el fallo dice cuál fue.
+    expect(reaparecidos).toEqual([])
+    expect(w.text()).not.toMatch(/factor de confianza|95 % de confianza|2,31|4,61/i)
+  })
+
+  it('pide las cuatro decisiones y la justificación', () => {
+    const w = montar()
+
+    const faltan = [
+      '#materialidadEjecucion',
+      '#incorreccionEsperada',
+      '#riesgoIncorreccion',
+      '#otrosProcedimientos',
+      '#justificacion',
+    ].filter((id) => !w.find(id).exists())
+    expect(faltan).toEqual([])
+  })
+
+  /** Lo que hace el navegador al pulsar la tecla: si alguien cancela el `keydown`, no se escribe. */
+  function pulsar(input: HTMLElement, tecla: string): boolean {
+    const evento = new KeyboardEvent('keydown', { key: tecla, bubbles: true, cancelable: true })
+    input.dispatchEvent(evento)
+    return evento.defaultPrevented
+  }
+
+  it.each(['materialidadEjecucion', 'incorreccionEsperada'])('%s no deja escribir el signo menos', (campo) => {
+    const w = mount(MuestreoConfiguracion, { props: { faseId: 1 }, attachTo: document.body })
+
+    expect(pulsar(w.find(`#${campo}`).element as HTMLElement, '-')).toBe(true)
+    expect(pulsar(w.find(`#${campo}`).element as HTMLElement, '5')).toBe(false)
+    w.unmount()
+  })
+
+  it('guarda solo lo que el backend conoce', async () => {
+    datosActuales = datos({ version: 'v7' })
+    guardarConfig.mockResolvedValue({ version: 'v8' })
+    const w = montar()
+    const vm = w.vm as unknown as Vm
+    vm.form.incorreccionEsperada = 2000
+    vm.form.riesgoIncorreccionMaterial = 'MODERADO'
+    vm.form.otrosProcedimientosSustantivos = true
+    vm.form.justificacion = '  Cartera concentrada  '
     await w.find('form').trigger('submit')
 
-    expect(guardarConfig).toHaveBeenCalledWith(expect.objectContaining({ valorMonetarioPoblacion: 900000 }))
+    expect(guardarConfig).toHaveBeenCalledWith({
+      materialidadEjecucion: 500,
+      incorreccionEsperada: 2000,
+      riesgoIncorreccionMaterial: 'MODERADO',
+      otrosProcedimientosSustantivos: true,
+      justificacion: 'Cartera concentrada',
+      version: 'v7',
+    })
   })
 
-  it('no sugiere nada si el valor ya está escrito', () => {
-    datosActuales = datos({ valorMonetarioPoblacion: 123456 })
+  it('siembra el formulario con lo que devuelve el servidor', () => {
+    datosActuales = datos({
+      incorreccionEsperada: 1500,
+      riesgoIncorreccionMaterial: 'BAJO',
+      otrosProcedimientosSustantivos: true,
+      justificacion: 'Sin hallazgos previos',
+    })
+    const vm = montar().vm as unknown as Vm
+
+    expect(vm.form.incorreccionEsperada).toBe(1500)
+    expect(vm.form.riesgoIncorreccionMaterial).toBe('BAJO')
+    expect(vm.form.otrosProcedimientosSustantivos).toBe(true)
+    expect(vm.form.justificacion).toBe('Sin hallazgos previos')
+  })
+
+  it('una materialidad en cero no se guarda', async () => {
+    datosActuales = datos({ materialidadEjecucion: null })
     const w = montar()
+    ;(w.vm as unknown as Vm).form.materialidadEjecucion = 0
+    await w.find('form').trigger('submit')
 
-    const input = w.find('#valorMonetario')
-    expect((input.element as HTMLInputElement).value).toContain('123')
-    expect(w.text()).not.toMatch(/sugerido a partir del total/i)
+    expect(guardarConfig).not.toHaveBeenCalled()
+    expect(w.text()).toContain('mayor que cero')
   })
+})
 
-  /**
-   * Encontrado mirando la pantalla real, no los tests: el administrador abría
-   * una sub-fase ajena en solo lectura y veía el número sugerido como si fuera
-   * el dato guardado. Quien revisa tiene que ver lo que está persistido — no
-   * una sugerencia que nadie confirmó y que él ni siquiera puede guardar.
-   */
-  it('no sugiere nada en solo lectura: quien revisa ve lo que está guardado', () => {
+describe('MuestreoConfiguracion · la población', () => {
+  it('muestra el total, las partidas específicas y lo que se sortea', () => {
     datosActuales = datos()
-    const w = mount(MuestreoConfiguracion, { props: { faseId: 1, bloqueado: true } })
+    const texto = montar().find('[data-testid="resumen-poblacion"]').text()
 
-    const input = w.find('#valorMonetario')
-    expect((input.element as HTMLInputElement).value).toBe('')
-    expect(w.text()).not.toMatch(/sugerido a partir del total/i)
+    expect(texto).toContain('Cuentas por cobrar')
+    expect(texto).toMatch(/900[.,]000[.,]00/)
+    expect(texto).toMatch(/100[.,]000[.,]00/)
+    expect(texto).toMatch(/800[.,]000[.,]00/)
   })
 
-  it('no sugiere nada si todavía no se conoce el total de la población', () => {
-    datosActuales = datos({ totalMontoPoblacion: null })
+  it('sin población avisa y no muestra el resumen', () => {
+    datosActuales = datos({ totalRegistrosPoblacion: 0 })
     const w = montar()
 
-    const input = w.find('#valorMonetario')
-    expect((input.element as HTMLInputElement).value).toBe('')
-    expect(w.text()).not.toMatch(/sugerido a partir del total/i)
+    expect(w.text()).toContain('Primero hay que cargar la población')
+    expect(w.find('[data-testid="resumen-poblacion"]').exists()).toBe(false)
+  })
+})
+
+/**
+ * "Que el usuario introduzca el valor en porcentaje como en 4.1": el factor ya no se escribe, pero lo que el
+ * sistema calculó se explica en porcentaje —5 %, confianza 95 %— y no como un "3" suelto.
+ */
+describe('MuestreoConfiguracion · cómo se calcula la muestra', () => {
+  it('muestra el riesgo y la confianza en porcentaje, y el factor ya calculado', () => {
+    datosActuales = datos({ calculo: CALCULO_BASE })
+    const w = montar()
+
+    expect(w.find('[data-testid="paso-riesgo"]').text()).toContain('Riesgo de aceptación incorrecta: 5 %')
+    expect(w.find('[data-testid="paso-riesgo"]').text()).toContain('confianza del 95 %')
+    expect(w.find('[data-testid="paso-factor"]').text()).toContain('Factor de confiabilidad: 3,00')
+    expect(w.find('[data-testid="paso-factor"]').text()).toContain('lo calcula el sistema')
+  })
+
+  /** Con riesgo moderado y sin otros procedimientos el riesgo es 8,33 %: la confianza deja de ser el "95" de memoria. */
+  it('la confianza sale del riesgo, no de una constante: 8,33 % de riesgo son 91,67 % de confianza', () => {
+    datosActuales = datos({
+      calculo: { ...CALCULO_BASE, riesgoAceptacionIncorrecta: 0.0833, factorConfiabilidad: 2.49 },
+    })
+    const texto = montar().find('[data-testid="paso-riesgo"]').text()
+
+    expect(texto).toContain('8,33 %')
+    expect(texto).toContain('confianza del 91,67 %')
+  })
+
+  it('muestra el intervalo y el tamaño, y explica de dónde salen', () => {
+    datosActuales = datos({ calculo: CALCULO_BASE })
+    const w = montar()
+
+    expect(w.find('[data-testid="paso-intervalo"]').text()).toMatch(/166[.,]67/)
+    expect(w.find('[data-testid="paso-intervalo"]').text()).toContain('÷ factor de confiabilidad')
+    expect(w.find('[data-testid="paso-tamano"]').text()).toContain('Tamaño de la muestra: 5400')
+    expect(w.find('[data-testid="paso-tamano"]').text()).toContain('redondeado hacia arriba')
+  })
+
+  /** El backend manda el factor de expansión en `null` cuando no se espera ningún error: no hay nada que ampliar. */
+  it('no muestra el paso de la expansión si no se espera ninguna incorrección', () => {
+    datosActuales = datos({ calculo: CALCULO_BASE })
+
+    expect(montar().find('[data-testid="paso-expansion"]').exists()).toBe(false)
+  })
+
+  it('con una incorrección esperada, muestra la ampliada y la resta en el intervalo', () => {
+    datosActuales = datos({
+      incorreccionEsperada: 100,
+      calculo: {
+        ...CALCULO_BASE,
+        factorExpansion: 1.6,
+        incorreccionEsperadaAjustada: 160,
+        intervalo: 113.33,
+      },
+    })
+    const w = montar()
+
+    expect(w.find('[data-testid="paso-expansion"]').text()).toMatch(/160[.,]00/)
+    expect(w.find('[data-testid="paso-expansion"]').text()).toContain('1,60')
+    expect(w.find('[data-testid="paso-intervalo"]').text()).toContain('− incorrección esperada ajustada')
+  })
+
+  it('mientras falte materialidad o riesgo, dice qué hace falta en vez de mostrar un cálculo vacío', () => {
+    datosActuales = datos({ calculo: null })
+    const w = montar()
+
+    expect(w.find('[data-testid="calculo"]').exists()).toBe(false)
+    expect(w.find('[data-testid="calculo-pendiente"]').text()).toMatch(/materialidad de ejecución y el riesgo/)
+  })
+
+  /** El cálculo es el del último guardado: si el formulario cambió después, hay que avisarlo. */
+  it('avisa que el cálculo está desactualizado si se cambia el cuestionario sin guardar', async () => {
+    datosActuales = datos({ calculo: CALCULO_BASE })
+    const w = montar()
+    expect(w.text()).not.toContain('guarda para actualizar este cálculo')
+
+    ;(w.vm as unknown as Vm).form.riesgoIncorreccionMaterial = 'ALTO'
+    await w.vm.$nextTick()
+
+    expect(w.text()).toContain('guarda para actualizar este cálculo')
+  })
+})
+
+describe('MuestreoConfiguracion · ejecutar', () => {
+  const botonEjecutar = (w: ReturnType<typeof montar>) =>
+    w.findAll('button').find((b) => /ejecutar/i.test(b.text()))!
+
+  /** Antes el 400 del servidor era lo único que decía que faltaba: ahora se avisa en el campo. */
+  it('sin riesgo de incorrección material avisa en el campo y no ejecuta', async () => {
+    datosActuales = datos()
+    const w = montar()
+    await botonEjecutar(w).trigger('click')
+    await flushPromises()
+
+    expect(w.text()).toContain('Elige el riesgo de incorrección material')
+    expect(guardarConfig).not.toHaveBeenCalled()
+    expect(ejecutar).not.toHaveBeenCalled()
+  })
+
+  it('sin materialidad avisa en el campo y no ejecuta', async () => {
+    datosActuales = datos({ materialidadEjecucion: null, riesgoIncorreccionMaterial: 'ALTO' })
+    const w = montar()
+    await botonEjecutar(w).trigger('click')
+    await flushPromises()
+
+    expect(w.text()).toContain('Indica la materialidad de ejecución')
+    expect(ejecutar).not.toHaveBeenCalled()
+  })
+
+  it('con el cuestionario completo guarda y ejecuta, en ese orden', async () => {
+    datosActuales = datos({ riesgoIncorreccionMaterial: 'MODERADO' })
+    guardarConfig.mockResolvedValue({ version: 'v2' })
+    ejecutar.mockResolvedValue([{}, {}, {}])
+    const w = montar()
+    await botonEjecutar(w).trigger('click')
+    await flushPromises()
+
+    expect(guardarConfig).toHaveBeenCalledOnce()
+    expect(ejecutar).toHaveBeenCalledOnce()
+    expect(guardarConfig.mock.invocationCallOrder[0]).toBeLessThan(ejecutar.mock.invocationCallOrder[0]!)
+    expect(w.emitted('ejecutado')).toHaveLength(1)
+  })
+
+  it('muestra la muestra ya ejecutada: elementos y arranque aleatorio', () => {
+    datosActuales = datos({
+      riesgoIncorreccionMaterial: 'MODERADO',
+      calculo: CALCULO_BASE,
+      ejecucion: { arranqueAleatorio: 123.45, elementosSeleccionados: 87 },
+    })
+    const w = montar()
+
+    expect(w.find('[data-testid="ejecucion"]').text()).toMatch(/Elementos seleccionados:\s*87/)
+    expect(w.find('[data-testid="ejecucion"]').text()).toMatch(/123[.,]45/)
+    expect(botonEjecutar(w).text()).toContain('Volver a ejecutar')
+  })
+
+  it('sin ejecutar no muestra el bloque de la muestra', () => {
+    datosActuales = datos()
+
+    expect(montar().find('[data-testid="ejecucion"]').exists()).toBe(false)
   })
 })
 
@@ -203,7 +412,7 @@ describe('MuestreoConfiguracion · materialidad de ejecución sugerida desde 4.1
     expect(valor(w)).toBe('')
   })
 
-  /** Como el valor monetario: cuenta como cambio sin guardar de verdad y viaja al backend. */
+  /** Cuenta como cambio sin guardar de verdad y viaja al backend. */
   it('la sugerencia se guarda con el resto del formulario', async () => {
     datosActuales = datos({ materialidadEjecucion: null })
     globalCalculada.value = 487500

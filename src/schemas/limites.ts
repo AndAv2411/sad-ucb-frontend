@@ -70,9 +70,9 @@ export const MAX_PUNTO_REFERENCIA = 60
 
 /** `muestreo.*` — la configuración del muestreo (4.2). */
 export const MAX_POBLACION_NOMBRE = 150
-export const MAX_FACTOR_CONFIANZA = 20
-export const MAX_DESVIACIONES_ESPERADAS = 60
-export const MAX_REDUCCION_RIESGO = 60
+
+/** `materialidad_ejecucion` e `incorreccion_esperada` son `NUMERIC(14,2)`: doce cifras enteras. */
+export const MAX_MONTO_MUESTREO = 999_999_999_999.99
 
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500

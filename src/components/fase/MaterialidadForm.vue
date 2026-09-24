@@ -11,13 +11,19 @@ import { useDebounce } from '@/composables/useDebounce'
 import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import {
+  BASES_REFERENCIA,
+  baseDeDesempeno,
+  baseDesdeTexto,
   calcularCriterio,
   calcularMaterialidad,
   diferenciaRedondeo,
   fraccionAPorcentaje,
   porcentajeAFraccion,
+  rangoDeBase,
+  rangoSugeridoDistinto,
   motivoPorcentajeFueraDelRango,
   motivoDesempenoFueraDeRango,
+  type BaseReferencia,
 } from '@/lib/materialidad'
 import { materialidadSchema } from '@/schemas/materialidad'
 import { DECIMALES_PORCENTAJE } from '@/schemas/limites'
@@ -34,8 +40,13 @@ import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
  * 1. **Global**: monto base × porcentaje = materialidad calculada, y el auditor
  *    la **redondea a mano**. El redondeo no es una fórmula: es criterio
  *    profesional, por eso el campo se escribe y no se deriva.
- * 2. **De desempeño**: se calcula sobre la materialidad global **ya
- *    redondeada** —no sobre el valor sin redondear— y vuelve a redondearse.
+ * 2. **De desempeño**: se calcula sobre la materialidad global **ya redondeada**, y si el auditor no
+ *    la redondeó, sobre la calculada (hay prácticas de la cátedra que no redondean). Vuelve a
+ *    redondearse.
+ *
+ * El **rango de porcentaje por base** (ingresos, activo, utilidad, patrimonio) sale de una tabla que
+ * traen los dos casos de la cátedra, y el checkbox "Empresa PIE" decide qué columna aplica. Se ofrece
+ * como sugerencia: el punto de referencia es texto libre y el rango se puede ajustar.
  *
  * El cálculo se reproduce en vivo para que el número esté a la vista antes de
  * confirmar; el valor que se persiste lo recalcula el backend.
@@ -113,13 +124,57 @@ const calculado = computed(() =>
 )
 const criterioMin = computed(() => calcularCriterio(form.valorBase, form.rangoPieMin))
 const criterioMax = computed(() => calcularCriterio(form.valorBase, form.rangoPieMax))
+/**
+ * El desempeño sale de la global **redondeada** si el auditor la redondeó, y si no, de la calculada
+ * (2026-09-23). Con la regla vieja —siempre la redondeada— la práctica de BEBA, que no redondea nada, no
+ * mostraba ningún desempeño y no decía por qué. Misma regla que el backend.
+ */
 const desempenoCalculado = computed(() =>
-  calcularMaterialidad(form.valorRedondeado, porcentajeAFraccion(form.porcentajeDesempeno)),
+  calcularMaterialidad(
+    baseDeDesempeno(form.valorRedondeado, calculado.value),
+    porcentajeAFraccion(form.porcentajeDesempeno),
+  ),
 )
 const difGlobal = computed(() => diferenciaRedondeo(calculado.value, form.valorRedondeado))
 const difDesempeno = computed(() =>
   diferenciaRedondeo(desempenoCalculado.value, form.valorDesempenoRedondeado),
 )
+
+// --- La tabla de rangos de la cátedra ---------------------------------------
+//
+// Los ocho rangos vienen de dos casos independientes (MACOFI/SOBOCE y BEBA) que traen la misma tabla, así
+// que se pueden ofrecer. Hasta hoy el rango se escribía a mano y el checkbox "Empresa PIE" **prometía en su
+// etiqueta que cambiaba el rango y no hacía nada**: se guardaba y ya. Ahora es el que decide qué columna
+// de la tabla aplica.
+
+/** La base reconocida en el punto de referencia escrito, para resaltar su fila. */
+const baseDetectada = computed(() => baseDesdeTexto(form.puntoReferencia))
+
+/** Escribe la base y su rango. Es una sugerencia: el texto sigue siendo libre y el rango, editable. */
+function usarBase(base: BaseReferencia) {
+  const [min, max] = rangoDeBase(base, form.empresaPie)
+  form.puntoReferencia = base.nombre
+  form.rangoPieMin = min
+  form.rangoPieMax = max
+}
+
+/**
+ * La base se reconoce pero el rango no es el que la tabla le da. Se **ofrece** el cambio en vez de
+ * aplicarlo: el caso que importa es marcar "Empresa PIE" con el rango ya cargado, donde el número queda
+ * mal en silencio; pero el auditor también puede haber movido el rango a propósito.
+ */
+const rangoSugerido = computed(() =>
+  rangoSugeridoDistinto(form.puntoReferencia, form.empresaPie, form.rangoPieMin, form.rangoPieMax),
+)
+
+function aplicarRangoSugerido() {
+  const r = rangoSugerido.value
+  if (!r) return
+  form.rangoPieMin = r[0]
+  form.rangoPieMax = r[1]
+}
+
+const comoPorcentaje = (n: number) => `${n.toLocaleString(LOCALE_NUMEROS, { maximumFractionDigits: 2 })} %`
 
 /** ¿El redondeo global quedó fuera del rango del criterio? También es solo un aviso. */
 const fueraDelCriterio = computed(() => {
@@ -289,6 +344,67 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
+        <!--
+          La rúbrica, arriba de todo (2026-09-23, a pedido del usuario): de dónde salen los rangos. Se
+          consulta **antes** de llenar nada, que es cuando hace falta, y es lo que vuelve defendible el %
+          elegido — quien revisa la sub-fase ve contra qué se comparó.
+
+          Va fuera del `<form>` a propósito: no es un campo, es material de referencia. Sigue siendo
+          plegable para no empujar el formulario hacia abajo en cada visita; la columna que aplica se
+          resalta según el checkbox "Empresa PIE" y la fila según el punto de referencia escrito, así que
+          abrirla mientras se llena sigue diciendo algo.
+        -->
+        <details class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 mt-2">
+          <summary class="text-xs font-medium cursor-pointer text-surface-700 dark:text-surface-300">
+            Rangos de referencia por base
+          </summary>
+          <table class="w-full mt-2 text-xs border-collapse" data-testid="tabla-rangos">
+            <thead>
+              <tr class="text-left text-surface-600 dark:text-surface-400">
+                <th class="py-1 pr-2 font-medium">Base</th>
+                <th
+                  class="py-1 px-2 font-medium"
+                  :class="{ 'text-primary-600 dark:text-primary-400': form.empresaPie }"
+                >
+                  PIE o listada
+                </th>
+                <th
+                  class="py-1 px-2 font-medium"
+                  :class="{ 'text-primary-600 dark:text-primary-400': !form.empresaPie }"
+                >
+                  No PIE
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="base in BASES_REFERENCIA"
+                :key="base.clave"
+                class="border-t border-surface-200 dark:border-surface-700"
+                :class="{ 'font-semibold': baseDetectada?.clave === base.clave }"
+              >
+                <td class="py-1 pr-2">{{ base.nombre }}</td>
+                <td
+                  class="py-1 px-2 tabular-nums"
+                  :class="form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500'"
+                >
+                  {{ comoPorcentaje(base.pie[0]) }} – {{ comoPorcentaje(base.pie[1]) }}
+                </td>
+                <td
+                  class="py-1 px-2 tabular-nums"
+                  :class="!form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500'"
+                >
+                  {{ comoPorcentaje(base.noPie[0]) }} – {{ comoPorcentaje(base.noPie[1]) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="mt-2 text-xs text-surface-600 dark:text-surface-400">
+            Sobre la base elegida se aplica el % seleccionado, que tiene que caer dentro de su rango. Son
+            sugerencias: el rango se puede ajustar.
+          </p>
+        </details>
+
         <form class="flex flex-col gap-6 mt-2" @submit.prevent="guardarFormulario()">
           <!-- ---------- Paso 1: materialidad global ---------- -->
           <section class="flex flex-col gap-4">
@@ -303,7 +419,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               />
               <label for="empresaPie" class="text-sm">
                 Empresa PIE o listada en bolsa
-                <span class="text-surface-600 dark:text-surface-400">— cambia el rango de criterio aplicable</span>
+                <span class="text-surface-600 dark:text-surface-400">
+                  — decide qué columna de la tabla de rangos aplica</span
+                >
               </label>
             </div>
 
@@ -325,6 +443,20 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 >
                   {{ errores.puntoReferencia }}
                 </Message>
+                <!-- Atajos a las cuatro bases de la tabla: escriben el nombre y traen su rango. -->
+                <div v-if="!soloLectura" class="flex flex-wrap items-center gap-1" data-testid="bases">
+                  <span class="text-xs text-surface-600 dark:text-surface-400">Bases habituales:</span>
+                  <Button
+                    v-for="base in BASES_REFERENCIA"
+                    :key="base.clave"
+                    :label="base.nombre"
+                    size="small"
+                    text
+                    class="!py-0.5 !px-1.5 !text-xs"
+                    :data-testid="`base-${base.clave}`"
+                    @click="usarBase(base)"
+                  />
+                </div>
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -392,6 +524,27 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 >
                   {{ errores.rangoPieMin ?? errores.rangoPieMax }}
                 </Message>
+                <!--
+                  El rango no coincide con el que la tabla da para esta base y este tipo de entidad. Se
+                  ofrece, no se aplica: el caso que importa es marcar "Empresa PIE" con el rango ya
+                  cargado, pero el auditor también puede haberlo movido a propósito.
+                -->
+                <p
+                  v-else-if="rangoSugerido && !soloLectura"
+                  class="text-xs text-surface-600 dark:text-surface-400"
+                  data-testid="rango-sugerido"
+                >
+                  Para {{ baseDetectada?.nombre }}, la tabla da
+                  {{ comoPorcentaje(rangoSugerido[0]) }} – {{ comoPorcentaje(rangoSugerido[1]) }}
+                  <Button
+                    label="Usar ese rango"
+                    size="small"
+                    text
+                    class="!py-0 !px-1 !text-xs"
+                    data-testid="usar-rango"
+                    @click="aplicarRangoSugerido"
+                  />
+                </p>
               </div>
 
               <div class="flex flex-col gap-1.5">
@@ -464,6 +617,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               El valor redondeado queda fuera del rango del criterio. Puede estar bien si lo
               justificas, pero conviene revisarlo.
             </Message>
+
           </section>
 
           <!-- ---------- Paso 2: materialidad de desempeño ---------- -->
@@ -472,8 +626,8 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           >
             <h3 class="text-sm font-semibold">Materialidad de desempeño</h3>
             <p class="text-xs text-surface-600 dark:text-surface-400 -mt-2">
-              Se calcula sobre la materialidad global <strong>ya redondeada</strong>, no sobre el
-              valor calculado.
+              Se calcula sobre la materialidad global <strong>ya redondeada</strong>; si no la
+              redondeaste, sobre el valor calculado.
             </p>
 
             <!--

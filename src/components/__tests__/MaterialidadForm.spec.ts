@@ -125,3 +125,127 @@ describe('MaterialidadForm · el rango de desempeño va antes que el %', () => {
     expect(deshabilitado(w)).toBe(false)
   })
 })
+
+/**
+ * La tabla de rangos de la cátedra (2026-09-23), confirmada por MACOFI/SOBOCE y BEBA.
+ *
+ * Hasta hoy el rango se escribía a mano y el checkbox "Empresa PIE" **prometía en su etiqueta que cambiaba
+ * el rango y no hacía nada**: se guardaba y ya. Estos tests fijan que ahora decida de verdad.
+ */
+describe('MaterialidadForm · rangos de referencia por base', () => {
+  type Vm = {
+    form: {
+      empresaPie: boolean
+      puntoReferencia: string
+      rangoPieMin: number | null
+      rangoPieMax: number | null
+      valorBase: number | null
+      porcentajeSeleccionado: number | null
+      valorRedondeado: number | null
+      rangoDesempenoMin: number | null
+      rangoDesempenoMax: number | null
+      porcentajeDesempeno: number | null
+    }
+  }
+  const montar = () => {
+    const w = mount(MaterialidadForm, { props: { faseId: 1 } })
+    return { w, vm: w.vm as unknown as Vm }
+  }
+
+  it('elegir una base escribe su nombre y trae su rango de no PIE', async () => {
+    const { w, vm } = montar()
+    await w.find('[data-testid="base-UTILIDAD"]').trigger('click')
+
+    expect(vm.form.puntoReferencia).toBe('Utilidad antes de impuestos')
+    expect([vm.form.rangoPieMin, vm.form.rangoPieMax]).toEqual([3, 10])
+  })
+
+  /** El caso MACOFI: no cotiza en bolsa, utilidad antes de impuestos, rango 3–10. */
+  it('con la entidad marcada como PIE trae el otro rango', async () => {
+    const { w, vm } = montar()
+    vm.form.empresaPie = true
+    await w.vm.$nextTick()
+    await w.find('[data-testid="base-UTILIDAD"]').trigger('click')
+
+    expect([vm.form.rangoPieMin, vm.form.rangoPieMax]).toEqual([3, 5])
+  })
+
+  /** El caso BEBA: ingresos, no PIE, 0,5–3. */
+  it('ingresos sin PIE da 0,5 – 3', async () => {
+    const { w, vm } = montar()
+    await w.find('[data-testid="base-INGRESOS"]').trigger('click')
+
+    expect([vm.form.rangoPieMin, vm.form.rangoPieMax]).toEqual([0.5, 3])
+  })
+
+  /**
+   * El agujero que esto cierra: marcar "Empresa PIE" con el rango ya cargado dejaba el número mal y nadie
+   * se enteraba. Ahora se ofrece el cambio — se ofrece, no se aplica solo.
+   */
+  it('al marcar PIE con el rango ya cargado, ofrece el que corresponde', async () => {
+    const { w, vm } = montar()
+    await w.find('[data-testid="base-UTILIDAD"]').trigger('click')
+    expect(w.find('[data-testid="rango-sugerido"]').exists()).toBe(false)
+
+    vm.form.empresaPie = true
+    await w.vm.$nextTick()
+
+    expect(w.find('[data-testid="rango-sugerido"]').text()).toContain('3 % – 5 %')
+    expect([vm.form.rangoPieMin, vm.form.rangoPieMax]).toEqual([3, 10])
+
+    await w.find('[data-testid="usar-rango"]').trigger('click')
+    expect([vm.form.rangoPieMin, vm.form.rangoPieMax]).toEqual([3, 5])
+  })
+
+  it('con una base que no está en la tabla no ofrece nada', async () => {
+    const { w, vm } = montar()
+    vm.form.puntoReferencia = 'Costo de ventas por sucursal'
+    vm.form.rangoPieMin = 1
+    vm.form.rangoPieMax = 2
+    await w.vm.$nextTick()
+
+    expect(w.find('[data-testid="rango-sugerido"]').exists()).toBe(false)
+  })
+
+  /** La rúbrica queda a la vista: es lo que vuelve defendible el % elegido ante quien revisa. */
+  it('muestra la tabla con los ocho rangos', () => {
+    const t = montar().w.find('[data-testid="tabla-rangos"]').text()
+
+    expect(t).toContain('Utilidad antes de impuestos')
+    expect(t).toContain('3 % – 10 %')
+    expect(t).toContain('3 % – 5 %')
+    expect(t).toContain('1 % – 5 %')
+    expect(t).toContain('0,5 % – 3 %')
+  })
+
+  /**
+   * El caso BEBA no redondea nada, y con la regla vieja —el desempeño siempre sobre el redondeo— la
+   * pantalla no mostraba ningún desempeño y no decía por qué.
+   */
+  it('calcula el desempeño sin redondeo, sobre el valor calculado', async () => {
+    const { w, vm } = montar()
+    vm.form.valorBase = 98296291.08
+    vm.form.porcentajeSeleccionado = 2
+    vm.form.rangoDesempenoMin = 70
+    vm.form.rangoDesempenoMax = 80
+    vm.form.porcentajeDesempeno = 75
+    await w.vm.$nextTick()
+
+    // 98.296.291,08 x 2 % = 1.965.925,82 ; x 75 % = 1.474.444,37
+    expect(w.text()).toMatch(/1[.,]474[.,]444/)
+  })
+
+  /** Y cuando sí hay redondeo, manda el redondeo (caso MACOFI: 15.000 x 75 % = 11.250). */
+  it('con redondeo, el desempeño sale del redondeo', async () => {
+    const { w, vm } = montar()
+    vm.form.valorBase = 296266
+    vm.form.porcentajeSeleccionado = 5
+    vm.form.valorRedondeado = 15000
+    vm.form.rangoDesempenoMin = 70
+    vm.form.rangoDesempenoMax = 80
+    vm.form.porcentajeDesempeno = 75
+    await w.vm.$nextTick()
+
+    expect(w.text()).toMatch(/11[.,]250/)
+  })
+})

@@ -120,3 +120,139 @@ export function motivoDesempenoFueraDeRango(
  */
 export const RANGO_DESEMPENO_PRIMERO = 'Elige el rango de desempeño antes de indicar el % usado.'
 
+
+/**
+ * Sobre qué monto se calcula la materialidad de desempeño: la global **ya redondeada** si el auditor la
+ * redondeó, y si no, la calculada (2026-09-23).
+ *
+ * Antes era siempre la redondeada, y eso dejaba afuera un caso real: la práctica de BEBA de la cátedra
+ * **no redondea nada** y saca el desempeño del valor con todos sus decimales. Sin redondeo, la pantalla no
+ * mostraba ningún desempeño y no decía por qué. El caso MACOFI, que sí redondea, sigue igual: cuando hay
+ * redondeo, manda el redondeo. Es la misma regla que `MaterialidadService.baseDeDesempeno` del backend.
+ */
+export function baseDeDesempeno(
+  valorRedondeado: number | null | undefined,
+  valorCalculado: number | null | undefined,
+): number | null {
+  return valorRedondeado ?? valorCalculado ?? null
+}
+
+/**
+ * Las cuatro bases de la tabla de la cátedra, con el rango de porcentaje que corresponde a cada una según
+ * la entidad sea PIE (o listada en bolsa) o no.
+ *
+ * **Los ocho rangos están confirmados por dos casos independientes** —MACOFI/SOBOCE y BEBA—, que traen la
+ * misma tabla. Por eso se pueden ofrecer como sugerencia: no son un invento nuestro. Van en **puntos
+ * porcentuales**, como `rangoPieMin`/`rangoPieMax` (3 = 3 %).
+ *
+ * Es una sugerencia y no una imposición: el punto de referencia sigue siendo texto libre y el auditor
+ * puede escribir otra base o mover el rango a mano.
+ */
+export interface BaseReferencia {
+  clave: 'INGRESOS' | 'ACTIVOS' | 'UTILIDAD' | 'PATRIMONIO'
+  nombre: string
+  /** Cómo aparece escrita en los papeles, para reconocerla en el texto libre. */
+  sinonimos: string[]
+  pie: readonly [number, number]
+  noPie: readonly [number, number]
+}
+
+export const BASES_REFERENCIA: readonly BaseReferencia[] = [
+  {
+    clave: 'INGRESOS',
+    nombre: 'Ingresos',
+    sinonimos: ['ingreso', 'ingresos', 'ventas', 'ventas netas', 'ingresos brutos'],
+    pie: [0.5, 1],
+    noPie: [0.5, 3],
+  },
+  {
+    clave: 'ACTIVOS',
+    nombre: 'Total activo',
+    sinonimos: ['activo', 'activos', 'total activo', 'total activos', 'total de activos'],
+    pie: [0.5, 1],
+    noPie: [0.5, 3],
+  },
+  {
+    clave: 'UTILIDAD',
+    nombre: 'Utilidad antes de impuestos',
+    sinonimos: [
+      'utilidad antes de impuestos',
+      'utilidad antes de impuesto',
+      'ganancia antes de impuestos',
+      'ganancia antes de impuesto',
+      'uai',
+      'u ant impuestos',
+      'utilidad',
+    ],
+    pie: [3, 5],
+    noPie: [3, 10],
+  },
+  {
+    clave: 'PATRIMONIO',
+    nombre: 'Patrimonio',
+    sinonimos: ['patrimonio', 'patrimonio neto', 'activo neto'],
+    pie: [0.5, 2],
+    noPie: [1, 5],
+  },
+] as const
+
+/** El rango que la tabla da para esa base, según el tipo de entidad. */
+export function rangoDeBase(base: BaseReferencia, empresaPie: boolean): readonly [number, number] {
+  return empresaPie ? base.pie : base.noPie
+}
+
+/**
+ * Deja un texto comparable: sin acentos, sin puntuación, en minúsculas y con los espacios colapsados.
+ * "U.ANT.IMPUESTOS" y "Utilidad antes de impuestos" tienen que poder reconocerse igual.
+ */
+function normalizar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+/**
+ * Qué base de la tabla es el punto de referencia escrito, o `null` si no es ninguna de las cuatro.
+ *
+ * Se usa para resaltar la fila que corresponde y para avisar si el rango no coincide con el de la tabla.
+ * No cambia nada por su cuenta: el texto libre sigue valiendo.
+ */
+export function baseDesdeTexto(texto: string | null | undefined): BaseReferencia | null {
+  const t = normalizar(texto ?? '')
+  if (!t) return null
+  // El sinónimo tiene que ser el **comienzo** del texto, no aparecer en cualquier parte: "Costo de ventas"
+  // no es "Ventas", y tratarlo como ingresos sugeriría un rango equivocado. Entre los que encajan gana el
+  // más largo, o "utilidad" se comería a "utilidad antes de impuestos".
+  let mejor: { base: BaseReferencia; largo: number } | null = null
+  for (const base of BASES_REFERENCIA) {
+    for (const s of base.sinonimos) {
+      const n = normalizar(s)
+      if ((t === n || t.startsWith(`${n} `)) && (!mejor || n.length > mejor.largo)) {
+        mejor = { base, largo: n.length }
+      }
+    }
+  }
+  return mejor?.base ?? null
+}
+
+/**
+ * ¿El rango escrito coincide con el que la tabla da para esa base y ese tipo de entidad? Devuelve el
+ * rango sugerido cuando **no** coincide, y `null` cuando coincide o cuando no hay base reconocida.
+ *
+ * Sirve para ofrecer el cambio —no para hacerlo solo— cuando alguien marca "Empresa PIE" después de haber
+ * cargado el rango, que es el caso en que el número queda silenciosamente mal.
+ */
+export function rangoSugeridoDistinto(
+  puntoReferencia: string | null | undefined,
+  empresaPie: boolean,
+  rangoMin: number | null | undefined,
+  rangoMax: number | null | undefined,
+): readonly [number, number] | null {
+  const base = baseDesdeTexto(puntoReferencia)
+  if (!base) return null
+  const [min, max] = rangoDeBase(base, empresaPie)
+  return rangoMin === min && rangoMax === max ? null : [min, max]
+}

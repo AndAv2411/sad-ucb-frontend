@@ -7,7 +7,6 @@ import {
   motivoMapeoInvalido,
   totalColumnas,
   columnaParaApi,
-  motivoFactorConfianza,
   materialidadEjecucionSugerida,
   SIN_COLUMNA,
   type FilaPreview,
@@ -148,32 +147,6 @@ describe('lib/muestreo', () => {
         motivoMapeoInvalido({ colNumeroFila: 0, colCodigo: 1, colCliente: 2, colSaldo: 3 }),
       ).toBeNull()
     })
-  })
-})
-
-/** Los mismos casos que `FactorConfianzaTest.java` del backend. */
-describe('motivoFactorConfianza', () => {
-  it('acepta el factor con punto o coma, y con notas detrás', () => {
-    for (const valido of ['3', '3.0', '3,0', ' 4,61 ', '2,31 (90 %)', '3 - 95% de confianza']) {
-      expect(motivoFactorConfianza(valido)).toBeNull()
-    }
-  })
-
-  /** La pregunta que motivó el control: ¿95 o 0,95? Ninguno de los dos. */
-  it('rechaza el porcentaje en vez del factor', () => {
-    for (const porcentaje of ['95', '0,95', '0.95', '95%']) {
-      expect(motivoFactorConfianza(porcentaje)).toMatch(/es el factor, no el porcentaje/i)
-    }
-  })
-
-  it('rechaza lo que no empieza con un número', () => {
-    expect(motivoFactorConfianza('abc')).toMatch(/empezar con un número/i)
-    expect(motivoFactorConfianza('(95 %) 3')).toMatch(/empezar con un número/i)
-  })
-
-  it('vacío no es un error: la configuración se puede guardar a medias', () => {
-    expect(motivoFactorConfianza('')).toBeNull()
-    expect(motivoFactorConfianza('   ')).toBeNull()
   })
 })
 

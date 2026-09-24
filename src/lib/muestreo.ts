@@ -123,28 +123,6 @@ export function motivoMapeoInvalido(
 }
 
 /**
- * ¿El factor de confianza escrito parece un factor? Devuelve el motivo, o `null` (2026-09-22).
- *
- * Misma regla que `FactorConfianza.java` del backend, para avisar mientras se
- * escribe y no recién al ejecutar: se toma el número del comienzo —con coma o
- * punto decimal, así "2,31 (90 %)" vale— y tiene que estar entre 1 y 10. Fuera
- * de eso es casi seguro el porcentaje (95 o 0,95) en vez del factor (3).
- *
- * Vacío no es un error acá: se puede guardar la configuración a medias.
- */
-export function motivoFactorConfianza(texto: string): string | null {
-  const limpio = texto.trim()
-  if (!limpio) return null
-  const m = /^(\d+(?:[.,]\d+)?)/.exec(limpio)
-  if (!m) return 'Tiene que empezar con un número, por ejemplo 3 para un 95 % de confianza.'
-  const factor = Number(m[1]!.replace(',', '.'))
-  if (factor < 1 || factor > 10) {
-    return 'Es el factor, no el porcentaje: para un 95 % de confianza es 3; para 90 %, 2,31; para 99 %, 4,61.'
-  }
-  return null
-}
-
-/**
  * La materialidad de ejecución que se sugiere en 4.2 (2026-09-22): la **materialidad global calculada**
  * de 4.1, sin redondear, que es la que usan los papeles de la cátedra (la práctica de BEBA toma
  * 1.965.925,82162852, con todos sus decimales, y no una cifra redondeada).

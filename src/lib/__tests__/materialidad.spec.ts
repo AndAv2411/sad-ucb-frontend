@@ -8,6 +8,11 @@ import {
   redondearMonto,
   motivoPorcentajeFueraDelRango,
   motivoDesempenoFueraDeRango,
+  BASES_REFERENCIA,
+  baseDeDesempeno,
+  baseDesdeTexto,
+  rangoDeBase,
+  rangoSugeridoDistinto,
 } from '@/lib/materialidad'
 
 /**
@@ -173,5 +178,122 @@ describe('motivoDesempenoFueraDeRango', () => {
   /** Los textos por defecto siguen siendo los del % seleccionado. */
   it('sin nombres, la regla general habla del % seleccionado y del rango PIE', () => {
     expect(motivoPorcentajeFueraDelRango(5, 0.5, 2)).toMatch(/% seleccionado.*rango PIE/)
+  })
+})
+
+/**
+ * La materialidad de desempeño sale de la global redondeada, y si no hay redondeo, de la calculada
+ * (2026-09-23). Los dos casos de la cátedra difieren justo en esto: MACOFI redondea, BEBA no.
+ */
+describe('baseDeDesempeno', () => {
+  it('cuando hay redondeo, manda el redondeo (caso MACOFI)', () => {
+    expect(baseDeDesempeno(15000, 14813.3)).toBe(15000)
+  })
+
+  it('sin redondeo usa el calculado (caso BEBA, que no redondea nada)', () => {
+    expect(baseDeDesempeno(null, 1965925.82)).toBe(1965925.82)
+    expect(baseDeDesempeno(undefined, 1965925.82)).toBe(1965925.82)
+  })
+
+  it('sin ninguno de los dos no hay base', () => {
+    expect(baseDeDesempeno(null, null)).toBeNull()
+  })
+
+  /** Un redondeo a cero es una decisión, no un dato faltante: no debe caer al calculado. */
+  it('un redondeo en cero se respeta', () => {
+    expect(baseDeDesempeno(0, 14813.3)).toBe(0)
+  })
+})
+
+/**
+ * Los ocho rangos de la tabla de la cátedra, pinchados uno por uno.
+ *
+ * Es el equivalente de `elFactorReproduceLaTablaPublicada` del backend: son el puente entre el código y el
+ * material del curso, y **están confirmados por dos casos independientes** (MACOFI/SOBOCE y BEBA, que traen
+ * la misma tabla). No se tocan sin una fuente que diga otra cosa.
+ */
+describe('BASES_REFERENCIA', () => {
+  const porClave = (c: string) => BASES_REFERENCIA.find((b) => b.clave === c)!
+
+  it.each([
+    ['INGRESOS', [0.5, 1], [0.5, 3]],
+    ['ACTIVOS', [0.5, 1], [0.5, 3]],
+    ['UTILIDAD', [3, 5], [3, 10]],
+    ['PATRIMONIO', [0.5, 2], [1, 5]],
+  ])('%s: PIE %j y no PIE %j', (clave, pie, noPie) => {
+    const base = porClave(clave as string)
+    expect([base.pie[0], base.pie[1]]).toEqual(pie)
+    expect([base.noPie[0], base.noPie[1]]).toEqual(noPie)
+  })
+
+  it('rangoDeBase elige la columna según el tipo de entidad', () => {
+    expect(rangoDeBase(porClave('UTILIDAD'), true)).toEqual([3, 5])
+    expect(rangoDeBase(porClave('UTILIDAD'), false)).toEqual([3, 10])
+  })
+
+  /** El caso MACOFI: no cotiza en bolsa, base utilidad antes de impuestos, y usa 3–10. */
+  it('reproduce el rango que usó el caso de la cátedra', () => {
+    expect(rangoDeBase(porClave('UTILIDAD'), false)).toEqual([3, 10])
+  })
+
+  /** El caso BEBA: base ingresos, no PIE, rango 0,5–3, y elige 2 % dentro de él. */
+  it('reproduce el rango del otro caso', () => {
+    expect(rangoDeBase(porClave('INGRESOS'), false)).toEqual([0.5, 3])
+  })
+})
+
+describe('baseDesdeTexto', () => {
+  it('reconoce las cuatro bases por su nombre', () => {
+    expect(baseDesdeTexto('Ingresos')?.clave).toBe('INGRESOS')
+    expect(baseDesdeTexto('Total activo')?.clave).toBe('ACTIVOS')
+    expect(baseDesdeTexto('Utilidad antes de impuestos')?.clave).toBe('UTILIDAD')
+    expect(baseDesdeTexto('Patrimonio')?.clave).toBe('PATRIMONIO')
+  })
+
+  /** Como aparecen escritas en los papeles: abreviadas, con puntos y sin acentos. */
+  it('tolera abreviaturas, acentos y mayúsculas de los papeles reales', () => {
+    expect(baseDesdeTexto('U.ANT.IMPUESTOS')?.clave).toBe('UTILIDAD')
+    expect(baseDesdeTexto('GANANCIA ANTES DE IMPUESTO')?.clave).toBe('UTILIDAD')
+    expect(baseDesdeTexto('Activo Neto (Patrimonio)')?.clave).toBe('PATRIMONIO')
+    expect(baseDesdeTexto('ventas netas')?.clave).toBe('INGRESOS')
+  })
+
+  /**
+   * "Utilidad antes de impuestos" contiene "utilidad", que también es sinónimo. Gana el más largo, o la
+   * base más común se comería a la más específica.
+   */
+  it('prefiere el sinónimo más específico', () => {
+    expect(baseDesdeTexto('Utilidad antes de impuestos')?.clave).toBe('UTILIDAD')
+    expect(baseDesdeTexto('Patrimonio neto')?.clave).toBe('PATRIMONIO')
+  })
+
+  it('una base que no está en la tabla no se fuerza', () => {
+    expect(baseDesdeTexto('Costo de ventas por sucursal')).toBeNull()
+    expect(baseDesdeTexto('')).toBeNull()
+    expect(baseDesdeTexto(null)).toBeNull()
+  })
+})
+
+/**
+ * El caso que importa: marcar "Empresa PIE" con el rango ya cargado dejaba el número mal en silencio,
+ * porque el checkbox no hacía nada. Ahora se ofrece el rango que corresponde.
+ */
+describe('rangoSugeridoDistinto', () => {
+  it('no sugiere nada cuando el rango ya es el de la tabla', () => {
+    expect(rangoSugeridoDistinto('Utilidad antes de impuestos', false, 3, 10)).toBeNull()
+  })
+
+  it('al pasar a PIE, ofrece el rango de la otra columna', () => {
+    expect(rangoSugeridoDistinto('Utilidad antes de impuestos', true, 3, 10)).toEqual([3, 5])
+  })
+
+  it('también ofrece cuando el rango está a medias o en blanco', () => {
+    expect(rangoSugeridoDistinto('Ingresos', false, null, null)).toEqual([0.5, 3])
+    expect(rangoSugeridoDistinto('Ingresos', false, 0.5, null)).toEqual([0.5, 3])
+  })
+
+  /** Con una base que no está en la tabla no hay nada que sugerir, y no se inventa. */
+  it('no sugiere nada si la base no se reconoce', () => {
+    expect(rangoSugeridoDistinto('Costo de ventas', false, 1, 2)).toBeNull()
   })
 })

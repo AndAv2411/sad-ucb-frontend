@@ -374,7 +374,6 @@ try {
     (r.status === 200 || r.status === 201) && r.data?.totalRegistrosPoblacion === 60,
     det(r),
   )
-  const montoPoblacion = r.data?.totalMontoPoblacion
   r = await llamar(E, 'GET', `/fases/${F42}/muestreo/poblacion`, { params: { page: 0, size: 100 } })
   const grandes = (r.data?.elementos ?? []).filter((x) => Number(x.saldo) > 500000)
   ok(
@@ -390,16 +389,14 @@ try {
     (r.status === 200 || r.status === 204) && grandes.length === 2,
     det(r),
   )
+  // Cuestionario NIA 530 (2026-09-22): cuatro decisiones y la justificación; el factor lo deriva el backend.
   r = await llamar(E, 'PUT', `/fases/${F42}/muestreo`, {
     json: {
-      valorMonetarioPoblacion: montoPoblacion,
       materialidadEjecucion: 50000,
-      factorConfianza: '3',
-      justificacionFactorConfianza: 'Riesgo moderado',
-      desviacionesEsperadas: 'Bajas',
+      incorreccionEsperada: 0,
       riesgoIncorreccionMaterial: 'MODERADO',
-      reduccionRiesgoPruebasControles: 'Parcial',
-      reduccionRiesgoOtrosProcedimientos: 'Analíticos',
+      otrosProcedimientosSustantivos: false,
+      justificacion: 'Riesgo moderado según la matriz de 4.3',
     },
   })
   ok('4.2 guarda configuración', r.status === 200, det(r))
@@ -413,8 +410,8 @@ try {
   )
   r = await llamar(E, 'GET', `/fases/${F42}/muestreo`)
   ok(
-    '4.2 intervalo y tamaño calculados',
-    r.data?.intervaloMuestreoCalculado && r.data?.tamanoMuestra,
+    '4.2 cálculo derivado (riesgo, factor, intervalo, tamaño) y corrida ejecutada',
+    r.data?.calculo?.factorConfiabilidad && r.data?.calculo?.intervalo && r.data?.calculo?.tamanoMuestra && r.data?.ejecucion,
     det(r),
   )
   r = await llamar(E, 'POST', `/fases/${F42}/muestreo/confirmar`)

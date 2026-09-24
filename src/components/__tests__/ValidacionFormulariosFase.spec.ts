@@ -56,19 +56,18 @@ vi.mock('@/composables/useMaterialidad', () => ({
 
 vi.mock('@/composables/useMuestreo', () => ({
   useConfiguracionMuestreo: () => query({
-    valorMonetarioPoblacion: null,
     materialidadEjecucion: null,
-    factorConfianza: null,
-    justificacionFactorConfianza: null,
-    desviacionesEsperadas: null,
+    incorreccionEsperada: null,
     riesgoIncorreccionMaterial: null,
-    reduccionRiesgoPruebasControles: null,
-    reduccionRiesgoOtrosProcedimientos: null,
+    otrosProcedimientosSustantivos: false,
+    justificacion: null,
     poblacionNombre: 'Cartera',
     totalRegistrosPoblacion: 40,
     totalMontoPoblacion: 1000,
-    intervaloMuestreoCalculado: null,
-    tamanoMuestra: null,
+    valorPartidasEspecificas: 0,
+    valorPoblacionSujetaAMuestreo: 1000,
+    calculo: null,
+    ejecucion: null,
   }),
   useGuardarConfiguracionMuestreo: () => mutacion(guardarMuestreo),
   useEjecutarMuestreo: () => mutacion(ejecutarMuestreo),
@@ -214,26 +213,35 @@ describe('MaterialidadForm · rango de desempeño', () => {
 })
 
 describe('MuestreoConfiguracion · validación', () => {
-  /** `muestreo.reduccion_riesgo_pruebas_controles` es `VARCHAR(60)`. */
-  it('no guarda si un campo de reducción de riesgo se pasa de 60', async () => {
+  type Vm = {
+    form: {
+      materialidadEjecucion: number | null
+      incorreccionEsperada: number | null
+      riesgoIncorreccionMaterial: 'ALTO' | 'MODERADO' | 'BAJO' | null
+      justificacion: string
+    }
+  }
+
+  /** `muestreo.justificacion` es `TEXT`: el tope de 5000 es de la UI, no de la base. */
+  it('no guarda si la justificación se pasa de 5000', async () => {
     guardarMuestreo.mockClear()
     const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
-    await w.find('#reduccionControles').setValue('A'.repeat(61))
+    await w.find('#justificacion').setValue('A'.repeat(5001))
     await w.find('form').trigger('submit')
 
     expect(guardarMuestreo).not.toHaveBeenCalled()
-    expect(w.text()).toContain('Máximo 60 caracteres')
+    expect(w.text()).toContain('Máximo 5000 caracteres')
   })
 
-  /** `factor_confianza` es `VARCHAR(20)`, más corto de lo que parece. */
-  it('no guarda si el factor de confianza se pasa de 20', async () => {
+  /** `materialidad_ejecucion` es `NUMERIC(14,2)`: pasarse de doce cifras enteras desborda la columna. */
+  it('no guarda un monto que no cabe en la columna, y lo dice junto al campo', async () => {
     guardarMuestreo.mockClear()
     const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
-    await w.find('#factorConfianza').setValue('A'.repeat(21))
+    ;(w.vm as unknown as Vm).form.incorreccionEsperada = 1_000_000_000_000
     await w.find('form').trigger('submit')
 
     expect(guardarMuestreo).not.toHaveBeenCalled()
-    expect(w.text()).toContain('Máximo 20 caracteres')
+    expect(w.text()).toContain('Es demasiado grande')
   })
 
   /**
@@ -244,7 +252,10 @@ describe('MuestreoConfiguracion · validación', () => {
     guardarMuestreo.mockClear()
     ejecutarMuestreo.mockClear()
     const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
-    await w.find('#factorConfianza').setValue('A'.repeat(21))
+    const vm = w.vm as unknown as Vm
+    vm.form.materialidadEjecucion = 500
+    vm.form.riesgoIncorreccionMaterial = 'MODERADO'
+    await w.find('#justificacion').setValue('A'.repeat(5001))
 
     const ejecutarBtn = w
       .findAll('button')
@@ -259,8 +270,11 @@ describe('MuestreoConfiguracion · validación', () => {
   it('guarda cuando todo está dentro de los límites', async () => {
     guardarMuestreo.mockClear()
     const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
-    await w.find('#factorConfianza').setValue('2,31')
-    await w.find('#reduccionControles').setValue('Media')
+    const vm = w.vm as unknown as Vm
+    vm.form.materialidadEjecucion = 487500
+    vm.form.incorreccionEsperada = 0
+    vm.form.riesgoIncorreccionMaterial = 'MODERADO'
+    await w.find('#justificacion').setValue('Riesgo moderado según la 4.3')
     await w.find('form').trigger('submit')
 
     expect(guardarMuestreo).toHaveBeenCalledOnce()

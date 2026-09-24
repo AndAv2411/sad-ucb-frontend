@@ -58,7 +58,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **676 tests** (backend: 380; ensayo contra el backend real: 125/125).
+**Calidad medida:** **719 tests** (backend: 382; ensayo contra el backend real: 125/125).
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
@@ -3087,3 +3087,111 @@ cátedra. También salió del guion de demostración el paso que hacía escribir
 15 tests nuevos entre `materialidad.spec.ts`, `ValidacionFormulariosFase.spec.ts` y `MaterialidadForm.spec.ts`
 (se comprobó que los del bloqueo fallan si se lo quita), más el fixture de `limites.spec.ts`, que ahora trae los dos campos nuevos. El ensayo ahora manda el rango de desempeño.
 **676 tests** (backend: 380). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — 4.2 rehecha según la NIA 530: el factor ya no se teclea
+
+Pedido del usuario: *«sigo sin entender cómo se establece el tamaño de la muestra, y cambia eso de que 3
+equivale a 95 %; que el usuario introduzca el valor en porcentaje como en 4.1»*.
+
+**Lo que se encontró al empezar:** el backend ya había rehecho el muestreo (V26–V27, 2026-09-22, sesión
+aparte) y **el factor de confianza había dejado de existir como dato**: el servidor lo calcula con
+`-ln(riesgo)`. La pantalla de 4.2 seguía siendo la vieja, con cinco campos que el servidor ignoraba y no
+devolvía (factor, desviaciones, dos reducciones de riesgo, valor monetario tecleado): quien los escribía
+creía que contaban. Era pendiente conocido —la guía del backend decía "la pantalla hay que rehacerla"—.
+
+**Por qué no se agregó un campo de "confianza %".** Meter el porcentaje que teclea el usuario habría
+reintroducido justo lo que la NIA 530 y la sesión anterior sacaron: un número suelto que nadie deriva. El
+riesgo de aceptación sale de lo que el auditor ya valoró en 4.3 (riesgo de incorrección material) y de si hay
+otros procedimientos sustantivos. **El porcentaje se ve, pero calculado**: la confianza deja de ser el "95 %
+de memoria" (con riesgo moderado y sin otros procedimientos es 91,67 %). Si el usuario prefiere elegir la
+confianza a mano, es un cambio de contrato del backend, no de esta pantalla.
+
+**La pantalla nueva** (`MuestreoConfiguracion.vue`):
+- **Cuatro decisiones y la justificación:** materialidad de ejecución (sugerida desde la global calculada de
+  4.1, editable), incorrección esperada (monto, opcional), riesgo de incorrección material (con la sugerencia
+  de 4.3 de siempre) y un checkbox «otros procedimientos sustantivos».
+- **Bloque de solo lectura con la población:** total, partidas específicas (se examinan al 100 %) y población
+  sujeta a muestreo, que es sobre la que se calcula.
+- **«Cómo se calcula la muestra»**, en pasos y con porcentajes: riesgo de aceptación incorrecta → confianza
+  que se busca → factor de confiabilidad → (incorrección esperada ajustada, solo si se espera alguna) →
+  intervalo → tamaño. Si falta materialidad o riesgo, dice qué falta en vez de mostrar un bloque vacío. Si
+  el cuestionario cambió sin guardar, avisa que el cálculo es el del último guardado.
+- **"Ejecutar"** avisa en el campo si falta materialidad o riesgo (antes esperaba el 400). Tras ejecutar se
+  ve la corrida: elementos seleccionados y arranque aleatorio.
+- Materialidad e incorrección esperada bloquean el signo menos (`bloquearSignoMenos`); el esquema exige la
+  materialidad > 0 y ambos montos dentro de `NUMERIC(14,2)`.
+- **Se fueron:** `motivoFactorConfianza` y sus tests, `MAX_FACTOR_CONFIANZA` / `MAX_DESVIACIONES_ESPERADAS` /
+  `MAX_REDUCCION_RIESGO`, la precarga del valor monetario. `MuestreoPanel` decide "ya ejecutado" por
+  `ejecucion != null` (antes `tamanoMuestra`, que ahora vive dentro de `calculo`).
+- Nuevos `formatearFraccionComoPorcentaje` (0,05 → "5 %") y `formatearFactor` (3 → "3,00") en `lib/formato`.
+- El ensayo (`scripts/ensayo-ciclo.mjs`) manda el cuestionario nuevo y comprueba `calculo` y `ejecucion`
+  (solo se verificó sintaxis; no se corrió, para no dejar más proyectos de prueba en la base).
+
+**Verificado en el navegador** con la planilla real de BEBA (462 clientes, total 1.594.858,84) en un proyecto
+temporal que se borró: 15 comprobaciones. Sin riesgo, "Ejecutar" avisa en el campo; con riesgo moderado el
+riesgo de aceptación sale 8,33 %, la confianza 91,67 % y el factor 2,49, sin haberlo escrito; marcar «otros
+procedimientos» sube el riesgo a 16,67 % (confianza 83,33 %) y antes de guardar avisa que el cálculo está
+desactualizado; ejecutar lleva al Resultado, el backend guardó la corrida y al volver se ven los elementos y el
+arranque.
+
+**692 tests** (backend: 381). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — De dónde venían los campos de 4.2, y el caso de la cátedra
+
+Después de rehacer la pantalla, el usuario mostró **el origen de los campos del cuestionario viejo**:
+un papel de trabajo de su cátedra, diez filas pregunta/respuesta. No eran invención del mockup. El
+detalle, la tabla comparada fila por fila y la verificación están en el `NEXT_STEPS.md` del backend
+(nota del mismo día).
+
+Lo que importa para esta pantalla: **el caso de ese papel corre por el sistema y da lo mismo**.
+Riesgo Alto y sin otros procedimientos → riesgo de aceptación 5 %, factor 3,00 (el papel escribe a
+mano *"se usará el 95 % o 3,0"*), intervalo 655.308,67 y tamaño 7, con la partida específica de
+72.796,91 fuera de la población sorteada. Es decir: **la pantalla nueva no contradice a la cátedra,
+deriva lo que ahí se escribía a mano**.
+
+Pendiente anotado, sin decidir: el papel tiene **"Finalidad de la prueba"** y la **afirmación**
+(*"Existencia"*), que no tienen dónde guardarse; y su fila de reducción por otros procedimientos
+admite tres respuestas donde acá hay un checkbox. Para la demostración, el caso se reproduce con el
+checkbox **desmarcado**.
+
+### 2026-09-23 — Los rangos por base salen de la tabla, y el checkbox PIE por fin hace algo
+
+Del caso MACOFI y del cálculo de BEBA sale **la misma tabla de rangos**, y que dos fuentes independientes
+coincidan es lo que la vuelve ofrecible:
+
+| Base | PIE o listada | No PIE |
+|---|---|---|
+| Ingresos | 0,5 – 1 % | 0,5 – 3 % |
+| Total activo | 0,5 – 1 % | 0,5 – 3 % |
+| Utilidad antes de impuestos | 3 – 5 % | 3 – 10 % |
+| Patrimonio | 0,5 – 2 % | 1 – 5 % |
+
+**El agujero que cierra.** `empresaPie` se guardaba y **no hacía nada**, mientras su etiqueta prometía que
+"cambia el rango de criterio aplicable". Quien lo marcaba con el rango ya cargado se quedaba con el número de
+la otra columna y nadie se enteraba. Ahora decide qué columna aplica.
+
+- **Cuatro atajos** bajo el punto de referencia escriben el nombre de la base y traen su rango. El punto de
+  referencia **sigue siendo texto libre**: son sugerencias, no un desplegable cerrado.
+- **Si la base se reconoce pero el rango no es el de la tabla, se ofrece el cambio** con un botón, y no se
+  aplica solo: el auditor pudo haberlo movido a propósito.
+- **La rúbrica va arriba de todo**, antes del formulario y fuera de él (pedido del usuario): se consulta
+  **antes** de llenar nada, que es cuando hace falta. Es lo que vuelve defendible el % elegido ante quien
+  revisa la sub-fase. Sigue plegada por defecto para no empujar el formulario hacia abajo, y al abrirla
+  resalta la columna según el checkbox y la fila según el punto de referencia escrito.
+- `baseDesdeTexto` reconoce cómo aparecen escritas en los papeles ("U.ANT.IMPUESTOS", "Activo Neto
+  (Patrimonio)", "GANANCIA ANTES DE IMPUESTO"). **Exige que el sinónimo sea el comienzo del texto**, no que
+  aparezca en cualquier parte: lo encontró un test con "Costo de ventas por sucursal", que con la primera
+  versión se tomaba como Ingresos y habría sugerido un rango equivocado.
+
+**Y la materialidad de desempeño ya no exige redondeo:** sale de la global redondeada, y si no se redondeó,
+de la calculada. Es el caso BEBA, que no redondea nada; antes la pantalla no mostraba ningún desempeño y no
+decía por qué. El texto de la sección decía "no sobre el valor calculado" y quedó corregido.
+
+**Verificado en el navegador** con los dos casos reales, en un proyecto temporal que se borró: 12
+comprobaciones. La rúbrica muestra los ocho rangos; elegir "Utilidad antes de impuestos" trae 3 – 10 %;
+marcar PIE ofrece 3 – 5 % **sin aplicarlo solo** y al aceptarlo cambia; MACOFI da 14.813,30 y desempeño
+11.250 sobre el redondeo; BEBA da 1.965.925,82 y desempeño **1.474.444,37 sin redondeo**; y el backend
+guarda y calcula lo mismo.
+
+27 tests nuevos (lib y formulario), con comprobación de mutación sobre la regla del desempeño.
+**719 tests** (backend: 382). `type-check`, `lint` y build en verde.

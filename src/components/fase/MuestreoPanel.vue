@@ -115,7 +115,7 @@ watch(
   (d) => {
     if (!d || yaPosicionado.value) return
     yaPosicionado.value = true
-    if (d.tamanoMuestra != null) pasoActual.value = 2
+    if (d.ejecucion != null) pasoActual.value = 2
     else if ((d.totalRegistrosPoblacion ?? 0) > 0) pasoActual.value = 1
   },
   { immediate: true },
