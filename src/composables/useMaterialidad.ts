@@ -45,16 +45,19 @@ export function useGuardarMaterialidad(faseId: MaybeRefOrGetter<number>) {
 }
 
 /**
- * La materialidad global **calculada** de la sub-fase 4.1 del proyecto, para sugerirla en 4.2. `null`
- * mientras se carga, si 4.1 todavía no calculó nada, o sin `proyectoId`.
+ * La materialidad de la sub-fase 4.1 del proyecto, para que 4.2 sugiera la de ejecución. `null` mientras
+ * se carga, si 4.1 todavía no tiene nada, o sin `proyectoId`.
+ *
+ * Devuelve el objeto entero y no un monto suelto (2026-09-23): la sugerencia es **específica de la cuenta
+ * → de desempeño → global**, así que 4.2 necesita los tres escalones y la lista de cuentas para elegir.
  *
  * El id de 4.1 no se puede adivinar: se saca del índice de fases, igual que la sugerencia de riesgo de
  * 4.3. Las dos consultas quedan en la caché de TanStack Query, así que si 4.1 ya se abrió no hay
  * pedido nuevo.
  */
-export function useMaterialidadGlobalCalculada(proyectoId: MaybeRefOrGetter<number | undefined>) {
+export function useMaterialidad41(proyectoId: MaybeRefOrGetter<number | undefined>) {
   const indice = useIndiceFases(() => toValue(proyectoId) ?? 0)
   const fase41 = computed(() => fasePorCodigo(indice.data.value, '4.1'))
   const materialidad = useMaterialidad(() => fase41.value?.id ?? 0)
-  return computed(() => materialidad.data.value?.valorCalculado ?? null)
+  return computed(() => materialidad.data.value ?? null)
 }

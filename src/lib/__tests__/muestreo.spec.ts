@@ -8,6 +8,8 @@ import {
   totalColumnas,
   columnaParaApi,
   materialidadEjecucionSugerida,
+  BANDAS_CATEDRA,
+  TABLA_FACTORES,
   SIN_COLUMNA,
   type FilaPreview,
 } from '@/lib/muestreo'
@@ -150,30 +152,200 @@ describe('lib/muestreo', () => {
   })
 })
 
+/**
+ * La materialidad de ejecución que 4.2 sugiere: **específica de la cuenta → de desempeño → global**.
+ *
+ * Es el orden de los papeles de la cátedra. Antes se sugería siempre la global (venía del caso BEBA), y
+ * con la específica ya calculada en 4.1 esa quedaba sin alimentar nada.
+ */
 describe('materialidadEjecucionSugerida', () => {
-  it('sugiere la global calculada de 4.1 cuando no hay una guardada', () => {
-    expect(materialidadEjecucionSugerida(null, 487500)).toBe(487500)
-    expect(materialidadEjecucionSugerida(undefined, 487500)).toBe(487500)
+  /** El caso BEBA: sin redondeos, con sus cuatro cuentas. */
+  const beba = {
+    valorCalculado: 1965925.82,
+    valorRedondeado: null,
+    valorDesempenoCalculado: 1474444.37,
+    valorDesempenoRedondeado: null,
+    materialidadesEspecificas: [
+      { cuenta: 'Cuenta Corriente Banco Mercantil', saldo: 10255048.79, materialidad: 476243.09, orden: 0 },
+      { cuenta: 'Maquinaria', saldo: 18506163.26, materialidad: 639761.38, orden: 1 },
+    ],
+  }
+
+  it('usa la materialidad específica de la cuenta examinada', () => {
+    expect(materialidadEjecucionSugerida(null, beba, 'Maquinaria')).toEqual({
+      monto: 639761.38,
+      origen: 'ESPECIFICA',
+      cuenta: 'Maquinaria',
+    })
   })
 
-  /** Sin redondear: la práctica de BEBA usa todos los decimales de la calculada. */
-  it('no redondea', () => {
-    expect(materialidadEjecucionSugerida(null, 1965925.82)).toBe(1965925.82)
+  /** El nombre se compara normalizado: la ficha se escribe a mano y rara vez coincide en mayúsculas. */
+  it('encuentra la cuenta aunque cambien mayúsculas, acentos o puntuación', () => {
+    expect(materialidadEjecucionSugerida(null, beba, 'MAQUINARIA')?.monto).toBe(639761.38)
+    expect(materialidadEjecucionSugerida(null, beba, '  maquinaria.  ')?.monto).toBe(639761.38)
+  })
+
+  /** Con una sola cuenta no hay ambigüedad posible, aunque no se haya escrito cuál se examina. */
+  it('sin cuenta escrita, con una sola específica toma esa', () => {
+    const una = { ...beba, materialidadesEspecificas: [beba.materialidadesEspecificas[1]!] }
+    expect(materialidadEjecucionSugerida(null, una, null)).toEqual({
+      monto: 639761.38,
+      origen: 'ESPECIFICA',
+      cuenta: 'Maquinaria',
+    })
+  })
+
+  /** Con varias y sin nombre, elegir por el auditor es justamente lo que no hay que hacer. */
+  it('sin cuenta escrita y con varias específicas, baja al desempeño', () => {
+    expect(materialidadEjecucionSugerida(null, beba, null)).toEqual({
+      monto: 1474444.37,
+      origen: 'DESEMPENO',
+    })
+  })
+
+  it('una cuenta que no está en 4.1 también baja al desempeño', () => {
+    expect(materialidadEjecucionSugerida(null, beba, 'Inventarios')?.origen).toBe('DESEMPENO')
+  })
+
+  it('sin específicas ni desempeño, cae a la global', () => {
+    const soloGlobal = {
+      ...beba,
+      valorDesempenoCalculado: null,
+      materialidadesEspecificas: [],
+    }
+    expect(materialidadEjecucionSugerida(null, soloGlobal, null)).toEqual({
+      monto: 1965925.82,
+      origen: 'GLOBAL',
+    })
+  })
+
+  /** En cada escalón manda el redondeo si lo hay: es la misma regla que rige dentro de 4.1. */
+  it('prefiere el monto redondeado cuando el auditor redondeó', () => {
+    const macofi = {
+      valorCalculado: 14813.3,
+      valorRedondeado: 15000,
+      valorDesempenoCalculado: 11250,
+      valorDesempenoRedondeado: 11300,
+      materialidadesEspecificas: [],
+    }
+    expect(materialidadEjecucionSugerida(null, macofi, null)).toEqual({
+      monto: 11300,
+      origen: 'DESEMPENO',
+    })
   })
 
   /** Lo que el auditor ya confirmó no se pisa, aunque 4.1 haya cambiado después. */
-  it('no pisa una guardada', () => {
-    expect(materialidadEjecucionSugerida(15000, 487500)).toBeNull()
+  it('no sugiere nada si ya hay una guardada', () => {
+    expect(materialidadEjecucionSugerida(15000, beba, 'Maquinaria')).toBeNull()
   })
 
-  it('no sugiere nada si 4.1 todavía no calculó', () => {
-    expect(materialidadEjecucionSugerida(null, null)).toBeNull()
-    expect(materialidadEjecucionSugerida(null, undefined)).toBeNull()
+  it('no sugiere nada sin 4.1', () => {
+    expect(materialidadEjecucionSugerida(null, null, 'Maquinaria')).toBeNull()
+    expect(materialidadEjecucionSugerida(null, undefined, null)).toBeNull()
   })
 
-  /** El backend exige > 0: sugerir 0 sería ofrecer un valor que después se rechaza. */
-  it('no sugiere cero ni negativos', () => {
-    expect(materialidadEjecucionSugerida(null, 0)).toBeNull()
-    expect(materialidadEjecucionSugerida(null, -10)).toBeNull()
+  /** El backend exige > 0: ofrecer un cero sería ofrecer algo que después se rechaza. */
+  it('descarta los montos en cero o negativos en cada escalón', () => {
+    const cero = {
+      valorCalculado: 0,
+      valorRedondeado: null,
+      valorDesempenoCalculado: 0,
+      valorDesempenoRedondeado: null,
+      materialidadesEspecificas: [{ cuenta: 'A', saldo: 1, materialidad: 0, orden: 0 }],
+    }
+    expect(materialidadEjecucionSugerida(null, cero, 'A')).toBeNull()
+  })
+
+  /** Una 4.1 recién abierta no tiene nada: no se inventa un número. */
+  it('una 4.1 vacía no sugiere nada', () => {
+    expect(
+      materialidadEjecucionSugerida(null, {
+        valorCalculado: null,
+        valorRedondeado: null,
+        valorDesempenoCalculado: null,
+        valorDesempenoRedondeado: null,
+        materialidadesEspecificas: [],
+      }, null),
+    ).toBeNull()
+  })
+})
+
+/**
+ * La tabla de factores del papel de la cátedra, fila por fila.
+ *
+ * Es el puente entre la pantalla y su material: si esto se cae, lo que el sistema muestra dejó de
+ * coincidir con lo que dice su papel. Y es la misma función que usa el backend, `-ln(1 - confianza)`,
+ * así que los valores tienen que seguir dando eso.
+ */
+describe('TABLA_FACTORES', () => {
+  it.each([
+    [0.5, 0.7],
+    [0.55, 0.8],
+    [0.6, 0.9],
+    [0.65, 1.1],
+    [0.7, 1.2],
+    [0.75, 1.4],
+    [0.8, 1.6],
+    [0.85, 1.9],
+    [0.9, 2.3],
+    [0.95, 3],
+    [0.99, 4.6],
+  ])('con %s de confianza el factor es %s', (confianza, factor) => {
+    const fila = TABLA_FACTORES.find((f) => f.confianza === confianza)
+    expect(fila).toBeDefined()
+    expect(fila!.factor).toBe(factor)
+  })
+
+  /**
+   * Cada valor tiene que seguir saliendo de `-ln(1 - confianza)`.
+   *
+   * Se compara con una tolerancia de un decimal y no con el redondeo exacto porque **el papel no redondea
+   * siempre igual**: el 65 % lo lleva hacia arriba (1,0498 → 1,1) mientras que el 60 % lo lleva hacia abajo
+   * (0,9163 → 0,9). Lo que el test fija es que ninguna fila se aparte de la fórmula, no la regla de
+   * redondeo que usaron.
+   */
+  it('todas las filas salen de la fórmula', () => {
+    const desviadas = TABLA_FACTORES.filter(
+      (f) => Math.abs(-Math.log(1 - f.confianza) - f.factor) > 0.06,
+    )
+    expect(desviadas).toEqual([])
+  })
+
+  /**
+   * El 98 % queda fuera a propósito: el papel dice 3,7 y la fórmula da 3,91, así que es el único valor
+   * que no encaja y parece un error de tipeo suyo. Mostrarlo obligaría a contradecir su papel o al
+   * propio sistema.
+   */
+  it('no trae la fila del 98 %, que en el papel no cuadra', () => {
+    expect(TABLA_FACTORES.find((f) => f.confianza === 0.98)).toBeUndefined()
+  })
+
+  it('va de menor a mayor confianza, y el factor sube con ella', () => {
+    const confianzas = TABLA_FACTORES.map((f) => f.confianza)
+    expect(confianzas).toEqual([...confianzas].sort((a, b) => a - b))
+    const factores = TABLA_FACTORES.map((f) => f.factor)
+    expect(factores).toEqual([...factores].sort((a, b) => a - b))
+  })
+
+  /** El valor que originó la pregunta del usuario: 95 % es 3. */
+  it('95 % de confianza es factor 3', () => {
+    expect(TABLA_FACTORES.find((f) => f.confianza === 0.95)!.factor).toBe(3)
+  })
+})
+
+/** La segunda tabla del papel, transcrita tal cual: los tramos son texto porque así están escritos. */
+describe('BANDAS_CATEDRA', () => {
+  it('reproduce la tabla del papel', () => {
+    expect(BANDAS_CATEDRA).toEqual([
+      { riesgo: 'ALTO', confianza: '95 %', factor: '3' },
+      { riesgo: 'MODERADO', confianza: '80 – 90 %', factor: '1,6 – 2,3' },
+      { riesgo: 'BAJO', confianza: '65 – 75 %', factor: '1,1 – 1,4' },
+    ])
+  })
+
+  /** Su fila de riesgo alto usa el mismo 95 %/3 que la otra tabla: las dos tienen que decir lo mismo. */
+  it('el riesgo alto coincide con la tabla de factores', () => {
+    expect(BANDAS_CATEDRA.find((b) => b.riesgo === 'ALTO')!.confianza).toBe('95 %')
+    expect(TABLA_FACTORES.find((f) => f.confianza === 0.95)!.factor).toBe(3)
   })
 })

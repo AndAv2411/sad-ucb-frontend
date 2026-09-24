@@ -73,6 +73,18 @@ export interface ConfiguracionMuestreo {
   riesgoIncorreccionMaterial: NivelRiesgo | null
   /** ¿Hay una revisión analítica u otra prueba sustantiva sobre la misma afirmación? */
   otrosProcedimientosSustantivos: boolean
+  /**
+   * La ficha de la prueba (2026-09-23): las siete respuestas del papel de trabajo que describen **qué
+   * prueba es**. No entran en ningún cálculo — son lo que un revisor necesita para saber qué se probó.
+   * Antes caían todas en `justificacion`, que quedó de cajón de sastre.
+   */
+  finalidadPrueba: string | null
+  cuentaExaminada: string | null
+  objetivoPrueba: string | null
+  poblacionProbada: string | null
+  unidadMuestreo: string | null
+  procedimiento: string | null
+  definicionError: string | null
   justificacion: string | null
   /**
    * Bloqueo optimista (desde el 2026-09-16): la que vino al cargar, devuelta tal

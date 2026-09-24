@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
@@ -11,6 +11,9 @@ import { ref } from 'vue'
  * **no con `:min`**, que el proyecto prohíbe en los `InputNumber` porque PrimeVue recorta en
  * silencio. Este test es el que evita que un campo nuevo, o uno tocado, pierda el bloqueo.
  */
+/** Compartida entre los tests para poder mirar el cuerpo que sale hacia el backend. */
+const guardarMaterialidad = vi.fn<(body: unknown) => Promise<unknown>>().mockResolvedValue({})
+
 vi.mock('@/composables/useMaterialidad', () => ({
   useMaterialidad: () => ({
     data: ref(null),
@@ -19,8 +22,10 @@ vi.mock('@/composables/useMaterialidad', () => ({
     isFetching: ref(false),
     refetch: vi.fn<() => Promise<void>>(),
   }),
-  useGuardarMaterialidad: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
+  useGuardarMaterialidad: () => ({ mutateAsync: guardarMaterialidad, isPending: ref(false) }),
 }))
+
+beforeEach(() => guardarMaterialidad.mockClear())
 
 vi.mock('@/composables/useCambiosSinGuardar', () => ({
   useCambiosSinGuardar: () => ({ hayCambios: ref(false), marcarGuardado: vi.fn<() => void>() }),
@@ -247,5 +252,154 @@ describe('MaterialidadForm · rangos de referencia por base', () => {
     await w.vm.$nextTick()
 
     expect(w.text()).toMatch(/11[.,]250/)
+  })
+})
+
+/**
+ * Materialidad específica por cuenta (2026-09-23). Del papel de la cátedra: son **varias** cuentas, y el
+ * monto no se escribe — sale de materialidad de desempeño × √(saldo ÷ base).
+ */
+describe('MaterialidadForm · materialidad específica por cuenta', () => {
+  type Vm = {
+    form: {
+      valorBase: number | null
+      porcentajeSeleccionado: number | null
+      valorRedondeado: number | null
+      rangoDesempenoMin: number | null
+      rangoDesempenoMax: number | null
+      porcentajeDesempeno: number | null
+      valorDesempenoRedondeado: number | null
+      baseMaterialidadEspecifica: number | null
+      especificas: { cuenta: string; saldo: number | null; claveLocal: number }[]
+    }
+  }
+  const montar = () => {
+    const w = mount(MaterialidadForm, { props: { faseId: 1 } })
+    return { w, vm: w.vm as unknown as Vm }
+  }
+
+  /** Deja el formulario como el caso BEBA: desempeño 1.474.444,37 y base los ingresos. */
+  const cargarBeba = async (w: ReturnType<typeof mount>, vm: Vm) => {
+    vm.form.valorBase = 98296291.08
+    vm.form.porcentajeSeleccionado = 2
+    vm.form.rangoDesempenoMin = 70
+    vm.form.rangoDesempenoMax = 80
+    vm.form.porcentajeDesempeno = 75
+    vm.form.baseMaterialidadEspecifica = 98296291.08
+    await w.vm.$nextTick()
+  }
+
+  it('arranca sin cuentas y lo dice', () => {
+    const { w } = montar()
+
+    expect(w.find('[data-testid="sin-especificas"]').exists()).toBe(true)
+    expect(w.find('[data-testid="especificas"]').exists()).toBe(false)
+  })
+
+  it('agregar una cuenta abre una fila', async () => {
+    const { w, vm } = montar()
+    await w.find('[data-testid="agregar-especifica"]').trigger('click')
+
+    expect(vm.form.especificas).toHaveLength(1)
+    expect(w.find('[data-testid="especificas"]').exists()).toBe(true)
+  })
+
+  /** El caso de la cátedra, con sus cuatro cuentas y sus cuatro montos. */
+  it('calcula cada cuenta en vivo con los montos del caso de la cátedra', async () => {
+    const { w, vm } = montar()
+    await cargarBeba(w, vm)
+    vm.form.especificas = [
+      { cuenta: 'Cuenta Corriente Banco Mercantil', saldo: 10255048.79, claveLocal: 1 },
+      { cuenta: 'Cuentas por cobrar comerciales', saldo: 5278840.62, claveLocal: 2 },
+      { cuenta: 'Cuentas por cobrar comerciales', saldo: 4099500.29, claveLocal: 3 },
+      { cuenta: 'Maquinaria', saldo: 18506163.26, claveLocal: 4 },
+    ]
+    await w.vm.$nextTick()
+
+    expect(w.find('[data-testid="especifica-0"]').text()).toMatch(/476[.,]243[.,]09/)
+    expect(w.find('[data-testid="especifica-1"]').text()).toMatch(/341[.,]687[.,]51/)
+    expect(w.find('[data-testid="especifica-2"]').text()).toMatch(/301[.,]110[.,]07/)
+    expect(w.find('[data-testid="especifica-3"]').text()).toMatch(/639[.,]761[.,]38/)
+  })
+
+  /** Sin base no hay denominador: se muestra una raya, no un cero que parecería un resultado. */
+  it('sin base muestra una raya en vez de un monto', async () => {
+    const { w, vm } = montar()
+    await cargarBeba(w, vm)
+    vm.form.baseMaterialidadEspecifica = null
+    vm.form.especificas = [{ cuenta: 'A', saldo: 10255048.79, claveLocal: 1 }]
+    await w.vm.$nextTick()
+
+    expect(w.find('[data-testid="especifica-0"]').text()).toBe('—')
+  })
+
+  it('quitar una cuenta la saca de la lista', async () => {
+    const { w, vm } = montar()
+    vm.form.especificas = [
+      { cuenta: 'A', saldo: 1, claveLocal: 1 },
+      { cuenta: 'B', saldo: 2, claveLocal: 2 },
+    ]
+    await w.vm.$nextTick()
+    const quitar = w.findAll('button').filter((b) => b.attributes('aria-label')?.startsWith('Quitar la cuenta'))
+    await quitar[0]!.trigger('click')
+
+    expect(vm.form.especificas.map((e) => e.cuenta)).toEqual(['B'])
+  })
+
+  it('guarda la base y las cuentas, numeradas por su orden', async () => {
+    const { w, vm } = montar()
+    await cargarBeba(w, vm)
+    vm.form.especificas = [
+      { cuenta: '  Maquinaria  ', saldo: 18506163.26, claveLocal: 1 },
+      { cuenta: 'Caja', saldo: 100, claveLocal: 2 },
+    ]
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseMaterialidadEspecifica: 98296291.08,
+        materialidadesEspecificas: [
+          { cuenta: 'Maquinaria', saldo: 18506163.26, orden: 0 },
+          { cuenta: 'Caja', saldo: 100, orden: 1 },
+        ],
+      }),
+    )
+  })
+
+  /** Agregar una fila y no llenarla es lo más fácil del mundo: no se manda. */
+  it('las filas del todo vacías no se guardan', async () => {
+    const { w, vm } = montar()
+    await cargarBeba(w, vm)
+    vm.form.especificas = [
+      { cuenta: 'Caja', saldo: 100, claveLocal: 1 },
+      { cuenta: '', saldo: null, claveLocal: 2 },
+    ]
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).toHaveBeenCalledWith(
+      expect.objectContaining({
+        materialidadesEspecificas: [{ cuenta: 'Caja', saldo: 100, orden: 0 }],
+      }),
+    )
+  })
+
+  /** Pero una a medias sí es un error: se escribió algo, falta lo otro. */
+  it('una cuenta a medias no se guarda y lo dice junto al campo', async () => {
+    const { w, vm } = montar()
+    await cargarBeba(w, vm)
+    vm.form.especificas = [{ cuenta: 'Caja', saldo: null, claveLocal: 1 }]
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Indica el saldo')
+  })
+
+  it('una base en cero no se guarda', async () => {
+    const { w, vm } = montar()
+    vm.form.baseMaterialidadEspecifica = 0
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('mayor que cero')
   })
 })

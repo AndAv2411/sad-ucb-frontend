@@ -256,3 +256,26 @@ export function rangoSugeridoDistinto(
   const [min, max] = rangoDeBase(base, empresaPie)
   return rangoMin === min && rangoMax === max ? null : [min, max]
 }
+
+/**
+ * La materialidad específica de una cuenta: **materialidad de desempeño × √(saldo ÷ base)**.
+ *
+ * Sale de los dos casos de la cátedra, que la calculan igual con bases distintas: BEBA con los ingresos
+ * (1.474.444,37 × √(10.255.048,79 ÷ 98.296.291,08) = 476.243,09) y MACOFI con el total del activo
+ * (11.300 × √(1.096.481 ÷ 2.238.364) = 7.908,86). Las cuatro filas del ejemplo de BEBA dan exacto.
+ *
+ * Como el resto de 4.1, esto es **solo la vista previa**: el valor que vale lo calcula el backend con
+ * `BigDecimal`. Acá se reproduce para que el número esté a la vista mientras se escribe.
+ *
+ * Devuelve `null` si falta el desempeño o la base, o si la base no es positiva: sin denominador no hay raíz
+ * que sacar, y un cero ahí sería presentar como resultado algo que es un dato faltante.
+ */
+export function calcularMaterialidadEspecifica(
+  desempeno: number | null | undefined,
+  base: number | null | undefined,
+  saldo: number | null | undefined,
+): number | null {
+  if (desempeno == null || base == null || saldo == null) return null
+  if (!(base > 0) || saldo < 0) return null
+  return redondearMonto(desempeno * Math.sqrt(saldo / base))
+}

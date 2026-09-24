@@ -17,6 +17,23 @@ import { http } from '@/api/http'
  * vive en `lib/materialidad.ts`.
  */
 
+/**
+ * Una cuenta con materialidad específica (2026-09-23). Son **varias**: el caso de la cátedra lista cuatro.
+ *
+ * `materialidad` **solo viene de vuelta** — la calcula el backend con
+ * `materialidad de desempeño × √(saldo ÷ base)` y lo que mande el cliente se ignora. Es `null` mientras
+ * falte el desempeño o la base.
+ */
+export interface MaterialidadEspecificaCampos {
+  cuenta: string
+  saldo: number
+  orden: number
+}
+
+export interface MaterialidadEspecifica extends MaterialidadEspecificaCampos {
+  materialidad: number | null
+}
+
 export interface MaterialidadCampos {
   /** Entidad de interés público: cambia el rango de criterio aplicable. */
   empresaPie: boolean
@@ -35,6 +52,14 @@ export interface MaterialidadCampos {
   porcentajeDesempeno: number | null
   valorDesempenoRedondeado: number | null
   /**
+   * El denominador de la materialidad específica: ingresos o total del activo, **lo elige el auditor**.
+   * El papel de la cátedra rotula esa columna "INGRESO /ACTIVO" — BEBA usa los ingresos y MACOFI el
+   * activo, cuyo punto de referencia era otro. Es una sola base para todas las cuentas.
+   */
+  baseMaterialidadEspecifica: number | null
+  /** Reemplazo completo: llega la lista entera. Omitirla (`undefined`) deja la guardada. */
+  materialidadesEspecificas?: MaterialidadEspecificaCampos[]
+  /**
    * Bloqueo optimista (desde el 2026-09-16, igual que 1.1–2.2): la que vino al
    * cargar, devuelta tal cual. Si alguien guardó mientras tanto → 409
    * "Conflicto de edición" y no se escribe nada. `null` no compara.
@@ -48,6 +73,8 @@ export interface Materialidad extends MaterialidadCampos {
   materialidadCriterioMax: number | null
   valorCalculado: number | null
   valorDesempenoCalculado: number | null
+  /** Siempre viene, aunque sea vacía: quien la recorra no tiene que preguntar. */
+  materialidadesEspecificas: MaterialidadEspecifica[]
 }
 
 export function getMaterialidad(faseId: number) {

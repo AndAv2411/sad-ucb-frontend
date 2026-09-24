@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAX_PUNTO_REFERENCIA, maximo } from '@/schemas/limites'
+import { MAX_CUENTA_ESPECIFICA, MAX_PUNTO_REFERENCIA, maximo } from '@/schemas/limites'
 import {
   motivoDesempenoFueraDeRango,
   motivoPorcentajeFueraDelRango,
@@ -44,6 +44,44 @@ export const materialidadSchema = z
       .max(100, 'Máximo 100 %')
       .nullable(),
     valorDesempenoRedondeado: z.number().min(0, 'No puede ser negativo').nullable(),
+    /**
+     * El denominador de la materialidad específica: ingresos o total del activo. Tiene que ser **mayor
+     * que cero** cuando se usa, porque va abajo de una división; vacío está bien mientras no haya cuentas.
+     */
+    baseMaterialidadEspecifica: z
+      .number({ error: 'Debe ser un número' })
+      .gt(0, 'Tiene que ser mayor que cero')
+      .nullable(),
+    /**
+     * Una fila por cuenta.
+     *
+     * Las filas **del todo vacías se ignoran**: agregar una y no llenarla es lo más fácil del mundo, y no
+     * tiene que impedir guardar el resto del formulario. Una fila **a medias** sí es un error, porque ahí
+     * alguien empezó a escribir y se olvidó de lo otro.
+     *
+     * Va con `superRefine` y no con validaciones por campo para que el índice del error sea el de la fila
+     * **tal como se ve en pantalla**: si se filtraran las vacías antes de validar, los índices se correrían
+     * y el mensaje aparecería junto a la fila equivocada.
+     */
+    especificas: z
+      .array(z.object({ cuenta: z.string(), saldo: z.number().nullable() }))
+      .default([])
+      .superRefine((filas, ctx) => {
+        filas.forEach((fila, i) => {
+          const cuenta = fila.cuenta.trim()
+          if (cuenta === '' && fila.saldo == null) return
+          if (cuenta === '') {
+            ctx.addIssue({ code: 'custom', path: [i, 'cuenta'], message: 'Indica la cuenta' })
+          } else if (cuenta.length > MAX_CUENTA_ESPECIFICA) {
+            ctx.addIssue({ code: 'custom', path: [i, 'cuenta'], message: maximo(MAX_CUENTA_ESPECIFICA) })
+          }
+          if (fila.saldo == null) {
+            ctx.addIssue({ code: 'custom', path: [i, 'saldo'], message: 'Indica el saldo' })
+          } else if (fila.saldo < 0) {
+            ctx.addIssue({ code: 'custom', path: [i, 'saldo'], message: 'No puede ser negativo' })
+          }
+        })
+      }),
   })
   // Un rango invertido no lo detecta el backend y deja el criterio al revés en
   // pantalla, sin error visible. Es el único cruce que hace falta.

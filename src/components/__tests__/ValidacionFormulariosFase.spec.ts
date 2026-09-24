@@ -44,6 +44,8 @@ vi.mock('@/composables/useMaterialidad', () => ({
     rangoDesempenoMax: null,
     porcentajeDesempeno: null,
     valorDesempenoRedondeado: null,
+    baseMaterialidadEspecifica: null,
+    materialidadesEspecificas: [],
     materialidadCriterioMin: null,
     materialidadCriterioMax: null,
     valorCalculado: null,
@@ -51,7 +53,7 @@ vi.mock('@/composables/useMaterialidad', () => ({
   }),
   useGuardarMaterialidad: () => mutacion(guardarMaterialidad),
   // 4.2 sugiere la materialidad de ejecución desde 4.1; acá no viene al caso (sin sugerencia).
-  useMaterialidadGlobalCalculada: () => ref<number | null>(null),
+  useMaterialidad41: () => ref(null),
 }))
 
 vi.mock('@/composables/useMuestreo', () => ({
@@ -60,6 +62,13 @@ vi.mock('@/composables/useMuestreo', () => ({
     incorreccionEsperada: null,
     riesgoIncorreccionMaterial: null,
     otrosProcedimientosSustantivos: false,
+    finalidadPrueba: null,
+    cuentaExaminada: null,
+    objetivoPrueba: null,
+    poblacionProbada: null,
+    unidadMuestreo: null,
+    procedimiento: null,
+    definicionError: null,
     justificacion: null,
     poblacionNombre: 'Cartera',
     totalRegistrosPoblacion: 40,

@@ -16,6 +16,7 @@ import {
   baseDesdeTexto,
   calcularCriterio,
   calcularMaterialidad,
+  calcularMaterialidadEspecifica,
   diferenciaRedondeo,
   fraccionAPorcentaje,
   porcentajeAFraccion,
@@ -29,6 +30,7 @@ import { materialidadSchema } from '@/schemas/materialidad'
 import { DECIMALES_PORCENTAJE } from '@/schemas/limites'
 import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
+import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import type { MaterialidadCampos } from '@/api/materialidad'
 import { LOCALE_NUMEROS, bloquearSignoMenos } from '@/lib/formato'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
@@ -77,6 +79,12 @@ const soloLectura = computed(() => props.bloqueado === true)
  */
 const versionCargada = ref<string | null>(null)
 
+/** Una cuenta de la materialidad específica mientras se edita. El monto se deriva, no se escribe. */
+interface FilaEspecifica {
+  cuenta: string
+  saldo: number | null
+}
+
 /** Todo en unidades de pantalla: los porcentajes como porcentaje, no en fracción. */
 const form = reactive({
   empresaPie: false,
@@ -90,6 +98,8 @@ const form = reactive({
   rangoDesempenoMax: null as number | null,
   porcentajeDesempeno: null as number | null,
   valorDesempenoRedondeado: null as number | null,
+  baseMaterialidadEspecifica: null as number | null,
+  especificas: [] as ConClave<FilaEspecifica>[],
 })
 
 const { marcarGuardado } = useCambiosSinGuardar(form, () =>
@@ -112,6 +122,10 @@ watch(
     form.rangoDesempenoMax = d.rangoDesempenoMax
     form.porcentajeDesempeno = fraccionAPorcentaje(d.porcentajeDesempeno)
     form.valorDesempenoRedondeado = d.valorDesempenoRedondeado
+    form.baseMaterialidadEspecifica = d.baseMaterialidadEspecifica
+    form.especificas = conClaves(
+      (d.materialidadesEspecificas ?? []).map((e) => ({ cuenta: e.cuenta, saldo: e.saldo })),
+    )
     marcarGuardado()
   },
   { immediate: true },
@@ -139,6 +153,31 @@ const difGlobal = computed(() => diferenciaRedondeo(calculado.value, form.valorR
 const difDesempeno = computed(() =>
   diferenciaRedondeo(desempenoCalculado.value, form.valorDesempenoRedondeado),
 )
+
+/**
+ * La materialidad de desempeño sobre la que se calculan las específicas: la redondeada si la hay, y si no
+ * la calculada — la misma regla de `baseDeDesempeno`, porque BEBA no redondea y MACOFI sí.
+ */
+const desempenoParaEspecificas = computed(() =>
+  baseDeDesempeno(form.valorDesempenoRedondeado, desempenoCalculado.value),
+)
+
+/** El monto de cada cuenta, en vivo. `null` mientras falte el desempeño o la base. */
+function especificaDe(fila: FilaEspecifica): number | null {
+  return calcularMaterialidadEspecifica(
+    desempenoParaEspecificas.value,
+    form.baseMaterialidadEspecifica,
+    fila.saldo,
+  )
+}
+
+function agregarEspecifica() {
+  form.especificas.push(conClave({ cuenta: '', saldo: null }))
+}
+
+function quitarEspecifica(indice: number) {
+  form.especificas.splice(indice, 1)
+}
 
 // --- La tabla de rangos de la cátedra ---------------------------------------
 //
@@ -275,7 +314,10 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
   // que el usuario escribió y sobre lo que tiene sentido hablarle.
   const r = materialidadSchema.safeParse({ ...form })
   if (!r.success) {
-    for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
+    // La ruta **entera**, no solo el primer tramo: en las listas es `especificas.0.saldo`, y con `path[0]`
+    // todos los errores de filas caían en la misma clave "especificas" y no se mostraba ninguno junto a su
+    // campo. Para los campos sueltos el resultado es el mismo de antes.
+    for (const issue of r.error.issues) errores.value[issue.path.join('.')] = issue.message
     return false
   }
 
@@ -292,6 +334,11 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     rangoDesempenoMax: form.rangoDesempenoMax,
     porcentajeDesempeno: porcentajeAFraccion(form.porcentajeDesempeno),
     valorDesempenoRedondeado: form.valorDesempenoRedondeado,
+    baseMaterialidadEspecifica: form.baseMaterialidadEspecifica,
+    // Las filas vacías no se guardan: agregar una y no llenarla es lo más fácil del mundo.
+    materialidadesEspecificas: form.especificas
+      .filter((e) => e.cuenta.trim() !== '' || e.saldo != null)
+      .map((e, orden) => ({ cuenta: e.cuenta.trim(), saldo: e.saldo ?? 0, orden })),
     version: versionCargada.value,
   }
   try {
@@ -730,6 +777,132 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <p v-if="difDesempeno" class="text-xs text-surface-600 dark:text-surface-400">
                 Diferencia con lo calculado: {{ monto(difDesempeno) }}
               </p>
+            </div>
+          </section>
+
+          <!-- ---------- Paso 3: materialidad específica por cuenta ---------- -->
+          <!--
+            Del papel de la cátedra (2026-09-23). Son VARIAS cuentas, no una: el caso de BEBA lista cuatro.
+            El monto no se escribe, se deriva: materialidad de desempeño × √(saldo ÷ base). La base la elige
+            el auditor —ingresos o total del activo— porque los dos casos usan una distinta.
+          -->
+          <section class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5">
+            <h3 class="text-sm font-semibold">Materialidad específica por cuenta</h3>
+            <p class="text-xs text-surface-600 dark:text-surface-400 -mt-2">
+              Para las cuentas que llevan una materialidad propia. Se calcula
+              <strong>materialidad de desempeño × √(saldo de la cuenta ÷ base)</strong>.
+            </p>
+
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="baseMaterialidadEspecifica" :class="claseLabel">
+                Base (ingresos o total del activo)
+              </label>
+              <InputNumber
+                :locale="LOCALE_NUMEROS"
+                input-id="baseMaterialidadEspecifica"
+                v-model="form.baseMaterialidadEspecifica"
+                @keydown="bloquearSignoMenos"
+                :max-fraction-digits="2"
+                fluid
+                :disabled="soloLectura"
+              />
+              <Message
+                v-if="errores.baseMaterialidadEspecifica"
+                severity="error"
+                size="small"
+                variant="simple"
+              >
+                {{ errores.baseMaterialidadEspecifica }}
+              </Message>
+              <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+                El denominador de la raíz. Es la misma para todas las cuentas.
+              </p>
+            </div>
+
+            <p
+              v-if="!form.especificas.length"
+              class="text-sm text-surface-600 dark:text-surface-400"
+              data-testid="sin-especificas"
+            >
+              Todavía no hay cuentas con materialidad específica.
+            </p>
+
+            <div v-else class="flex flex-col gap-2" data-testid="especificas">
+              <div
+                v-for="(fila, i) in form.especificas"
+                :key="fila.claveLocal"
+                class="grid gap-2 sm:grid-cols-[1.6fr_1fr_auto_auto] items-start"
+              >
+                <div class="flex flex-col gap-1">
+                  <InputText
+                    v-model="fila.cuenta"
+                    placeholder="Cuenta"
+                    fluid
+                    :disabled="soloLectura"
+                    :invalid="!!errores[`especificas.${i}.cuenta`]"
+                    :aria-label="`Cuenta ${i + 1}`"
+                  />
+                  <Message
+                    v-if="errores[`especificas.${i}.cuenta`]"
+                    severity="error"
+                    size="small"
+                    variant="simple"
+                  >
+                    {{ errores[`especificas.${i}.cuenta`] }}
+                  </Message>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <InputNumber
+                    :locale="LOCALE_NUMEROS"
+                    v-model="fila.saldo"
+                    @keydown="bloquearSignoMenos"
+                    :max-fraction-digits="2"
+                    placeholder="Saldo"
+                    fluid
+                    :disabled="soloLectura"
+                    :invalid="!!errores[`especificas.${i}.saldo`]"
+                    :aria-label="`Saldo de la cuenta ${i + 1}`"
+                  />
+                  <Message
+                    v-if="errores[`especificas.${i}.saldo`]"
+                    severity="error"
+                    size="small"
+                    variant="simple"
+                  >
+                    {{ errores[`especificas.${i}.saldo`] }}
+                  </Message>
+                </div>
+
+                <p
+                  class="text-sm tabular-nums self-center px-1"
+                  :data-testid="`especifica-${i}`"
+                >
+                  {{ monto(especificaDe(fila)) }}
+                </p>
+
+                <Button
+                  v-if="!soloLectura"
+                  type="button"
+                  icon="pi pi-trash"
+                  text
+                  severity="danger"
+                  :aria-label="`Quitar la cuenta ${i + 1}`"
+                  @click="quitarEspecifica(i)"
+                />
+              </div>
+            </div>
+
+            <div v-if="!soloLectura">
+              <Button
+                type="button"
+                label="Agregar cuenta"
+                icon="pi pi-plus"
+                text
+                size="small"
+                data-testid="agregar-especifica"
+                @click="agregarEspecifica"
+              />
             </div>
           </section>
 

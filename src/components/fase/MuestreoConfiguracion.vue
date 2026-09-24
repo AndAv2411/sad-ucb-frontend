@@ -13,11 +13,11 @@ import {
   useEjecutarMuestreo,
 } from '@/composables/useMuestreo'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
-import { useMaterialidadGlobalCalculada } from '@/composables/useMaterialidad'
+import { useMaterialidad41 } from '@/composables/useMaterialidad'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import SugerenciaRiesgoMuestreo from '@/components/fase/SugerenciaRiesgoMuestreo.vue'
-import { NIVELES_RIESGO_OPCIONES } from '@/types/domain'
+import { ETIQUETA_NIVEL_RIESGO, NIVELES_RIESGO_OPCIONES } from '@/types/domain'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import {
@@ -27,7 +27,11 @@ import {
   formatearFraccionComoPorcentaje,
   formatearMonto,
 } from '@/lib/formato'
-import { materialidadEjecucionSugerida } from '@/lib/muestreo'
+import {
+  BANDAS_CATEDRA,
+  TABLA_FACTORES,
+  materialidadEjecucionSugerida,
+} from '@/lib/muestreo'
 import type { ConfiguracionMuestreo } from '@/api/muestreo'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
@@ -72,6 +76,13 @@ const form = reactive({
   incorreccionEsperada: null as number | null,
   riesgoIncorreccionMaterial: null as ConfiguracionMuestreo['riesgoIncorreccionMaterial'],
   otrosProcedimientosSustantivos: false,
+  finalidadPrueba: '',
+  cuentaExaminada: '',
+  objetivoPrueba: '',
+  poblacionProbada: '',
+  unidadMuestreo: '',
+  procedimiento: '',
+  definicionError: '',
   justificacion: '',
 })
 
@@ -88,6 +99,13 @@ watch(
     form.incorreccionEsperada = d.incorreccionEsperada
     form.riesgoIncorreccionMaterial = d.riesgoIncorreccionMaterial
     form.otrosProcedimientosSustantivos = d.otrosProcedimientosSustantivos
+    form.finalidadPrueba = d.finalidadPrueba ?? ''
+    form.cuentaExaminada = d.cuentaExaminada ?? ''
+    form.objetivoPrueba = d.objetivoPrueba ?? ''
+    form.poblacionProbada = d.poblacionProbada ?? ''
+    form.unidadMuestreo = d.unidadMuestreo ?? ''
+    form.procedimiento = d.procedimiento ?? ''
+    form.definicionError = d.definicionError ?? ''
     form.justificacion = d.justificacion ?? ''
     marcarGuardado()
   },
@@ -95,8 +113,10 @@ watch(
 )
 
 /**
- * La materialidad de ejecución se sugiere desde la **global calculada de 4.1** (2026-09-22): es la que
- * usan los papeles de la cátedra. Sigue siendo editable: es una sugerencia, no un enlace.
+ * La materialidad de ejecución se sugiere desde 4.1 en cascada: **específica de la cuenta → de desempeño →
+ * global** (2026-09-23). Es el orden de los papeles de la cátedra — el error tolerable de una cuenta
+ * concreta es su materialidad específica—, y en cada escalón manda el redondeo si lo hay. Sigue siendo
+ * editable: es una sugerencia, no un enlace.
  *
  * Es un `watch` aparte del que siembra el formulario porque 4.1 llega **por su cuenta y después**: hay
  * que esperar a la configuración y a la materialidad, en cualquier orden. Se aplica **una sola vez** —
@@ -108,29 +128,64 @@ watch(
  * Sin `proyectoId` (o en solo lectura) no se sugiere nada: quien revisa tiene que ver lo guardado, no una
  * sugerencia que nadie confirmó y que ni siquiera puede guardar.
  */
-const materialidadGlobal = useMaterialidadGlobalCalculada(() => props.proyectoId)
+const materialidad41 = useMaterialidad41(() => props.proyectoId)
 const sugerenciaMaterialidadAplicada = ref(false)
 
+/** Lo que 4.1 ofrece hoy para la cuenta que se está examinando, o `null` si no hay nada que ofrecer. */
+const sugerencia = computed(() =>
+  materialidadEjecucionSugerida(
+    query.data.value?.materialidadEjecucion,
+    materialidad41.value,
+    form.cuentaExaminada,
+  ),
+)
+
 watch(
-  [() => query.data.value, materialidadGlobal],
-  ([d, global]) => {
+  [() => query.data.value, materialidad41],
+  ([d]) => {
     if (sugerenciaMaterialidadAplicada.value || !d || soloLectura.value) return
-    const sugerida = materialidadEjecucionSugerida(d.materialidadEjecucion, global)
-    if (sugerida == null) return
+    const s = sugerencia.value
+    if (s == null) return
     sugerenciaMaterialidadAplicada.value = true
-    if (form.materialidadEjecucion == null) form.materialidadEjecucion = sugerida
+    if (form.materialidadEjecucion == null) form.materialidadEjecucion = s.monto
   },
   { immediate: true },
 )
 
 /** Mientras el campo siga con la sugerencia sin guardar; en cuanto se edita o se guarda, deja de decirlo. */
-const materialidadPrecargada = computed(() => {
-  const sugerida = materialidadEjecucionSugerida(
-    query.data.value?.materialidadEjecucion,
-    materialidadGlobal.value,
-  )
-  return sugerida != null && form.materialidadEjecucion === sugerida
+const materialidadPrecargada = computed(
+  () => sugerencia.value != null && form.materialidadEjecucion === sugerencia.value.monto,
+)
+
+/**
+ * De dónde sale el monto que se ofrece, dicho en palabras. Un monto suelto no se puede confirmar ni
+ * discutir; saber **cuál** de las tres materialidades es, sí.
+ */
+const origenSugerencia = computed(() => {
+  const s = sugerencia.value
+  if (s == null) return ''
+  if (s.origen === 'ESPECIFICA') return `la materialidad específica de «${s.cuenta}», de 4.1`
+  if (s.origen === 'DESEMPENO') return 'la materialidad de desempeño de 4.1'
+  return 'la materialidad global de 4.1'
 })
+
+/**
+ * La cuenta examinada tiene su propia materialidad específica en 4.1 y el campo tiene otro monto. Se
+ * **ofrece**, no se aplica: la sugerencia automática corre una sola vez al cargar, y para entonces la
+ * ficha de la prueba puede estar vacía todavía. Sin esto, quien escribe la cuenta después se queda sin
+ * enterarse de que 4.1 ya calculó su error tolerable.
+ */
+const especificaOfrecida = computed(() => {
+  if (soloLectura.value) return null
+  const s = materialidadEjecucionSugerida(null, materialidad41.value, form.cuentaExaminada)
+  if (s == null || s.origen !== 'ESPECIFICA') return null
+  return form.materialidadEjecucion === s.monto ? null : s
+})
+
+function usarEspecifica() {
+  const s = especificaOfrecida.value
+  if (s) form.materialidadEjecucion = s.monto
+}
 
 const hayPoblacion = computed(() => (query.data.value?.totalRegistrosPoblacion ?? 0) > 0)
 const calculo = computed(() => query.data.value?.calculo ?? null)
@@ -145,6 +200,54 @@ const yaEjecutado = computed(() => ejecucion.value != null)
 const confianza = computed(() =>
   calculo.value == null ? null : 1 - calculo.value.riesgoAceptacionIncorrecta,
 )
+
+/**
+ * Los siete campos de la ficha, en el orden del papel.
+ *
+ * La `ayuda` es el marcador de posición, y dice **qué va en el campo**, no un ejemplo. Hasta el
+ * 2026-09-23 eran las respuestas literales del caso de la cátedra —activos fijos, escrituras, pólizas de
+ * seguro—, y el usuario señaló que para otra auditoría no dicen nada: quien probaba cuentas por cobrar
+ * leía un texto sobre bienes raíces. Una consigna general sirve en cualquier encargo; un ejemplo de un
+ * caso ajeno, solo en ese caso.
+ */
+const CAMPOS_FICHA = [
+  {
+    id: 'finalidadPrueba',
+    etiqueta: 'Finalidad de la prueba',
+    ayuda: 'Qué se busca comprobar y con qué procedimiento general',
+  },
+  {
+    id: 'cuentaExaminada',
+    etiqueta: 'Cuenta examinada',
+    ayuda: 'La cuenta o rubro de los estados financieros que se somete a la prueba',
+  },
+  {
+    id: 'objetivoPrueba',
+    etiqueta: 'Objetivo de la prueba (la afirmación)',
+    ayuda:
+      'La afirmación que se prueba: existencia, integridad, exactitud, valuación, derechos y obligaciones, o corte',
+  },
+  {
+    id: 'poblacionProbada',
+    etiqueta: 'Población a ser probada',
+    ayuda: 'El conjunto completo de partidas del que sale la muestra, y a qué fecha',
+  },
+  {
+    id: 'unidadMuestreo',
+    etiqueta: 'Unidad de muestreo',
+    ayuda: 'Qué es cada elemento de la población: un saldo, una factura, un asiento…',
+  },
+  {
+    id: 'procedimiento',
+    etiqueta: 'Procedimiento a aplicar',
+    ayuda: 'Qué harás con cada elemento seleccionado para obtener la evidencia',
+  },
+  {
+    id: 'definicionError',
+    etiqueta: 'Definición de error',
+    ayuda: 'Qué hallazgo cuenta como error al examinar un elemento',
+  },
+] as const satisfies readonly { id: keyof typeof form; etiqueta: string; ayuda: string }[]
 
 /** Errores por campo del esquema. Vacío = el formulario está bien. */
 const errores = ref<Record<string, string>>({})
@@ -185,6 +288,13 @@ function cuerpo(): ConfiguracionMuestreo {
     incorreccionEsperada: form.incorreccionEsperada,
     riesgoIncorreccionMaterial: form.riesgoIncorreccionMaterial,
     otrosProcedimientosSustantivos: form.otrosProcedimientosSustantivos,
+    finalidadPrueba: form.finalidadPrueba.trim() || null,
+    cuentaExaminada: form.cuentaExaminada.trim() || null,
+    objetivoPrueba: form.objetivoPrueba.trim() || null,
+    poblacionProbada: form.poblacionProbada.trim() || null,
+    unidadMuestreo: form.unidadMuestreo.trim() || null,
+    procedimiento: form.procedimiento.trim() || null,
+    definicionError: form.definicionError.trim() || null,
     justificacion: form.justificacion.trim() || null,
     version: versionCargada.value,
   }
@@ -260,6 +370,69 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
       </Transition>
 
+      <!--
+        La rúbrica, arriba de todo (igual que en 4.1): de dónde sale el factor. Contesta la pregunta con la
+        que empezó este módulo — "si el factor de confianza con 3 es 95 %, ¿cómo se hallan esos valores?".
+
+        Son **datos de referencia**, no un cálculo: el factor que se ve en el bloque de abajo lo manda el
+        servidor. Se muestra al lado la banda que da la cátedra, con la diferencia a la vista en vez de
+        escondida: quien defienda el trabajo tiene que poder explicarla.
+      -->
+      <details class="rounded-lg border border-surface-200 dark:border-surface-700 p-3">
+        <summary class="text-xs font-medium cursor-pointer text-surface-700 dark:text-surface-300">
+          De dónde sale el factor de confiabilidad
+        </summary>
+
+        <div class="grid gap-4 mt-2 sm:grid-cols-2">
+          <table class="w-full text-xs border-collapse" data-testid="tabla-factor">
+            <thead>
+              <tr class="text-left text-surface-600 dark:text-surface-400">
+                <th class="py-1 pr-2 font-medium">Nivel de confianza</th>
+                <th class="py-1 px-2 font-medium">Factor de confianza</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="fila in TABLA_FACTORES"
+                :key="fila.confianza"
+                class="border-t border-surface-200 dark:border-surface-700"
+              >
+                <td class="py-1 pr-2 tabular-nums">
+                  {{ formatearFraccionComoPorcentaje(fila.confianza) }}
+                </td>
+                <td class="py-1 px-2 tabular-nums">{{ formatearFactor(fila.factor) }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <table class="w-full text-xs border-collapse self-start" data-testid="tabla-catedra">
+            <thead>
+              <tr class="text-left text-surface-600 dark:text-surface-400">
+                <th class="py-1 pr-2 font-medium">Reducción del riesgo requerida</th>
+                <th class="py-1 px-2 font-medium">Nivel de confianza</th>
+                <th class="py-1 px-2 font-medium">Factor de confianza</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="b in BANDAS_CATEDRA"
+                :key="b.riesgo"
+                class="border-t border-surface-200 dark:border-surface-700"
+              >
+                <td class="py-1 pr-2">{{ ETIQUETA_NIVEL_RIESGO[b.riesgo] }}</td>
+                <td class="py-1 px-2 tabular-nums">{{ b.confianza }}</td>
+                <td class="py-1 px-2 tabular-nums">{{ b.factor }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="mt-2 text-xs text-surface-600 dark:text-surface-400">
+          El sistema deriva el factor del riesgo de incorrección material que valoraste en 4.3; no hace
+          falta escribirlo.
+        </p>
+      </details>
+
       <!-- La población que se importó: de solo lectura, sale del Excel y de las partidas específicas. -->
       <div
         v-if="hayPoblacion"
@@ -291,6 +464,32 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
 
       <form class="flex flex-col gap-4" @submit.prevent="guardarFormulario()">
+        <!--
+          La ficha de la prueba (2026-09-23): las siete respuestas del papel de trabajo de la cátedra que
+          describen QUÉ prueba es. No entran en ningún cálculo — son lo que un revisor necesita para saber
+          qué se probó y cómo. Antes caían todas en "Justificación", que había quedado de cajón de sastre.
+        -->
+        <section class="flex flex-col gap-3">
+          <h3 class="text-sm font-semibold">La prueba</h3>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div v-for="campo in CAMPOS_FICHA" :key="campo.id" class="flex flex-col gap-1.5">
+              <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
+              <Textarea
+                :id="campo.id"
+                v-model="form[campo.id]"
+                rows="2"
+                auto-resize
+                fluid
+                :disabled="soloLectura"
+                :placeholder="campo.ayuda"
+              />
+              <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                {{ errores[campo.id] }}
+              </Message>
+            </div>
+          </div>
+        </section>
+
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
             <label for="materialidadEjecucion" :class="claseLabel">Materialidad de ejecución</label>
@@ -311,15 +510,41 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             >
               {{ errores.materialidadEjecucion }}
             </Message>
+            <!--
+              La sugerencia dice **cuál** de las tres materialidades de 4.1 es. Un monto suelto no se puede
+              confirmar ni discutir; "la específica de Maquinaria", sí.
+            -->
             <p
               v-if="materialidadPrecargada && !soloLectura"
               class="text-xs text-surface-600 dark:text-surface-400"
+              data-testid="origen-sugerencia"
             >
-              Sugerida: la materialidad global calculada en 4.1
-              ({{ formatearMonto(materialidadGlobal) }}) — puedes ajustarla.
+              Sugerida: {{ origenSugerencia }} — puedes ajustarla.
+            </p>
+            <!--
+              La cuenta escrita en la ficha tiene su propia materialidad específica y el campo dice otra
+              cosa. Se ofrece con un botón porque la sugerencia automática ya corrió: al cargar, la ficha
+              podía estar vacía.
+            -->
+            <p
+              v-else-if="especificaOfrecida"
+              class="text-xs text-surface-600 dark:text-surface-400"
+              data-testid="ofrece-especifica"
+            >
+              4.1 calculó la materialidad específica de «{{ especificaOfrecida.cuenta }}»:
+              {{ formatearMonto(especificaOfrecida.monto) }}
+              <Button
+                label="Usarla"
+                size="small"
+                text
+                class="!py-0 !px-1 !text-xs"
+                data-testid="usar-especifica"
+                @click="usarEspecifica"
+              />
             </p>
             <p v-else class="text-xs text-surface-600 dark:text-surface-400">
-              El error tolerable. Se sugiere la materialidad global calculada en 4.1.
+              El error tolerable. Se sugiere desde 4.1: la materialidad específica de la cuenta si la hay,
+              y si no la de desempeño o la global.
             </p>
           </div>
 

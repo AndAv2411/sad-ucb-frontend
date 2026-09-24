@@ -74,6 +74,9 @@ export const MAX_POBLACION_NOMBRE = 150
 /** `materialidad_ejecucion` e `incorreccion_esperada` son `NUMERIC(14,2)`: doce cifras enteras. */
 export const MAX_MONTO_MUESTREO = 999_999_999_999.99
 
+/** `materialidad_especifica.cuenta` (V30, 2026-09-23): el nombre de la cuenta con materialidad propia. */
+export const MAX_CUENTA_ESPECIFICA = 200
+
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500
 

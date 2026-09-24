@@ -21,12 +21,22 @@ const monto = z
   .number({ error: 'Debe ser un número' })
   .max(MAX_MONTO_MUESTREO, 'Es demasiado grande: máximo 999.999.999.999,99')
 
+/** Los textos libres de la ficha y la justificación: columnas TEXT, con el tope de cordura de la UI. */
+const texto = z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO))
+
 export const configuracionMuestreoSchema = z.object({
   materialidadEjecucion: monto.gt(0, 'Tiene que ser mayor que cero').nullable(),
   incorreccionEsperada: monto.min(0, 'No puede ser negativa').nullable(),
   riesgoIncorreccionMaterial: z.enum(['ALTO', 'MODERADO', 'BAJO']).nullable(),
   otrosProcedimientosSustantivos: z.boolean(),
-  justificacion: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
+  finalidadPrueba: texto,
+  cuentaExaminada: texto,
+  objetivoPrueba: texto,
+  poblacionProbada: texto,
+  unidadMuestreo: texto,
+  procedimiento: texto,
+  definicionError: texto,
+  justificacion: texto,
 })
 
 export type ConfiguracionMuestreoForm = z.infer<typeof configuracionMuestreoSchema>

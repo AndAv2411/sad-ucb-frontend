@@ -13,6 +13,7 @@ import {
   baseDesdeTexto,
   rangoDeBase,
   rangoSugeridoDistinto,
+  calcularMaterialidadEspecifica,
 } from '@/lib/materialidad'
 
 /**
@@ -295,5 +296,58 @@ describe('rangoSugeridoDistinto', () => {
   /** Con una base que no está en la tabla no hay nada que sugerir, y no se inventa. */
   it('no sugiere nada si la base no se reconoce', () => {
     expect(rangoSugeridoDistinto('Costo de ventas', false, 1, 2)).toBeNull()
+  })
+})
+
+/**
+ * La materialidad específica por cuenta: desempeño × √(saldo ÷ base).
+ *
+ * Los cuatro montos vienen del caso BEBA de la cátedra, que trae la fórmula escrita en la celda. Es el
+ * puente entre el código y su material: si esto se cae, el número de la pantalla dejó de coincidir con
+ * su papel, y no se toca sin una fuente que diga otra cosa.
+ */
+describe('calcularMaterialidadEspecifica', () => {
+  /** Desempeño 1.474.444,37 y base los ingresos, 98.296.291,08. */
+  const beba = (saldo: number) => calcularMaterialidadEspecifica(1474444.37, 98296291.08, saldo)
+
+  it.each([
+    ['Cuenta corriente', 10255048.79, 476243.09],
+    ['Cuentas por cobrar comerciales', 5278840.62, 341687.51],
+    ['Cuentas por cobrar comerciales', 4099500.29, 301110.07],
+    ['Maquinaria', 18506163.26, 639761.38],
+  ])('%s con saldo %d da %d', (_cuenta, saldo, esperado) => {
+    expect(beba(saldo)).toBe(esperado)
+  })
+
+  /** El otro caso, que redondea y usa el total del activo como base. */
+  it('reproduce también el caso que redondea: 11.300 × √(1.096.481 ÷ 2.238.364)', () => {
+    expect(calcularMaterialidadEspecifica(11300, 2238364, 1096481)).toBe(7908.86)
+  })
+
+  /** Sin denominador no hay raíz que sacar, y un cero sería presentar un dato faltante como resultado. */
+  it('sin base, sin desempeño o sin saldo no calcula', () => {
+    expect(calcularMaterialidadEspecifica(null, 100, 10)).toBeNull()
+    expect(calcularMaterialidadEspecifica(100, null, 10)).toBeNull()
+    expect(calcularMaterialidadEspecifica(100, 100, null)).toBeNull()
+  })
+
+  it('una base en cero o negativa no calcula', () => {
+    expect(calcularMaterialidadEspecifica(100, 0, 10)).toBeNull()
+    expect(calcularMaterialidadEspecifica(100, -5, 10)).toBeNull()
+  })
+
+  it('un saldo negativo no calcula: la raíz de un negativo no es un monto', () => {
+    expect(calcularMaterialidadEspecifica(100, 100, -1)).toBeNull()
+  })
+
+  /** Un saldo igual a la base da la materialidad de desempeño entera: √1 = 1. */
+  it('con el saldo igual a la base devuelve el desempeño completo', () => {
+    expect(calcularMaterialidadEspecifica(11300, 2238364, 2238364)).toBe(11300)
+  })
+
+  /** A mayor saldo, mayor materialidad: si se invirtiera, la pantalla mentiría sin dar error. */
+  it('crece con el saldo', () => {
+    expect(beba(18506163.26)!).toBeGreaterThan(beba(10255048.79)!)
+    expect(beba(10255048.79)!).toBeGreaterThan(beba(4099500.29)!)
   })
 })

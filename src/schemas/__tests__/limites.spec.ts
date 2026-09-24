@@ -42,6 +42,8 @@ const materialidad = (extra: Record<string, unknown> = {}) => ({
   rangoDesempenoMax: null,
   porcentajeDesempeno: null,
   valorDesempenoRedondeado: null,
+  baseMaterialidadEspecifica: null,
+  especificas: [],
   ...extra,
 })
 const muestreo = (extra: Record<string, unknown> = {}) => ({
@@ -49,6 +51,13 @@ const muestreo = (extra: Record<string, unknown> = {}) => ({
   incorreccionEsperada: null,
   riesgoIncorreccionMaterial: null,
   otrosProcedimientosSustantivos: false,
+  finalidadPrueba: '',
+  cuentaExaminada: '',
+  objetivoPrueba: '',
+  poblacionProbada: '',
+  unidadMuestreo: '',
+  procedimiento: '',
+  definicionError: '',
   justificacion: '',
   ...extra,
 })

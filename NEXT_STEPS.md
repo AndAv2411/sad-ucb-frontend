@@ -58,7 +58,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **719 tests** (backend: 382; ensayo contra el backend real: 125/125).
+**Calidad medida:** **781 tests** (backend: 392; ensayo contra el backend real: 125/125).
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
@@ -3195,3 +3195,180 @@ guarda y calcula lo mismo.
 
 27 tests nuevos (lib y formulario), con comprobación de mutación sobre la regla del desempeño.
 **719 tests** (backend: 382). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — La rúbrica del factor en 4.2
+
+Primer punto del plan para actualizar la pantalla de muestreo con lo que salió de los papeles de la
+cátedra. Contesta la pregunta con la que empezó este módulo: *"si el factor de confianza con 3 es 95 %,
+¿cómo se hallan esos valores?"*.
+
+Arriba del formulario, plegada, igual que la de 4.1:
+
+- **Las seis combinaciones del cuestionario** con su riesgo de aceptación y su factor, y la fila de lo
+  elegido resaltada. Son **datos de referencia, no un cálculo**: el factor que se ve abajo lo manda el
+  servidor y esta pantalla no lo reproduce — hay una sola fuente. Las constantes son espejo de
+  `ModeloMuestreoMumTest` del backend, y un test las ata a esos mismos seis pares para que no queden
+  viejas explicando una cosa mientras la pantalla muestra otra.
+- **La banda de la cátedra al lado**, con la diferencia a la vista: coincidimos en riesgo alto (3,00) y
+  quedamos **por encima** en moderado (2,49 contra 1,6–2,3) y bajo (1,80 contra 1,1–1,4), o sea del lado
+  de la muestra más grande. Esconder esa diferencia sería lo peor que se puede hacer con ella: quien
+  defienda el trabajo tiene que poder explicarla.
+- La fórmula escrita en una línea: riesgo de aceptación = 5 % ÷ (riesgo de incorrección material × otros
+  procedimientos), y factor = −ln(riesgo).
+
+**Un test viejo hubo que corregirlo**, y vale anotar por qué: prohibía que los números 2,31 y 4,61
+aparecieran en cualquier parte de la pantalla, como prueba de que el factor ya no se teclea. Ahora esos
+números salen legítimamente en la rúbrica que los explica. La aserción pasó a vigilar lo que de verdad
+importaba —que no haya campo para escribir el factor ni texto que lo pida—, que es lo que el test quería
+decir desde el principio.
+
+**Verificado en el navegador** con la población de BEBA, en un proyecto temporal que se borró: 7
+comprobaciones (arriba del formulario y plegada; las seis combinaciones; la fórmula; la banda; el aviso de
+la diferencia; ninguna fila resaltada sin riesgo elegido; y al elegir Moderado se resalta solo la suya).
+
+13 tests nuevos. **738 tests** (backend: 382). `type-check`, `lint` y build en verde.
+
+**Lo que sigue en 4.2** (plan acordado, sin empezar): la **ficha de la prueba** —los siete campos de texto
+del papel que hoy caen todos en "Justificación": finalidad, cuenta examinada, objetivo/afirmación,
+población a probar, unidad de muestreo, procedimiento y definición de error—, migración V30 y todo
+opcional; enganchar la sugerencia de materialidad a la **específica** cuando exista en 4.1; y la
+**selección**, donde el papel hace "cada N ítems" y nosotros vamos por peso monetario — decisión pendiente
+del usuario.
+
+### 2026-09-23 — Materialidad específica por cuenta en 4.1
+
+La pieza que más faltaba de los papeles de la cátedra. Una **lista** de cuentas —el caso de BEBA tiene
+cuatro— con su saldo, y el monto derivado al lado: **materialidad de desempeño × √(saldo ÷ base)**. La base
+es una sola para todas y la elige el auditor (ingresos o total del activo), porque los dos casos usan una
+distinta.
+
+El monto no se escribe: se calcula en vivo mientras se teclea, como el resto de 4.1, y el valor que vale lo
+recalcula el backend.
+
+**Dos defectos que aparecieron al hacerlo**, los dos encontrados por tests que escribí esperando que
+pasaran:
+
+1. **Los errores de fila no se mostraban nunca.** El formulario guardaba `errores[issue.path[0]]`, y en una
+   lista la ruta es `especificas.0.saldo`: todos los errores de todas las filas caían en la misma clave
+   `especificas` y la plantilla, que busca por la ruta entera, no encontraba ninguno. Ahora se guarda la ruta
+   completa. `MatrizRiesgos.vue` y `MuestreoConfiguracion.vue` tienen el mismo `path[0]`, pero **sin listas
+   anidadas**, así que ahí no cambia nada — queda anotado por si alguna crece.
+2. **Una fila vacía impedía guardar el formulario entero.** Agregar una cuenta y no llenarla es lo más fácil
+   del mundo. Ahora las filas del todo vacías se ignoran, y una **a medias** sí avisa junto al campo. Va con
+   `superRefine` y no con validaciones por campo a propósito: si se filtraran las vacías antes de validar,
+   los índices se correrían y el mensaje aparecería junto a la fila equivocada.
+
+**Verificado en el navegador**, en un proyecto temporal que se borró: 6 comprobaciones con el caso BEBA
+entero —base ingresos, 2 %, desempeño 75 % → 1.474.444,37, y las cuatro cuentas dando 476.243,09 /
+341.687,51 / 301.110,07 / 639.761,38—, más que una cuenta a medias avisa y no guarda, que el backend calcula
+lo mismo y que al reabrir se ven las cuatro.
+
+19 tests nuevos. **757 tests** (backend: 388). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — La ficha de la prueba en 4.2
+
+El usuario señaló, con razón, que 4.2 "se veía exactamente igual": lo anterior había sido una tabla
+**plegada**, y lo sustancial de sus Excel seguía sin estar. Esto sí cambia la pantalla.
+
+Una sección nueva, **"La prueba"**, arriba del cuestionario numérico, con los siete campos del papel de
+trabajo: finalidad, cuenta examinada, objetivo (la afirmación), población a ser probada, unidad de muestreo,
+procedimiento a aplicar y definición de error. Cada uno lleva como marcador de posición **la respuesta del
+caso de la cátedra**, que dice mejor que cualquier ayuda qué se espera ahí.
+
+**"Justificación" se queda y cambia de sentido**: deja de ser el cajón donde iba todo y vuelve a ser lo que
+dice, el juicio profesional detrás del cuestionario.
+
+**Verificado en el navegador**, en un proyecto temporal que se borró: 6 comprobaciones con las respuestas
+del caso MACOFI —los siete rótulos, que se guardan, que al reabrir siguen ahí, que la justificación sigue
+aparte y que **la ficha no toca el cálculo**—.
+
+7 tests nuevos. **764 tests** (backend: 392). `type-check`, `lint` y build en verde.
+
+**Lo que queda de 4.2**, sin empezar: enganchar la sugerencia de materialidad a la **específica** de 4.1
+ahora que existe (hoy se sugiere la global, que viene de BEBA; MACOFI usa la de desempeño y lo correcto es
+la específica de la cuenta), y la **selección**, donde el papel hace "cada N ítems" y nosotros vamos por peso
+monetario — decisión pendiente del usuario entre las tres salidas que se le plantearon.
+
+### 2026-09-23 — El panel del factor, más corto: solo las tablas del papel
+
+El usuario dijo que el desplegable "De dónde sale el factor de confiabilidad" se veía **muy confuso** y
+pidió que mostrara solo lo que está en sus Excel. Tenía razón, y el motivo es concreto: la tabla de seis
+combinaciones que traía **la había armado yo**, derivada de nuestro modelo, y no estaba en su material.
+Encima llevaba la fórmula escrita en prosa y un párrafo comparando nuestro modelo con su banda.
+
+Ahora el panel son **las dos tablas de la hoja MUESTREO, tal como están ahí**, lado a lado: la de nivel de
+confianza → factor (50 % a 99 %) y la de reducción del riesgo requerida → confianza → factor. Más una sola
+línea de cierre: el factor lo deriva el sistema del riesgo valorado en 4.3, no hace falta escribirlo.
+
+**Falta a propósito la fila del 98 %.** Su papel dice 3,7 ahí, la fórmula da 3,91 y el sistema calcularía
+3,92: es el único valor de las doce filas que no encaja, y parece un error de tipeo en su planilla.
+Mostrarlo obligaría a elegir entre contradecir su papel o contradecir al propio sistema.
+
+`COMBINACIONES_FACTOR` y `combinacionDe` se eliminaron con sus tests: sin la tabla en pantalla eran código
+muerto. En su lugar, `TABLA_FACTORES`, con un test que comprueba que **ninguna fila se aparta de
+`-ln(1 - confianza)`**. La tolerancia es de un decimal y no del redondeo exacto porque su papel no redondea
+siempre igual: el 65 % lo lleva hacia arriba (1,0498 → 1,1) y el 60 % hacia abajo (0,9163 → 0,9).
+
+Al recortar borré sin querer `CAMPOS_FICHA` del componente; lo atrapó `type-check` y quedó restaurado.
+
+**Verificado en el navegador**: 5 comprobaciones, incluida una que cuenta lo que hay dentro del panel (dos
+tablas, catorce filas, una sola línea de texto) en vez de medir píxeles, que era un umbral inventado por mí.
+
+**767 tests** (backend: 392). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — 4.2 toma la materialidad de la cascada de 4.1
+
+Cierra la cadena que faltaba: la materialidad específica que 4.1 calcula ya **alimenta** 4.2, en vez de
+quedar ahí mostrada sin servir para nada.
+
+El orden es **específica de la cuenta → de desempeño → global**, y es el de los papeles: el error tolerable
+de una cuenta concreta es su materialidad específica. Antes se sugería siempre la global, que venía del caso
+BEBA; MACOFI usa la de desempeño. En cada escalón manda el **redondeo si lo hay**, la misma regla que ya
+rige dentro de 4.1.
+
+- **La cuenta se busca por el nombre de la ficha** (`cuentaExaminada`, de la V31), normalizado: "MAQUINARIA"
+  encuentra a "Maquinaria". Si no se escribió ninguna pero 4.1 tiene **una sola** específica, se toma esa —
+  con una sola no hay ambigüedad. Con varias y sin nombre **no se elige ninguna** y se baja al desempeño:
+  elegir por el auditor es justo lo que no hay que hacer.
+- **La sugerencia dice cuál es**: "Sugerida: la materialidad específica de «Maquinaria», de 4.1". Un monto
+  suelto no se puede confirmar ni discutir.
+- **Y hay un botón para el caso que la carga automática no cubre.** La sugerencia corre una vez al abrir, y
+  ahí la ficha puede estar vacía todavía; si la cuenta se escribe después, aparece "4.1 calculó la
+  materialidad específica de «Maquinaria»: 639.761,38 — Usarla". Se ofrece, no se aplica.
+
+`useMaterialidadGlobalCalculada` pasó a ser `useMaterialidad41` y devuelve el objeto entero: hacen falta los
+tres escalones y la lista de cuentas, no un monto suelto.
+
+**Verificado en el navegador** de punta a punta, con 4.1 cargada con el caso BEBA y dos cuentas: sin cuenta
+escrita sugiere el desempeño (1.474.444,37); al escribir "Maquinaria" ofrece su específica (639.761,38); al
+usarla el campo cambia; el backend guarda las dos cosas; y al reabrir **no vuelve a sugerir**, porque ya hay
+una guardada. 5 de 5.
+
+16 tests nuevos. **779 tests** (backend: 392). `type-check`, `lint` y build en verde.
+
+### 2026-09-23 — Las ayudas de la ficha, generales en vez del caso
+
+El usuario señaló que los marcadores de posición de los siete campos de 4.2 **repetían las respuestas
+literales del caso de la cátedra** —activos fijos, escrituras, pólizas de seguro, "diferencia de lo
+recontado con lo registrado"—, y que así no se entiende qué va en cada campo. Tenía razón, y el motivo es
+simple: quien prueba cuentas por cobrar leía un texto sobre bienes raíces. Una consigna general sirve en
+cualquier encargo; un ejemplo de un caso ajeno, solo en ese caso.
+
+Ahora cada una dice **qué va en el campo**: *"La cuenta o rubro de los estados financieros que se somete a
+la prueba"*, *"Qué es cada elemento de la población: un saldo, una factura, un asiento…"*, *"Qué hallazgo
+cuenta como error al examinar un elemento"*. La del objetivo lleva la lista de afirmaciones —existencia,
+integridad, exactitud, valuación, derechos y obligaciones, corte—, que es la que más se confunde.
+
+Dos tests lo fijan: uno comprueba el texto de cuatro campos y el otro que **ninguno** vuelva a traer el
+vocabulario del caso. Se verificó por mutación que los dos fallan si se reintroduce.
+
+**Verificado en el navegador**, leyendo los siete marcadores tal como los ve el auditor. Ahí apareció algo
+que conviene anotar: la primera corrida mostró el texto viejo aunque el archivo en disco ya estaba bien —
+**Vite no se enteró del cambio porque el archivo se restauró con `mv`**, que no dispara su vigilancia. Se
+resolvió reescribiendo el archivo. Si algo no se refleja en la pantalla y los tests pasan, es el primer
+sospechoso.
+
+De paso quedó corregido un comentario del componente que seguía diciendo que la materialidad se sugiere
+desde la global, cuando desde hoy es la cascada.
+
+**781 tests** (backend: 392). `type-check`, `lint` y build en verde.
