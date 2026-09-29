@@ -3,11 +3,11 @@ import { computed, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
 import DatePicker from 'primevue/datepicker'
 import Select from 'primevue/select'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
+import CampoNumero from '@/components/CampoNumero.vue'
 import SelectorPeriodo from '@/components/proyecto/SelectorPeriodo.vue'
 import { MONEDAS, proyectoEditarSchema } from '@/schemas/proyecto'
 import { useActualizarProyecto } from '@/composables/useProyectos'
@@ -17,7 +17,6 @@ import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { Proyecto } from '@/api/proyectos'
 import type { Moneda } from '@/types/domain'
-import { LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Edición de los datos generales del proyecto (Figura 17).
@@ -196,12 +195,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <div class="flex flex-col gap-1.5">
           <label for="editHoras" :class="claseLabel">Horas presupuestadas</label>
-          <InputNumber
-            :locale="LOCALE_NUMEROS"
+          <CampoNumero
             input-id="editHoras"
             v-model="form.horasPresupuestadas"
-            :max-fraction-digits="2"
-            fluid
+            unidad="horas"
             placeholder="Opcional"
           />
         </div>

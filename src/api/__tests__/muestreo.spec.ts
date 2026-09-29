@@ -54,7 +54,20 @@ describe('api/muestreo', () => {
     // usuario todavía no dijo qué es cada columna. Antes se afirmaba
     // `config === undefined`, que era un proxy frágil — dejó de valer en cuanto
     // la llamada sumó un `timeout`, sin que nada del contrato hubiera cambiado.
-    expect((config as { params?: unknown } | undefined)?.params).toBeUndefined()
+    // Por lo mismo tampoco se afirma `params === undefined`: al sumarse
+    // `desdeFila` (2026-09-24) pasó a ser siempre un objeto, vacío si no hay
+    // nada que mandar. Lo que se afirma es la intención: no va ningún parámetro.
+    expect(Object.keys((config as { params?: object }).params ?? {})).toEqual([])
+  })
+
+  /** La tanda siguiente de la vista previa, para buscar la cabecera más abajo. */
+  it('la vista previa pide la tanda que arranca en la fila indicada', async () => {
+    post.mockResolvedValue({ data: { hojas: [], hoja: 0, filas: [] } })
+    await vistaPreviaPoblacion(700, XLSX, 0, 31)
+    expect((post.mock.calls[0]![2] as { params: unknown }).params).toEqual({
+      hoja: 0,
+      desdeFila: 31,
+    })
   })
 
   /** La hoja 0 es una hoja: un `if (hoja)` la descartaría y el backend leería la primera visible. */

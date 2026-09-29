@@ -68,20 +68,40 @@ const iniciales = computed(() =>
     .toUpperCase(),
 )
 
+/** Enlaces del menú lateral (celular): van sobre la superficie del Drawer. */
 const claseLink =
   'px-3 py-2 rounded-md text-sm text-surface-600 dark:text-surface-300 transition-colors duration-150 hover:bg-surface-100 dark:hover:bg-surface-800'
 const claseLinkActivo =
   '!text-primary-600 dark:!text-primary-400 bg-surface-100 dark:bg-surface-800'
+
+/**
+ * Enlaces del encabezado (2026-09-28): van sobre la barra azul institucional,
+ * así que en blanco. El inactivo en blanco al 80 % queda en 5,8:1 sobre el azul
+ * 700; el activo se marca con fondo y peso, no con amarillo, que ya está en la
+ * franja de abajo —dos acentos amarillos juntos competirían entre sí.
+ */
+const claseLinkCabecera =
+  'px-3 py-2 rounded-md text-sm text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white'
+const claseLinkCabeceraActivo = '!text-white bg-white/15 font-medium'
+
+/** Botones de ícono sobre la barra azul: el gris de `severity="secondary"` no se leería. */
+const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
 </script>
 
 <template>
   <div class="min-h-full flex flex-col bg-surface-50 dark:bg-surface-950">
+    <!--
+      La barra azul con la franja amarilla es la firma visual de la UCB: el azul
+      541 de la marca (primary-700) y, en oscuro, el tono más profundo de la
+      misma rampa, para que la barra no encandile sobre el resto de la pantalla.
+    -->
     <header
-      class="h-14 flex items-center justify-between px-3 sm:px-4 border-b border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900"
+      class="h-14 flex items-center justify-between px-3 sm:px-4 border-b-[3px] border-amarillo-400 bg-primary-700 dark:bg-primary-950"
     >
       <div class="flex items-center gap-4">
         <Button
           class="md:hidden"
+          :class="claseBotonCabecera"
           text
           rounded
           severity="secondary"
@@ -90,19 +110,16 @@ const claseLinkActivo =
         >
           <i class="pi pi-bars" />
         </Button>
-        <RouterLink
-          :to="{ name: 'dashboard' }"
-          class="font-bold text-primary-600 dark:text-primary-400"
-        >
-          SAD-UCB
+        <RouterLink :to="{ name: 'dashboard' }" class="font-bold tracking-wide text-white">
+          SAD-<span class="text-amarillo-400">UCB</span>
         </RouterLink>
         <nav class="hidden md:flex items-center gap-1">
           <RouterLink
             v-for="item in nav"
             :key="item.label"
             :to="item.to"
-            :class="claseLink"
-            :active-class="claseLinkActivo"
+            :class="claseLinkCabecera"
+            :active-class="claseLinkCabeceraActivo"
           >
             <i :class="item.icon" class="mr-1.5 text-xs" />{{ item.label }}
           </RouterLink>
@@ -110,8 +127,9 @@ const claseLinkActivo =
       </div>
 
       <div class="flex items-center gap-1 sm:gap-2">
-        <NotificacionesBell />
+        <NotificacionesBell :class="claseBotonCabecera" />
         <Button
+          :class="claseBotonCabecera"
           text
           rounded
           severity="secondary"
@@ -120,8 +138,19 @@ const claseLinkActivo =
         >
           <i :class="tema === 'oscuro' ? 'pi pi-sun' : 'pi pi-moon'" />
         </Button>
-        <Button text rounded aria-label="Menú de usuario" @click="menuUsuario?.toggle($event)">
-          <Avatar :label="iniciales" shape="circle" />
+        <Button
+          :class="claseBotonCabecera"
+          text
+          rounded
+          aria-label="Menú de usuario"
+          @click="menuUsuario?.toggle($event)"
+        >
+          <!-- Amarillo con las iniciales en azul: 5,5:1, y el único otro acento de la barra. -->
+          <Avatar
+            :label="iniciales"
+            shape="circle"
+            class="!bg-amarillo-400 !text-primary-800 font-semibold"
+          />
         </Button>
         <Menu ref="menuUsuario" :model="itemsUsuario" popup class="!min-w-60">
           <!-- Quién está conectado, sin tener que entrar al perfil. Importa

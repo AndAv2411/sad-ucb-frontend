@@ -27,6 +27,17 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
  * debe ver de dónde sale cada color sin buscarlo en el código. Los números
  * salen de `RANGO_BANDA`, que los **calcula** a partir de los límites — no
  * pueden quedar desfasados de la lógica real.
+ *
+ * **El tamaño** (2026-09-28). Hasta esta fecha la grilla medía siempre 80 × 56 px
+ * por celda, pegada a la izquierda de la tarjeta: a cualquier ancho quedaban dos
+ * tercios de la tarjeta vacíos y los números en letra de 10 px. Ahora las celdas
+ * crecen con el espacio, con un tope para que sigan cerca de cuadradas —un mapa
+ * de celdas chatas y anchas se lee peor—, y en pantallas anchas la leyenda pasa
+ * al costado en vez de quedar abajo. En pantallas angostas todo sigue apilado.
+ *
+ * **Los ejes tienen título visible.** Antes solo se veían los números del 1 al
+ * 5, y cuál eje era el impacto lo decía únicamente el `caption` para lectores de
+ * pantalla.
  */
 const props = defineProps<{ faseId: number }>()
 
@@ -54,19 +65,45 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
           el riesgo de control de cada riesgo para obtener el de incorrección material.
         </p>
 
-        <div class="overflow-x-auto">
-          <table class="border-separate border-spacing-1 text-sm">
+        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <!--
+          `min-w` para que en una pantalla muy angosta la grilla se desplace en vez
+          de aplastarse. 18rem y no 20: en un teléfono de 390 px el espacio útil
+          de la tarjeta es de ~318 px, y con 20rem (320) aparecía una barra de
+          desplazamiento por 2 px. A 18rem las celdas miden ~40 px, y "25" entra.
+        -->
+        <div class="overflow-x-auto lg:flex-1 lg:max-w-3xl">
+          <table
+            class="w-full min-w-[18rem] table-fixed border-separate border-spacing-1.5 text-sm"
+            data-testid="mapa"
+          >
             <caption class="sr-only">
               Matriz de riesgos: impacto en las filas, probabilidad en las columnas
             </caption>
             <thead>
               <tr>
-                <th class="w-20"></th>
+                <th class="w-16"></th>
+                <th
+                  :colspan="NIVELES.length"
+                  scope="colgroup"
+                  class="text-xs font-semibold text-surface-700 dark:text-surface-300"
+                  data-testid="eje-probabilidad"
+                >
+                  Probabilidad →
+                </th>
+              </tr>
+              <tr>
+                <th
+                  class="w-16 pr-2 text-right align-bottom text-xs font-semibold text-surface-700 dark:text-surface-300"
+                  data-testid="eje-impacto"
+                >
+                  Impacto ↑
+                </th>
                 <th
                   v-for="p in NIVELES"
                   :key="p"
                   scope="col"
-                  class="w-20 pb-1 text-xs font-medium text-surface-600 dark:text-surface-400"
+                  class="pb-1 text-xs font-medium text-surface-600 dark:text-surface-400"
                 >
                   {{ p }}
                 </th>
@@ -102,7 +139,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                 <td
                   v-for="celda in fila"
                   :key="celda.probabilidad"
-                  class="rounded text-center align-middle h-14 w-20 transition-colors duration-200"
+                  class="rounded-md text-center align-middle h-16 sm:h-20 transition-colors duration-200"
                   :class="[
                     celda.cantidadRiesgos
                       ? [CLASES_BANDA[celda.banda], 'ring-1 ring-inset ring-black/15 dark:ring-white/25']
@@ -114,8 +151,10 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                     color: quien no distinga rojo de verde tiene que poder leer
                     el mapa igual.
                   -->
-                  <span class="block font-semibold text-base">{{ celda.cantidadRiesgos }}</span>
-                  <span class="block text-[0.7rem]">{{ celda.puntuacion }}</span>
+                  <span class="block font-semibold text-lg sm:text-xl leading-tight">{{
+                    celda.cantidadRiesgos
+                  }}</span>
+                  <span class="block text-xs opacity-80">{{ celda.puntuacion }}</span>
                   <span class="sr-only">
                     {{ ETIQUETA_BANDA[celda.banda] }} — impacto {{ celda.impacto }}, probabilidad
                     {{ celda.probabilidad }}.
@@ -131,24 +170,28 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
           </table>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+        <!-- La leyenda: debajo en pantallas angostas, al costado desde lg. -->
+        <div class="flex flex-col gap-3 text-xs lg:w-72 lg:shrink-0 lg:pt-8" data-testid="leyenda">
           <span class="text-surface-600 dark:text-surface-400">Puntuación = impacto × probabilidad:</span>
-          <span v-for="banda in BANDAS" :key="banda" class="flex items-center gap-1.5">
-            <span class="inline-block w-3 h-3 rounded-sm" :class="CLASES_BANDA[banda]" />
-            <span class="font-medium">{{ ETIQUETA_BANDA[banda] }}</span>
-            <span class="text-surface-600 dark:text-surface-400 tabular-nums">{{ RANGO_BANDA[banda] }}</span>
-          </span>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 lg:flex-col lg:items-start">
+            <span v-for="banda in BANDAS" :key="banda" class="flex items-center gap-1.5">
+              <span class="inline-block w-3 h-3 rounded-sm" :class="CLASES_BANDA[banda]" />
+              <span class="font-medium">{{ ETIQUETA_BANDA[banda] }}</span>
+              <span class="text-surface-600 dark:text-surface-400 tabular-nums">{{ RANGO_BANDA[banda] }}</span>
+            </span>
+          </div>
+
+          <p class="text-surface-600 dark:text-surface-400">
+            Los cortes entre bandas los define esta aplicación: no hay una norma que los fije. Se
+            eligió el criterio prudente — un riesgo de impacto máximo con probabilidad media (5 × 3 =
+            15) ya cuenta como alto.
+          </p>
+
+          <p v-if="!total" class="text-sm text-surface-600 dark:text-surface-400">
+            Todavía no se registró ningún riesgo, así que el mapa está vacío.
+          </p>
         </div>
-
-        <p class="text-xs text-surface-600 dark:text-surface-400">
-          Los cortes entre bandas los define esta aplicación: no hay una norma que los fije. Se
-          eligió el criterio prudente — un riesgo de impacto máximo con probabilidad media (5 × 3 =
-          15) ya cuenta como alto.
-        </p>
-
-        <p v-if="!total" class="text-sm text-surface-600 dark:text-surface-400">
-          Todavía no se registró ningún riesgo, así que el mapa está vacío.
-        </p>
+        </div>
       </div>
     </template>
   </Card>

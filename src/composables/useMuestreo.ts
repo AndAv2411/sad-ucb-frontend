@@ -6,6 +6,7 @@ import {
   getConfiguracion,
   getPoblacion,
   getResultado,
+  getRevisionPoblacion,
   guardarConfiguracion,
   guardarPartidasEspecificas,
   importarPoblacion,
@@ -38,6 +39,18 @@ export function useConfiguracionMuestreo(faseId: MaybeRefOrGetter<number>) {
   })
 }
 
+/**
+ * La revisión aritmética de la población. Depende de la población **y** del cuestionario —el intervalo
+ * sale de ahí—, así que cuelga de la clave de la fase y se invalida con todo lo demás.
+ */
+export function useRevisionPoblacion(faseId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: claveDe(faseId, 'revision'),
+    queryFn: () => getRevisionPoblacion(toValue(faseId)),
+    enabled: habilitado(faseId),
+  })
+}
+
 export function useResultadoMuestreo(faseId: MaybeRefOrGetter<number>) {
   return useQuery({
     queryKey: claveDe(faseId, 'resultado'),
@@ -59,8 +72,15 @@ function useInvalidarTodo(faseId: MaybeRefOrGetter<number>) {
 /** No persiste nada: solo lee el archivo para armar el mapeo. */
 export function useVistaPreviaPoblacion(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
-    mutationFn: ({ archivo, hoja }: { archivo: File; hoja?: number | null }) =>
-      vistaPreviaPoblacion(toValue(faseId), archivo, hoja),
+    mutationFn: ({
+      archivo,
+      hoja,
+      desdeFila,
+    }: {
+      archivo: File
+      hoja?: number | null
+      desdeFila?: number | null
+    }) => vistaPreviaPoblacion(toValue(faseId), archivo, hoja, desdeFila),
   })
 }
 

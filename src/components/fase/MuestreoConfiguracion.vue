@@ -2,8 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
+import CampoNumero from '@/components/CampoNumero.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
-import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
 import Message from 'primevue/message'
@@ -21,8 +21,6 @@ import { ETIQUETA_NIVEL_RIESGO, NIVELES_RIESGO_OPCIONES } from '@/types/domain'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import {
-  LOCALE_NUMEROS,
-  bloquearSignoMenos,
   formatearFactor,
   formatearFraccionComoPorcentaje,
   formatearMonto,
@@ -493,14 +491,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
             <label for="materialidadEjecucion" :class="claseLabel">Materialidad de ejecución</label>
-            <InputNumber
-              :locale="LOCALE_NUMEROS"
+            <CampoNumero
               input-id="materialidadEjecucion"
               v-model="form.materialidadEjecucion"
-              :max-fraction-digits="2"
-              fluid
               :disabled="soloLectura"
-              @keydown="bloquearSignoMenos"
             />
             <Message
               v-if="errores.materialidadEjecucion"
@@ -550,14 +544,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
           <div class="flex flex-col gap-1.5">
             <label for="incorreccionEsperada" :class="claseLabel">Incorrección esperada</label>
-            <InputNumber
-              :locale="LOCALE_NUMEROS"
+            <CampoNumero
               input-id="incorreccionEsperada"
               v-model="form.incorreccionEsperada"
-              :max-fraction-digits="2"
-              fluid
               :disabled="soloLectura"
-              @keydown="bloquearSignoMenos"
             />
             <Message
               v-if="errores.incorreccionEsperada"

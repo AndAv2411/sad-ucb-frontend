@@ -27,6 +27,29 @@
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /*
+   * Amarillo UCB (PANTONE 116, #FFCD00 en el 400), el acento de la marca.
+   *
+   * El azul entra por el tema de PrimeVue (`primary-*`, ver `assets/theme.ts`);
+   * el amarillo va acá porque ningún componente de PrimeVue lo usa, solo las
+   * plantillas, y así queda disponible como `bg-amarillo-400`, `border-…`, etc.
+   *
+   * Es un acento (el 10 % de la regla 60-30-10): encabezado, avatar y detalle
+   * de los títulos. No se usa en botones ni en estados, donde se confundiría
+   * con una advertencia.
+   */
+  --color-amarillo-50: #fffbe6;
+  --color-amarillo-100: #fff3bf;
+  --color-amarillo-200: #ffe88a;
+  --color-amarillo-300: #ffdb47;
+  --color-amarillo-400: #ffcd00;
+  --color-amarillo-500: #ebb800;
+  --color-amarillo-600: #c29600;
+  --color-amarillo-700: #997400;
+  --color-amarillo-800: #7a5c05;
+  --color-amarillo-900: #664c0a;
+  --color-amarillo-950: #3b2a02;
+
+  /*
    * Escala de movimiento.
    *
    * Tres duraciones y dos curvas, y nada más. La idea es que todo el

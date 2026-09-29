@@ -36,6 +36,7 @@ function doc(parcial: Partial<DocumentoDiccionario> = {}): DocumentoDiccionario 
     categoria: 'DOCUMENTO',
     nombre: 'NIA 315',
     descripcion: 'Normativa',
+    detalle: null,
     url: '/api/v1/diccionario/7/download',
     subidoPor: 1,
     subidoEn: '2026-09-11T12:00:00Z',

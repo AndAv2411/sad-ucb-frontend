@@ -18,6 +18,9 @@ import path from 'node:path'
 
 const RAIZ = path.resolve(process.cwd(), 'src')
 
+/** El único archivo autorizado a usar `InputNumber` directamente. */
+const ENVOLTORIO_NUMERICO = 'components/CampoNumero.vue'
+
 function archivosVue(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const completo = path.join(dir, e.name)
@@ -58,6 +61,7 @@ describe('invariantes de formulario en todo src/', () => {
     const CAMPOS = [
       'InputText',
       'InputNumber',
+      'CampoNumero',
       'Textarea',
       'Select',
       'DatePicker',
@@ -79,6 +83,11 @@ describe('invariantes de formulario en todo src/', () => {
 
     const huerfanos: string[] = []
     for (const { ruta, texto } of VUES) {
+      // El InputNumber de CampoNumero no lleva id propio: lo recibe por herencia de atributos
+      // del lugar que lo usa. La cobertura no se pierde —se mudó—: CampoNumero está en CAMPOS,
+      // así que ahora es cada llamada la que tiene que identificarse, que es donde se veía el
+      // campo sin nombre.
+      if (ruta === ENVOLTORIO_NUMERICO) continue
       for (const campo of CAMPOS) {
         for (const { attrs, linea } of etiquetas(texto, campo)) {
           if (!IDENTIFICA.test(attrs)) huerfanos.push(`${ruta}:${linea} <${campo}>`)
@@ -96,19 +105,36 @@ describe('invariantes de formulario en todo src/', () => {
    * una en inglés la pantalla muestra `1.234,50` y el campo espera `1234.50`.
    * Es un desfase que **no se ve en la máquina donde se desarrolla**, que es lo
    * que lo hace peligroso.
+   *
+   * **Desde el 2026-09-24 la regla es más fuerte, no más débil.** Antes esto se
+   * comprobaba en cada uno de los 17 campos sueltos. Ahora el locale lo pone
+   * `CampoNumero`, así que la regla que hace falta es que **nadie use
+   * `InputNumber` por su cuenta**: si alguien lo hiciera, se saltearía también
+   * la alineación, el bloqueo del signo menos y los decimales. Comprobar el
+   * `:locale` de los 17 habría pasado a ser cierto por vacío, que es
+   * exactamente la clase de test que deja de proteger sin avisar.
    */
-  it('ningún InputNumber lee con el locale del navegador', () => {
+  it('el InputNumber vive solo dentro de CampoNumero', () => {
     const sueltos: string[] = []
     for (const { ruta, texto } of VUES) {
-      for (const { attrs, linea } of etiquetas(texto, 'InputNumber')) {
-        if (!attrs.includes('locale')) sueltos.push(`${ruta}:${linea}`)
+      if (ruta === ENVOLTORIO_NUMERICO) continue
+      for (const { linea } of etiquetas(texto, 'InputNumber')) {
+        sueltos.push(`${ruta}:${linea}`)
       }
     }
-    expect(sueltos, 'InputNumber sin :locale="LOCALE_NUMEROS"').toEqual([])
+    expect(sueltos, 'InputNumber suelto — usar <CampoNumero>').toEqual([])
   })
 
-  it('encuentra los InputNumber que existen (el test no está mirando al vacío)', () => {
-    const total = VUES.reduce((n, { texto }) => n + etiquetas(texto, 'InputNumber').length, 0)
+  it('y ese InputNumber declara el locale del dominio', () => {
+    const envoltorio = VUES.find(({ ruta }) => ruta === ENVOLTORIO_NUMERICO)
+    expect(envoltorio, `falta ${ENVOLTORIO_NUMERICO}`).toBeDefined()
+    const usos = etiquetas(envoltorio!.texto, 'InputNumber')
+    expect(usos).toHaveLength(1)
+    expect(usos[0]!.attrs).toContain('locale')
+  })
+
+  it('encuentra los campos numéricos que existen (el test no está mirando al vacío)', () => {
+    const total = VUES.reduce((n, { texto }) => n + etiquetas(texto, 'CampoNumero').length, 0)
     expect(total).toBeGreaterThan(5)
   })
 
@@ -119,14 +145,17 @@ describe('invariantes de formulario en todo src/', () => {
    * 87,5 en un 100 en el campo de nota, que es una calificación. El rango lo
    * valida el esquema, que sí puede explicar qué pasó.
    */
-  it('ningún InputNumber recorta valores en silencio', () => {
+  it('ningún campo numérico recorta valores en silencio', () => {
     const recortan: string[] = []
     for (const { ruta, texto } of VUES) {
-      for (const { attrs, linea } of etiquetas(texto, 'InputNumber')) {
-        if (/:min=|:max=(?!-fraction)/.test(attrs)) recortan.push(`${ruta}:${linea}`)
+      // Los dos nombres: el envoltorio tampoco puede pasárselos por dentro.
+      for (const campo of ['InputNumber', 'CampoNumero']) {
+        for (const { attrs, linea } of etiquetas(texto, campo)) {
+          if (/:min=|:max=(?!-fraction)/.test(attrs)) recortan.push(`${ruta}:${linea} <${campo}>`)
+        }
       }
     }
-    expect(recortan, 'InputNumber con :min/:max — recortan sin avisar').toEqual([])
+    expect(recortan, 'campo numérico con :min/:max — recortan sin avisar').toEqual([])
   })
 
   /**

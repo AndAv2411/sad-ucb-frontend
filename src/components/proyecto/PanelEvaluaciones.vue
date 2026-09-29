@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
+import CampoNumero from '@/components/CampoNumero.vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
@@ -13,7 +13,7 @@ import { evaluacionSchema } from '@/schemas/evaluacion'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
-import { LOCALE_NUMEROS, separadorDecimal } from '@/lib/formato'
+import { separadorDecimal } from '@/lib/formato'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
 import type { Miembro } from '@/api/proyectos'
 
@@ -106,7 +106,7 @@ async function enviar() {
  * "87.5" donde va coma da 875 —el punto se descarta— y la nota termina siendo
  * otra.
  *
- * Sale de `LOCALE_NUMEROS`, la misma constante que recibe el `InputNumber`, así
+ * Sale de `LOCALE_NUMEROS`, la misma constante que usa `CampoNumero`, así
  * que el ejemplo no puede contradecir a lo que el campo acepta. Antes se leía
  * del locale del navegador mientras los montos se formateaban con `es-BO` fijo:
  * en una máquina en inglés, el cartel y la pantalla decían cosas distintas.
@@ -205,17 +205,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       <div class="flex flex-col gap-1.5">
         <label for="evaluacionNota" :class="claseLabel">Nota (0 a 100)</label>
         <!--
-          Sin `:max`. `InputNumber` recorta al máximo **en silencio** al perder
+          Sin `:max`. PrimeVue recorta al máximo **en silencio** al perder
           el foco: quien escribiera "875" por error vería un 100 sin enterarse,
           que en un campo de notas es el peor error posible. Fuera de rango lo
           rechaza el esquema, con el motivo a la vista.
         -->
-        <InputNumber
-          :locale="LOCALE_NUMEROS"
+        <CampoNumero
           input-id="evaluacionNota"
           v-model="nota"
-          :max-fraction-digits="2"
-          fluid
           :invalid="!!errores.nota"
         />
         <small class="text-xs text-surface-600 dark:text-surface-400">

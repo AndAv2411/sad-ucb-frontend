@@ -3,11 +3,11 @@ import { computed, reactive, ref, watch } from 'vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
 import DatePicker from 'primevue/datepicker'
 import Select from 'primevue/select'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
+import CampoNumero from '@/components/CampoNumero.vue'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useTiempoRecurso, useGuardarTiempoRecurso } from '@/composables/useTiempoRecurso'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
@@ -19,7 +19,6 @@ import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import { toastExito } from '@/lib/toast'
 import { ETIQUETA_ENTREGABLE, type TipoEntregable } from '@/types/domain'
 import type { TiempoRecurso } from '@/api/tiempoRecurso'
-import { LOCALE_NUMEROS } from '@/lib/formato'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
@@ -237,12 +236,9 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
               <label for="presupuesto" :class="claseLabel">Presupuesto</label>
-              <InputNumber
-                :locale="LOCALE_NUMEROS"
+              <CampoNumero
                 input-id="presupuesto"
                 v-model="form.presupuesto"
-                :max-fraction-digits="2"
-                fluid
                 placeholder="Opcional"
                 :disabled="soloLectura"
               />

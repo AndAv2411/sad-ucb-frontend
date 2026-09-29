@@ -38,6 +38,11 @@ export interface Proyecto {
   estado: EstadoProyecto
   periodo: string | null
   creadoPor: number
+  /**
+   * Instante ISO 8601 con zona (`TIMESTAMPTZ`), no un `LocalDate`: hay que
+   * formatearlo con los helpers que convierten de zona, no partiendo el string.
+   */
+  creadoEn: string
 }
 
 /**

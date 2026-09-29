@@ -23,8 +23,14 @@ export interface DocumentoDiccionario {
   id: number
   categoria: CategoriaDiccionario
   nombre: string
-  /** Nomenclatura libre; es lo que se usa para agrupar en la pantalla. */
+  /**
+   * La **sección** que agrupa el listado (máximo 80 caracteres), no una
+   * descripción: el nombre del campo es histórico. La descripción de texto libre
+   * es `detalle`.
+   */
   descripcion: string | null
+  /** Para qué sirve la entrada, en texto libre (2026-09-28). Máximo 5.000. */
+  detalle: string | null
   /**
    * Para `VIDEO`, el enlace externo. Para `DOCUMENTO`, la ruta de descarga
    * **incluyendo el prefijo `/api/v1`** — que ya está en el `baseURL` de axios,
@@ -52,7 +58,10 @@ export interface DocumentoDiccionario {
 export interface NuevoDocumento {
   categoria: CategoriaDiccionario
   nombre: string
+  /** La sección. */
   descripcion: string | null
+  /** Opcional: la descripción de texto libre. */
+  detalle?: string | null
   /** Solo para `DOCUMENTO`. */
   archivo?: File | null
   /** Solo para `VIDEO`. */
@@ -82,9 +91,23 @@ export function listarDiccionario(categoria?: CategoriaDiccionario | null) {
  * tres excepciones de Spring MVC caían en el catch-all genérico del backend. Ya
  * está corregido allá, pero mandar el cuerpo sigue siendo lo correcto acá.)
  */
-export function crearDocumento({ categoria, nombre, descripcion, archivo, url }: NuevoDocumento) {
+export function crearDocumento({
+  categoria,
+  nombre,
+  descripcion,
+  detalle,
+  archivo,
+  url,
+}: NuevoDocumento) {
   const form = new FormData()
   if (archivo) form.append('archivo', archivo)
+  // La descripción va en el cuerpo y no en la URL como el resto. El backend
+  // rechaza con 400 una petición cuya URL pase de unos 8 KB (medido el
+  // 2026-09-28: 8.046 bytes ya fallan). 5.000 caracteres de texto común ocupan
+  // ~6 KB codificados y pasan raspando, pero cada tilde o salto de línea ocupa
+  // de 3 a 6 bytes: una descripción con muchas llega a 30 KB. Spring la lee
+  // igual con `@RequestParam`, venga de la query o del multipart.
+  if (detalle) form.append('detalle', detalle)
 
   return http
     .post<DocumentoDiccionario>('/diccionario', form, {
@@ -97,6 +120,25 @@ export function crearDocumento({ categoria, nombre, descripcion, archivo, url }:
       timeout: TIMEOUT_ARCHIVOS_MS,
     })
     .then((r) => r.data)
+}
+
+/** Lo que se puede editar de una entrada: ni la categoría ni el archivo. */
+export interface DocumentoEditado {
+  nombre: string
+  /** La sección. */
+  descripcion: string | null
+  detalle: string | null
+  /** Solo en un `VIDEO`; en un `DOCUMENTO` tiene que ir `null`. */
+  url: string | null
+}
+
+/**
+ * Edición (2026-09-28). Reemplazo completo de los datos editables: lo que va en
+ * `null` queda vacío. No toca el archivo, así que tampoco el estado de la
+ * entrada en la base de conocimientos de la IA.
+ */
+export function actualizarDocumento(id: number, datos: DocumentoEditado) {
+  return http.put<DocumentoDiccionario>(`/diccionario/${id}`, datos).then((r) => r.data)
 }
 
 export function borrarDocumento(id: number) {

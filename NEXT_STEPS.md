@@ -58,7 +58,7 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **781 tests** (backend: 392; ensayo contra el backend real: 125/125).
+**Calidad medida:** **822 tests** (backend: 418; ensayo contra el backend real: 126/126).
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
@@ -3372,3 +3372,317 @@ De paso quedó corregido un comentario del componente que seguía diciendo que l
 desde la global, cuando desde hoy es la cascada.
 
 **781 tests** (backend: 392). `type-check`, `lint` y build en verde.
+
+### 2026-09-24 — La rúbrica de 4.3, la tercera de la fase
+
+Pedido del usuario después de decidir que la matriz de riesgos **se queda con la lectura de la NIA** y no
+se alinea con la del papel: que esa tabla se vea en la pantalla, en un desplegable como los de 4.1 y 4.2.
+
+Mismo patrón que las otras dos: plegada, arriba del contenido, con los datos que sostienen cada número.
+
+- **Riesgo inherente**: los tres tramos de la puntuación. Se muestran solo con **puntuaciones
+  alcanzables** —1–5, 6–12 y **15–25**, no 13–25—, porque la puntuación es impacto × probabilidad con
+  ambos de 1 a 5 y 13 y 14 no son productos posibles. Lo destapó un test donde yo había escrito 13–25:
+  el código ya lo hacía bien, la suposición era mía.
+- **Riesgo de incorrección material**: los nueve casos de inherente × control, la misma tabla que el
+  backend tiene en `ModeloRiesgoAuditoria` y la que se decidió no cambiar.
+- **La norma en que se apoya**, y nada más: *"Basado en las NIA 315 y 330"*. La primera versión explicaba
+  por qué un control fuerte baja un escalón y no dos; el usuario pidió sacarlo. El porqué de cada casilla
+  es criterio profesional y vive en el javadoc de `ModeloRiesgoAuditoria`, que es donde se busca cuando se
+  quiere discutir el modelo — no en el panel, que está para consultar la tabla.
+
+Los tramos del inherente también aparecen en la leyenda del mapa de calor, más abajo. Se dejan en los dos
+lugares a propósito: la leyenda sirve para **leer el mapa**, y la rúbrica para ver **la cadena entera** sin
+bajar — puntuación → inherente → × control → incorrección material.
+
+`MatrizRiesgos.spec.ts` es nuevo: la pantalla no tenía tests propios. 4 tests.
+
+**Verificado en el navegador**: 4 comprobaciones. Una falló primero por un selector mío —`firstElementChild`
+no sirve para decir "va primera" porque PrimeVue envuelve el contenido de la tarjeta—, y se cambió por una
+comparación de posición real.
+
+**785 tests** (backend: 392). `type-check`, `lint` y build en verde.
+
+### 2026-09-24 — El panel de revisión de la población (4.2)
+
+La pantalla de la revisión aritmética, en el paso de Población y junto a las partidas específicas. Lista lo
+que conviene mirar con su motivo, ordenado de mayor a menor saldo, y con un botón para marcarlos todos.
+
+Tres cosas que quedaron fijadas con tests:
+
+- **Señala, no marca.** "Marcar todos" agrega a la selección; guardar sigue siendo otra acción. Se comprobó
+  por mutación: si el botón guardara, dos tests caen.
+- **Lo ya confirmado no se repite**: los que ya están marcados como partida específica salen de la lista.
+- **Dice que es aritmética y contra qué compara** —"intervalo 16.666,67"—, o avisa que las reglas con
+  umbral no se aplican porque falta el cuestionario.
+
+**Verificado en el navegador** con la planilla real de BEBA, en un proyecto temporal que se borró: 13
+comprobaciones, incluida la de que marcar no guarda y que recién al pulsar Guardar se registran las
+partidas específicas.
+
+**Un detalle de navegación que conviene saber:** con población ya cargada, 4.2 abre en el paso de
+Configuración, así que el panel se ve al importar y después hay que volver a "Población". Es el
+comportamiento que ya existía; no se cambió.
+
+9 tests nuevos (`MuestreoPoblacionRevision.spec.ts`, archivo nuevo: esa pantalla no tenía tests propios).
+
+### 2026-09-24 — El panel de revisión, reordenado y con el número de registro
+
+Tres pedidos del usuario sobre la pantalla de 4.2, los tres del mismo espíritu — que se entienda de dónde
+sale cada cosa:
+
+- **La tabla de la población va arriba y los hallazgos abajo.** Primero el dato, después lo que se observó
+  sobre él. Antes el panel se leía antes de haber visto la población.
+- **Entre las dos, una rúbrica plegable** —la cuarta de la fase 4, después de las de 4.1, 4.2 y 4.3— que
+  dice **de dónde sale cada umbral**: el intervalo es materialidad de ejecución ÷ factor de confiabilidad y
+  muestra su valor; la materialidad es lo cargado en la configuración; y las otras tres reglas dicen
+  explícitamente "no usa umbral". Sin configuración avisa que falta completarla en vez de mostrar un hueco.
+  Se ve aunque no haya hallazgos: sirve para saber qué se revisó.
+- **Cada hallazgo empieza por su número de registro** (`N.º 370`). Es con lo que se busca la fila en la
+  tabla de arriba; sin él había que rastrear a mano entre 462 filas.
+
+**También se quitó el botón "Candidatos IA"** y la aclaración "son reglas aritméticas, no IA". El punto 2 de
+la IA se mudó a 5.1, así que ese botón prometía algo que no va a llegar a esta pantalla, y sin él al lado la
+aclaración era ruido defensivo. Hay un test que evita que vuelvan.
+
+**Un test mío no probaba nada, y conviene saber por qué.** Al escribirlo, un heredoc convirtió los `` de
+la expresión regular en **caracteres de retroceso literales** (0x08): el test buscaba `IA`, que no
+aparece nunca, así que pasaba siempre sin comprobar nada. Se vio al intentar editar esa línea y no
+encontrarla. Quedó con una clase de caracteres explícita y **comprobado por mutación**. Es la segunda vez en
+el día que un heredoc corrompe contenido: conviene escribir estos archivos con la herramienta de archivos.
+
+**Verificado en el navegador** con la planilla real de BEBA: 16 comprobaciones, incluidas el orden de los
+tres bloques, que la rúbrica muestra el intervalo calculado (16.666,67) y que los hallazgos traen su número
+de registro.
+
+**799 tests** (backend: 412). `type-check`, `lint` y build en verde.
+
+### 2026-09-24 — El paso 1 de 4.2 aceptaba menos archivos de los que debía
+
+Salió de una pregunta del usuario: *¿los parámetros que pide el sistema aceptarían prácticamente cualquier
+Excel con este tipo de datos?* El mapeo en sí sí es general —no asume nombres de columna, ni orden, ni que la
+cabecera esté en la fila 1, y tres de las cuatro columnas son opcionales—, pero al revisarlo aparecieron dos
+puertas donde un archivo **legítimo** rebotaba.
+
+**1 · El formato se decidía por el MIME que manda el navegador.** En Windows el navegador lo saca del
+registro, así que el mismo `.xlsx` llega como `application/vnd.openxmlformats-…` en una máquina con Excel
+instalado y como `application/octet-stream` en una sin él. Medido contra el backend con la planilla real de
+BEBA, los mismos bytes en los tres intentos:
+
+```
+application/vnd.openxmlformats-...spreadsheetml.sheet  → 200
+application/octet-stream                               → 400  "Solo se aceptan archivos .xlsx"
+application/vnd.ms-excel.sheet.macroEnabled.12         → 400  "Solo se aceptan archivos .xlsx"
+```
+
+Ahora manda el **contenido**: la firma ZIP de un archivo OOXML. Con eso entran el `.xlsx` mal declarado y el
+`.xlsm` —que es el mismo formato por dentro y solo lo bloqueaba su MIME—, y lo que no entra se rechaza con
+precisión: un `.xls` de Excel 97-2003 se reconoce por su firma OLE2 y el mensaje **dice cómo convertirlo**.
+
+Un detalle que casi se escapa: la evidencia se archivaba con el MIME que dijo el navegador, y
+`EvidenciaService` no acepta `octet-stream`. Sin cambiar eso, la importación parseaba el archivo entero bien
+y fallaba recién al archivarlo. Se guarda el canónico, que es lo que el contenido ya demostró ser.
+
+**2 · La cabecera tenía que estar en las primeras 15 filas.** La vista previa traía 15 filas fijas y el
+desplegable solo ofrece lo que ella trajo, así que una planilla con carátula o con varias líneas de título
+antes de la tabla era **imposible de mapear**: la fila correcta no aparecía en ninguna parte, y no había
+mensaje que lo explicara. (La de BEBA tiene la suya en la fila 7, o sea que el caso conocido pasaba raspando.)
+Ahora son 30 filas por tanda y hay un botón **"Ver más filas"** que pide la siguiente con `desdeFila`. Las
+tandas se **acumulan**: si reemplazaran, el desplegable dejaría de ofrecer las filas de antes y no se podría
+comparar el encabezado con los datos ya vistos.
+
+**Y un tercero, que apareció al verificar los dos primeros en el navegador.** La pantalla decía *"Mostrando
+las filas 1–30 de 1000"* sobre la planilla de BEBA, cuyos datos terminan en la 472: el total salía de
+`getLastRowNum()`, que cuenta los renglones que Excel dejó creados aunque estén vacíos. Además de ser un
+número falso, el botón de ver más seguía ofreciendo tandas en blanco mucho después del final. Ahora el
+backend busca la última fila **con algo escrito**. Vale la pena anotar cómo salió: no lo encontró ningún
+test, lo encontró abrir la pantalla con un archivo real.
+
+**Lo que NO se tocó, y conviene tener anotado.** El saldo sigue teniendo que venir totalizado en **una sola
+columna**: las carteras reales suelen traerlo partido por antigüedad (0-30 / 31-60 / 61-90 / +90) o en debe y
+haber, y el sistema no suma ni resta columnas. Es una decisión, no un defecto, pero hoy no está dicho en la
+pantalla. Tres cosas menores más: un N.º de registro no numérico aborta la importación entera sin sugerir
+"Numerar automáticamente", que es la salida; las celdas combinadas importarían clientes sin nombre sin avisar
+(leído del código, no comprobado); y no hay tope de filas, con POI cargando el libro entero en memoria.
+
+**808 tests** en el frontend (backend: 417), ensayo **126/126**, y 13 comprobaciones en el navegador con la
+planilla real. Una comprobación por mutación de las dos aserciones sutiles —que las tandas se acumulan y que
+el contador no retrocede— las vio fallar con el código roto.
+
+### 2026-09-24 — La fecha de creación, en el detalle del proyecto
+
+Pedido del usuario. El dato existía en la tabla desde el baseline (`proyecto.creado_en`) pero **no salía por
+la API**: `ProyectoResponse` no lo exponía. Ahora viaja y la pantalla de detalle lo muestra como un quinto
+campo de "Datos del encargo", junto a inicio, fin, horas y moneda.
+
+El único cuidado real es de qué tipo es. `creadoEn` es un **instante** (`TIMESTAMPTZ`), no una fecha de
+calendario como `fechaInicio`: `formatearFecha` los trata distinto a propósito —al `LocalDate` le parte el
+string y al instante lo convierte a la zona de Bolivia—, y confundirlos corre la fecha un día. Eso ya está
+cubierto por los tests de `lib/fecha.ts`, incluido el caso `2026-01-01T02:00:00Z` → `31/12/2025`.
+
+Verificado en el navegador: 6 comprobaciones, entre ellas que la API lo manda con zona y que la pantalla
+muestra la fecha de hoy en hora de Bolivia. **808 tests** en el frontend (backend: 418).
+
+### 2026-09-24 — Un campo numérico tiene que verse numérico: `CampoNumero`
+
+Idea del usuario, y tenía razón: vacío, un `InputNumber` es **idéntico** a un `InputText`. De los 17 campos
+numéricos de la app solo 6 se distinguían de algo, y por casualidad —los porcentajes, por su `%`—. Los
+importes no se distinguían de nada.
+
+**Cómo se distinguen ahora.** Dos señales, las dos con significado, ninguna decorativa:
+
+- **Alineados a la derecha, con cifras tabulares.** Es la convención contable y acá gana doble: en 4.1 hay
+  cuatro importes uno debajo del otro y alineados se comparan de un vistazo. `tabular-nums` evita además que
+  el número "baile" mientras se escribe, porque en la tipografía por defecto los dígitos no tienen todos el
+  mismo ancho.
+- **La unidad, donde es inequívoca**: `%` (ya estaba) y `h` en las horas presupuestadas. Dice más que
+  cualquier adorno —responde a *en qué unidad va esto*— y sigue visible después de escribir, cosa que un
+  `placeholder` no hace.
+
+**Lo que se descartó, y por qué.** Fondo o borde de otro color: en este diseño el color ya significa error y
+deshabilitado, y un tercer significado lo vuelve ruido. Un icono de numeral: ocupa lugar sin decir la unidad.
+
+**La moneda quedó fuera a propósito.** Sería la unidad natural de los importes, pero `Bs.` es directamente
+**falso** en un proyecto en dólares, y `MaterialidadForm`/`MuestreoConfiguracion` no tienen hoy la moneda del
+proyecto en alcance. Ponerla bien es bajarla hasta ellos. Mientras tanto el importe se distingue por la
+alineación y no miente sobre su unidad. Queda anotado como lo que falta de esta idea.
+
+**El componente, no la clase suelta.** `src/components/CampoNumero.vue` envuelve el `InputNumber`. Los cuatro
+ajustes que todo campo numérico necesita —`:locale`, bloquear el signo menos, los decimales, `fluid`— estaban
+copiados en 17 lugares; existía un test de invariantes leyendo los `.vue` justamente porque un archivo nuevo
+se podía olvidar de alguno. Ahora el olvido es imposible.
+
+**De paso se emparejó una inconsistencia real:** cuatro campos —presupuesto, las dos de horas y la nota— **sí
+aceptaban tipear un negativo** y fallaban recién al validar, aunque los cuatro tienen `.min(0)` en su
+esquema. El bloqueo se había ido agregando solo donde el bug del "-" pegado había aparecido. Ahora es del
+componente, así que vale para todos.
+
+**Y la invariante se volvió más fuerte, no más débil.** Al quedar un solo `InputNumber` en `src/`, la regla
+"todos declaran `:locale`" habría pasado a ser cierta **por vacío** — justo la clase de test que deja de
+proteger sin avisar. Se reemplazó por *"nadie usa `InputNumber` por su cuenta"*, que es lo que hace falta
+vigilar ahora: saltearse el componente sería saltearse también la alineación y el bloqueo del signo. La
+prohibición de `:min`/`:max` ahora cubre los dos nombres. Hay una sola excepción, explicada en el test: el
+`InputNumber` de dentro del envoltorio no lleva `id` propio porque lo recibe por herencia; la cobertura no se
+perdió, se mudó a cada llamada de `CampoNumero`.
+
+**822 tests** (13 nuevos del componente, 1 de la invariante nueva). Mutación comprobada: quitar la alineación
+o el bloqueo del signo hace fallar tres. Verificado en el navegador con 9 comprobaciones sobre el `text-align`
+calculado —no sobre la clase—, incluida que el campo de texto de al lado **sigue** a la izquierda.
+
+### 2026-09-28 — Diccionario: descripción de texto libre y edición
+
+Pedido del autor, "para referencia". Dos cosas, y la primera tenía una trampa.
+
+**La descripción ya existía, pero no era una descripción.** El campo `descripcion` del backend es la
+**Sección** que agrupa el listado (máximo 80 caracteres): el formulario siempre la llamó así, pero la tarjeta
+nunca mostraba nada más. Lo pedido es un campo **nuevo**, `detalle` (V32 en el backend), de texto libre y hasta
+5.000 caracteres. No se renombró `descripcion` porque habría cambiado el contrato de la API; en su lugar, los
+tipos y el javadoc lo dicen donde se lee.
+
+- Se **muestra en la tarjeta**, plegada a tres líneas si es larga, con "Ver más".
+- **El buscador busca también en ella**: es justamente para eso, poner "4.3" o "riesgos" y encontrar la norma.
+- Va en el **cuerpo multipart y no en la URL** como el resto de los campos del alta. Medido contra el backend:
+  una URL de más de ~8 KB responde 400 (8.046 bytes ya fallan); 5.000 caracteres de texto común ocupan ~6 KB
+  codificados y pasan raspando, pero con muchas tildes o saltos de línea llegan a 30 KB. Antes de medirlo
+  había escrito que "pasaba de 15 KB": era falso para texto común, y el comentario quedó con los números reales.
+
+**Editar** (`PUT /diccionario/{id}`): nombre, sección, descripción y, en un video, el enlace. El mismo
+`FormDocumento` sirve para las dos cosas: con `documento`, edita. **No** se cambian el tipo ni el archivo: si el
+documento está en la base de la IA, sus fragmentos describen el archivo actual, y reemplazarlo los dejaría
+hablando de uno que ya no existe. El formulario lo dice en lugar de ofrecer un campo que no haría nada.
+Comprobado contra la base real: un documento indexado, editado, conserva **los mismos fragmentos en pgvector,
+con los mismos ids**.
+
+**840 tests** (13 de componentes nuevos, 5 de API y esquema). Mutación: mostrar el selector de tipo al editar, o
+volver a exigir el archivo, hace fallar tres. De punta a punta: 14 comprobaciones por API y 11 en el navegador.
+
+### 2026-09-28 — Espacio en pantalla: se revisó toda la app y se cambió solo el mapa de calor
+
+Pregunta del autor: si los componentes podían ser más grandes para aprovechar el espacio vacío, sin romper el
+responsive. Se midió con capturas a 1.920 y 1.366 px del panel, el proyecto, 1.1, 4.1, 4.3 y el diccionario.
+
+**El contenedor general (`max-w-7xl`, 1.280 px) se dejó como está, a propósito.** En una laptop de 1.366 px
+—lo más probable para estudiantes y para la demostración— el contenido ya usa el 94 % del ancho. En un monitor
+de 1.920 px quedan 640 px de margen, pero ensanchar empeoraría lo que más usa el sistema, que son formularios:
+en 4.1 el campo "Valor base" ya mide ~590 px para un número, y en el proyecto cada fila de fase separaría más
+el nombre de su estado. Ese margen es margen, no desperdicio.
+
+**El desperdicio real estaba adentro de una tarjeta: el mapa de calor de 4.3**, a todos los anchos. Era una
+grilla fija de 80 × 56 px por celda, pegada a la izquierda, con dos tercios de la tarjeta vacíos y los números
+en 10 px. Ahora:
+
+- las celdas crecen con el espacio hasta 132 × 80 px, con tope para que sigan cerca de cuadradas;
+- desde 1.024 px la leyenda y las notas pasan a una columna al costado;
+- **los ejes tienen título visible** ("Probabilidad →", "Impacto ↑"): antes solo se veían los números del 1 al 5
+  y cuál eje era cuál lo decía únicamente un texto para lectores de pantalla.
+
+Verificado en el navegador a 1.920, 1.366 y 390 px (12 comprobaciones): sin desborde de página ni barra de
+desplazamiento dentro del mapa. En el teléfono apareció una barra por 2 px —el ancho mínimo de 20rem superaba
+los ~318 px útiles de la tarjeta— y se bajó a 18rem.
+
+**843 tests** (3 del mapa).
+
+### 2026-09-28 — Paleta institucional UCB en los dos modos
+
+Pedido del autor: usar los colores de la universidad (blanco, amarillo, azul, negro) con algo de teoría del
+color, para que el sistema se vea más llamativo en claro y en oscuro.
+
+**De dónde salen los colores.** Del *Manual de Marca UCB* (p. 16): azul PANTONE 541 C (#005289), amarillo
+PANTONE 116 C (#FFCD00) y celeste PANTONE 2995 C. El manual repite #005289 para los tres en RGB, así que el
+amarillo y el celeste se tomaron de su Pantone. El manual también prohíbe imitar el dorado con un amarillo
+RGB, y por eso el amarillo no se usa como "dorado" en ningún degradado.
+
+**Cómo se reparten (regla 60-30-10):**
+
+- **60 % neutros**: las superficies, que ahora son grises azulados (`NEUTRO_UCB`) en vez del gris puro de Aura.
+  En oscuro la base es un azul marino casi negro, que resuelve el "negro" de la paleta sin ser negro plano.
+- **30 % azul**: el azul es el `primary` (`AZUL_UCB`, con el 541 en el 700 y el celeste en el 400). En claro los
+  botones son azul 700; en oscuro, celeste 400 con texto oscuro. Son análogos, así que el tema se lee como
+  uno solo en los dos modos.
+- **10 % amarillo**: solo acento de marca (tokens `amarillo-*` en `main.css`). Va en la franja de 3 px bajo el
+  encabezado, en "UCB" del logotipo, en el avatar y en la línea a la izquierda de cada título de página. **No
+  se usa en botones ni en estados**, donde se confundiría con una advertencia. Azul y amarillo son casi
+  complementarios, y por eso el acento resalta tanto con tan poca superficie.
+
+**Cambios:** `assets/theme.ts` (rampas nuevas; se conservan todos los arreglos de contraste anteriores; los
+avisos `warn` pasan a naranja para que no se confundan con el amarillo de la marca), `main.css` (tokens
+amarillos), `AppLayout.vue` (encabezado azul con franja amarilla; en oscuro, el azul más profundo de la rampa
+para no encandilar), `PageHeader.vue` (línea amarilla del título) y `BlankLayout.vue` (login y registro sobre
+un degradado azul).
+
+**Contraste verificado: 25/25 pares en WCAG AA** (por ejemplo, blanco sobre el 541: 8,18:1; amarillo sobre el
+encabezado: 5,45:1; texto oscuro sobre el celeste de los botones en oscuro: 7,04:1). Revisado en el navegador
+con capturas de login, panel, proyecto y 4.3 en los dos modos. `type-check`, lint y **843 tests** en verde.
+
+### 2026-09-28 — IA, punto 1: sugerencias de riesgos en 4.3 (funcionando de punta a punta)
+
+El botón «Sugerencias IA» de la matriz de riesgos, que estaba deshabilitado desde F6, ahora funciona contra el
+servicio de IA con Ollama. Toca los tres repos; acá, lo del frontend.
+
+**Cómo se usa.** El botón abre `SugerenciasRiesgoIa.vue`, que consulta sola la primera vez. Cada sugerencia trae
+descripción, categoría, impacto × probabilidad con su banda, la NIA que la fundamenta y el **porqué** (qué dato del
+perfil o del cuestionario la originó). Tres acciones, que son el candado pedagógico de la tesis:
+
+- **Aceptar**: el alta normal (`POST /fases/{id}/riesgos`) con `sugeridoPorIa: true`.
+- **Editar y aceptar**: cierra las sugerencias y abre el diálogo de siempre, titulado «Revisar sugerencia de la IA»,
+  con los datos cargados y el porqué arriba. Al guardar (o cancelar) se vuelve a las sugerencias.
+- **Descartar**: solo local, no llama al servidor.
+
+**Decisiones:**
+
+- **Nada se guarda por consultar.** Lo dice el primer renglón del diálogo.
+- **La consulta es una mutación, no una query**, aunque no escriba: cada llamada cuesta ~1 minuto de modelo y queda
+  en el registro académico, así que solo corre cuando el usuario la pide (nunca por reintento o foco de ventana). El
+  resultado sobrevive a cerrar y reabrir el diálogo; «Volver a consultar» repite a propósito.
+- **Espera larga con señal de vida**: barra indeterminada, segundos transcurridos y el aviso de que el modelo corre
+  en el equipo. Timeout del navegador `TIMEOUT_IA_MS` (6 min), el mismo que la base de conocimientos.
+- **La pantalla dice qué leyó la IA**: cuestionarios leídos, los que no pudo leer y por qué (imagen, PDF escaneado,
+  `.xls` viejo), normas consultadas y si el texto se recortó. Sin eso, una sugerencia floja no se distingue de un
+  contexto pobre.
+- **La marca «IA» en la matriz** tiene tooltip («Sugerido por la IA y aceptado por el equipo») y se conserva aunque
+  el riesgo se edite: es procedencia, no aceptación.
+- Oculto en solo lectura, como «Agregar riesgo».
+
+**Verificación:** 11 tests de componente nuevos (**854** en total), type-check y lint en verde. En el navegador, contra
+Ollama real, 16 comprobaciones: consultando → sugerencias (~80 s) → aceptar → editar y aceptar → descartar → la
+matriz con las dos marcas «IA».

@@ -22,9 +22,22 @@ import { formatearFecha } from '@/lib/fecha'
 const props = defineProps<{
   documento: DocumentoDiccionario
   puedeBorrar: boolean
+  puedeEditar?: boolean
   puedeGestionarIa: boolean
 }>()
-const emit = defineEmits<{ borrar: [documento: DocumentoDiccionario] }>()
+const emit = defineEmits<{
+  borrar: [documento: DocumentoDiccionario]
+  editar: [documento: DocumentoDiccionario]
+}>()
+
+/**
+ * La descripción puede tener hasta 5.000 caracteres: en la tarjeta se ven las
+ * primeras líneas, y el resto a pedido. Sin esto, una entrada con una
+ * descripción larga empujaría todo el listado hacia abajo.
+ */
+const LARGO_PARA_PLEGAR = 180
+const detalleLargo = computed(() => (props.documento.detalle?.length ?? 0) > LARGO_PARA_PLEGAR)
+const detalleAbierto = ref(false)
 
 const esVideo = computed(() => props.documento.categoria === 'VIDEO')
 /** `null` si el proveedor no se reconoce: entonces solo queda el enlace externo. */
@@ -63,6 +76,23 @@ async function onDescargar() {
       <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
         {{ esVideo ? 'Video' : 'Documento' }} · {{ formatearFecha(documento.subidoEn) }}
       </p>
+      <template v-if="documento.detalle">
+        <p
+          data-testid="detalle"
+          class="text-sm text-surface-700 dark:text-surface-300 mt-1.5 whitespace-pre-line break-words"
+          :class="{ 'line-clamp-3': detalleLargo && !detalleAbierto }"
+        >
+          {{ documento.detalle }}
+        </p>
+        <Button
+          v-if="detalleLargo"
+          :label="detalleAbierto ? 'Ver menos' : 'Ver más'"
+          text
+          size="small"
+          class="!px-0 !py-0.5"
+          @click="detalleAbierto = !detalleAbierto"
+        />
+      </template>
       <BaseIaDocumento :documento="documento" :puede-gestionar="puedeGestionarIa" />
     </div>
 
@@ -101,6 +131,18 @@ async function onDescargar() {
         @click="onDescargar"
       />
 
+      <Button
+        v-if="puedeEditar"
+        data-testid="editar"
+        icon="pi pi-pencil"
+        text
+        rounded
+        size="small"
+        severity="secondary"
+        :aria-label="`Editar ${documento.nombre}`"
+        v-tooltip.top="'Editar'"
+        @click="emit('editar', documento)"
+      />
       <Button
         v-if="puedeBorrar"
         icon="pi pi-trash"

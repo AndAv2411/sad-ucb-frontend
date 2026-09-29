@@ -16,6 +16,7 @@ type Respuesta = Promise<{ data: unknown }>
 const get = vi.fn<(url: string, config?: unknown) => Respuesta>()
 const post = vi.fn<(url: string, body?: unknown, config?: unknown) => Respuesta>()
 const del = vi.fn<(url: string, config?: unknown) => Respuesta>()
+const put = vi.fn<(url: string, body?: unknown) => Respuesta>()
 const descargar = vi.fn<(url: string, nombre?: string) => Promise<void>>()
 
 // Los topes de tiempo también se exportan desde `@/api/http`: un mock que solo
@@ -28,6 +29,7 @@ vi.mock('@/api/http', () => ({
     get: (...a: [string, unknown?]) => get(...a),
     post: (...a: [string, unknown?, unknown?]) => post(...a),
     delete: (...a: [string, unknown?]) => del(...a),
+    put: (...a: [string, unknown?]) => put(...a),
   },
 }))
 vi.mock('@/api/descargas', () => ({
@@ -37,6 +39,7 @@ vi.mock('@/api/descargas', () => ({
 const {
   listarDiccionario,
   crearDocumento,
+  actualizarDocumento,
   borrarDocumento,
   descargarDocumento,
   incorporarAIa,
@@ -108,6 +111,40 @@ describe('api/diccionario', () => {
       categoria: 'DOCUMENTO',
       nombre: 'X',
     })
+  })
+
+  /**
+   * La descripción va en el cuerpo y no en la URL. Medido contra el backend: una
+   * URL de más de ~8 KB responde 400, y 5.000 caracteres llenos de tildes o
+   * saltos de línea ocupan hasta 30 KB codificados.
+   */
+  it('la descripción viaja en el cuerpo multipart, no en la URL', async () => {
+    post.mockResolvedValue({ data: {} })
+    const detalle = 'Identificación de riesgos. '.repeat(150)
+    await crearDocumento({
+      categoria: 'DOCUMENTO',
+      nombre: 'NIA 315',
+      descripcion: 'Normativa',
+      detalle,
+      archivo: new File(['x'], 'nia.pdf'),
+      url: null,
+    })
+    const [, body, config] = post.mock.calls[0]!
+    expect((body as FormData).get('detalle')).toBe(detalle)
+    expect((config as { params: Record<string, unknown> }).params).not.toHaveProperty('detalle')
+  })
+
+  it('sin descripción no manda el campo', async () => {
+    post.mockResolvedValue({ data: {} })
+    await crearDocumento({ categoria: 'VIDEO', nombre: 'V', descripcion: null, url: 'https://x.com' })
+    expect((post.mock.calls[0]![1] as FormData).has('detalle')).toBe(false)
+  })
+
+  it('editar hace un PUT con JSON al documento, sin archivo', async () => {
+    put.mockResolvedValue({ data: { id: 7 } })
+    const datos = { nombre: 'NIA 315 Revisada', descripcion: 'Normativa', detalle: 'v2019', url: null }
+    await actualizarDocumento(7, datos)
+    expect(put).toHaveBeenCalledWith('/diccionario/7', datos)
   })
 
   it('borra por id', async () => {

@@ -116,6 +116,17 @@ const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
                   ({{ proyecto.data.value.moneda }})
                 </dd>
               </div>
+              <!--
+                `creadoEn` es un instante, no una fecha de calendario como las
+                dos de arriba: `formatearFecha` lo pasa por la zona de Bolivia
+                en vez de partir el string, que es lo que hace con un `LocalDate`.
+              -->
+              <div>
+                <dt class="text-surface-600 dark:text-surface-400 text-xs">Creado</dt>
+                <dd class="font-medium" data-testid="creado-en">
+                  {{ formatearFecha(proyecto.data.value.creadoEn) }}
+                </dd>
+              </div>
             </dl>
           </template>
         </Card>

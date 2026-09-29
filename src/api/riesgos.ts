@@ -1,4 +1,4 @@
-import { http } from '@/api/http'
+import { http, TIMEOUT_IA_MS } from '@/api/http'
 import type { ManejoRiesgo, NivelRiesgo } from '@/types/domain'
 
 /**
@@ -33,7 +33,10 @@ export interface Riesgo {
   riesgoDeteccion: NivelRiesgo | null
   estrategiaControl: string | null
   comentarios: string | null
-  /** Hoy siempre `false`: los endpoints de IA no existen todavía. */
+  /**
+   * Procedencia, no aceptación: `true` si el riesgo entró aceptando una sugerencia de la IA, aunque
+   * después se haya editado. El backend la conserva para siempre (trazabilidad pedagógica).
+   */
   sugeridoPorIa: boolean
   referenciaNia: string | null
   creadoEn: string
@@ -60,6 +63,32 @@ export interface RiesgoCreate {
    * edición" y no se escribe nada. Al crear se ignora.
    */
   version?: string | null
+  /** Solo al crear: `true` al aceptar una sugerencia de la IA. Al editar el backend lo ignora. */
+  sugeridoPorIa?: boolean
+}
+
+/** Una sugerencia de la IA: los campos del alta de un riesgo, más el porqué, que no se guarda. */
+export interface SugerenciaRiesgo {
+  descripcion: string
+  categoria: string | null
+  /** Puede venir vacío: si el modelo no dio una valoración, no se inventa. */
+  impacto: number | null
+  probabilidad: number | null
+  /** Solo normas que la IA recuperó de la base de conocimientos: una cita inventada llega vacía. */
+  referenciaNia: string | null
+  justificacion: string | null
+}
+
+export interface SugerenciasRiesgo {
+  sugerencias: SugerenciaRiesgo[]
+  /** Los archivos de 3.1 que la IA leyó. */
+  cuestionariosLeidos: string[]
+  /** Los que no pudo leer, con el motivo (una imagen, un PDF escaneado, un .xls viejo). */
+  cuestionariosOmitidos: { nombreArchivo: string; motivo: string }[]
+  normasConsultadas: string[]
+  /** El perfil o los cuestionarios no entraron enteros en lo que el modelo puede leer. */
+  contextoRecortado: boolean
+  modelo: string
 }
 
 /**
@@ -85,6 +114,19 @@ export function crearRiesgo(faseId: number, body: RiesgoCreate) {
 
 export function getMapaCalor(faseId: number) {
   return http.get<CeldaMapaCalor[]>(`/fases/${faseId}/riesgos/mapa-calor`).then((r) => r.data)
+}
+
+/**
+ * Sugerencias de la IA (punto 1 del candado pedagógico). **No guarda nada**: la sugerencia que el
+ * usuario acepta entra por `crearRiesgo` con `sugeridoPorIa: true`. Con el modelo local tarda
+ * alrededor de un minuto, así que usa el mismo tope largo que la base de conocimientos.
+ */
+export function sugerirRiesgos(faseId: number) {
+  return http
+    .post<SugerenciasRiesgo>(`/fases/${faseId}/riesgos/sugerencias-ia`, undefined, {
+      timeout: TIMEOUT_IA_MS,
+    })
+    .then((r) => r.data)
 }
 
 /** Editar y borrar cuelgan del riesgo, no de la fase. */

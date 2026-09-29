@@ -14,6 +14,7 @@ function doc(parcial: Partial<DocumentoDiccionario>): DocumentoDiccionario {
     categoria: 'DOCUMENTO',
     nombre: 'Doc',
     descripcion: null,
+    detalle: null,
     url: '/api/v1/diccionario/1/download',
     subidoPor: 1,
     subidoEn: '2026-09-08T12:00:00Z',

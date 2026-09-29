@@ -151,22 +151,41 @@ export interface VistaPreviaPoblacion {
   /** La que se previsualizó; hay que mandar la misma al importar. */
   hoja: number
   filas: FilaPreview[]
+  /** Primera fila de la tanda devuelta, 1-based (2026-09-24). */
+  desdeFila: number
+  /** Última fila de la tanda, 1-based. */
+  hastaFila: number
+  /** Cuántas filas tiene la hoja: con `hastaFila`, dice si quedan más por mirar. */
+  totalFilas: number
 }
 
 /**
- * Paso 1: lee las primeras filas **sin persistir nada**, para que el usuario
+ * Paso 1: lee una tanda de filas **sin persistir nada**, para que el usuario
  * vea el archivo crudo y diga dónde está la cabecera y qué es cada columna.
  *
  * `hoja` (2026-09-22) es opcional: sin ella el backend usa la primera hoja
  * visible, y la respuesta dice cuáles hay para poder elegir otra.
+ *
+ * `desdeFila` (2026-09-24, 1-based) pide la tanda que empieza ahí. Sirve para
+ * seguir buscando la cabecera en una planilla con carátula: antes la vista
+ * previa llegaba hasta la fila 15 y no había forma de ver más abajo.
  */
-export function vistaPreviaPoblacion(faseId: number, archivo: File, hoja?: number | null) {
+export function vistaPreviaPoblacion(
+  faseId: number,
+  archivo: File,
+  hoja?: number | null,
+  desdeFila?: number | null,
+) {
   const form = new FormData()
   form.append('archivo', archivo)
+  // `!= null` y no un `if (hoja)`: la hoja 0 es una hoja.
+  const params = {
+    ...(hoja != null ? { hoja } : {}),
+    ...(desdeFila != null ? { desdeFila } : {}),
+  }
   return http
     .post<VistaPreviaPoblacion>(`/fases/${faseId}/muestreo/poblacion/vista-previa`, form, {
-      // `!= null` y no un `if (hoja)`: la hoja 0 es una hoja.
-      ...(hoja != null ? { params: { hoja } } : {}),
+      params,
       timeout: TIMEOUT_ARCHIVOS_MS,
     })
     .then((r) => r.data)
@@ -231,6 +250,48 @@ export function guardarPartidasEspecificas(faseId: number, poblacionElementoIds:
   return http
     .post(`/fases/${faseId}/muestreo/partidas-especificas`, { poblacionElementoIds })
     .then(() => undefined)
+}
+
+/**
+ * Un elemento que la revisión aritmética señala, con el motivo. **No es la IA**: son seis reglas y
+ * ninguna inventa un umbral — las dos que tienen uno lo toman del modelo (el intervalo de muestreo, la
+ * materialidad de ejecución) y, si el cuestionario está incompleto, no se aplican.
+ */
+export interface CandidatoRevision {
+  poblacionElementoId: number
+  numeroFila: number | null
+  codigo: string | null
+  cliente: string | null
+  saldo: number | null
+  /** Si el auditor ya lo marcó como partida específica. */
+  yaSeleccionado: boolean
+  /** Puede tener varios: grande y además repetido. */
+  motivos: string[]
+}
+
+export interface RevisionPoblacion {
+  /** Contra qué se comparó. `null` si el cuestionario está incompleto y esa regla no se aplicó. */
+  intervalo: number | null
+  materialidadEjecucion: number | null
+  /** Cuántos elementos se miraron, para que "3 candidatos" tenga denominador. */
+  revisados: number
+  /**
+   * Observación agregada, no un motivo por elemento. Se probó como motivo contra la planilla real de la
+   * cátedra y marcaba 93 de 462 filas —el 20 % de esa cartera no tiene centavos—, ahogando a los 11
+   * candidatos de verdad: un importe redondo solo dice algo cuando los redondos son raros.
+   */
+  importesSinCentavos: number
+  candidatos: CandidatoRevision[]
+}
+
+/**
+ * Qué conviene revisar de la población antes de sortear. Se calcula al vuelo en el backend y no se
+ * guarda: si cambia la materialidad, los candidatos cambian solos.
+ *
+ * **Señala, no marca**: confirmar una partida específica sigue siendo `guardarPartidasEspecificas`.
+ */
+export function getRevisionPoblacion(faseId: number) {
+  return http.get<RevisionPoblacion>(`/fases/${faseId}/muestreo/revision`).then((r) => r.data)
 }
 
 export function getConfiguracion(faseId: number) {

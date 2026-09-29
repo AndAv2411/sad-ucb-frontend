@@ -1,13 +1,14 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  actualizarDocumento,
   borrarDocumento,
   crearDocumento,
   incorporarAIa,
   listarDiccionario,
   retirarDeIa,
 } from '@/api/diccionario'
-import type { NuevoDocumento } from '@/api/diccionario'
+import type { DocumentoEditado, NuevoDocumento } from '@/api/diccionario'
 import type { CategoriaDiccionario } from '@/types/domain'
 
 export const CLAVE_DICCIONARIO = ['diccionario'] as const
@@ -31,6 +32,15 @@ export function useCrearDocumento() {
     mutationFn: (body: NuevoDocumento) => crearDocumento(body),
     // Invalida las tres variantes (todas / DOCUMENTO / VIDEO) por prefijo: el
     // alta cambia el contenido de la que esté activa y de la lista completa.
+    onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_DICCIONARIO }),
+  })
+}
+
+export function useActualizarDocumento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: number; datos: DocumentoEditado }) =>
+      actualizarDocumento(id, datos),
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_DICCIONARIO }),
   })
 }

@@ -2,30 +2,102 @@ import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
 
 /**
- * Preset de PrimeVue para SAD-UCB.
+ * Preset de PrimeVue para SAD-UCB, con la paleta institucional de la
+ * Universidad Católica Boliviana "San Pablo" (2026-09-28).
  *
- * Parte de Aura y ajusta:
- * - Color primario: azul institucional (familia del `#1656c9` de los mockups).
- * - Superficies: `slate` (neutro frío, se lee "profesional" / software de gestión).
- * - Radios y foco un poco más contenidos, densidad de formulario cómoda.
+ * **De dónde salen los colores.** Del *Manual de Identidad Corporativa* de la
+ * UCB (p. 16), paleta primaria:
+ *
+ *   Azul      PANTONE 541   pantalla #005289  (el valor que da el manual)
+ *   Celeste   PANTONE 312   pantalla #00A9CE  (equivalencia estándar del Pantone)
+ *   Amarillo  PANTONE 116   pantalla #FFCD00  (ídem; coincide con su CMYK 0/20/100/0)
+ *   Gris      Cool Gray 11  pantalla #4C4C4C  (el valor que da el manual)
+ *
+ * El manual repite "#005289" como valor de pantalla de los tres primeros
+ * colores —un error de edición—, por eso el celeste y el amarillo salen de su
+ * Pantone. El **dorado** de la marca queda fuera a propósito: el manual prohíbe
+ * imitarlo "con combinaciones RGB o efectos de computadora".
+ *
+ * **Cómo se usan (teoría del color).**
+ *
+ * - **Una sola rampa de azules hecha con los dos azules oficiales**: los tonos
+ *   claros tienden al celeste 312 y los oscuros al azul 541, con el **#005289
+ *   exacto en el 700**. En modo claro, lo primario es ese 700 (el azul de la
+ *   marca); en oscuro, el 400, casi el celeste, que resalta sobre el fondo
+ *   marino. Las dos son colores de la universidad, y como son análogos se leen
+ *   como la misma familia.
+ * - **El amarillo es el acento, no el color de trabajo** (regla 60-30-10: 60 %
+ *   neutros, 30 % azul, 10 % amarillo). Azul y amarillo son casi
+ *   complementarios, y esa oposición es lo que hace llamativa la interfaz; por
+ *   eso mismo, usado en exceso, cansa. Va en el encabezado, el avatar y el
+ *   detalle de los títulos; nunca en botones ni en estados. Se define en
+ *   `main.css` (`--color-amarillo-*`), porque ningún componente de PrimeVue lo
+ *   necesita.
+ * - **Los neutros son grises fríos teñidos del azul institucional**, coherentes
+ *   con el Cool Gray del manual. En oscuro terminan en un marino profundo.
+ * - **Las advertencias pasan de amarillo a naranja** (ver `message`): con el
+ *   amarillo como color de marca, un aviso amarillo se confundiría con ella.
+ *
+ * Todas las combinaciones de texto que la app usa pasan WCAG AA (4,5:1): el
+ * blanco sobre el botón primario queda en 8,2:1 y el texto secundario en 7,0:1.
  *
  * El modo oscuro se activa con la clase `.app-dark` (ver `useTema` y `main.ts`).
  */
+
+/** Rampa de azules UCB: celeste 312 en los claros, azul 541 (#005289) en el 700. */
+const AZUL_UCB = {
+  50: '#E8F6FB',
+  100: '#C8EBF6',
+  200: '#94D8EE',
+  300: '#56C1E3',
+  400: '#1EABD4',
+  500: '#008DBE',
+  600: '#006DA3',
+  700: '#005289',
+  800: '#054470',
+  900: '#08395D',
+  950: '#062539',
+}
+
+/** Grises fríos teñidos del azul institucional. El 950 es el fondo del modo oscuro. */
+const NEUTRO_UCB = {
+  0: '#FFFFFF',
+  50: '#F4F7FA',
+  100: '#E7EDF3',
+  200: '#D3DCE5',
+  300: '#B3C1CE',
+  400: '#8A9BAD',
+  500: '#657789',
+  600: '#4B5B6C',
+  700: '#374656',
+  800: '#1E2C3A',
+  900: '#0F1C29',
+  950: '#07121C',
+}
+
+/** Advertencia en naranja, para no confundirla con el amarillo de la marca. */
+const avisoNaranja = (claro: boolean) =>
+  claro
+    ? {
+        background: 'color-mix(in srgb, {orange.50}, transparent 5%)',
+        borderColor: '{orange.200}',
+        color: '{orange.700}',
+        shadow: '0px 4px 8px 0px color-mix(in srgb, {orange.500}, transparent 96%)',
+        outlined: { color: '{orange.700}', borderColor: '{orange.700}' },
+        simple: { color: '{orange.700}' },
+      }
+    : {
+        background: 'color-mix(in srgb, {orange.500}, transparent 84%)',
+        borderColor: 'color-mix(in srgb, {orange.700}, transparent 64%)',
+        color: '{orange.400}',
+        shadow: '0px 4px 8px 0px color-mix(in srgb, {orange.500}, transparent 96%)',
+        outlined: { color: '{orange.400}', borderColor: '{orange.400}' },
+        simple: { color: '{orange.400}' },
+      }
+
 export const SadUcbPreset = definePreset(Aura, {
   semantic: {
-    primary: {
-      50: '{blue.50}',
-      100: '{blue.100}',
-      200: '{blue.200}',
-      300: '{blue.300}',
-      400: '{blue.400}',
-      500: '{blue.500}',
-      600: '{blue.600}',
-      700: '{blue.700}',
-      800: '{blue.800}',
-      900: '{blue.900}',
-      950: '{blue.950}',
-    },
+    primary: AZUL_UCB,
     focusRing: {
       width: '2px',
       style: 'solid',
@@ -42,10 +114,11 @@ export const SadUcbPreset = definePreset(Aura, {
     colorScheme: {
       light: {
         primary: {
-          color: '{primary.600}',
+          // El azul de la marca, exacto.
+          color: '{primary.700}',
           contrastColor: '#ffffff',
-          hoverColor: '{primary.700}',
-          activeColor: '{primary.800}',
+          hoverColor: '{primary.800}',
+          activeColor: '{primary.900}',
         },
         highlight: {
           background: '{primary.50}',
@@ -53,25 +126,13 @@ export const SadUcbPreset = definePreset(Aura, {
           color: '{primary.700}',
           focusColor: '{primary.800}',
         },
-        surface: {
-          0: '#ffffff',
-          50: '{slate.50}',
-          100: '{slate.100}',
-          200: '{slate.200}',
-          300: '{slate.300}',
-          400: '{slate.400}',
-          500: '{slate.500}',
-          600: '{slate.600}',
-          700: '{slate.700}',
-          800: '{slate.800}',
-          900: '{slate.900}',
-          950: '{slate.950}',
-        },
+        surface: NEUTRO_UCB,
       },
       dark: {
         primary: {
+          // Casi el celeste 312: sobre marino, el azul 541 no se distinguiría.
           color: '{primary.400}',
-          contrastColor: '{slate.950}',
+          contrastColor: '{surface.950}',
           hoverColor: '{primary.300}',
           activeColor: '{primary.200}',
         },
@@ -81,20 +142,7 @@ export const SadUcbPreset = definePreset(Aura, {
           color: 'rgba(255,255,255,0.87)',
           focusColor: 'rgba(255,255,255,0.87)',
         },
-        surface: {
-          0: '#ffffff',
-          50: '{slate.50}',
-          100: '{slate.100}',
-          200: '{slate.200}',
-          300: '{slate.300}',
-          400: '{slate.400}',
-          500: '{slate.500}',
-          600: '{slate.600}',
-          700: '{slate.700}',
-          800: '{slate.800}',
-          900: '{slate.900}',
-          950: '{slate.950}',
-        },
+        surface: NEUTRO_UCB,
       },
     },
   },
@@ -154,12 +202,12 @@ export const SadUcbPreset = definePreset(Aura, {
           // Los avisos de fase aprobada / observada: el color del texto iba un
           // escalón demasiado claro para el fondo teñido que llevan detrás.
           success: { color: '{green.700}' },
-          warn: { color: '{yellow.700}' },
+          warn: avisoNaranja(true),
         },
         // En oscuro el fondo del aviso es el propio color al 16 % sobre la
         // tarjeta, así que el texto necesita un escalón más claro. Solo el
         // informativo lo necesitaba (3,95:1); los demás ya pasaban.
-        dark: { info: { color: '{blue.400}' } },
+        dark: { info: { color: '{blue.400}' }, warn: avisoNaranja(false) },
       },
     },
     togglebutton: {

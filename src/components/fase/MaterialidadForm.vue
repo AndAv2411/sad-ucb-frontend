@@ -3,9 +3,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
+import CampoNumero from '@/components/CampoNumero.vue'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useDebounce } from '@/composables/useDebounce'
 import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
@@ -32,7 +32,7 @@ import { esConflictoDeEdicion, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import type { MaterialidadCampos } from '@/api/materialidad'
-import { LOCALE_NUMEROS, bloquearSignoMenos } from '@/lib/formato'
+import { LOCALE_NUMEROS } from '@/lib/formato'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 
@@ -53,11 +53,11 @@ import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
  * El cálculo se reproduce en vivo para que el número esté a la vista antes de
  * confirmar; el valor que se persiste lo recalcula el backend.
  *
- * **Ningún campo numérico admite negativos** (2026-09-22): todos bloquean la tecla del signo
- * menos con `bloquearSignoMenos`. No era solo cosmético: en los campos con sufijo " %" un "-"
- * suelto **no se podía borrar con Backspace** y se le pegaba lo que se escribiera después
- * ("-25 %"). Se hace con la tecla y **no con `:min`**, que el proyecto prohíbe en los
- * `InputNumber` porque recorta en silencio; lo pegado sigue dando el error visible del esquema.
+ * **Ningún campo numérico admite negativos** (2026-09-22): bloquean la tecla del signo menos.
+ * No era solo cosmético: en los campos con sufijo " %" un "-" suelto **no se podía borrar con
+ * Backspace** y se le pegaba lo que se escribiera después ("-25 %"). Se hace con la tecla y **no
+ * con `:min`**, que el proyecto prohíbe porque recorta en silencio; lo pegado sigue dando el error
+ * visible del esquema. Desde el 2026-09-24 lo resuelve `CampoNumero`, no cada campo por su cuenta.
  *
  * **Cuidado con las escalas de porcentaje.** En la pantalla todo se escribe
  * como porcentaje (`5` = 5 %), pero el contrato mezcla dos formatos: los
@@ -365,7 +365,7 @@ async function recargar() {
 }
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
-// Misma constante que usan los InputNumber de este formulario: si el formateo
+// Misma constante que usa `CampoNumero`: si el formateo
 // de salida y el parseo de entrada usaran locales distintos, el monto calculado
 // se mostraría con un separador y habría que escribirlo con otro.
 const fmt = new Intl.NumberFormat(LOCALE_NUMEROS, {
@@ -508,13 +508,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 
               <div class="flex flex-col gap-1.5">
                 <label for="valorBase" :class="claseLabel">Valor base</label>
-                <InputNumber
-                  :locale="LOCALE_NUMEROS"
+                <CampoNumero
                   input-id="valorBase"
                   v-model="form.valorBase"
-                  @keydown="bloquearSignoMenos"
-                  :max-fraction-digits="2"
-                  fluid
                   :disabled="soloLectura"
                 />
                 <Message v-if="errores.valorBase" severity="error" size="small" variant="simple">
@@ -534,26 +530,18 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <div class="flex flex-col gap-1.5">
                 <span :class="claseLabel">Rango PIE % (min–max)</span>
                 <div class="flex items-center gap-2">
-                  <InputNumber
-                    :locale="LOCALE_NUMEROS"
+                  <CampoNumero
                     input-id="rangoPieMin"
                     v-model="form.rangoPieMin"
-                    @keydown="bloquearSignoMenos"
-                    :max-fraction-digits="2"
-                    suffix=" %"
-                    fluid
+                    unidad="porcentaje"
                     aria-label="Rango PIE, mínimo"
                     :disabled="soloLectura"
                   />
                   <span class="text-surface-600 dark:text-surface-400">–</span>
-                  <InputNumber
-                    :locale="LOCALE_NUMEROS"
+                  <CampoNumero
                     input-id="rangoPieMax"
                     v-model="form.rangoPieMax"
-                    @keydown="bloquearSignoMenos"
-                    :max-fraction-digits="2"
-                    suffix=" %"
-                    fluid
+                    unidad="porcentaje"
                     aria-label="Rango PIE, máximo"
                     :disabled="soloLectura"
                   />
@@ -596,14 +584,11 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 
               <div class="flex flex-col gap-1.5">
                 <label for="porcentajeSeleccionado" :class="claseLabel">% seleccionado</label>
-                <InputNumber
-                  :locale="LOCALE_NUMEROS"
+                <CampoNumero
                   input-id="porcentajeSeleccionado"
                   v-model="form.porcentajeSeleccionado"
-                  @keydown="bloquearSignoMenos"
                   :max-fraction-digits="DECIMALES_PORCENTAJE"
-                  suffix=" %"
-                  fluid
+                  unidad="porcentaje"
                   :disabled="soloLectura"
                   :invalid="!!(errores.porcentajeSeleccionado || motivoPorcentaje)"
                 />
@@ -635,13 +620,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="valorRedondeado" :class="claseLabel">Redondeo</label>
-              <InputNumber
-                :locale="LOCALE_NUMEROS"
+              <CampoNumero
                 input-id="valorRedondeado"
                 v-model="form.valorRedondeado"
-                @keydown="bloquearSignoMenos"
-                :max-fraction-digits="2"
-                fluid
                 :disabled="soloLectura"
               />
               <Message
@@ -685,26 +666,18 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             <div class="flex flex-col gap-1.5 sm:max-w-md">
               <span :class="claseLabel">Rango de desempeño % (min–max)</span>
               <div class="flex items-center gap-2">
-                <InputNumber
-                  :locale="LOCALE_NUMEROS"
+                <CampoNumero
                   input-id="rangoDesempenoMin"
                   v-model="form.rangoDesempenoMin"
-                  @keydown="bloquearSignoMenos"
-                  :max-fraction-digits="2"
-                  suffix=" %"
-                  fluid
+                  unidad="porcentaje"
                   aria-label="Rango de desempeño, mínimo"
                   :disabled="soloLectura"
                 />
                 <span class="text-surface-600 dark:text-surface-400">–</span>
-                <InputNumber
-                  :locale="LOCALE_NUMEROS"
+                <CampoNumero
                   input-id="rangoDesempenoMax"
                   v-model="form.rangoDesempenoMax"
-                  @keydown="bloquearSignoMenos"
-                  :max-fraction-digits="2"
-                  suffix=" %"
-                  fluid
+                  unidad="porcentaje"
                   aria-label="Rango de desempeño, máximo"
                   :disabled="soloLectura"
                 />
@@ -727,14 +700,11 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="porcentajeDesempeno" :class="claseLabel">% desempeño</label>
-              <InputNumber
-                :locale="LOCALE_NUMEROS"
+              <CampoNumero
                 input-id="porcentajeDesempeno"
                 v-model="form.porcentajeDesempeno"
-                @keydown="bloquearSignoMenos"
                 :max-fraction-digits="DECIMALES_PORCENTAJE"
-                suffix=" %"
-                fluid
+                unidad="porcentaje"
                 :disabled="porcentajeDesempenoBloqueado"
                 :invalid="!!(errores.porcentajeDesempeno || motivoDesempeno)"
               />
@@ -757,13 +727,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
               <label for="valorDesempenoRedondeado" :class="claseLabel">Redondeo</label>
-              <InputNumber
-                :locale="LOCALE_NUMEROS"
+              <CampoNumero
                 input-id="valorDesempenoRedondeado"
                 v-model="form.valorDesempenoRedondeado"
-                @keydown="bloquearSignoMenos"
-                :max-fraction-digits="2"
-                fluid
                 :disabled="soloLectura"
               />
               <Message
@@ -797,13 +763,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <label for="baseMaterialidadEspecifica" :class="claseLabel">
                 Base (ingresos o total del activo)
               </label>
-              <InputNumber
-                :locale="LOCALE_NUMEROS"
+              <CampoNumero
                 input-id="baseMaterialidadEspecifica"
                 v-model="form.baseMaterialidadEspecifica"
-                @keydown="bloquearSignoMenos"
-                :max-fraction-digits="2"
-                fluid
                 :disabled="soloLectura"
               />
               <Message
@@ -853,13 +815,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 </div>
 
                 <div class="flex flex-col gap-1">
-                  <InputNumber
-                    :locale="LOCALE_NUMEROS"
+                  <CampoNumero
                     v-model="fila.saldo"
-                    @keydown="bloquearSignoMenos"
-                    :max-fraction-digits="2"
                     placeholder="Saldo"
-                    fluid
                     :disabled="soloLectura"
                     :invalid="!!errores[`especificas.${i}.saldo`]"
                     :aria-label="`Saldo de la cuenta ${i + 1}`"

@@ -1,11 +1,12 @@
 # Mockups del canvas — texto extraído
 
 > Extracción **solo texto** del artifact "Mockups SAD-UCB" (canvas Claude Design):
-> <https://claude.ai/code/artifact/7b2bafde-03d7-4a13-a6b7-8e58d14eec11>
-> 22 pantallas (Figuras 13–34) + 1 retirada (Figura 28), en 6 páginas. Cada artboard trae
+> <https://claude.ai/artifact/GDADk4ydiNzeiSeGAv3rtY>
+> 23 pantallas (Figuras 13–35) + 1 retirada (Figura 28), en 6 páginas. Cada artboard trae
 > su título, estructura, campos, botones, nav y una **nota de backend**. El detalle
 > pantalla→endpoint está en `GUIA_FRONTEND.md` (raíz). Para el diseño visual real, abrir el artifact.
-> Generado el 2026-09-03; regenerar si el canvas cambia.
+> Generado el 2026-09-03; actualizado el 2026-09-28 (el segundo punto de la IA pasó de 4.2 a 5.1).
+> Regenerar si el canvas cambia.
 
 
 
@@ -515,7 +516,7 @@ Mapa de calor (impacto × probabilidad)
 Alto
 Moderado
 Bajo
-GET /fases/{id}/riesgos/mapa-calor devuelve la grilla 5×5 con conteos por celda — el backend no define las bandas de color (Alto/Moderado/Bajo), eso lo decide el frontend a partir de `puntuacion`. "Puntuación" en la tabla se calcula sola (`impacto × probabilidad`), no se manda al crear el riesgo. "Sugerencias de riesgos IA" está diseñado (usaría el contexto de los cuestionarios de 3.1) pero bloqueado hasta el sprint de IA — hoy no hay ningún endpoint detrás de ese botón.
+GET /fases/{id}/riesgos/mapa-calor devuelve la grilla 5×5 con conteos por celda — el backend no define las bandas de color (Alto/Moderado/Bajo), eso lo decide el frontend a partir de `puntuacion`. "Puntuación" en la tabla se calcula sola (`impacto × probabilidad`), no se manda al crear el riesgo. "Sugerencias de riesgos IA" **funciona desde el 2026-09-28** (`POST /fases/{id}/riesgos/sugerencias-ia`): lee el perfil de 1.1 y 1.2 y los cuestionarios de 3.1, los enmascara, y abre un diálogo donde cada sugerencia se acepta, se edita antes de aceptarla o se descarta. Nada se guarda sin aceptar; lo aceptado lleva la marca «IA».
 
 
 ################ MuestreoCarga.dc.html ################
@@ -609,9 +610,7 @@ Partida específica
 43241
 A24
 72,796.91
-Identificar candidatos con IA
-Próximamente — Sprint de IA 
-GET .../poblacion (paginado). La columna "Partida específica" se marca a mano hoy — POST .../partidas-especificas reemplaza el conjunto completo de ids seleccionados en cada llamada (no es un toggle individual). "Identificar candidatos con IA" está diseñado pero bloqueado hasta el sprint de IA, igual que en Riesgos (Figura 30) y MPA (Figura 31).
+GET .../poblacion (paginado). La columna "Partida específica" se marca a mano — POST .../partidas-especificas reemplaza el conjunto completo de ids seleccionados en cada llamada (no es un toggle individual). Acá ya no hay IA (2026-09-24): el botón "Identificar candidatos con IA" se retiró y el segundo punto de la IA se mudó a Programas de auditoría, 5.1 (Figura 35), donde el RAG aporta más. En su lugar, GET .../muestreo/revision señala qué conviene revisar antes de sortear con reglas aritméticas deterministas —saldo mayor al intervalo o a la materialidad, negativos, ceros y códigos repetidos—, cada una con su motivo y sin decidir nada por el auditor.
 
 
 ################ MuestreoConfiguracion.dc.html ################
@@ -700,6 +699,35 @@ Total muestra: 3 elementos (1 partida específica + 2 aleatorios)
 Volver a generar
 Confirmar muestra
 GET .../resultado — cada fila es un `MuestreoElementoResponse` con `tipo` (PARTIDA_ESPECIFICA o ALEATORIO), separados acá en dos tablas por eso mismo. "Volver a generar" vuelve a llamar POST .../ejecutar (nueva selección aleatoria). POST .../confirmar solo valida que ya se ejecutó — deliberadamente no cambia el estado de la fase (queda para dejar la puerta abierta a que la IA pueda ajustar las partidas específicas más adelante, sin invalidar un "aprobado" previo).
+
+
+################ ProgramasAuditoria.dc.html ################
+Figura 35
+Programas de auditoría (5.1) — con sugerencias de IA basadas en RAG
+Moqups
+www.moqups.com 
+Usuario
+Dashboard Diccionario Perfil 
+Proyecto 1
+1) Conocimiento y comprensión de la entidad
+2) Alcance y Objetivos
+3) Análisis de control interno
+4) Análisis de riesgos y materialidad
+5) Elaboración de MPA
+5.1) Programas de auditoría
+5.2) Elaboración del MPA
+Preparado 
+Revisado 
+5.1) Programas de auditoría
+Cada procedimiento responde a un riesgo evaluado en 4.3. El programa es la respuesta del auditor a esos riesgos (NIA 330).
+Ciclo: Ventas y cuentas por cobrar
+Riesgo (de 4.3) / Procedimiento / Aserción / Responsable / Ref. P/T
+Ventas registradas sin documento de respaldo — Confirmación externa de saldos a la fecha de corte — Existencia — Junior — C-1
+Corte de operaciones cercano al cierre — Prueba de corte sobre las facturas de los últimos 5 días — Ocurrencia — Senior — C-2
+Agregar procedimiento
+Sugerir procedimientos con IA
+Próximamente — Sprint de IA 
+Segundo punto de la IA (2026-09-24): "Sugerir procedimientos con IA" es el punto que antes estaba en el muestreo (4.2). Acá el RAG aporta más: recupera de la base de conocimientos los procedimientos que las NIA asocian a cada tipo de riesgo y los propone contra los riesgos ya evaluados en 4.3, con su referencia normativa. Sigue el mismo candado pedagógico que las sugerencias de riesgos: ninguna se guarda sin la confirmación del usuario, que puede editarla o descartarla, y cada consulta se registra ya enmascarada. Pantalla y endpoint por implementar; el formulario vale por sí solo aunque la IA no exista todavía.
 
 
 ################ Mpa.dc.html ################

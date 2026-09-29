@@ -3,12 +3,12 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
 import DatePicker from 'primevue/datepicker'
 import Select from 'primevue/select'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
+import CampoNumero from '@/components/CampoNumero.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import FormInvitacion from '@/components/proyecto/FormInvitacion.vue'
 import SelectorPeriodo from '@/components/proyecto/SelectorPeriodo.vue'
@@ -20,7 +20,6 @@ import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { aFechaIso } from '@/lib/fecha'
 import { periodoActual } from '@/lib/periodo'
 import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/domain'
-import { LOCALE_NUMEROS } from '@/lib/formato'
 
 /**
  * Figura 16 — Nuevo proyecto.
@@ -222,12 +221,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
           <div class="flex flex-col gap-1.5">
             <label for="horas" :class="claseLabel">Horas presupuestadas</label>
-            <InputNumber
-              :locale="LOCALE_NUMEROS"
+            <CampoNumero
               input-id="horas"
               v-model="form.horasPresupuestadas"
-              :max-fraction-digits="2"
-              fluid
+              unidad="horas"
               placeholder="Opcional"
               :invalid="!!errores.horasPresupuestadas"
             />

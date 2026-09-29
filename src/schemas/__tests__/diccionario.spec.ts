@@ -10,6 +10,18 @@ describe('schemas/diccionario', () => {
     expect(r.data!.url).toBeNull()
   })
 
+  it('la descripción es opcional y vacía queda en null', () => {
+    expect(documentoDiccionarioSchema.parse(base).detalle).toBeNull()
+    expect(documentoDiccionarioSchema.parse({ ...base, detalle: '   ' }).detalle).toBeNull()
+  })
+
+  it('la descripción acepta 5000 caracteres y ni uno más', () => {
+    expect(documentoDiccionarioSchema.safeParse({ ...base, detalle: 'd'.repeat(5000) }).success).toBe(true)
+    const r = documentoDiccionarioSchema.safeParse({ ...base, detalle: 'd'.repeat(5001) })
+    expect(r.success).toBe(false)
+    expect(r.error!.issues[0]!.path).toEqual(['detalle'])
+  })
+
   it('un VIDEO sin enlace no pasa', () => {
     const r = documentoDiccionarioSchema.safeParse({ ...base, categoria: 'VIDEO' })
     expect(r.success).toBe(false)

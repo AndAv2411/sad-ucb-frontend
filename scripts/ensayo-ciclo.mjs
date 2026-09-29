@@ -358,6 +358,15 @@ try {
   const xlsx = () => archivo('4.2-poblacion-cuentas-por-cobrar.xlsx', XLSX)
   r = await llamar(E, 'POST', `/fases/${F42}/muestreo/poblacion/vista-previa`, { form: xlsx() })
   ok('4.2 vista previa del Excel', r.status === 200 && r.data?.filas?.length > 0, det(r))
+  // La tanda y el total (2026-09-24): con ellos el cliente sabe si quedan filas por mirar para
+  // encontrar la cabecera. El total cuenta el contenido, no los renglones formateados del final.
+  ok(
+    '4.2 la vista previa acota la tanda y dice cuántas filas tiene la hoja',
+    r.data?.desdeFila === 1 &&
+      r.data?.hastaFila >= r.data?.filas?.length &&
+      r.data?.totalFilas >= r.data?.hastaFila,
+    det(r),
+  )
   r = await llamar(E, 'POST', `/fases/${F42}/muestreo/poblacion`, {
     form: xlsx(),
     params: {

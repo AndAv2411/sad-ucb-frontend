@@ -5,26 +5,40 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import SelectButton from 'primevue/selectbutton'
-import { useCrearDocumento } from '@/composables/useDiccionario'
+import Textarea from 'primevue/textarea'
+import { useActualizarDocumento, useCrearDocumento } from '@/composables/useDiccionario'
 import { documentoDiccionarioSchema } from '@/schemas/diccionario'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearBytes } from '@/lib/formato'
+import type { DocumentoDiccionario } from '@/api/diccionario'
 import { MAX_EVIDENCIA_BYTES, MIME_DICCIONARIO, type CategoriaDiccionario } from '@/types/domain'
 
 /**
- * Alta de una entrada del diccionario. Solo ADMINISTRADOR (el backend responde 403
- * a cualquier otro).
+ * Alta y edición de una entrada del diccionario. Solo ADMINISTRADOR (el backend
+ * responde 403 a cualquier otro).
  *
  * El formulario cambia de forma según la categoría porque los dos casos son
  * excluyentes: `DOCUMENTO` pide archivo y `VIDEO` pide enlace, nunca los dos.
+ *
+ * **Con `documento`, edita** (2026-09-28). Se editan el nombre, la sección, la
+ * descripción y, en un video, el enlace. **No** se cambian la categoría ni el
+ * archivo: si el documento está en la base de conocimientos de la IA, sus
+ * fragmentos describen el archivo actual, y reemplazarlo los dejaría hablando de
+ * uno que ya no existe. Para subir otra versión se elimina y se agrega de nuevo,
+ * y el formulario lo dice.
  *
  * Ojo con la whitelist: acá **no** se aceptan imágenes, a diferencia de las
  * evidencias de un proyecto (`image/png` responde 400). Ver `MIME_DICCIONARIO`.
  */
 const abierto = defineModel<boolean>('visible', { required: true })
+const props = defineProps<{ documento?: DocumentoDiccionario | null }>()
 
 const crear = useCrearDocumento()
+const actualizar = useActualizarDocumento()
+
+const esEdicion = computed(() => !!props.documento)
+const guardando = computed(() => crear.isPending.value || actualizar.isPending.value)
 
 const CATEGORIAS: { valor: CategoriaDiccionario; etiqueta: string }[] = [
   { valor: 'DOCUMENTO', etiqueta: 'Documento' },
@@ -35,6 +49,7 @@ const form = reactive({
   categoria: 'DOCUMENTO' as CategoriaDiccionario,
   nombre: '',
   descripcion: '',
+  detalle: '',
   url: '',
 })
 const archivo = ref<File | null>(null)
@@ -45,12 +60,18 @@ const errorServidor = ref('')
 const esVideo = computed(() => form.categoria === 'VIDEO')
 const accept = MIME_DICCIONARIO.join(',')
 
+/** Tope de la descripción: el mismo que valida el backend. */
+const MAX_DETALLE = 5000
+
 watch(abierto, (v) => {
   if (!v) return
-  form.categoria = 'DOCUMENTO'
-  form.nombre = ''
-  form.descripcion = ''
-  form.url = ''
+  // Al abrir: vacío para un alta, o con los datos actuales para una edición.
+  const d = props.documento
+  form.categoria = d?.categoria ?? 'DOCUMENTO'
+  form.nombre = d?.nombre ?? ''
+  form.descripcion = d?.descripcion ?? ''
+  form.detalle = d?.detalle ?? ''
+  form.url = d?.categoria === 'VIDEO' ? d.url : ''
   archivo.value = null
   errores.value = {}
   errorServidor.value = ''
@@ -94,6 +115,7 @@ async function guardar() {
     categoria: form.categoria,
     nombre: form.nombre,
     descripcion: form.descripcion,
+    detalle: form.detalle,
     url: form.url,
   })
   if (!r.success) {
@@ -101,16 +123,29 @@ async function guardar() {
   }
   // El archivo no está en el esquema (ahí solo va texto): se valida aparte,
   // pero el mensaje se junta con el resto para no mostrar los errores en dos
-  // tandas.
-  if (!esVideo.value && !archivo.value) {
+  // tandas. Al editar no se pide: el archivo no cambia.
+  if (!esEdicion.value && !esVideo.value && !archivo.value) {
     errores.value.archivo = 'Elige el archivo que se va a subir.'
   }
   if (!r.success || Object.keys(errores.value).length) return
 
   try {
-    await crear.mutateAsync({ ...r.data, archivo: archivo.value })
+    if (props.documento) {
+      await actualizar.mutateAsync({
+        id: props.documento.id,
+        datos: {
+          nombre: r.data.nombre,
+          descripcion: r.data.descripcion,
+          detalle: r.data.detalle,
+          url: esVideo.value ? r.data.url : null,
+        },
+      })
+      toastExito(`Se guardaron los cambios de "${r.data.nombre}".`, 'Diccionario')
+    } else {
+      await crear.mutateAsync({ ...r.data, archivo: archivo.value })
+      toastExito(`Se agregó "${r.data.nombre}" al diccionario.`, 'Diccionario')
+    }
     abierto.value = false
-    toastExito(`Se agregó "${r.data.nombre}" al diccionario.`, 'Diccionario')
   } catch (e) {
     errorServidor.value = mensajeError(e)
   }
@@ -123,13 +158,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
   <Dialog
     v-model:visible="abierto"
     modal
-    header="Agregar al diccionario"
+    :header="esEdicion ? 'Editar entrada del diccionario' : 'Agregar al diccionario'"
     class="w-[min(32rem,94vw)]"
   >
     <form class="flex flex-col gap-4 pt-1" @submit.prevent="guardar">
       <Message v-if="errorServidor" severity="error" size="small">{{ errorServidor }}</Message>
 
-      <div class="flex flex-col gap-1.5">
+      <div v-if="!esEdicion" class="flex flex-col gap-1.5">
         <span :class="claseLabel">Tipo</span>
         <SelectButton
           v-model="form.categoria"
@@ -172,6 +207,30 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         </Message>
       </div>
 
+      <div class="flex flex-col gap-1.5">
+        <label for="dicDetalle" :class="claseLabel">
+          Descripción <span class="font-normal text-surface-600 dark:text-surface-400">(opcional)</span>
+        </label>
+        <Textarea
+          id="dicDetalle"
+          v-model="form.detalle"
+          rows="3"
+          auto-resize
+          fluid
+          :invalid="!!errores.detalle"
+          placeholder="Para qué sirve, en qué sub-fase se usa, qué versión es…"
+        />
+        <small
+          class="text-xs text-surface-600 dark:text-surface-400 self-end tabular-nums"
+          :class="{ 'text-red-600 dark:text-red-400': form.detalle.length > MAX_DETALLE }"
+        >
+          {{ form.detalle.length }} / {{ MAX_DETALLE }}
+        </small>
+        <Message v-if="errores.detalle" severity="error" size="small" variant="simple">
+          {{ errores.detalle }}
+        </Message>
+      </div>
+
       <div v-if="esVideo" class="flex flex-col gap-1.5">
         <label for="dicUrl" :class="claseLabel">Enlace del video</label>
         <InputText
@@ -189,6 +248,17 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           {{ errores.url }}
         </Message>
       </div>
+
+      <Message
+        v-else-if="esEdicion"
+        severity="secondary"
+        size="small"
+        variant="simple"
+        data-testid="archivo-no-cambia"
+      >
+        El archivo no se cambia al editar. Para subir otra versión, elimina esta entrada y
+        agrégala de nuevo.
+      </Message>
 
       <div v-else class="flex flex-col gap-1.5">
         <span :class="claseLabel">Archivo</span>
@@ -224,10 +294,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           type="button"
           label="Cancelar"
           text
-          :disabled="crear.isPending.value"
+          :disabled="guardando"
           @click="abierto = false"
         />
-        <Button type="submit" label="Agregar" :loading="crear.isPending.value" />
+        <Button type="submit" :label="esEdicion ? 'Guardar' : 'Agregar'" :loading="guardando" />
       </div>
     </form>
   </Dialog>

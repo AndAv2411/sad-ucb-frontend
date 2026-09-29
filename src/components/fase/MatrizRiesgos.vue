@@ -26,8 +26,11 @@ import {
   riesgoInherente,
   ETIQUETA_BANDA,
   SEVERIDAD_BANDA,
+  MATRIZ_INCORRECCION,
+  RANGO_BANDA,
 } from '@/lib/riesgo'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import SugerenciasRiesgoIa from '@/components/fase/SugerenciasRiesgoIa.vue'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito, toastInfo } from '@/lib/toast'
 import {
@@ -37,7 +40,7 @@ import {
   type ManejoRiesgo,
   type NivelRiesgo,
 } from '@/types/domain'
-import type { Riesgo, RiesgoCreate } from '@/api/riesgos'
+import type { Riesgo, RiesgoCreate, SugerenciaRiesgo } from '@/api/riesgos'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 
@@ -60,6 +63,9 @@ const crear = useCrearRiesgo(() => props.faseId)
 const actualizar = useActualizarRiesgo(() => props.faseId)
 const borrar = useBorrarRiesgo(() => props.faseId)
 
+/** El orden en que se leen los niveles en la rúbrica: de menor a mayor, como una escala. */
+const NIVELES_RUBRICA = ['BAJO', 'MODERADO', 'ALTO'] as const
+
 const soloLectura = computed(() => props.bloqueado === true)
 const filas = computed(() => query.data.value ?? [])
 const guardando = computed(() => crear.isPending.value || actualizar.isPending.value)
@@ -69,6 +75,12 @@ const guardando = computed(() => crear.isPending.value || actualizar.isPending.v
 const abierto = ref(false)
 /** `null` = alta; con un riesgo, edición. */
 const enEdicion = ref<Riesgo | null>(null)
+/**
+ * Un alta a partir de una sugerencia de la IA («Editar y aceptar»): el diálogo arranca con sus datos
+ * y, al guardar, el riesgo entra con la marca «IA». `clave` es la de la sugerencia en el diálogo de
+ * sugerencias, para marcarla aceptada allá.
+ */
+const semilla = ref<{ sugerencia: SugerenciaRiesgo; clave: number } | null>(null)
 const errores = ref<Record<string, string>>({})
 const errorServidor = ref('')
 /** 409 al editar: otra persona guardó este riesgo mientras estaba abierto. */
@@ -110,6 +122,11 @@ const deteccionDistintaDeLaSugerida = computed(
 
 watch(abierto, (v) => {
   if (v) sembrar()
+  // Al cerrar un alta que venía de una sugerencia —guardada o no— se vuelve a las sugerencias.
+  else if (semilla.value) {
+    semilla.value = null
+    sugerenciasAbiertas.value = true
+  }
 })
 
 /**
@@ -120,14 +137,15 @@ watch(abierto, (v) => {
  */
 function sembrar() {
   const r = enEdicion.value
+  const s = r ? null : semilla.value?.sugerencia
   errores.value = {}
   errorServidor.value = ''
   conflicto.value = false
-  form.descripcion = r?.descripcion ?? ''
-  form.categoria = r?.categoria ?? ''
+  form.descripcion = r?.descripcion ?? s?.descripcion ?? ''
+  form.categoria = r?.categoria ?? s?.categoria ?? ''
   form.manejoRiesgo = r?.manejoRiesgo ?? null
-  form.impacto = r?.impacto ?? null
-  form.probabilidad = r?.probabilidad ?? null
+  form.impacto = r?.impacto ?? s?.impacto ?? null
+  form.probabilidad = r?.probabilidad ?? s?.probabilidad ?? null
   form.riesgoControl = r?.riesgoControl ?? null
   form.riesgoDeteccion = r?.riesgoDeteccion ?? null
   // Un riesgo que ya tenía detección guardada trae una decisión tomada: no se le vuelve a escribir
@@ -135,7 +153,7 @@ function sembrar() {
   deteccionElegidaAMano.value = r?.riesgoDeteccion != null
   form.estrategiaControl = r?.estrategiaControl ?? ''
   form.comentarios = r?.comentarios ?? ''
-  form.referenciaNia = r?.referenciaNia ?? ''
+  form.referenciaNia = r?.referenciaNia ?? s?.referenciaNia ?? ''
 }
 
 /** Tras un conflicto: trae la versión actual del riesgo y la vuelve a cargar en el diálogo. */
@@ -154,6 +172,20 @@ async function recargarRiesgo() {
 
 function abrirAlta() {
   enEdicion.value = null
+  semilla.value = null
+  abierto.value = true
+}
+
+// --- Sugerencias de la IA ----------------------------------------------------
+
+const sugerenciasAbiertas = ref(false)
+const dialogoSugerencias = ref<InstanceType<typeof SugerenciasRiesgoIa> | null>(null)
+
+/** «Editar y aceptar»: se deja el diálogo de sugerencias y se abre el del riesgo con sus datos. */
+function editarSugerencia(sugerencia: SugerenciaRiesgo, clave: number) {
+  sugerenciasAbiertas.value = false
+  enEdicion.value = null
+  semilla.value = { sugerencia, clave }
   abierto.value = true
 }
 
@@ -195,10 +227,16 @@ async function guardar() {
         id: enEdicion.value.id,
         body: { ...r.data, version: enEdicion.value.version },
       })
-    else await crear.mutateAsync(r.data)
+    else await crear.mutateAsync({ ...r.data, sugeridoPorIa: semilla.value !== null })
+    const desdeSugerencia = semilla.value
+    if (desdeSugerencia) dialogoSugerencias.value?.marcarAceptada(desdeSugerencia.clave)
     abierto.value = false
     toastExito(
-      enEdicion.value ? 'Se guardó el riesgo.' : 'Se agregó el riesgo.',
+      enEdicion.value
+        ? 'Se guardó el riesgo.'
+        : desdeSugerencia
+          ? 'Se agregó a la matriz con la marca «IA».'
+          : 'Se agregó el riesgo.',
       'Matriz de riesgos',
     )
   } catch (e) {
@@ -235,17 +273,17 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <span>Matriz de riesgos</span>
         <div class="flex items-center gap-2">
           <!--
-            Las sugerencias de IA no existen todavía en el backend (Sprint 9,
-            bloqueado por el pago de Gemini). Se deja visible y deshabilitado
-            para que la pantalla no cambie de forma cuando llegue.
+            Punto 1 del candado pedagógico (2026-09-28). Oculto en solo lectura: aceptar una
+            sugerencia es agregar un riesgo, y ahí no se puede.
           -->
           <Button
+            v-if="!soloLectura"
             label="Sugerencias IA"
             icon="pi pi-sparkles"
             size="small"
             outlined
-            disabled
-            v-tooltip.top="'Disponible próximamente'"
+            data-testid="abrir-sugerencias"
+            @click="sugerenciasAbiertas = true"
           />
           <Button
             v-if="!soloLectura"
@@ -259,6 +297,83 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     </template>
 
     <template #content>
+      <!--
+        La rúbrica, plegada y arriba, como las de 4.1 y 4.2: de dónde salen los tres niveles que la tabla
+        muestra. El inherente sale de la puntuación, el de incorrección material de cruzarlo con el de
+        control, y el de detección es el inverso del anterior. Es lo que vuelve defendible cada nivel ante
+        quien revisa la sub-fase.
+      -->
+      <details class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 mb-4">
+        <summary class="text-xs font-medium cursor-pointer text-surface-700 dark:text-surface-300">
+          De dónde salen los niveles de riesgo
+        </summary>
+
+        <div class="grid gap-4 mt-2 sm:grid-cols-2">
+          <div>
+            <p class="text-xs font-medium text-surface-700 dark:text-surface-300">
+              Riesgo inherente: impacto × probabilidad
+            </p>
+            <table class="w-full mt-1 text-xs border-collapse" data-testid="tabla-bandas">
+              <thead>
+                <tr class="text-left text-surface-600 dark:text-surface-400">
+                  <th class="py-1 pr-2 font-medium">Puntuación</th>
+                  <th class="py-1 px-2 font-medium">Nivel</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="banda in NIVELES_RUBRICA"
+                  :key="banda"
+                  class="border-t border-surface-200 dark:border-surface-700"
+                >
+                  <td class="py-1 pr-2 tabular-nums">{{ RANGO_BANDA[banda] }}</td>
+                  <td class="py-1 px-2">{{ ETIQUETA_BANDA[banda] }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <p class="text-xs font-medium text-surface-700 dark:text-surface-300">
+              Riesgo de incorrección material: inherente × control
+            </p>
+            <table class="w-full mt-1 text-xs border-collapse" data-testid="tabla-incorreccion">
+              <thead>
+                <tr class="text-left text-surface-600 dark:text-surface-400">
+                  <th class="py-1 pr-2 font-medium">Inherente</th>
+                  <th
+                    v-for="control in NIVELES_RUBRICA"
+                    :key="control"
+                    class="py-1 px-2 font-medium"
+                  >
+                    Control {{ ETIQUETA_BANDA[control].toLowerCase() }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="inherente in NIVELES_RUBRICA"
+                  :key="inherente"
+                  class="border-t border-surface-200 dark:border-surface-700"
+                >
+                  <td class="py-1 pr-2">{{ ETIQUETA_BANDA[inherente] }}</td>
+                  <td
+                    v-for="control in NIVELES_RUBRICA"
+                    :key="control"
+                    class="py-1 px-2"
+                  >
+                    {{ ETIQUETA_BANDA[MATRIZ_INCORRECCION[inherente][control]] }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Solo la norma en que se apoya: el porqué de cada casilla es criterio profesional y no se explica acá. -->
+        <p class="mt-2 text-xs text-surface-600 dark:text-surface-400">Basado en las NIA 315 y 330.</p>
+      </details>
+
       <EsqueletoTabla v-if="query.isPending.value" :filas="3" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudieron cargar los riesgos." />
@@ -275,8 +390,15 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <template #body="{ data }">
             <div class="flex items-start gap-2">
               <span>{{ data.descripcion }}</span>
-              <!-- Hoy nunca llega en true; se deja listo para el sprint de IA. -->
-              <Tag v-if="data.sugeridoPorIa" value="IA" severity="info" class="text-xs shrink-0" />
+              <!-- Procedencia, no aceptación: la marca queda aunque el riesgo se haya editado después. -->
+              <Tag
+                v-if="data.sugeridoPorIa"
+                value="IA"
+                severity="info"
+                class="text-xs shrink-0"
+                v-tooltip.top="'Sugerido por la IA y aceptado por el equipo'"
+                data-testid="marca-ia"
+              />
             </div>
             <span v-if="data.referenciaNia" class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5">
               {{ data.referenciaNia }}
@@ -380,10 +502,21 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
   <Dialog
     v-model:visible="abierto"
     modal
-    :header="enEdicion ? 'Editar riesgo' : 'Nuevo riesgo'"
+    :header="enEdicion ? 'Editar riesgo' : semilla ? 'Revisar sugerencia de la IA' : 'Nuevo riesgo'"
     class="w-[min(38rem,94vw)]"
   >
     <form class="flex flex-col gap-4 pt-1" @submit.prevent="guardar">
+      <Message
+        v-if="semilla && !enEdicion"
+        severity="info"
+        size="small"
+        data-testid="aviso-sugerencia"
+      >
+        Ajusta lo que haga falta antes de agregarlo: el riesgo quedará marcado como «IA».
+        <span v-if="semilla.sugerencia.justificacion" class="block mt-1">
+          <span class="font-medium">Por qué lo sugirió:</span> {{ semilla.sugerencia.justificacion }}
+        </span>
+      </Message>
       <Message v-if="errorServidor" severity="error" size="small">{{ errorServidor }}</Message>
       <AvisoConflicto
         v-if="conflicto"
@@ -604,4 +737,11 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
     </form>
   </Dialog>
+
+  <SugerenciasRiesgoIa
+    ref="dialogoSugerencias"
+    v-model:visible="sugerenciasAbiertas"
+    :fase-id="faseId"
+    @editar="editarSugerencia"
+  />
 </template>

@@ -66,10 +66,13 @@ const filtrados = computed(() => {
   const todos = query.data.value ?? []
   const texto = busquedaDemorada.value.trim().toLocaleLowerCase('es')
   if (!texto) return todos
-  // Se busca también en la sección: quien escribe "plantilla" espera encontrar
-  // el grupo entero, no solo lo que lleva esa palabra en el nombre.
+  // Se busca también en la sección —quien escribe "plantilla" espera encontrar
+  // el grupo entero— y en la descripción, que es justamente para eso: dónde se
+  // usa cada entrada ("4.3", "riesgos").
   return todos.filter((d) =>
-    `${d.nombre} ${d.descripcion ?? ''}`.toLocaleLowerCase('es').includes(texto),
+    `${d.nombre} ${d.descripcion ?? ''} ${d.detalle ?? ''}`
+      .toLocaleLowerCase('es')
+      .includes(texto),
   )
 })
 
@@ -77,6 +80,13 @@ const grupos = computed(() => agruparPorDescripcion(filtrados.value))
 const hayFiltros = computed(() => busqueda.value.trim() !== '' || categoria.value !== null)
 
 const dialogoAlta = ref(false)
+const dialogoEdicion = ref(false)
+const documentoEnEdicion = ref<DocumentoDiccionario | null>(null)
+
+function abrirEdicion(documento: DocumentoDiccionario) {
+  documentoEnEdicion.value = documento
+  dialogoEdicion.value = true
+}
 
 function confirmarBorrado(documento: DocumentoDiccionario) {
   confirm.require({
@@ -117,7 +127,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
           <InputIcon class="pi pi-search" />
           <InputText
             v-model="busqueda"
-            placeholder="Buscar por nombre o sección"
+            placeholder="Buscar por nombre, sección o descripción"
             fluid
             aria-label="Buscar en el diccionario"
           />
@@ -172,8 +182,10 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
               :key="documento.id"
               :documento="documento"
               :puede-borrar="auth.esAdministrador"
+              :puede-editar="auth.esAdministrador"
               :puede-gestionar-ia="auth.esAdministrador"
               @borrar="confirmarBorrado"
+              @editar="abrirEdicion"
             />
           </ul>
         </section>
@@ -182,4 +194,9 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
   </Card>
 
   <FormDocumento v-if="auth.esAdministrador" v-model:visible="dialogoAlta" />
+  <FormDocumento
+    v-if="auth.esAdministrador"
+    v-model:visible="dialogoEdicion"
+    :documento="documentoEnEdicion"
+  />
 </template>

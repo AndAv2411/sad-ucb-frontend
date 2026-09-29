@@ -40,6 +40,14 @@ export const documentoDiccionarioSchema = z
       .max(500, 'Máximo 500 caracteres')
       .nullable()
       .transform((v) => v || null),
+    /** La descripción de texto libre (2026-09-28). `TEXT` con el tope de 5.000 de la app. */
+    detalle: z
+      .string()
+      .trim()
+      .max(5000, 'Máximo 5000 caracteres')
+      .nullable()
+      .optional()
+      .transform((v) => v || null),
   })
   .superRefine((valores, ctx) => {
     if (valores.categoria !== 'VIDEO') return
