@@ -20,6 +20,7 @@ export type FormularioFase =
   | 'matriz-riesgos'
   | 'materialidad'
   | 'muestreo'
+  | 'programa-auditoria'
   | 'mpa'
 
 export interface ContenidoSubFase {
@@ -66,7 +67,14 @@ export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
     evidencia: 'ANALISIS_RIESGO',
     tituloEvidencia: 'Análisis de riesgo',
   },
-  '5.1': { evidencia: 'PROGRAMA_AUDITORIA', tituloEvidencia: 'Programas de auditoría' },
+  // 5.1 pasó de ser solo una subida de archivos a tener su formulario (2026-09-28, Figura 35): el
+  // programa, procedimiento por procedimiento, vinculado a los riesgos de 4.3. La subida sigue abajo,
+  // para el papel de trabajo o el programa en su formato original.
+  '5.1': {
+    formulario: 'programa-auditoria',
+    evidencia: 'PROGRAMA_AUDITORIA',
+    tituloEvidencia: 'Archivos del programa de auditoría',
+  },
   // 5.2 no se llena: se descarga el borrador que arma el backend y se sube la
   // versión final. El bloque de subida lo maneja el propio panel, porque el
   // endpoint es `mpa/final`, no el genérico de evidencias.

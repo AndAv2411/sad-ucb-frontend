@@ -38,6 +38,8 @@ export interface Riesgo {
    * después se haya editado. El backend la conserva para siempre (trazabilidad pedagógica).
    */
   sugeridoPorIa: boolean
+  /** Por qué el equipo aceptó la sugerencia de la IA. Solo en riesgos con `sugeridoPorIa`. */
+  justificacionAceptacion: string | null
   referenciaNia: string | null
   creadoEn: string
   /** Para el bloqueo optimista al editar (ver `RiesgoCreate.version`). */
@@ -65,6 +67,11 @@ export interface RiesgoCreate {
   version?: string | null
   /** Solo al crear: `true` al aceptar una sugerencia de la IA. Al editar el backend lo ignora. */
   sugeridoPorIa?: boolean
+  /**
+   * Obligatoria al crear con `sugeridoPorIa` (al menos 10 caracteres, `lib/ia.ts`). Al editar un riesgo de la IA
+   * corrige la que había; `null` o ausente la deja como estaba.
+   */
+  justificacionAceptacion?: string | null
 }
 
 /** Una sugerencia de la IA: los campos del alta de un riesgo, más el porqué, que no se guarda. */
@@ -88,6 +95,11 @@ export interface SugerenciasRiesgo {
   normasConsultadas: string[]
   /** El perfil o los cuestionarios no entraron enteros en lo que el modelo puede leer. */
   contextoRecortado: boolean
+  /**
+   * Lo demás que la IA leyó del proyecto, en palabras (2026-09-29): «Materialidad de 4.1, con 4 cuentas»,
+   * «Alcance y objetivos de 2.1», «2 hallazgos del proyecto», «1 observación del revisor»…
+   */
+  fuentesConsultadas: string[]
   modelo: string
 }
 

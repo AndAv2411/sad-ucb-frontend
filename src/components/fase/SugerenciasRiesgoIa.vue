@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
+import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
 import { useCrearRiesgo, useSugerirRiesgos } from '@/composables/useRiesgos'
 import { bandaDeRiesgo, ETIQUETA_BANDA, SEVERIDAD_BANDA } from '@/lib/riesgo'
 import { mensajeError } from '@/lib/errores'
@@ -17,6 +18,9 @@ import type { SugerenciaRiesgo, SugerenciasRiesgo } from '@/api/riesgos'
  * La IA sugiere y el estudiante decide. Nada de lo que aparece acá está guardado: cada sugerencia
  * se **acepta** tal cual, se **edita** antes de aceptarla (en el diálogo normal del riesgo, que abre
  * la matriz) o se **descarta**. La que se acepta entra por el alta de siempre con la marca «IA».
+ *
+ * Aceptar pide **por qué** (2026-09-28): el botón abre el campo de la justificación dentro de la
+ * tarjeta, y recién al confirmarla se guarda el riesgo. Queda con él y la ve quien revise.
  *
  * El resultado sobrevive a cerrar y reabrir el diálogo: cada consulta cuesta alrededor de un minuto
  * con el modelo local y queda en el registro académico, así que solo se repite si se pide.
@@ -39,6 +43,8 @@ const resultado = ref<SugerenciasRiesgo | null>(null)
 const items = ref<Item[]>([])
 const error = ref('')
 const aceptando = ref<number | null>(null)
+/** La tarjeta que tiene abierto el campo de la justificación. Una a la vez. */
+const justificando = ref<number | null>(null)
 
 const pendientes = computed(() => items.value.filter((i) => i.decision === 'pendiente'))
 const aceptadas = computed(() => items.value.filter((i) => i.decision === 'aceptada').length)
@@ -85,7 +91,7 @@ function decidir(clave: number, decision: Decision) {
   if (item) item.decision = decision
 }
 
-async function aceptar(item: Item) {
+async function aceptar(item: Item, justificacion: string) {
   aceptando.value = item.clave
   error.value = ''
   const s = item.sugerencia
@@ -102,7 +108,9 @@ async function aceptar(item: Item) {
       riesgoControl: null,
       riesgoDeteccion: null,
       sugeridoPorIa: true,
+      justificacionAceptacion: justificacion,
     })
+    justificando.value = null
     decidir(item.clave, 'aceptada')
     toastExito('Se agregó a la matriz con la marca «IA».', 'Sugerencia aceptada')
   } catch (e) {
@@ -223,7 +231,14 @@ function puntuacion(s: SugerenciaRiesgo) {
               <span class="font-medium">Por qué:</span> {{ item.sugerencia.justificacion }}
             </p>
 
-            <div class="flex flex-wrap justify-end gap-2">
+            <JustificarAceptacion
+              v-if="justificando === item.clave"
+              :id-campo="`justificacion-sugerencia-${item.clave}`"
+              :cargando="aceptando === item.clave"
+              @confirmar="(texto) => aceptar(item, texto)"
+              @cancelar="justificando = null"
+            />
+            <div v-else class="flex flex-wrap justify-end gap-2">
               <Button
                 label="Descartar"
                 icon="pi pi-times"
@@ -247,10 +262,9 @@ function puntuacion(s: SugerenciaRiesgo) {
                 label="Aceptar"
                 icon="pi pi-check"
                 size="small"
-                :loading="aceptando === item.clave"
-                :disabled="aceptando !== null && aceptando !== item.clave"
+                :disabled="aceptando !== null"
                 data-testid="aceptar"
-                @click="aceptar(item)"
+                @click="justificando = item.clave"
               />
             </div>
           </li>
@@ -289,6 +303,9 @@ function puntuacion(s: SugerenciaRiesgo) {
           <summary class="cursor-pointer font-medium">Qué consultó la IA</summary>
           <ul class="mt-1 flex flex-col gap-0.5 pl-1">
             <li>Perfil de la entidad de 1.1 y 1.2.</li>
+            <li v-for="fuente in resultado.fuentesConsultadas" :key="fuente" data-testid="fuente">
+              {{ fuente }}.
+            </li>
             <li v-if="resultado.cuestionariosLeidos.length">
               Cuestionarios: {{ resultado.cuestionariosLeidos.join(', ') }}.
             </li>

@@ -17,6 +17,7 @@ import MuestreoPanel from '@/components/fase/MuestreoPanel.vue'
 import MpaPanel from '@/components/fase/MpaPanel.vue'
 import NavegacionFases from '@/components/fase/NavegacionFases.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
+import ProgramaAuditoria from '@/components/fase/ProgramaAuditoria.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
 import EvidenciasPorCiclo from '@/components/fase/EvidenciasPorCiclo.vue'
@@ -203,6 +204,13 @@ const subtitulo = computed(() => {
 
       <MuestreoPanel
         v-else-if="contenido.formulario === 'muestreo'"
+        :fase-id="faseId"
+        :proyecto-id="proyectoId"
+        :bloqueado="bloqueado"
+      />
+
+      <ProgramaAuditoria
+        v-else-if="contenido.formulario === 'programa-auditoria'"
         :fase-id="faseId"
         :proyecto-id="proyectoId"
         :bloqueado="bloqueado"

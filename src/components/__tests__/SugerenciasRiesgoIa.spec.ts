@@ -44,6 +44,7 @@ const RESPUESTA: SugerenciasRiesgo = {
   cuestionariosOmitidos: [],
   normasConsultadas: ['NIA 240', 'NIA 315'],
   contextoRecortado: false,
+  fuentesConsultadas: ['Materialidad de 4.1, con 2 cuentas', '1 hallazgo del proyecto'],
   modelo: 'ollama/llama3.1:8b',
 }
 
@@ -65,6 +66,14 @@ const $ = (sel: string) => document.body.querySelector(sel)
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)]
 const click = async (el: Element | null | undefined) => {
   ;(el as HTMLElement).click()
+  await flushPromises()
+}
+
+/** Escribe en el campo de la justificación como lo haría el teclado (valor + evento `input`). */
+async function escribir(texto: string) {
+  const campo = $('[data-testid="campo-justificacion"]') as HTMLTextAreaElement
+  campo.value = texto
+  campo.dispatchEvent(new Event('input'))
   await flushPromises()
 }
 
@@ -103,9 +112,23 @@ describe('SugerenciasRiesgoIa', () => {
     expect($$('[data-testid="sugerencia"]')[1]!.textContent).toContain('Sin valorar')
   })
 
-  it('aceptar agrega el riesgo con la marca de IA y lo saca de la lista', async () => {
+  /**
+   * Pedido del usuario (2026-09-28): aceptar exige decir por qué. El botón no guarda: abre el campo
+   * de la justificación, y confirmar no se habilita hasta que dice algo.
+   */
+  it('aceptar pide la justificación antes de agregar el riesgo con la marca de IA', async () => {
     await abrir()
     await click($$('[data-testid="aceptar"]')[0])
+    expect(crear).not.toHaveBeenCalled()
+    const confirmar = () => $('[data-testid="confirmar-aceptacion"]') as HTMLButtonElement
+
+    await escribir('ok')
+    expect(confirmar().disabled).toBe(true)
+    expect($('[data-testid="justificar"]')?.textContent).toContain('Faltan 8 caracteres')
+
+    await escribir('  El cuestionario de ventas lo confirma.  ')
+    expect(confirmar().disabled).toBe(false)
+    await click(confirmar())
 
     expect(crear).toHaveBeenCalledTimes(1)
     expect(crear.mock.calls[0]![0]).toMatchObject({
@@ -115,9 +138,22 @@ describe('SugerenciasRiesgoIa', () => {
       probabilidad: 3,
       referenciaNia: 'NIA 240',
       sugeridoPorIa: true,
+      justificacionAceptacion: 'El cuestionario de ventas lo confirma.',
     })
     expect($$('[data-testid="sugerencia"]')).toHaveLength(1)
     expect($('[data-testid="balance"]')?.textContent).toContain('1 aceptada')
+  })
+
+  it('cancelar la justificación vuelve a los botones sin guardar nada', async () => {
+    await abrir()
+    await click($$('[data-testid="aceptar"]')[0])
+    const cancelar = [...$('[data-testid="justificar"]')!.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Cancelar'),
+    )
+    await click(cancelar)
+    expect($('[data-testid="justificar"]')).toBeNull()
+    expect($$('[data-testid="sugerencia"]')).toHaveLength(2)
+    expect(crear).not.toHaveBeenCalled()
   })
 
   it('descartar no llama al servidor', async () => {
@@ -156,6 +192,14 @@ describe('SugerenciasRiesgoIa', () => {
     const aviso = $('[data-testid="omitidos"]')?.textContent ?? ''
     expect(aviso).toContain('foto.png')
     expect(aviso).toContain('Es una imagen.')
+  })
+
+  it('dice qué más leyó del proyecto', async () => {
+    await abrir()
+    const fuentes = [...document.body.querySelectorAll('[data-testid="fuente"]')].map((f) =>
+      f.textContent?.trim(),
+    )
+    expect(fuentes).toEqual(['Materialidad de 4.1, con 2 cuentas.', '1 hallazgo del proyecto.'])
   })
 
   it('sin cuestionarios, avisa que las sugerencias salen solo del perfil', async () => {

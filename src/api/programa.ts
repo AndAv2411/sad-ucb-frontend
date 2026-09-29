@@ -1,0 +1,124 @@
+import { http, TIMEOUT_IA_MS } from '@/api/http'
+
+/**
+ * Programa de auditoría de la sub-fase 5.1 (Figura 35): cada procedimiento responde, normalmente, a un
+ * riesgo evaluado en 4.3 (NIA 330). Un CRUD de filas como la matriz de riesgos: listar y crear cuelgan
+ * de la fase; editar y borrar, del procedimiento.
+ */
+
+/** Las afirmaciones de la NIA 315, en una sola lista (transacciones y saldos). */
+export type Asercion =
+  | 'EXISTENCIA'
+  | 'OCURRENCIA'
+  | 'INTEGRIDAD'
+  | 'EXACTITUD'
+  | 'VALORACION'
+  | 'CORTE'
+  | 'CLASIFICACION'
+  | 'DERECHOS_OBLIGACIONES'
+  | 'PRESENTACION'
+
+export const ETIQUETA_ASERCION: Record<Asercion, string> = {
+  EXISTENCIA: 'Existencia',
+  OCURRENCIA: 'Ocurrencia',
+  INTEGRIDAD: 'Integridad',
+  EXACTITUD: 'Exactitud',
+  VALORACION: 'Valoración',
+  CORTE: 'Corte',
+  CLASIFICACION: 'Clasificación',
+  DERECHOS_OBLIGACIONES: 'Derechos y obligaciones',
+  PRESENTACION: 'Presentación',
+}
+
+export const ASERCIONES_OPCIONES = (Object.keys(ETIQUETA_ASERCION) as Asercion[]).map((valor) => ({
+  valor,
+  etiqueta: ETIQUETA_ASERCION[valor],
+}))
+
+export interface Procedimiento {
+  id: number
+  faseId: number
+  /** El riesgo de 4.3 al que responde. `null` si es general o si el riesgo se borró. */
+  riesgoId: number | null
+  riesgoDescripcion: string | null
+  cicloId: number | null
+  cicloNombre: string | null
+  procedimiento: string
+  asercion: Asercion | null
+  responsableId: number | null
+  responsableNombre: string | null
+  /** Referencia al papel de trabajo donde se documenta ("C-1"). */
+  referenciaPapelTrabajo: string | null
+  referenciaNia: string | null
+  /** Procedencia, no aceptación: queda aunque se edite. */
+  sugeridoPorIa: boolean
+  justificacionAceptacion: string | null
+  creadoEn: string
+  version: string
+}
+
+export interface ProcedimientoCreate {
+  procedimiento: string
+  riesgoId: number | null
+  cicloId: number | null
+  asercion: Asercion | null
+  responsableId: number | null
+  referenciaPapelTrabajo: string | null
+  referenciaNia: string | null
+  /** Solo al editar: 409 si alguien lo cambió mientras tanto. */
+  version?: string | null
+  /** Solo al crear, al aceptar una sugerencia de la IA. */
+  sugeridoPorIa?: boolean
+  /** Obligatoria con `sugeridoPorIa` (ver `lib/ia.ts`). */
+  justificacionAceptacion?: string | null
+}
+
+export interface SugerenciaProcedimiento {
+  riesgoId: number
+  riesgoDescripcion: string
+  procedimiento: string
+  /** Vacía si el modelo no dio una de las aserciones válidas. */
+  asercion: Asercion | null
+  referenciaNia: string | null
+  justificacion: string | null
+}
+
+export interface SugerenciasProcedimiento {
+  sugerencias: SugerenciaProcedimiento[]
+  /** Los riesgos para los que se pidieron: primero los sin procedimientos, luego por puntuación. */
+  riesgosConsultados: { id: number; descripcion: string }[]
+  /** Los que quedaron fuera por el tope de la consulta. */
+  riesgosSinConsultar: number
+  normasConsultadas: string[]
+  /**
+   * Lo demás que la IA leyó del proyecto, en palabras (2026-09-29): «Materialidad de 4.1, con 4 cuentas»,
+   * «Alcance y objetivos de 2.1», «2 hallazgos del proyecto», «1 observación del revisor»…
+   */
+  fuentesConsultadas: string[]
+  modelo: string
+}
+
+export function listarProcedimientos(faseId: number) {
+  return http.get<Procedimiento[]>(`/fases/${faseId}/procedimientos`).then((r) => r.data)
+}
+
+export function crearProcedimiento(faseId: number, body: ProcedimientoCreate) {
+  return http.post<Procedimiento>(`/fases/${faseId}/procedimientos`, body).then((r) => r.data)
+}
+
+export function actualizarProcedimiento(id: number, body: ProcedimientoCreate) {
+  return http.put<Procedimiento>(`/procedimientos/${id}`, body).then((r) => r.data)
+}
+
+export function borrarProcedimiento(id: number) {
+  return http.delete(`/procedimientos/${id}`).then(() => undefined)
+}
+
+/** Punto 2 del candado. No guarda nada; ~1 minuto con el modelo local, de ahí el tope largo. */
+export function sugerirProcedimientos(faseId: number) {
+  return http
+    .post<SugerenciasProcedimiento>(`/fases/${faseId}/procedimientos/sugerencias-ia`, undefined, {
+      timeout: TIMEOUT_IA_MS,
+    })
+    .then((r) => r.data)
+}

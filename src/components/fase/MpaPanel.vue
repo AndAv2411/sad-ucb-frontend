@@ -181,7 +181,9 @@ function onBorrar(evidencia: Evidencia) {
           </h3>
           <p class="text-sm text-surface-600 dark:text-surface-400">
             El sistema arma un <code>.docx</code> con lo que ya esté cargado en las fases
-            anteriores: antecedentes, objetivos, equipo, materialidad y riesgos. Lo que todavía no
+            anteriores: antecedentes, objetivos, equipo, materialidad, riesgos y el programa de
+            auditoría de 5.1, con la marca «IA» y la justificación de lo que se aceptó de la
+            asistencia de IA. Lo que todavía no
             se llenó aparece como <em>(pendiente)</em>, así que se puede descargar en cualquier
             momento para ver cómo va quedando. Se genera de nuevo en cada descarga.
           </p>

@@ -32,6 +32,7 @@ import {
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import SugerenciasRiesgoIa from '@/components/fase/SugerenciasRiesgoIa.vue'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
+import { MAXIMO_JUSTIFICACION, avisoJustificacion } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import {
   ETIQUETA_MANEJO_RIESGO,
@@ -97,7 +98,16 @@ const form = reactive({
   estrategiaControl: '',
   comentarios: '',
   referenciaNia: '',
+  justificacionAceptacion: '',
 })
+
+/**
+ * El campo de la justificación (2026-09-28): al aceptar una sugerencia con «Editar y aceptar», y al
+ * editar un riesgo que vino de la IA, para poder corregirla. Un riesgo cargado a mano no la tiene.
+ */
+const pideJustificacion = computed(
+  () => (semilla.value !== null && !enEdicion.value) || enEdicion.value?.sugeridoPorIa === true,
+)
 
 // --- Modelo de riesgo de auditoría -----------------------------------------
 // El inherente sale de impacto × probabilidad (la banda del mapa de calor), así que no se pregunta:
@@ -154,6 +164,7 @@ function sembrar() {
   form.estrategiaControl = r?.estrategiaControl ?? ''
   form.comentarios = r?.comentarios ?? ''
   form.referenciaNia = r?.referenciaNia ?? s?.referenciaNia ?? ''
+  form.justificacionAceptacion = r?.justificacionAceptacion ?? ''
 }
 
 /** Tras un conflicto: trae la versión actual del riesgo y la vuelve a cargar en el diálogo. */
@@ -218,16 +229,26 @@ async function guardar() {
   })
   if (!r.success) {
     for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
-    return
   }
+  const aviso = pideJustificacion.value ? avisoJustificacion(form.justificacionAceptacion) : ''
+  if (aviso) errores.value.justificacionAceptacion = aviso
+  if (!r.success || aviso) return
+  const justificacionAceptacion = pideJustificacion.value
+    ? form.justificacionAceptacion.trim()
+    : null
 
   try {
     if (enEdicion.value)
       await actualizar.mutateAsync({
         id: enEdicion.value.id,
-        body: { ...r.data, version: enEdicion.value.version },
+        body: { ...r.data, version: enEdicion.value.version, justificacionAceptacion },
       })
-    else await crear.mutateAsync({ ...r.data, sugeridoPorIa: semilla.value !== null })
+    else
+      await crear.mutateAsync({
+        ...r.data,
+        sugeridoPorIa: semilla.value !== null,
+        justificacionAceptacion,
+      })
     const desdeSugerencia = semilla.value
     if (desdeSugerencia) dialogoSugerencias.value?.marcarAceptada(desdeSugerencia.clave)
     abierto.value = false
@@ -403,6 +424,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <span v-if="data.referenciaNia" class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5">
               {{ data.referenciaNia }}
             </span>
+            <span
+              v-if="data.sugeridoPorIa && data.justificacionAceptacion"
+              class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5"
+              data-testid="justificacion-aceptacion"
+            >
+              <span class="font-medium">Aceptado porque:</span> {{ data.justificacionAceptacion }}
+            </span>
           </template>
         </Column>
 
@@ -539,6 +567,25 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <Message v-if="errores.descripcion" severity="error" size="small" variant="simple">
           {{ errores.descripcion }}
         </Message>
+      </div>
+
+      <div v-if="pideJustificacion" class="flex flex-col gap-1.5" data-testid="campo-justificacion-riesgo">
+        <label for="riesgoJustificacion" :class="claseLabel">¿Por qué aceptas esta sugerencia?</label>
+        <Textarea
+          id="riesgoJustificacion"
+          v-model="form.justificacionAceptacion"
+          rows="2"
+          auto-resize
+          fluid
+          :maxlength="MAXIMO_JUSTIFICACION"
+          :invalid="!!errores.justificacionAceptacion"
+        />
+        <Message v-if="errores.justificacionAceptacion" severity="error" size="small" variant="simple">
+          {{ errores.justificacionAceptacion }}
+        </Message>
+        <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+          Queda guardada con el riesgo y la ve quien revise la sub-fase.
+        </p>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2">

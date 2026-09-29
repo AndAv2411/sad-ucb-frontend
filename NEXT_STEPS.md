@@ -3686,3 +3686,56 @@ perfil o del cuestionario la originó). Tres acciones, que son el candado pedag�
 **Verificación:** 11 tests de componente nuevos (**854** en total), type-check y lint en verde. En el navegador, contra
 Ollama real, 16 comprobaciones: consultando → sugerencias (~80 s) → aceptar → editar y aceptar → descartar → la
 matriz con las dos marcas «IA».
+
+### 2026-09-29 — 5.1 con formulario, IA punto 2, y la justificación al aceptar una sugerencia
+
+**Programa de auditoría (5.1, Figura 35).** Deja de ser solo una subida de archivos: `ProgramaAuditoria.vue` es
+un CRUD de procedimientos como la matriz de 4.3, **agrupado por ciclo** como en el mockup ("Sin ciclo asignado"
+al final). Cada procedimiento puede vincularse a un riesgo de 4.3, un ciclo, una aserción de la NIA 315, un
+responsable (miembro del proyecto) y una Ref. P/T; lo único obligatorio es el texto. Las opciones salen de la
+4.3 del mismo proyecto (vía `useIndiceFases`), de `useCiclos` y de `useMiembros`. La subida de archivos de 5.1
+sigue debajo, ahora titulada «Archivos del programa de auditoría».
+
+**IA, punto 2.** «Sugerir procedimientos con IA» abre `SugerenciasProcedimientoIa.vue`, mismo patrón que el de
+4.3: cada sugerencia dice **a qué riesgo responde**; se acepta, se edita y acepta, o se descarta. Deshabilitado
+con la matriz de 4.3 vacía (tooltip). Si quedaron riesgos fuera de la consulta, el diálogo lo dice y explica
+que la próxima consulta empieza por los que no tienen procedimientos.
+
+**Justificación al aceptar (pedido del usuario, 2026-09-28), en 4.3 y 5.1.** Aceptar ya no es un clic:
+- En la tarjeta de la sugerencia, «Aceptar» abre `JustificarAceptacion.vue` («¿Por qué aceptas esta
+  sugerencia?»); «Confirmar y agregar» no se habilita hasta 10 caracteres (`lib/ia.ts`, espejo del backend).
+- En «Editar y aceptar», el diálogo del riesgo/procedimiento pide el mismo campo, y al editar después un
+  elemento de la IA el campo aparece con su justificación para corregirla.
+- La tabla muestra «Aceptado porque: …» bajo la descripción de cada elemento de la IA.
+
+**Verificación:** 862 tests (7 nuevos de 5.1, 2 más del diálogo de 4.3), type-check y lint en verde. En el
+navegador contra Ollama real, 19 comprobaciones (4.3: la justificación en tabla y edición; 5.1: vacío →
+consulta → justificar → aceptar → editar y aceptar → tabla).
+
+**Dos ajustes que salieron de probar en real:** el tope del servicio de IA hacia Ollama pasó de 120 s a 240 s
+(con la precarga fallida, carga en frío + generación lo superaba), y la consulta de procedimientos pide 4
+sugerencias y no 6 (con 6 llegó a 170 s porque el modelo quedó en parte en CPU: otra aplicación ocupaba memoria
+de video). Queda el proyecto **230** con el programa armado, para verlo.
+
+### 2026-09-29 — La IA lee más del proyecto (y por qué no los escaneados)
+
+- Los dos diálogos de sugerencias listan en «Qué consultó la IA» las fuentes nuevas que devuelve el backend
+  (`fuentesConsultadas`): materialidad con sus cuentas, alcance de 2.1, hallazgos, observaciones del revisor y, en
+  5.1, el muestreo de 4.2. Tipos en `api/riesgos.ts` y `api/programa.ts`.
+- **Cuestionarios escaneados o fotos:** no se leen (no tienen texto). No se pierden en silencio: salen en el aviso
+  de omitidos con el motivo. Leer escaneados impresos pediría OCR (Tesseract); a mano, un modelo de visión, que
+  compite con el de texto por la GPU. No se hizo: la recomendación es transcribirlos a Word/Excel.
+- Un test de `ProgramaAuditoria.spec.ts` fallaba una de cada tres corridas de la suite completa por timeout del
+  primer montaje en frío; el `describe` usa 20 s, como `guards.spec.ts`. **863 tests**.
+
+### 2026-09-29 — Borrador del MPA con el programa de 5.1 y la identidad UCB
+
+Del lado del frontend solo cambió el texto del paso 1 de 5.2 (`MpaPanel.vue`), que ahora dice que el borrador
+incluye el programa de 5.1 y las marcas de IA con su justificación. El trabajo está en el backend: ver su
+`NEXT_STEPS.md` (sección 7 nueva, renumeración, logo y colores del manual de marca, montos en formato boliviano).
+
+### 2026-09-29 — Decisión de alcance: solo planificación
+
+Acordado con los tutores: el sistema es **solo planificación**. La evaluación de los resultados de la muestra (NIA
+530 ¶12-15) es ejecución y **no se implementa**; tampoco cualquier otra cosa de ejecución (resultados de pruebas,
+conclusiones). Detalle en el `NEXT_STEPS.md` del backend.

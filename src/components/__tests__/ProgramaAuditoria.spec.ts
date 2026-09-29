@@ -1,0 +1,228 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { Procedimiento, ProcedimientoCreate, SugerenciasProcedimiento } from '@/api/programa'
+
+/**
+ * Programa de auditoría de 5.1 (Figura 35) y el punto 2 de la IA.
+ *
+ * Lo que se fija: el programa se agrupa por ciclo como en el mockup; la marca «IA» y la justificación
+ * se ven en la fila; la IA no se puede pedir con la matriz de 4.3 vacía; y aceptar una sugerencia —en
+ * la tarjeta o con «Editar y aceptar»— exige decir por qué (pedido del usuario, 2026-09-28).
+ */
+const procedimientos = ref<Procedimiento[]>([])
+const riesgos = ref<{ id: number; descripcion: string }[]>([])
+const crear = vi.fn<(body: ProcedimientoCreate) => Promise<unknown>>()
+const sugerir = vi.fn<() => Promise<SugerenciasProcedimiento>>()
+
+vi.mock('@/composables/useProgramaAuditoria', () => ({
+  useProcedimientos: () => ({
+    data: procedimientos,
+    isPending: ref(false),
+    isError: ref(false),
+    isFetching: ref(false),
+    refetch: vi.fn<() => void>(),
+  }),
+  useCrearProcedimiento: () => ({ mutateAsync: crear, isPending: ref(false) }),
+  useActualizarProcedimiento: () => ({ mutateAsync: vi.fn<() => void>(), isPending: ref(false) }),
+  useBorrarProcedimiento: () => ({ mutateAsync: vi.fn<() => void>(), isPending: ref(false) }),
+  useSugerirProcedimientos: () => ({ mutateAsync: sugerir, isPending: ref(false) }),
+}))
+vi.mock('@/composables/useFases', () => ({
+  useIndiceFases: () => ({ data: ref([{ fases: [{ id: 43, codigo: '4.3' }] }]) }),
+}))
+vi.mock('@/composables/useRiesgos', () => ({
+  useRiesgos: () => ({ data: riesgos, isSuccess: ref(true) }),
+}))
+vi.mock('@/composables/useCiclos', () => ({
+  useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
+}))
+vi.mock('@/composables/useProyectos', () => ({
+  useMiembros: () => ({ data: ref([{ usuarioId: 9, nombre: 'Ana Rojas', rol: 'JUNIOR' }]) }),
+}))
+vi.mock('@/lib/toast', () => ({
+  toastExito: vi.fn<() => void>(),
+  toastInfo: vi.fn<() => void>(),
+}))
+
+const ProgramaAuditoria = (await import('@/components/fase/ProgramaAuditoria.vue')).default
+const SugerenciasProcedimientoIa = (await import('@/components/fase/SugerenciasProcedimientoIa.vue'))
+  .default
+
+function proc(campos: Partial<Procedimiento>): Procedimiento {
+  return {
+    id: 1,
+    faseId: 51,
+    riesgoId: null,
+    riesgoDescripcion: null,
+    cicloId: null,
+    cicloNombre: null,
+    procedimiento: 'Procedimiento',
+    asercion: null,
+    responsableId: null,
+    responsableNombre: null,
+    referenciaPapelTrabajo: null,
+    referenciaNia: null,
+    sugeridoPorIa: false,
+    justificacionAceptacion: null,
+    creadoEn: '2026-09-28T10:00:00Z',
+    version: '2026-09-28T10:00:00Z',
+    ...campos,
+  }
+}
+
+const SUGERENCIAS: SugerenciasProcedimiento = {
+  sugerencias: [
+    {
+      riesgoId: 11,
+      riesgoDescripcion: 'Saldos de clientes no confirmados',
+      procedimiento: 'Enviar confirmaciones externas de saldos a una muestra de clientes.',
+      asercion: 'EXISTENCIA',
+      referenciaNia: 'NIA 330',
+      justificacion: 'La entidad nunca confirma saldos.',
+    },
+  ],
+  riesgosConsultados: [{ id: 11, descripcion: 'Saldos de clientes no confirmados' }],
+  riesgosSinConsultar: 2,
+  normasConsultadas: ['NIA 330'],
+  fuentesConsultadas: ['Muestreo de 4.2 (Cuentas por cobrar)'],
+  modelo: 'ollama/llama3.1:8b',
+}
+
+const $ = (sel: string) => document.body.querySelector(sel)
+const $$ = (sel: string) => [...document.body.querySelectorAll(sel)]
+
+async function escribir(sel: string, texto: string) {
+  const campo = $(sel) as HTMLTextAreaElement
+  campo.value = texto
+  campo.dispatchEvent(new Event('input'))
+  await flushPromises()
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  procedimientos.value = []
+  riesgos.value = [{ id: 11, descripcion: 'Saldos de clientes no confirmados' }]
+  crear.mockReset()
+  crear.mockResolvedValue({})
+  sugerir.mockReset()
+  sugerir.mockResolvedValue(SUGERENCIAS)
+})
+
+/**
+ * 20 s y no los 5 por defecto: el primer montaje carga en frío la tabla, los selectores y los diálogos de
+ * PrimeVue, y con la suite completa corriendo en paralelo eso pasó de 5 s una vez de cada tres. Solo, el
+ * archivo entero tarda menos de 4 s: no es un test lento, es un arranque en frío bajo carga.
+ */
+describe('ProgramaAuditoria', { timeout: 20_000 }, () => {
+  it('agrupa por ciclo, con los que no tienen ciclo al final', () => {
+    procedimientos.value = [
+      proc({ id: 1, procedimiento: 'General', cicloNombre: null }),
+      proc({ id: 2, procedimiento: 'De ventas', cicloNombre: 'Ventas' }),
+      proc({ id: 3, procedimiento: 'De compras', cicloNombre: 'Compras' }),
+    ]
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
+    const titulos = w.findAll('[data-testid="grupo-ciclo"] h3').map((h) => h.text())
+    expect(titulos).toEqual(['Ciclo: Compras', 'Ciclo: Ventas', 'Sin ciclo asignado'])
+  })
+
+  it('muestra la marca de IA y por qué se aceptó', () => {
+    procedimientos.value = [
+      proc({ sugeridoPorIa: true, justificacionAceptacion: 'Responde al riesgo más alto.' }),
+    ]
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
+    expect(w.find('[data-testid="marca-ia"]').exists()).toBe(true)
+    expect(w.find('[data-testid="justificacion-aceptacion"]').text()).toContain(
+      'Responde al riesgo más alto.',
+    )
+  })
+
+  it('con la matriz de 4.3 vacía, la IA no se puede pedir', () => {
+    riesgos.value = []
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
+    const boton = w.find('[data-testid="abrir-sugerencias-procedimientos"]')
+    expect(boton.attributes('disabled')).toBeDefined()
+  })
+
+  it('en solo lectura no hay botones de alta ni de IA', () => {
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7, bloqueado: true } })
+    expect(w.find('[data-testid="agregar-procedimiento"]').exists()).toBe(false)
+    expect(w.find('[data-testid="abrir-sugerencias-procedimientos"]').exists()).toBe(false)
+  })
+
+  it('«Editar y aceptar» exige la justificación y guarda con la marca de IA', async () => {
+    const w = mount(ProgramaAuditoria, {
+      props: { faseId: 51, proyectoId: 7 },
+      attachTo: document.body,
+    })
+    w.findComponent(SugerenciasProcedimientoIa).vm.$emit('editar', SUGERENCIAS.sugerencias[0], 0)
+    await flushPromises()
+    await nextTick()
+
+    expect($('[data-testid="aviso-sugerencia"]')?.textContent).toContain('La entidad nunca confirma')
+    expect(($('#procTexto') as HTMLTextAreaElement).value).toContain('confirmaciones externas')
+
+    const enviar = () => {
+      const botones = $$('.p-dialog form button[type="submit"]')
+      ;(botones[botones.length - 1] as HTMLButtonElement).click()
+    }
+    enviar()
+    await flushPromises()
+    expect(crear).not.toHaveBeenCalled()
+    expect($('[data-testid="campo-justificacion-procedimiento"]')?.textContent).toContain(
+      'al menos 10 caracteres',
+    )
+
+    await escribir('#procJustificacion', 'Es la prueba que pide la NIA 330 para un riesgo alto.')
+    enviar()
+    await flushPromises()
+    expect(crear).toHaveBeenCalledTimes(1)
+    expect(crear.mock.calls[0]![0]).toMatchObject({
+      riesgoId: 11,
+      asercion: 'EXISTENCIA',
+      referenciaNia: 'NIA 330',
+      sugeridoPorIa: true,
+      justificacionAceptacion: 'Es la prueba que pide la NIA 330 para un riesgo alto.',
+    })
+    w.unmount()
+  })
+})
+
+describe('SugerenciasProcedimientoIa', () => {
+  async function abrir() {
+    const w = mount(SugerenciasProcedimientoIa, {
+      props: { faseId: 51, visible: false, 'onUpdate:visible': (v: boolean) => w.setProps({ visible: v }) },
+      attachTo: document.body,
+    })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    await nextTick()
+    return w
+  }
+
+  it('cada sugerencia dice a qué riesgo responde, y avisa los riesgos que quedaron fuera', async () => {
+    await abrir()
+    expect($('[data-testid="para-riesgo"]')?.textContent).toContain('Saldos de clientes no confirmados')
+    expect($('[data-testid="sin-consultar"]')?.textContent).toContain('Quedaron 2 riesgos sin consultar')
+  })
+
+  it('aceptar pide la justificación y guarda el procedimiento vinculado al riesgo', async () => {
+    await abrir()
+    ;($('[data-testid="aceptar"]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(crear).not.toHaveBeenCalled()
+
+    await escribir('[data-testid="campo-justificacion"]', 'La cartera es el saldo más material.')
+    ;($('[data-testid="confirmar-aceptacion"]') as HTMLButtonElement).click()
+    await flushPromises()
+
+    expect(crear.mock.calls[0]![0]).toMatchObject({
+      procedimiento: 'Enviar confirmaciones externas de saldos a una muestra de clientes.',
+      riesgoId: 11,
+      asercion: 'EXISTENCIA',
+      sugeridoPorIa: true,
+      justificacionAceptacion: 'La cartera es el saldo más material.',
+    })
+    expect($('[data-testid="balance"]')?.textContent).toContain('1 aceptada')
+  })
+})

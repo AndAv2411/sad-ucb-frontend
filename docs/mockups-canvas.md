@@ -727,7 +727,7 @@ Corte de operaciones cercano al cierre — Prueba de corte sobre las facturas de
 Agregar procedimiento
 Sugerir procedimientos con IA
 Próximamente — Sprint de IA 
-Segundo punto de la IA (2026-09-24): "Sugerir procedimientos con IA" es el punto que antes estaba en el muestreo (4.2). Acá el RAG aporta más: recupera de la base de conocimientos los procedimientos que las NIA asocian a cada tipo de riesgo y los propone contra los riesgos ya evaluados en 4.3, con su referencia normativa. Sigue el mismo candado pedagógico que las sugerencias de riesgos: ninguna se guarda sin la confirmación del usuario, que puede editarla o descartarla, y cada consulta se registra ya enmascarada. Pantalla y endpoint por implementar; el formulario vale por sí solo aunque la IA no exista todavía.
+Segundo punto de la IA (2026-09-24): "Sugerir procedimientos con IA" es el punto que antes estaba en el muestreo (4.2). Acá el RAG aporta más: recupera de la base de conocimientos los procedimientos que las NIA asocian a cada tipo de riesgo y los propone contra los riesgos ya evaluados en 4.3, con su referencia normativa. Sigue el mismo candado pedagógico que las sugerencias de riesgos: ninguna se guarda sin la confirmación del usuario, que puede editarla o descartarla, y cada consulta se registra ya enmascarada. **Implementado el 2026-09-29** (`ProgramaAuditoria.vue`, `/fases/{id}/procedimientos`): la tabla agrupada por ciclo, el alta y edición con riesgo, ciclo, aserción, responsable y Ref. P/T, y las sugerencias de la IA; aceptar una exige escribir por qué. La subida de archivos de 5.1 sigue debajo.
 
 
 ################ Mpa.dc.html ################
