@@ -11,34 +11,45 @@ import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import { useHistorialFase, useTransicionFase } from '@/composables/useFases'
 import { usePermisos } from '@/composables/usePermisos'
+import { useAuthStore } from '@/stores/auth'
 import { mostrarError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
-import { contenidoBloqueado, estadoAlRetirar, transicionesDisponibles } from '@/lib/fases'
+import { estadoAlRetirar, transicionesDisponibles } from '@/lib/fases'
 import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
-import type { Fase } from '@/api/fases'
+import type { Fase, FaseHistorial } from '@/api/fases'
 import type { ConfirmacionPreparar } from '@/lib/mpa'
 import type { ResultadoGuardarPendientes } from '@/composables/useCambiosSinGuardar'
 
 /**
- * Encabezado Preparado / Revisado que comparten TODAS las pantallas de
- * contenido de fase (GUIA_FRONTEND.md §1).
+ * Encabezado de estado que comparten TODAS las pantallas de contenido de fase
+ * (GUIA_FRONTEND.md §1), con las **tres firmas** desde el 2026-09-30 (backend
+ * V37, pedido de auditoría):
  *
- * Reglas que la UI tiene que respetar (el backend también las valida):
- * - Preparar: solo operativos, y solo desde "Por iniciar" u "Observado".
- * - Aprobar / observar: solo revisores, y solo sobre "En revisión".
- * - APROBADO es terminal: no hay desaprobar, y el contenido queda bloqueado.
- * - Retirar de revisión: solo operativos, y solo sobre "En revisión"
- *   (2026-09-22). Deshace un "Marcar preparada" por error sin depender de que
- *   un revisor la observe. Ocupa el lugar de "Marcar preparada", que en ese
- *   estado no se puede usar.
+ * - **Preparado** (elaborado): cualquier miembro, desde "Por iniciar" u
+ *   "Observado". Quien lo marcó por error lo **retira de revisión**.
+ * - **Revisado**: gerente, supervisor o socio, sobre lo preparado. Bloquea el
+ *   contenido. Quien lo marcó por error **deshace la revisión**. El socio que
+ *   revisa puede además aprobar: las dos firmas quedan a su nombre.
+ * - **Aprobado**: el socio, sobre lo revisado. Terminal.
+ * - **Observado**: revisores o socio, sobre lo preparado o lo revisado, con
+ *   comentario obligatorio.
+ *
+ * Quien elaboró puede revisar (decisión del usuario): lo que lo hace visible es
+ * que **cada firma se muestra con su nombre y su fecha**, acá y en el historial.
+ * Revisar y aprobar piden confirmación diciendo que la firma queda a nombre de
+ * quien la da; observar ya la tenía, en el diálogo del comentario.
+ *
+ * Los botones se dibujan arriba, en el encabezado, y además al pie de la
+ * sub-fase (`destinoAcciones`); solo los que tienen sentido en el estado actual; los que el rol no permite aparecen
+ * deshabilitados, para que se entienda qué sigue y quién lo hace.
  */
 const props = defineProps<{
   fase: Fase
   rol: RolProyecto | null
   /**
-   * Si llega, "Marcar preparada" pide confirmación con este texto antes de
-   * hacer nada. Lo usa la 5.2, donde preparar bloquea el MPA (`lib/mpa`).
+   * Si llega, "Preparado" pide confirmación con este texto antes de hacer
+   * nada. Lo usa la 5.2, donde preparar bloquea el MPA (`lib/mpa`).
    */
   confirmacionPreparar?: ConfirmacionPreparar | null
   /**
@@ -47,25 +58,68 @@ const props = defineProps<{
    * distinta de la que se ve en pantalla.
    */
   antesDePreparar?: () => Promise<ResultadoGuardarPendientes>
+  /**
+   * Selector donde dibujar una **segunda** copia de los botones de estado. `FaseView` la manda al pie de la sub-fase,
+   * para no tener que volver arriba después de llenar y guardar (pedido de auditoría, 2026-09-30); la del encabezado
+   * se queda, para no tener que bajar al pie (pedido de los clientes, el mismo día). Sin esto, solo la del encabezado.
+   */
+  destinoAcciones?: string
 }>()
 
+const ubicacionesAcciones = computed(() =>
+  props.destinoAcciones ? (['arriba', 'abajo'] as const) : (['arriba'] as const),
+)
+
 const confirm = useConfirm()
+const auth = useAuthStore()
 const permisos = usePermisos(toRef(props, 'rol'))
-const { preparar, retirar, aprobar, observar } = useTransicionFase(() => props.fase.id)
+const { preparar, retirar, revisar, deshacerRevision, aprobar, observar } = useTransicionFase(
+  () => props.fase.id,
+)
 
 const estado = computed(() => props.fase.estado)
-const aprobada = computed(() => contenidoBloqueado(estado.value))
+const aprobada = computed(() => estado.value === 'APROBADO')
+const revisada = computed(() => estado.value === 'REVISADO')
 /** Administrador del sistema mirando una sub-fase de un proyecto que no es suyo. */
 const soloLecturaPorAdministracion = computed(() => permisos.soloLecturaPorAdministracion.value)
 
-// La transición tiene que estar habilitada por el estado Y por el rol.
+// Cada botón: el estado lo ofrece (`transiciones`) y el rol lo permite (`permisos`).
 const transiciones = computed(() => transicionesDisponibles(estado.value))
 const puedePrepararAhora = computed(
   () => permisos.puedePreparar.value && transiciones.value.preparar,
 )
-const puedeRevisarAhora = computed(() => permisos.puedeRevisar.value && transiciones.value.aprobar)
-// Mismo permiso que preparar: es quien preparó el que se equivoca, no el revisor.
 const puedeRetirarAhora = computed(() => permisos.puedePreparar.value && transiciones.value.retirar)
+const puedeRevisarAhora = computed(() => permisos.puedeRevisar.value && transiciones.value.revisar)
+const puedeDeshacerRevisionAhora = computed(
+  () => permisos.puedeRevisar.value && transiciones.value.deshacerRevision,
+)
+const puedeAprobarAhora = computed(() => permisos.puedeAprobar.value && transiciones.value.aprobar)
+const puedeObservarAhora = computed(() => permisos.puedeObservar.value && transiciones.value.observar)
+
+/** "Ana Pérez", o "ti" si no se sabe el nombre: para decir a nombre de quién queda la firma. */
+const miNombre = computed(() => auth.usuario?.nombre ?? 'ti')
+
+/** Las tres firmas, en el orden en que se dan, con quién y cuándo. */
+const firmas = computed(() => [
+  {
+    clave: 'elaborado',
+    etiqueta: 'Elaborado',
+    nombre: props.fase.preparadoPorNombre,
+    fecha: props.fase.preparadoEn,
+  },
+  {
+    clave: 'revisado',
+    etiqueta: 'Revisado',
+    nombre: props.fase.revisadoPorNombre,
+    fecha: props.fase.revisadoEn,
+  },
+  {
+    clave: 'aprobado',
+    etiqueta: 'Aprobado',
+    nombre: props.fase.aprobadoPorNombre,
+    fecha: props.fase.aprobadoEn,
+  },
+])
 
 function onPreparar() {
   const aviso = props.confirmacionPreparar
@@ -77,7 +131,7 @@ function onPreparar() {
     header: aviso.titulo,
     message: aviso.mensaje,
     icon: 'pi pi-lock',
-    acceptProps: { label: 'Marcar preparada' },
+    acceptProps: { label: 'Preparado' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
     accept: ejecutarPreparar,
   })
@@ -102,8 +156,8 @@ async function ejecutarPreparar() {
     await preparar.mutateAsync()
     toastExito(
       previo === 'guardado'
-        ? 'Se guardaron tus cambios y la fase quedó en revisión.'
-        : 'La fase quedó en revisión.',
+        ? 'Se guardaron tus cambios y la fase quedó esperando la revisión.'
+        : 'La fase quedó esperando la revisión.',
       'Preparada',
     )
   } catch (e) {
@@ -119,33 +173,94 @@ function onRetirar() {
   const destino = estadoAlRetirar(props.fase)
   const vuelve =
     destino === 'OBSERVADO'
-      ? 'Vuelve a "Observada", con la observación del revisor a la vista,'
-      : 'Vuelve a "Por iniciar"'
+      ? 'Vuelve a "Observada", con la observación a la vista,'
+      : 'Vuelve a "En proceso"'
   confirm.require({
     header: 'Retirar de revisión',
-    message: `${vuelve} y puedes seguir editándola. Se avisará a los revisores de que ya no está en revisión.`,
+    message: `${vuelve} y se puede seguir editando. Se avisará a los revisores de que ya no está esperando su revisión.`,
     icon: 'pi pi-undo',
     acceptProps: { label: 'Retirar de revisión' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
     accept: async () => {
       try {
         await retirar.mutateAsync()
-        toastExito('Puedes seguir editándola.', 'Retirada de revisión')
+        toastExito('Se puede seguir editando.', 'Retirada de revisión')
       } catch (e) {
-        // El caso típico es que un revisor la aprobó u observó justo antes: el 409 lo explica.
+        // El caso típico es que un revisor la revisó u observó justo antes: el 409 lo explica.
         mostrarError(e)
       }
     },
   })
 }
 
-async function onAprobar() {
-  try {
-    await aprobar.mutateAsync()
-    toastExito('La fase quedó aprobada. Es un estado final.', 'Aprobada')
-  } catch (e) {
-    mostrarError(e)
-  }
+// --- Revisar / deshacer la revisión ---------------------------------------
+
+function onRevisar() {
+  confirm.require({
+    header: 'Marcar como revisada',
+    message:
+      `La revisión queda registrada a tu nombre (${miNombre.value}). Desde ahora el contenido queda ` +
+      `bloqueado hasta que ${permisos.puedeAprobar.value ? 'la apruebes tú u otro socio' : 'el socio la apruebe'}; ` +
+      'si algo falta, en vez de revisar conviene observarla.',
+    icon: 'pi pi-check-square',
+    acceptProps: { label: 'Revisado' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await revisar.mutateAsync()
+        toastExito(
+          permisos.puedeAprobar.value
+            ? 'Como eres socio, ya puedes aprobarla.'
+            : 'La fase quedó esperando la aprobación del socio.',
+          'Revisada',
+        )
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
+}
+
+function onDeshacerRevision() {
+  confirm.require({
+    header: 'Deshacer la revisión',
+    message:
+      'Vuelve a "Preparado", sin tu firma de revisión, y se puede volver a editar. Se avisará al socio de que ya ' +
+      'no espera su aprobación. Queda en el historial.',
+    icon: 'pi pi-undo',
+    acceptProps: { label: 'Deshacer la revisión' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await deshacerRevision.mutateAsync()
+        toastExito('La fase volvió a esperar la revisión.', 'Revisión deshecha')
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
+}
+
+// --- Aprobar (socio) --------------------------------------------------------
+
+function onAprobar() {
+  confirm.require({
+    header: 'Aprobar la fase',
+    message:
+      `La aprobación queda registrada a tu nombre (${miNombre.value}) y es definitiva: la sub-fase no se puede ` +
+      'volver a editar ni desaprobar.',
+    icon: 'pi pi-verified',
+    acceptProps: { label: 'Aprobado', severity: 'success' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await aprobar.mutateAsync()
+        toastExito('La fase quedó aprobada. Es un estado final.', 'Aprobada')
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
 }
 
 // --- Observar (comentario obligatorio) ------------------------------------
@@ -164,7 +279,7 @@ async function confirmarObservar() {
   try {
     await observar.mutateAsync(comentario.value.trim())
     dialogoObservar.value = false
-    toastExito('Se devolvió la fase al equipo operativo.', 'Observada')
+    toastExito('Se devolvió la fase a quien la elaboró.', 'Observada')
   } catch (e) {
     mostrarError(e)
   }
@@ -177,79 +292,151 @@ const historial = useHistorialFase(
   () => props.fase.id,
   () => dialogoHistorial.value,
 )
+
+/** Una vuelta atrás que no es una observación: sin esta línea se leería como tal. */
+function etiquetaVueltaAtras(h: FaseHistorial): string | null {
+  if (!h.retirada) return null
+  return h.estadoAnterior === 'REVISADO' ? 'Revisión deshecha' : 'Retirada de revisión'
+}
 </script>
 
 <template>
   <Card>
     <template #content>
       <AvisoSoloLectura v-if="soloLecturaPorAdministracion" contexto="fase" />
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div>
-            <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">Estado de la sub-fase</p>
-            <div class="mt-1 flex items-center gap-2">
-              <!-- Acá el cambio de estado **es** la noticia: se resalta un
-                   instante para que se vea, porque el toast sale lejos de este
-                   punto y llega en otro momento que el propio cambio. -->
-              <EstadoFaseTag :estado="estado" destacar-cambios />
-              <Button
-                text
-                size="small"
-                severity="secondary"
-                label="Ver historial"
-                icon="pi pi-history"
-                @click="dialogoHistorial = true"
-              />
-            </div>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">Estado de la sub-fase</p>
+          <div class="mt-1 flex items-center gap-2">
+            <!-- Acá el cambio de estado **es** la noticia: se resalta un
+                 instante para que se vea, porque el toast sale lejos de este
+                 punto y llega en otro momento que el propio cambio. -->
+            <EstadoFaseTag :estado="estado" destacar-cambios />
+            <Button
+              text
+              size="small"
+              severity="secondary"
+              label="Ver historial"
+              icon="pi pi-history"
+              @click="dialogoHistorial = true"
+            />
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <!-- Las tres firmas, con nombre y fecha: quién hizo cada cosa queda a la vista. -->
+        <dl class="grid grid-cols-3 gap-x-5 gap-y-1 text-xs" data-testid="firmas">
+          <div v-for="f in firmas" :key="f.clave" :data-testid="`firma-${f.clave}`">
+            <dt class="uppercase tracking-wide text-surface-600 dark:text-surface-400">{{ f.etiqueta }}</dt>
+            <dd v-if="f.nombre" class="mt-0.5">
+              <span class="font-medium text-surface-900 dark:text-surface-0">{{ f.nombre }}</span>
+              <span class="block text-surface-600 dark:text-surface-400">{{ formatearFechaHora(f.fecha) }}</span>
+            </dd>
+            <dd v-else class="mt-0.5 text-surface-600 dark:text-surface-400">Pendiente</dd>
+          </div>
+        </dl>
+
+        <!--
+          Los botones de estado van **arriba y abajo** a la vez (pedido de los clientes, 2026-09-30): abajo, al terminar
+          de llenar; arriba, para no tener que bajar hasta el pie cuando solo se viene a revisar o aprobar. Es el mismo
+          bloque dos veces, no dos copias del template: la de arriba deja el Teleport desactivado y se dibuja acá, en el
+          encabezado; la de abajo lo manda a `destinoAcciones` (el pie de FaseView). Sin destino, solo va la de arriba.
+        -->
+        <Teleport
+          v-for="ubicacion in ubicacionesAcciones"
+          :key="ubicacion"
+          :to="destinoAcciones ?? 'body'"
+          :disabled="ubicacion === 'arriba'"
+          defer
+        >
+        <div
+          v-if="!aprobada"
+          class="flex flex-wrap items-center gap-2"
+          :class="{ 'basis-full justify-end': ubicacion === 'arriba' }"
+          data-testid="acciones-fase"
+          :data-ubicacion="ubicacion"
+        >
+          <!-- Por iniciar / Observado -->
           <Button
-            v-if="puedeRetirarAhora"
-            label="Retirar de revisión"
-            icon="pi pi-undo"
-            severity="secondary"
-            outlined
-            size="small"
-            :loading="retirar.isPending.value"
-            @click="onRetirar"
-          />
-          <Button
-            v-else-if="!aprobada"
-            label="Marcar preparada"
+            v-if="transiciones.preparar"
+            label="Preparado"
             icon="pi pi-check"
             size="small"
             :disabled="!puedePrepararAhora"
             :loading="preparando"
             @click="onPreparar"
           />
+
+          <!-- Preparado -->
+          <template v-if="transiciones.revisar">
+            <Button
+              v-if="puedeRetirarAhora"
+              label="Retirar de revisión"
+              icon="pi pi-undo"
+              severity="secondary"
+              outlined
+              size="small"
+              :loading="retirar.isPending.value"
+              @click="onRetirar"
+            />
+            <Button
+              label="Revisado"
+              icon="pi pi-check-square"
+              severity="info"
+              size="small"
+              :disabled="!puedeRevisarAhora"
+              :loading="revisar.isPending.value"
+              @click="onRevisar"
+            />
+          </template>
+
+          <!-- Revisado -->
+          <template v-if="transiciones.aprobar">
+            <Button
+              v-if="puedeDeshacerRevisionAhora"
+              label="Deshacer la revisión"
+              icon="pi pi-undo"
+              severity="secondary"
+              outlined
+              size="small"
+              :loading="deshacerRevision.isPending.value"
+              @click="onDeshacerRevision"
+            />
+            <Button
+              label="Aprobado"
+              icon="pi pi-verified"
+              severity="success"
+              size="small"
+              :disabled="!puedeAprobarAhora"
+              :loading="aprobar.isPending.value"
+              @click="onAprobar"
+            />
+          </template>
+
           <Button
-            v-if="!aprobada"
-            label="Aprobar"
-            icon="pi pi-verified"
-            severity="success"
-            size="small"
-            :disabled="!puedeRevisarAhora"
-            :loading="aprobar.isPending.value"
-            @click="onAprobar"
-          />
-          <Button
-            v-if="!aprobada"
-            label="Observar"
+            v-if="transiciones.observar"
+            label="Observado"
             icon="pi pi-exclamation-circle"
             severity="warn"
             outlined
             size="small"
-            :disabled="!puedeRevisarAhora"
+            :disabled="!puedeObservarAhora"
             @click="abrirObservar"
           />
         </div>
+        </Teleport>
       </div>
 
       <Message v-if="aprobada" severity="success" class="mt-4" :closable="false">
-        Aprobada el {{ formatearFechaHora(fase.revisadoEn) }} — el contenido queda bloqueado:
-        aprobar es una acción sin vuelta atrás.
+        Aprobada por {{ fase.aprobadoPorNombre ?? 'el socio' }} el {{ formatearFechaHora(fase.aprobadoEn) }} — el
+        contenido queda bloqueado: aprobar es una acción sin vuelta atrás.
+      </Message>
+
+      <Message v-else-if="revisada" severity="info" class="mt-4" :closable="false">
+        Revisada por {{ fase.revisadoPorNombre ?? 'un revisor' }}: el contenido queda bloqueado mientras espera
+        la aprobación del socio.
+        <template v-if="puedeDeshacerRevisionAhora">
+          Si la marcaste por error, puedes deshacer la revisión.
+        </template>
       </Message>
 
       <Message
@@ -258,7 +445,9 @@ const historial = useHistorialFase(
         class="mt-4"
         :closable="false"
       >
-        <span class="font-medium">Observación del revisor:</span>
+        <span class="font-medium">
+          Observación{{ fase.observadoPorNombre ? ` de ${fase.observadoPorNombre}` : '' }}:
+        </span>
         {{ fase.comentarioObservacion }}
       </Message>
 
@@ -268,7 +457,7 @@ const historial = useHistorialFase(
         class="mt-4"
         :closable="false"
       >
-        En revisión. Solo un revisor (gerente o supervisor) puede aprobarla u observarla.
+        Esperando la revisión de un gerente, un supervisor o el socio.
         <template v-if="puedeRetirarAhora">
           Si la marcaste por error, puedes retirarla de revisión.
         </template>
@@ -283,7 +472,8 @@ const historial = useHistorialFase(
     class="w-full max-w-lg mx-4"
   >
     <p id="ayudaObservacion" class="text-sm text-surface-600 dark:text-surface-300 mb-3">
-      El comentario es obligatorio: es lo que el equipo operativo va a leer para saber qué corregir.
+      El comentario es obligatorio: es lo que va a leer quien la elaboró para saber qué corregir. La
+      observación queda registrada a tu nombre ({{ miNombre }}).
     </p>
     <!--
       Etiqueta de verdad, no solo `placeholder`: el placeholder desaparece al
@@ -305,7 +495,7 @@ const historial = useHistorialFase(
     <template #footer>
       <Button label="Cancelar" text severity="secondary" @click="dialogoObservar = false" />
       <Button
-        label="Observar"
+        label="Observado"
         severity="warn"
         :disabled="comentarioInvalido"
         :loading="observar.isPending.value"
@@ -331,8 +521,8 @@ const historial = useHistorialFase(
         class="border-l-2 border-surface-200 dark:border-surface-700 pl-3"
       >
         <!-- Sin esta línea, retirar una sub-fase observada se leería como una observación del revisor. -->
-        <p v-if="h.retirada" class="text-xs font-medium text-surface-700 dark:text-surface-200">
-          <i class="pi pi-undo text-xs mr-1" aria-hidden="true" />Retirada de revisión
+        <p v-if="etiquetaVueltaAtras(h)" class="text-xs font-medium text-surface-700 dark:text-surface-200">
+          <i class="pi pi-undo text-xs mr-1" aria-hidden="true" />{{ etiquetaVueltaAtras(h) }}
         </p>
         <p class="text-sm">
           <span class="text-surface-600 dark:text-surface-400">{{ etiquetaEstadoFase(h.estadoAnterior) }}</span>
@@ -342,7 +532,10 @@ const historial = useHistorialFase(
         <p v-if="h.comentario" class="text-sm text-surface-600 dark:text-surface-300 mt-0.5">
           {{ h.comentario }}
         </p>
-        <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(h.creadoEn) }}</p>
+        <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+          <span v-if="h.usuarioNombre" class="font-medium" data-testid="historial-autor">{{ h.usuarioNombre }}</span>
+          <template v-if="h.usuarioNombre"> · </template>{{ formatearFechaHora(h.creadoEn) }}
+        </p>
       </li>
     </ul>
   </Dialog>

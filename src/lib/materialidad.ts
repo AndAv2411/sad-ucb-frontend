@@ -167,8 +167,8 @@ export const BASES_REFERENCIA: readonly BaseReferencia[] = [
   },
   {
     clave: 'ACTIVOS',
-    nombre: 'Total activo',
-    sinonimos: ['activo', 'activos', 'total activo', 'total activos', 'total de activos'],
+    nombre: 'Activo total',
+    sinonimos: ['activo', 'activos', 'activo total', 'total activo', 'total activos', 'total de activos'],
     pie: [0.5, 1],
     noPie: [0.5, 3],
   },

@@ -23,6 +23,12 @@ export interface ProyectoListItem {
   fasesTotal: number
   fasesAprobadas: number
   fasesIniciadas: number
+  /**
+   * Avisos del equipo (2026-09-30): sin socio nadie puede aprobar, y sin gerente ni supervisor nadie
+   * puede revisar. El listado los muestra en amarillo.
+   */
+  faltaSocio: boolean
+  faltaRevisor: boolean
 }
 
 /** `ProyectoResponse` completo (`GET /proyectos/{id}`). */
@@ -156,7 +162,7 @@ export function actualizarProyecto(id: number, body: ProyectoUpdate) {
   return http.put<Proyecto>(`/proyectos/${id}`, body).then((r) => r.data)
 }
 
-/** Solo revisores (GERENTE/SUPERVISOR) del proyecto. */
+/** Revisores (GERENTE/SUPERVISOR) o socio del proyecto. */
 export function borrarProyecto(id: number) {
   return http.delete(`/proyectos/${id}`).then(() => undefined)
 }
@@ -194,4 +200,16 @@ export function cambiarRolMiembro(proyectoId: number, usuarioId: number, rol: Ro
  */
 export function quitarMiembro(proyectoId: number, usuarioId: number) {
   return http.delete(`/proyectos/${proyectoId}/miembros/${usuarioId}`).then(() => undefined)
+}
+
+export interface Recordatorio {
+  proyectoId: number
+  /** Códigos de las sub-fases por iniciar u observadas. Vacío: no había nada pendiente y no se avisó a nadie. */
+  fasesPendientes: string[]
+  avisados: number
+}
+
+/** Un revisor le recuerda al equipo operativo lo que falta preparar (2026-09-30). 403 si no es revisor. */
+export function recordarPendientes(proyectoId: number) {
+  return http.post<Recordatorio>(`/proyectos/${proyectoId}/recordatorio`).then((r) => r.data)
 }

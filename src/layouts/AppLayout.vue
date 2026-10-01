@@ -11,6 +11,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useAuthStore } from '@/stores/auth'
 import { useTema } from '@/composables/useTema'
 import NotificacionesBell from '@/components/NotificacionesBell.vue'
+import AvisoPasswordGoogle from '@/components/perfil/AvisoPasswordGoogle.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -190,6 +191,8 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
     </Drawer>
 
     <main class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">
+      <!-- Fuera de la transición de rutas: es de la cuenta, no de la pantalla, y no tiene que parpadear al navegar. -->
+      <AvisoPasswordGoogle />
       <!--
         El <div> intermedio NO es decorativo: `mode="out-in"` necesita un único
         elemento raíz para saber cuándo terminó la animación de salida y recién

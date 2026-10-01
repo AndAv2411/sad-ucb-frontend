@@ -127,7 +127,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
           <InputIcon class="pi pi-search" />
           <InputText
             v-model="busqueda"
-            placeholder="Buscar por nombre, sección o descripción"
+            placeholder="Buscar por nombre, categoría o descripción"
             fluid
             aria-label="Buscar en el diccionario"
           />

@@ -8,6 +8,7 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
+import MultiSelect from 'primevue/multiselect'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import { useConfirm } from 'primevue/useconfirm'
@@ -16,6 +17,7 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import SugerenciasProcedimientoIa from '@/components/fase/SugerenciasProcedimientoIa.vue'
+import { claveConsulta, consultaIa } from '@/lib/consultasIa'
 import {
   useActualizarProcedimiento,
   useBorrarProcedimiento,
@@ -26,10 +28,16 @@ import { useIndiceFases } from '@/composables/useFases'
 import { useRiesgos } from '@/composables/useRiesgos'
 import { useCiclos } from '@/composables/useCiclos'
 import { useMiembros } from '@/composables/useProyectos'
+import { useAlcanceObjetivo } from '@/composables/useAlcanceObjetivo'
+import {
+  etiquetasEquipo,
+  etiquetasMiembros,
+  fueraDeLasListas as estaFuera,
+  gruposResponsables,
+} from '@/lib/responsables'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import { MAXIMO_JUSTIFICACION, avisoJustificacion } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
-import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
 import {
   ASERCIONES_OPCIONES,
   ETIQUETA_ASERCION,
@@ -39,7 +47,7 @@ import {
 } from '@/api/programa'
 
 /**
- * Programa de auditoría (sub-fase 5.1, Figura 35).
+ * Programa de auditoría (sub-fase 5.3, Figura 35).
  *
  * Cada procedimiento responde, normalmente, a un riesgo evaluado en 4.3: el programa es la respuesta
  * del auditor a esos riesgos (NIA 330). Como en el mockup, se agrupa por **ciclo**; lo que no tiene
@@ -55,14 +63,16 @@ const crear = useCrearProcedimiento(() => props.faseId)
 const actualizar = useActualizarProcedimiento(() => props.faseId)
 const borrar = useBorrarProcedimiento(() => props.faseId)
 
-// Las opciones de los tres vínculos: los riesgos de la 4.3 del proyecto, sus ciclos y sus miembros.
+// Las opciones: los riesgos de la 4.3 del proyecto, sus ciclos, y como responsables el equipo de 2.1 y los miembros.
 const indice = useIndiceFases(() => props.proyectoId)
-const fase43 = computed(
-  () => indice.data.value?.flatMap((g) => g.fases).find((f) => f.codigo === '4.3')?.id ?? 0,
-)
+const faseDe = (codigo: string) =>
+  indice.data.value?.flatMap((g) => g.fases).find((f) => f.codigo === codigo)?.id ?? 0
+const fase43 = computed(() => faseDe('4.3'))
+const fase21 = computed(() => faseDe('2.1'))
 const riesgos = useRiesgos(fase43)
 const ciclos = useCiclos(() => props.proyectoId)
 const miembros = useMiembros(() => props.proyectoId)
+const alcance = useAlcanceObjetivo(fase21)
 
 const opcionesRiesgo = computed(() =>
   (riesgos.data.value ?? []).map((r) => ({ valor: r.id, etiqueta: r.descripcion })),
@@ -70,11 +80,27 @@ const opcionesRiesgo = computed(() =>
 const opcionesCiclo = computed(() =>
   (ciclos.data.value ?? []).map((c) => ({ valor: c.id, etiqueta: c.nombre })),
 )
+/**
+ * Al elegir un riesgo que ya tiene ciclo (4.3 clasifica por ciclo desde el 2026-09-30), el procedimiento lo hereda
+ * si todavía no tenía uno: es lo que casi siempre corresponde, y se puede cambiar.
+ */
+function alElegirRiesgo(riesgoId: number | null) {
+  const ciclo = riesgos.data.value?.find((r) => r.id === riesgoId)?.cicloId
+  if (ciclo && form.cicloId == null) form.cicloId = ciclo
+}
+
+/** "Existencia, Valoración", o una raya si no tiene ninguna. */
+function etiquetasAserciones(aserciones: Asercion[]): string {
+  return aserciones.length ? aserciones.map((a) => ETIQUETA_ASERCION[a]).join(', ') : '—'
+}
+
+// El responsable: el equipo de 2.1 primero, después los miembros (ver `lib/responsables.ts`).
+const equipo21 = computed(() => etiquetasEquipo(alcance.data.value?.equipo ?? []))
+const deMiembros = computed(() => etiquetasMiembros(miembros.data.value ?? []))
+const fueraDeLasListas = (texto: string | null) =>
+  estaFuera(texto, equipo21.value, deMiembros.value)
 const opcionesResponsable = computed(() =>
-  (miembros.data.value ?? []).map((m) => ({
-    valor: m.usuarioId,
-    etiqueta: `${m.nombre} · ${ETIQUETA_ROL_PROYECTO[m.rol]}`,
-  })),
+  gruposResponsables(equipo21.value, deMiembros.value, form.responsable),
 )
 const matrizVacia = computed(() => riesgos.isSuccess.value && !opcionesRiesgo.value.length)
 
@@ -111,8 +137,8 @@ const form = reactive({
   procedimiento: '',
   riesgoId: null as number | null,
   cicloId: null as number | null,
-  asercion: null as Asercion | null,
-  responsableId: null as number | null,
+  aserciones: [] as Asercion[],
+  responsable: null as string | null,
   referenciaPapelTrabajo: '',
   referenciaNia: '',
   justificacionAceptacion: '',
@@ -123,6 +149,10 @@ const pideJustificacion = computed(
 )
 
 const sugerenciasAbiertas = ref(false)
+/** Consulta a la IA en curso para esta sub-fase, aunque se haya pedido antes de salir y volver. */
+const consultandoIa = computed(
+  () => consultaIa(claveConsulta('procedimientos', props.faseId)).consultando,
+)
 const dialogoSugerencias = ref<InstanceType<typeof SugerenciasProcedimientoIa> | null>(null)
 
 watch(abierto, (v) => {
@@ -141,9 +171,9 @@ function sembrar() {
   conflicto.value = false
   form.procedimiento = p?.procedimiento ?? s?.procedimiento ?? ''
   form.riesgoId = p?.riesgoId ?? s?.riesgoId ?? null
-  form.cicloId = p?.cicloId ?? null
-  form.asercion = p?.asercion ?? s?.asercion ?? null
-  form.responsableId = p?.responsableId ?? null
+  form.cicloId = p?.cicloId ?? s?.cicloId ?? null
+  form.aserciones = [...(p?.aserciones ?? s?.aserciones ?? [])]
+  form.responsable = p?.responsable ?? null
   form.referenciaPapelTrabajo = p?.referenciaPapelTrabajo ?? ''
   form.referenciaNia = p?.referenciaNia ?? s?.referenciaNia ?? ''
   form.justificacionAceptacion = p?.justificacionAceptacion ?? ''
@@ -198,8 +228,8 @@ async function guardar() {
     procedimiento,
     riesgoId: form.riesgoId,
     cicloId: form.cicloId,
-    asercion: form.asercion,
-    responsableId: form.responsableId,
+    aserciones: form.aserciones,
+    responsable: form.responsable,
     referenciaPapelTrabajo: form.referenciaPapelTrabajo.trim() || null,
     referenciaNia: form.referenciaNia.trim() || null,
     justificacionAceptacion: pideJustificacion.value ? form.justificacionAceptacion.trim() : null,
@@ -261,12 +291,18 @@ const claseTenue = 'text-surface-600 dark:text-surface-400'
             propone respuestas a riesgos, y sin riesgos no hay a qué responder.
           -->
           <Button
-            label="Sugerir procedimientos con IA"
-            icon="pi pi-sparkles"
+            :label="consultandoIa ? 'IA consultando…' : 'Sugerir procedimientos con IA'"
+            :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"
             outlined
             :disabled="matrizVacia"
-            v-tooltip.top="matrizVacia ? 'Primero registra riesgos en la matriz de 4.3' : undefined"
+            v-tooltip.top="
+              matrizVacia
+                ? 'Primero registra riesgos en la matriz de 4.3'
+                : consultandoIa
+                  ? 'La IA sigue trabajando: ábrelo para ver el avance'
+                  : undefined
+            "
             data-testid="abrir-sugerencias-procedimientos"
             @click="sugerenciasAbiertas = true"
           />
@@ -347,18 +383,25 @@ const claseTenue = 'text-surface-600 dark:text-surface-400'
               </template>
             </Column>
 
-            <Column header="Aserción" class="w-32">
+            <Column header="Aserciones" class="w-36">
               <template #body="{ data }">
-                <span :class="data.asercion ? '' : claseTenue">
-                  {{ data.asercion ? ETIQUETA_ASERCION[data.asercion as Asercion] : '—' }}
+                <span :class="data.aserciones.length ? '' : claseTenue" data-testid="aserciones">
+                  {{ etiquetasAserciones(data.aserciones) }}
                 </span>
               </template>
             </Column>
 
             <Column header="Responsable" class="w-36">
               <template #body="{ data }">
-                <span :class="data.responsableNombre ? '' : claseTenue">
-                  {{ data.responsableNombre ?? 'Sin asignar' }}
+                <span :class="data.responsable ? '' : claseTenue">
+                  {{ data.responsable ?? 'Sin asignar' }}
+                </span>
+                <span
+                  v-if="fueraDeLasListas(data.responsable) && (alcance.isSuccess.value || miembros.isSuccess.value)"
+                  class="block text-xs text-orange-700 dark:text-orange-400 mt-0.5"
+                  data-testid="responsable-fuera"
+                >
+                  No figura en el equipo de 2.1 ni entre los miembros
                 </span>
               </template>
             </Column>
@@ -436,6 +479,7 @@ const claseTenue = 'text-surface-600 dark:text-surface-400'
           show-clear
           filter
           fluid
+          @update:model-value="alElegirRiesgo"
         />
       </div>
 
@@ -488,15 +532,16 @@ const claseTenue = 'text-surface-600 dark:text-surface-400'
           />
         </div>
         <div class="flex flex-col gap-1.5">
-          <label for="procAsercion" :class="claseLabel">Aserción</label>
-          <Select
+          <label for="procAsercion" :class="claseLabel">Aserciones</label>
+          <MultiSelect
             input-id="procAsercion"
-            v-model="form.asercion"
+            v-model="form.aserciones"
             :options="ASERCIONES_OPCIONES"
             option-label="etiqueta"
             option-value="valor"
             placeholder="Sin definir"
-            show-clear
+            display="chip"
+            :show-toggle-all="false"
             fluid
           />
         </div>
@@ -504,10 +549,12 @@ const claseTenue = 'text-surface-600 dark:text-surface-400'
           <label for="procResponsable" :class="claseLabel">Responsable</label>
           <Select
             input-id="procResponsable"
-            v-model="form.responsableId"
+            v-model="form.responsable"
             :options="opcionesResponsable"
             option-label="etiqueta"
             option-value="valor"
+            option-group-label="grupo"
+            option-group-children="opciones"
             placeholder="Sin asignar"
             show-clear
             fluid

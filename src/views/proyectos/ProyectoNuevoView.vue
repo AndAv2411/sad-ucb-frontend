@@ -25,7 +25,7 @@ import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/do
  * Figura 16 — Nuevo proyecto.
  *
  * Dos pasos encadenados, no uno: primero `POST /proyectos` (que además siembra
- * las 11 sub-fases en la misma transacción), y recién con el `id` real un
+ * las 12 sub-fases en la misma transacción), y recién con el `id` real un
  * `POST /proyectos/{id}/invitaciones` por cada fila de la tabla. Por eso las
  * invitaciones se acumulan en memoria mientras se llena el formulario.
  *
@@ -111,7 +111,7 @@ async function onSubmit() {
       }
     }
 
-    toastExito(`Se creó "${proyecto.nombre}" con sus 11 sub-fases.`, 'Proyecto creado')
+    toastExito(`Se creó "${proyecto.nombre}" con sus 12 sub-fases.`, 'Proyecto creado')
     if (fallidas.length) {
       toastAdvertencia(
         `No se pudieron enviar ${fallidas.length} invitación(es). ${fallidas.join(' · ')}`,
@@ -258,7 +258,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <div class="flex items-baseline justify-between gap-3">
               <label for="rolCreador" :class="claseLabel">Tu rol en este proyecto</label>
               <span class="text-xs text-surface-600 dark:text-surface-400">
-                Revisor aprueba · Operativo prepara
+                Todos preparan · Revisan gerente, supervisor o socio · Aprueba el socio
               </span>
             </div>
             <Select

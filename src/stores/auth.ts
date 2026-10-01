@@ -10,8 +10,23 @@ import {
   setTokens,
 } from '@/api/session'
 import { toastAdvertencia } from '@/lib/toast'
-import { sesionRechazada } from '@/lib/errores'
+import { normalizarError, sesionRechazada } from '@/lib/errores'
+
+/** Quien entró con Google y todavía no tiene cuenta: lo que hace falta para preguntarle y crearla. */
+export interface CuentaGooglePendiente {
+  /** El mismo ID token: se reenvía al confirmar (dura una hora). */
+  credential: string
+  email: string
+  /** El nombre del perfil de Google, como sugerencia editable. */
+  nombre: string
+}
+
+export type ResultadoGoogle =
+  | { estado: 'dentro' }
+  | { estado: 'sin-cuenta'; pendiente: CuentaGooglePendiente }
 import { queryClient } from '@/lib/query'
+import { limpiarConsultasIa } from '@/lib/consultasIa'
+import { limpiarBorradoresPoblacion } from '@/lib/borradoresPoblacion'
 
 export const useAuthStore = defineStore('auth', () => {
   const usuario = ref<UsuarioActual | null>(null)
@@ -29,6 +44,8 @@ export const useAuthStore = defineStore('auth', () => {
     // Segunda barrera: iniciar sesión también vacía la caché, para cubrir
     // cualquier camino que llegue acá sin haber pasado por `limpiar()`.
     queryClient.clear()
+    limpiarConsultasIa()
+    limpiarBorradoresPoblacion()
     setTokens({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken })
     usuario.value = await authApi.me()
   }
@@ -45,6 +62,36 @@ export const useAuthStore = defineStore('auth', () => {
   async function register(nombre: string, email: string, password: string) {
     await authApi.register({ nombre, email, password })
     await login(email, password)
+  }
+
+  /**
+   * Entrar con Google. Si no hay cuenta para ese correo **no** se crea sola: vuelve `sin-cuenta` para que la pantalla
+   * pregunte, mostrando el correo. Crearla en silencio era el riesgo de entrar con la cuenta de Google equivocada (el
+   * Gmail personal en vez del institucional) y quedar con una cuenta vacía a la que no llegan las invitaciones.
+   */
+  async function loginConGoogle(credential: string): Promise<ResultadoGoogle> {
+    try {
+      await establecerSesion(await authApi.loginConGoogle(credential))
+      return { estado: 'dentro' }
+    } catch (e) {
+      const { status, problem } = normalizarError(e)
+      if (status === 404 && problem?.title === 'Cuenta no registrada') {
+        return {
+          estado: 'sin-cuenta',
+          pendiente: {
+            credential,
+            email: String(problem.email ?? ''),
+            nombre: String(problem.nombre ?? ''),
+          },
+        }
+      }
+      throw e
+    }
+  }
+
+  /** Crea la cuenta confirmada y deja la sesión iniciada (el backend ya devuelve los tokens). */
+  async function registrarConGoogle(credential: string, nombre: string) {
+    await establecerSesion(await authApi.registrarConGoogle(credential, nombre))
   }
 
   /**
@@ -108,7 +155,12 @@ export const useAuthStore = defineStore('auth', () => {
     // todavía" y al volver aparecían— pero el problema de fondo es peor: en una
     // herramienta donde cada estudiante ve solo sus proyectos, es exponer datos
     // de una sesión en la siguiente.
+    //
+    // Lo mismo con las consultas a la IA en curso o terminadas (`lib/consultasIa.ts`): son sugerencias sobre los
+    // datos de un proyecto, y viven fuera de TanStack.
     queryClient.clear()
+    limpiarConsultasIa()
+    limpiarBorradoresPoblacion()
   }
 
   const sesionExpiro = ref(false)
@@ -120,6 +172,8 @@ export const useAuthStore = defineStore('auth', () => {
     // La caché también se vacía acá: una sesión que expira termina igual que
     // una cerrada a mano, y este camino no pasa por `limpiar()`.
     queryClient.clear()
+    limpiarConsultasIa()
+    limpiarBorradoresPoblacion()
     sesionExpiro.value = true
     toastAdvertencia('Tu sesión expiró. Inicia sesión de nuevo.', 'Sesión')
   })
@@ -136,6 +190,8 @@ export const useAuthStore = defineStore('auth', () => {
     esAdministrador,
     login,
     register,
+    loginConGoogle,
+    registrarConGoogle,
     restaurar,
     refrescarPerfil,
     logout,

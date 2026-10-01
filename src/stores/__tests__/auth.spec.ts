@@ -23,6 +23,8 @@ const USUARIO: UsuarioActual = {
   rolSistema: 'USUARIO',
   activo: true,
   passwordTemporal: false,
+  tienePassword: true,
+  vinculadoConGoogle: false,
 }
 const TOKENS = { accessToken: 'acc', refreshToken: 'ref', tokenType: 'Bearer' }
 
@@ -249,5 +251,69 @@ describe('caché de consultas y sesión', () => {
     await store.login('ana@ucb.edu.bo', 'clave12345')
 
     expect(queryClient.getQueryData(['proyectos'])).toBeUndefined()
+  })
+})
+
+/**
+ * Entrar con Google (2026-09-30). Lo delicado es el caso sin cuenta: **no** se crea sola, vuelve `sin-cuenta` con lo
+ * necesario para preguntar, y sin dejar ninguna sesión a medias.
+ */
+describe('stores/auth — Google', () => {
+  function problema(status: number, data: Record<string, unknown>): AxiosError {
+    const e = new AxiosError('fallo', String(status))
+    e.response = { status, data, statusText: '', headers: {}, config: { headers: new AxiosHeaders() } }
+    return e
+  }
+
+  it('con cuenta, entra: guarda los tokens y carga el perfil', async () => {
+    vi.mocked(authApi.loginConGoogle).mockResolvedValue(TOKENS)
+    const store = useAuthStore()
+
+    await expect(store.loginConGoogle('id-token')).resolves.toEqual({ estado: 'dentro' })
+
+    expect(authApi.loginConGoogle).toHaveBeenCalledWith('id-token')
+    expect(session.getAccessToken()).toBe('acc')
+    expect(store.usuario).toEqual(USUARIO)
+  })
+
+  it('sin cuenta, devuelve lo necesario para preguntar y no deja sesión', async () => {
+    vi.mocked(authApi.loginConGoogle).mockRejectedValue(
+      problema(404, {
+        status: 404,
+        title: 'Cuenta no registrada',
+        detail: 'No hay una cuenta de SAD-UCB para ana@gmail.com.',
+        email: 'ana@gmail.com',
+        nombre: 'Ana Pérez',
+      }),
+    )
+    const store = useAuthStore()
+
+    await expect(store.loginConGoogle('id-token')).resolves.toEqual({
+      estado: 'sin-cuenta',
+      pendiente: { credential: 'id-token', email: 'ana@gmail.com', nombre: 'Ana Pérez' },
+    })
+    expect(session.haySesion()).toBe(false)
+    expect(store.usuario).toBeNull()
+    expect(authApi.me).not.toHaveBeenCalled()
+  })
+
+  // Cualquier otro error (token inválido, cuenta existente, Google caído) sube tal cual para mostrarlo.
+  it('los demás errores se propagan', async () => {
+    const error = problema(409, { status: 409, title: 'Cuenta existente', detail: 'Ya hay una cuenta…' })
+    vi.mocked(authApi.loginConGoogle).mockRejectedValue(error)
+
+    await expect(useAuthStore().loginConGoogle('id-token')).rejects.toBe(error)
+    expect(session.haySesion()).toBe(false)
+  })
+
+  it('crear la cuenta deja la sesión iniciada con los tokens que devuelve el backend', async () => {
+    vi.mocked(authApi.registrarConGoogle).mockResolvedValue(TOKENS)
+    const store = useAuthStore()
+
+    await store.registrarConGoogle('id-token', 'Ana Pérez')
+
+    expect(authApi.registrarConGoogle).toHaveBeenCalledWith('id-token', 'Ana Pérez')
+    expect(session.getAccessToken()).toBe('acc')
+    expect(store.autenticado).toBe(true)
   })
 })

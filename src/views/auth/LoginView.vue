@@ -8,6 +8,7 @@ import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
+import AccesoGoogle from '@/components/auth/AccesoGoogle.vue'
 import { useAuthStore } from '@/stores/auth'
 import { normalizarError } from '@/lib/errores'
 import { loginSchema, type LoginForm } from '@/schemas/auth'
@@ -41,6 +42,7 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
     <template #title>Iniciar sesión</template>
     <template #subtitle>Ingresa con tu cuenta institucional</template>
     <template #content>
+      <AccesoGoogle texto="signin_with" />
       <Form
         v-slot="$form"
         :resolver="resolver"

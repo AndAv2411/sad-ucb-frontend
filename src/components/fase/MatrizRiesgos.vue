@@ -30,7 +30,9 @@ import {
   RANGO_BANDA,
 } from '@/lib/riesgo'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
+import { useCiclos } from '@/composables/useCiclos'
 import SugerenciasRiesgoIa from '@/components/fase/SugerenciasRiesgoIa.vue'
+import { claveConsulta, consultaIa } from '@/lib/consultasIa'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import { MAXIMO_JUSTIFICACION, avisoJustificacion } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
@@ -56,7 +58,17 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
  * probabilidad vacíos —un riesgo se anota antes de evaluarlo— y en ese caso no
  * hay puntuación ni banda que mostrar.
  */
-const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+const props = defineProps<{
+  faseId: number
+  /** Para ofrecer los ciclos del proyecto: el riesgo se clasifica por ciclo (auditoría, 2026-09-30). */
+  proyectoId?: number
+  bloqueado?: boolean
+}>()
+
+const ciclos = useCiclos(() => props.proyectoId ?? 0)
+const opcionesCiclo = computed(() =>
+  (ciclos.data.value ?? []).map((c) => ({ valor: c.id, etiqueta: c.nombre })),
+)
 
 const confirm = useConfirm()
 const query = useRiesgos(() => props.faseId)
@@ -89,7 +101,7 @@ const conflicto = ref(false)
 
 const form = reactive({
   descripcion: '',
-  categoria: '',
+  cicloId: null as number | null,
   manejoRiesgo: null as RiesgoCreate['manejoRiesgo'],
   impacto: null as number | null,
   probabilidad: null as number | null,
@@ -152,7 +164,7 @@ function sembrar() {
   errorServidor.value = ''
   conflicto.value = false
   form.descripcion = r?.descripcion ?? s?.descripcion ?? ''
-  form.categoria = r?.categoria ?? s?.categoria ?? ''
+  form.cicloId = r?.cicloId ?? s?.cicloId ?? null
   form.manejoRiesgo = r?.manejoRiesgo ?? null
   form.impacto = r?.impacto ?? s?.impacto ?? null
   form.probabilidad = r?.probabilidad ?? s?.probabilidad ?? null
@@ -190,6 +202,11 @@ function abrirAlta() {
 // --- Sugerencias de la IA ----------------------------------------------------
 
 const sugerenciasAbiertas = ref(false)
+/**
+ * Si hay una consulta a la IA en curso para esta sub-fase (aunque se haya pedido antes de salir y
+ * volver): el botón lo muestra, para que no parezca que se perdió.
+ */
+const consultandoIa = computed(() => consultaIa(claveConsulta('riesgos', props.faseId)).consultando)
 const dialogoSugerencias = ref<InstanceType<typeof SugerenciasRiesgoIa> | null>(null)
 
 /** «Editar y aceptar»: se deja el diálogo de sugerencias y se abre el del riesgo con sus datos. */
@@ -217,7 +234,7 @@ async function guardar() {
 
   const r = riesgoSchema.safeParse({
     descripcion: form.descripcion,
-    categoria: form.categoria.trim() || null,
+    cicloId: form.cicloId,
     manejoRiesgo: form.manejoRiesgo,
     impacto: form.impacto,
     probabilidad: form.probabilidad,
@@ -299,10 +316,11 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           -->
           <Button
             v-if="!soloLectura"
-            label="Sugerencias IA"
-            icon="pi pi-sparkles"
+            :label="consultandoIa ? 'IA consultando…' : 'Sugerencias IA'"
+            :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"
             outlined
+            v-tooltip.top="consultandoIa ? 'La IA sigue trabajando: ábrelo para ver el avance' : undefined"
             data-testid="abrir-sugerencias"
             @click="sugerenciasAbiertas = true"
           />
@@ -434,10 +452,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </template>
         </Column>
 
-        <Column field="categoria" header="Categoría" class="w-40">
+        <Column field="cicloNombre" header="Ciclo" class="w-40">
           <template #body="{ data }">
-            <span :class="data.categoria ? '' : 'text-surface-600 dark:text-surface-400'">
-              {{ data.categoria ?? '—' }}
+            <span :class="data.cicloNombre ? '' : 'text-surface-600 dark:text-surface-400'">
+              {{ data.cicloNombre ?? '—' }}
             </span>
           </template>
         </Column>
@@ -590,13 +608,18 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5">
-          <label for="riesgoCategoria" :class="claseLabel">Categoría</label>
-          <InputText
-            id="riesgoCategoria"
-            v-model="form.categoria"
+          <label for="riesgoCiclo" :class="claseLabel">Ciclo</label>
+          <Select
+            input-id="riesgoCiclo"
+            v-model="form.cicloId"
+            :options="opcionesCiclo"
+            option-label="etiqueta"
+            option-value="valor"
+            placeholder="Sin ciclo"
+            empty-message="El proyecto no tiene ciclos: se crean en 3.1 o 3.2"
+            show-clear
             fluid
-            placeholder="Opcional"
-            :invalid="!!errores.categoria"
+            :invalid="!!errores.cicloId"
           />
         </div>
 

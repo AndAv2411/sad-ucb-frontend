@@ -34,6 +34,15 @@ export interface Evidencia {
   /** Solo el id numérico — cruzar contra `GET /proyectos/{id}/miembros` para el nombre. */
   subidoPor: number
   subidoEn: string
+  /**
+   * Versiones (2026-09-30, backend V38): 1 en el archivo original; cada versión nueva suma uno. El
+   * listado trae solo la vigente; las anteriores, `listarVersiones`.
+   */
+  version: number
+  /** La versión que esta reemplaza, o `null`. */
+  anteriorId: number | null
+  /** No nulo en una versión ya reemplazada: solo aparece en el historial. */
+  reemplazadaEn: string | null
 }
 
 export interface SubirEvidenciaArgs {
@@ -70,7 +79,7 @@ export interface ListarEvidenciasArgs {
   cicloId?: number | null
   /**
    * Recorta a una sola sub-fase. Importa sobre todo para los documentos de
-   * respaldo (`contexto=OTRO`), que existen en las 11 sub-fases: sin esto, el
+   * respaldo (`contexto=OTRO`), que existen en las 12 sub-fases: sin esto, el
    * listado por proyecto los traería todos mezclados en cada pantalla.
    */
   faseId?: number | null
@@ -93,10 +102,31 @@ export function listarEvidencias(proyectoId: number, args: ListarEvidenciasArgs 
  * Borrado lógico (2026-09-22): el backend conserva la fila y el archivo, solo deja de listarla
  * y de poder descargarse. **Solo quien la subió puede borrarla** — 403 para cualquier otro
  * miembro del proyecto, incluido un revisor; `esAutorDeEvidencia` (`lib/evidencias.ts`) decide si
- * mostrar el botón. 409 si la fase está APROBADO.
+ * mostrar el botón. 409 si la fase está revisada o aprobada. Con versiones se borra la vigente y la
+ * anterior vuelve a serlo (409 si se intenta borrar una ya reemplazada).
  */
 export function borrarEvidencia(id: number) {
   return http.delete(`/evidencias/${id}`).then(() => undefined)
+}
+
+/**
+ * Versión nueva de un archivo (2026-09-30): cualquier miembro, aunque lo haya subido otro. Hereda
+ * sub-fase, contexto y ciclo; sin descripción conserva la anterior. 409 «Versión no disponible» si
+ * ya la reemplazó otra o si el contexto no admite versiones.
+ */
+export function subirNuevaVersion(id: number, archivo: File, descripcion?: string | null) {
+  const form = new FormData()
+  form.append('archivo', archivo)
+  const texto = descripcion?.trim()
+  if (texto) form.append('descripcion', texto)
+  return http
+    .post<Evidencia>(`/evidencias/${id}/versiones`, form, { timeout: TIMEOUT_ARCHIVOS_MS })
+    .then((r) => r.data)
+}
+
+/** De la vigente a la original, sin las borradas. Cada una se descarga con su propio id. */
+export function listarVersiones(id: number) {
+  return http.get<Evidencia[]>(`/evidencias/${id}/versiones`).then((r) => r.data)
 }
 
 /** Pasa por Blob: el endpoint exige el header Authorization (ver api/descargas). */

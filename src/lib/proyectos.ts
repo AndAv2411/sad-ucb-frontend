@@ -1,15 +1,22 @@
-import { esOperativo, esRevisor, type EstadoFase, type RolProyecto } from '@/types/domain'
+import {
+  esDireccion,
+  esRevisor,
+  esSocio,
+  puedeRevisarRol,
+  type EstadoFase,
+  type RolProyecto,
+} from '@/types/domain'
 
 /**
  * Reglas de borrado de un proyecto.
  *
- * El borrado es **físico y en cascada**: se lleva las 11 fases, sus contenidos,
+ * El borrado es **físico y en cascada**: se lleva las 12 fases, sus contenidos,
  * las evidencias, el equipo y las invitaciones. No hay papelera ni forma de
  * deshacerlo. Lo único que sobrevive es la fila de `auditoria_log` con la acción
  * `PROYECTO_ELIMINADO`.
  *
- * El backend permite borrar a cualquier **revisor** del proyecto
- * (`esRevisor` = ADMINISTRADOR, GERENTE o SUPERVISOR) siempre que no haya fases
+ * El backend permite borrar a la **dirección** del proyecto (`esDireccion`:
+ * socio, gerente o supervisor; y al ADMINISTRADOR) siempre que no haya fases
  * aprobadas. La UI es **más estricta a propósito** y solo se lo ofrece al
  * ADMINISTRADOR: en este sistema los roles de proyecto los tienen estudiantes, y
  * el guard del servidor solo protege el trabajo *aprobado* — un equipo con ocho
@@ -61,10 +68,9 @@ export function motivoBloqueoBorrarProyecto(
  *
  * Las dos reglas del servidor:
  *
- * 1. **Solo un revisor** reparte roles; un operativo recibe 403. Entre GERENTE y
- *    SUPERVISOR no se distingue, porque el backend tampoco lo hace: los dos son
- *    `esRevisor` y comparten permisos en todas las demás operaciones. Un
- *    supervisor puede entonces cambiarle el rol a un gerente.
+ * 1. **Solo la dirección** (socio, gerente o supervisor; `esDireccion`) reparte
+ *    roles; un operativo recibe 403. Entre ellos no se distingue, porque el
+ *    backend tampoco lo hace: un supervisor puede cambiarle el rol a un gerente.
  * 2. **Nadie cambia su propio rol** — 409 `CambioRolPropioException`. Cierra la
  *    autopromoción sin romper el caso legítimo: quien necesita otro rol se lo
  *    pide a otro revisor, igual que en el mundo real nadie firma su propio
@@ -98,8 +104,8 @@ export function motivoBloqueoCambiarRol(
   if (esUnoMismo) {
     return 'No puedes cambiarte el rol a ti mismo. Pídeselo a otro revisor del proyecto.'
   }
-  if (!esRevisor(rolPropio)) {
-    return 'Solo un revisor del proyecto (gerente o supervisor) puede cambiar roles.'
+  if (!esDireccion(rolPropio)) {
+    return 'Solo el socio, un gerente o un supervisor del proyecto pueden cambiar roles.'
   }
   return null
 }
@@ -113,9 +119,10 @@ export function motivoBloqueoCambiarRol(
  * llega— sino para poder **atenuar la opción imposible en el desplegable** en
  * vez de dejar elegirla y fallar después.
  *
- * La regla del servidor: el proyecto no puede quedar sin ningún revisor ni sin
- * ningún operativo, porque sin uno de los dos nadie salvo un ADMINISTRADOR puede
- * preparar o aprobar fases.
+ * La regla del servidor: el proyecto no puede quedar sin nadie que pueda
+ * **revisar** (gerente, supervisor o, desde el 2026-09-30, socio). Hasta V37
+ * tampoco podía quedar sin operativos; desde que cualquier miembro elabora, esa
+ * parte ya no existe.
  */
 export function motivoRolDejariaSinCobertura(
   rolActual: RolProyecto,
@@ -125,12 +132,11 @@ export function motivoRolDejariaSinCobertura(
 ): string | null {
   if (rolActual === rolNuevo) return null
 
-  if (esRevisor(rolActual) && !esRevisor(rolNuevo) && !rolesDeLosDemas.some(esRevisor)) {
-    return 'Es el único revisor del proyecto: sin al menos uno, nadie podría aprobar fases.'
+  if (puedeRevisarRol(rolActual) && !puedeRevisarRol(rolNuevo) && !rolesDeLosDemas.some(puedeRevisarRol)) {
+    return 'Es el único del proyecto que puede revisar fases (gerente, supervisor o socio): sin al menos uno, nadie podría revisarlas.'
   }
-  if (esOperativo(rolActual) && !esOperativo(rolNuevo) && !rolesDeLosDemas.some(esOperativo)) {
-    return 'Es el único operativo del proyecto: sin al menos uno, nadie podría preparar fases.'
-  }
+  // Hasta el 2026-09-30 tampoco se podía dejar al proyecto sin operativos, porque solo ellos preparaban.
+  // Desde que cualquier miembro elabora, el backend quitó esa regla.
   return null
 }
 
@@ -161,7 +167,7 @@ export interface ProgresoProyecto {
  *
  * **El porcentaje cuenta aprobadas, no iniciadas.** La portada del proyecto
  * muestra "% iniciado" por fase padre, pero como progreso total eso engaña: un
- * proyecto con las 11 sub-fases preparadas y ninguna aprobada marcaría 100 % sin
+ * proyecto con las 12 sub-fases preparadas y ninguna aprobada marcaría 100 % sin
  * tener nada terminado. Lo que está en curso se muestra aparte, como tramo claro
  * de la barra, para que un proyecto con trabajo hecho no parezca vacío.
  *
@@ -180,4 +186,27 @@ export function progresoProyecto(p: {
   const porcentaje = Math.floor((aprobadas / total) * 100)
   const hastaEnCurso = Math.floor(((aprobadas + enCurso) / total) * 100)
   return { porcentaje, porcentajeEnCurso: hastaEnCurso - porcentaje, aprobadas, enCurso, total }
+}
+
+/**
+ * Lo que le falta al equipo (2026-09-30): sin socio nadie aprueba, y sin gerente ni supervisor
+ * revisa el socio, si lo hay. El backend manda lo mismo en el listado (`faltaSocio`,
+ * `faltaRevisor`); esto lo calcula desde los roles, para la página del proyecto.
+ */
+export function faltantesDelEquipo(roles: RolProyecto[]): { faltaSocio: boolean; faltaRevisor: boolean } {
+  return { faltaSocio: !roles.some(esSocio), faltaRevisor: !roles.some(esRevisor) }
+}
+
+/** Los avisos, en palabras, para el mensaje amarillo. Vacío si el equipo está completo. */
+export function avisosDelEquipo(f: { faltaSocio: boolean; faltaRevisor: boolean }): string[] {
+  const avisos: string[] = []
+  // Desde que el socio revisa, que falte el gerente o el supervisor no deja nada trabado si hay socio: él revisa
+  // y aprueba. Igual se avisa, porque así las dos firmas quedan a nombre de la misma persona.
+  if (f.faltaRevisor && f.faltaSocio) {
+    avisos.push('No tiene gerente, supervisor ni socio: nadie puede revisar sus sub-fases.')
+  } else if (f.faltaRevisor) {
+    avisos.push('No tiene gerente ni supervisor: el socio tendrá que revisar y también aprobar sus sub-fases.')
+  }
+  if (f.faltaSocio) avisos.push('No tiene socio: nadie puede aprobar sus sub-fases.')
+  return avisos
 }

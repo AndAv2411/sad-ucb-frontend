@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { avisosDelEquipo } from '@/lib/proyectos'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
@@ -218,6 +219,18 @@ function abrir(proyecto: ProyectoListItem) {
     <Column field="nombre" header="Proyecto">
       <template #body="{ data }">
         <span class="font-medium text-surface-900 dark:text-surface-0">{{ data.nombre }}</span>
+        <!-- Sin revisor o sin socio las sub-fases no se pueden cerrar (auditoría, 2026-09-30). -->
+        <Message
+          v-for="aviso in avisosDelEquipo(data)"
+          :key="aviso"
+          severity="warn"
+          size="small"
+          variant="simple"
+          class="mt-1"
+          data-testid="aviso-equipo"
+        >
+          <i class="pi pi-exclamation-triangle text-xs mr-1" aria-hidden="true" />{{ aviso }}
+        </Message>
       </template>
     </Column>
     <Column field="razonSocial" header="Entidad auditada" />

@@ -28,6 +28,8 @@ export interface MaterialidadEspecificaCampos {
   cuenta: string
   saldo: number
   orden: number
+  /** Un dato que escribe el auditor (2026-09-30). Puede ser negativo y no entra en el cálculo. */
+  resultadoNormalizado?: number | null
 }
 
 export interface MaterialidadEspecifica extends MaterialidadEspecificaCampos {
@@ -51,6 +53,12 @@ export interface MaterialidadCampos {
   rangoDesempenoMax: number | null
   porcentajeDesempeno: number | null
   valorDesempenoRedondeado: number | null
+  /**
+   * «Resultado normalizado» (auditoría, 2026-09-30): un dato que escribe el auditor junto a la materialidad
+   * global y a la de desempeño. Puede ser negativo (una pérdida) y no entra en ningún cálculo.
+   */
+  resultadoNormalizado?: number | null
+  resultadoNormalizadoDesempeno?: number | null
   /**
    * El denominador de la materialidad específica: ingresos o total del activo, **lo elige el auditor**.
    * El papel de la cátedra rotula esa columna "INGRESO /ACTIVO" — BEBA usa los ingresos y MACOFI el

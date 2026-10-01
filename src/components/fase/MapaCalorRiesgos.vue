@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import Card from 'primevue/card'
+import Select from 'primevue/select'
 import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import { useMapaCalor } from '@/composables/useRiesgos'
+import { useCiclos } from '@/composables/useCiclos'
 import {
   CLASES_BANDA,
   CLASES_BANDA_VACIA,
@@ -39,9 +41,22 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
  * 5, y cuál eje era el impacto lo decía únicamente el `caption` para lectores de
  * pantalla.
  */
-const props = defineProps<{ faseId: number }>()
+const props = defineProps<{ faseId: number; proyectoId?: number }>()
 
-const query = useMapaCalor(() => props.faseId)
+/**
+ * Un mapa por ciclo (pedido de auditoría, 2026-09-30): el mismo mapa, contando solo los riesgos del ciclo
+ * elegido. Sin elegir, todos los riesgos, como antes. El filtro lo hace el backend (`?cicloId=`).
+ */
+const ciclos = useCiclos(() => props.proyectoId ?? 0)
+const opcionesCiclo = computed(() =>
+  (ciclos.data.value ?? []).map((c) => ({ valor: c.id, etiqueta: c.nombre })),
+)
+const cicloId = ref<number | null>(null)
+const nombreCiclo = computed(
+  () => opcionesCiclo.value.find((c) => c.valor === cicloId.value)?.etiqueta ?? null,
+)
+
+const query = useMapaCalor(() => props.faseId, cicloId)
 const grilla = computed(() => construirGrilla(query.data.value))
 const total = computed(() =>
   grilla.value.flat().reduce((suma, celda) => suma + celda.cantidadRiesgos, 0),
@@ -54,6 +69,24 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
   <Card>
     <template #title>Mapa de calor del riesgo inherente</template>
     <template #content>
+      <div v-if="opcionesCiclo.length" class="mt-2 flex flex-wrap items-center gap-2">
+        <label for="mapaCiclo" class="text-sm font-medium text-surface-900 dark:text-surface-100">Ciclo</label>
+        <Select
+          input-id="mapaCiclo"
+          v-model="cicloId"
+          :options="opcionesCiclo"
+          option-label="etiqueta"
+          option-value="valor"
+          placeholder="Todos los ciclos"
+          show-clear
+          class="w-full sm:w-72"
+          data-testid="mapa-ciclo"
+        />
+        <span v-if="nombreCiclo" class="text-xs text-surface-600 dark:text-surface-400">
+          Solo los riesgos de «{{ nombreCiclo }}».
+        </span>
+      </div>
+
       <EsqueletoTabla v-if="query.isPending.value" :filas="5" :con-cabecera="false" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el mapa de calor." />

@@ -1,5 +1,5 @@
 /**
- * Reglas de la asistencia de IA que comparten los dos puntos del candado (4.3 y 5.1).
+ * Reglas de la asistencia de IA que comparten los dos puntos del candado (4.3 y 5.3).
  *
  * Justificación de la aceptación (pedido del usuario, 2026-09-28): quien acepta una sugerencia de la IA tiene que
  * decir por qué. Espejo de `JustificacionAceptacion` del backend: mismo mínimo y mismo máximo, para que el botón no

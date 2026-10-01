@@ -27,7 +27,7 @@ const nivelRiesgo = z.enum(['ALTO', 'MODERADO', 'BAJO']).nullable()
 
 export const riesgoSchema = z.object({
   descripcion: z.string().trim().min(1, 'Describe el riesgo').max(5000, 'Máximo 5000 caracteres'),
-  categoria: z.string().trim().max(60, 'Máximo 60 caracteres').nullable(),
+  cicloId: z.number().int().positive().nullable(),
   manejoRiesgo: z.enum(['MITIGAR', 'ACEPTAR', 'TRANSFERIR', 'EVITAR']).nullable(),
   impacto: nivel,
   probabilidad: nivel,

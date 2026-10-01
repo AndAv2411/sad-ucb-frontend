@@ -120,7 +120,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
   <Card>
     <template #title>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <span>Evaluación del equipo</span>
+        <span>Evaluación final</span>
         <span v-if="filas.length" class="text-xs font-normal text-surface-600 dark:text-surface-400">
           {{ evaluados }} de {{ filas.length }} evaluados
         </span>

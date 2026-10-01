@@ -19,7 +19,19 @@ const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
     etiqueta: 'Fase retirada de revisión',
     descripcion: 'Quien la preparó la devolvió al estado anterior antes de que la revisaran.',
   },
+  FASE_REVISADA: {
+    etiqueta: 'Fase revisada',
+    descripcion: 'Un gerente, un supervisor o el socio la revisó; queda esperando la aprobación del socio.',
+  },
+  REVISION_DESHECHA: {
+    etiqueta: 'Revisión deshecha',
+    descripcion: 'El revisor devolvió la fase a "Preparado" antes de que el socio la aprobara.',
+  },
   FASE_APROBADA: { etiqueta: 'Fase aprobada' },
+  RECORDATORIO_ENVIADO: {
+    etiqueta: 'Recordatorio enviado',
+    descripcion: 'Se avisó al equipo operativo de las sub-fases que faltaba preparar.',
+  },
   FASE_OBSERVADA: { etiqueta: 'Fase observada' },
   PROYECTO_ELIMINADO: {
     etiqueta: 'Proyecto eliminado',
@@ -29,6 +41,10 @@ const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
     etiqueta: 'Evidencia eliminada',
     descripcion:
       'Borrado lógico: el archivo sigue en el storage, solo deja de listarse y de poder descargarse.',
+  },
+  EVIDENCIA_NUEVA_VERSION: {
+    etiqueta: 'Versión nueva de un archivo',
+    descripcion: 'La versión anterior sigue en el historial del archivo y se puede descargar.',
   },
   USUARIO_CREADO: { etiqueta: 'Usuario creado' },
   USUARIO_ROL_CAMBIADO: { etiqueta: 'Rol cambiado' },
@@ -42,6 +58,11 @@ const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
   USUARIO_PASSWORD_DEFINIDA: {
     etiqueta: 'Contraseña definida',
     descripcion: 'La persona eligió su propia contraseña. Cierra un restablecimiento anterior.',
+  },
+  USUARIO_GOOGLE_VINCULADO: {
+    etiqueta: 'Cuenta vinculada a Google',
+    descripcion:
+      'Una cuenta que ya existía empezó a entrar con Google: desde entonces tiene dos formas de entrar.',
   },
 }
 
@@ -105,15 +126,19 @@ export function resumirDetalle(entrada: EntradaBitacora): string {
     // columna "Quién" ya dice de quién se trata. Lo que aporta esta fila es si
     // cierra un restablecimiento o si fue un cambio por voluntad propia.
     case 'USUARIO_PASSWORD_DEFINIDA':
+      if (datos.conGoogle === true) return 'En una cuenta que solo entraba con Google'
       return datos.trasReseteo === true
         ? 'Tras un restablecimiento hecho por un administrador'
         : 'Cambio por decisión propia'
+    case 'USUARIO_GOOGLE_VINCULADO':
+      return quien ?? 'Un usuario'
     // El aspecto solo captura los parámetros del método (`id` de la evidencia, `usuarioId`), no el
     // nombre del archivo: no hay forma de decir más sin ir a buscarlo, y para entonces la fila ya
     // no está en el listado normal. Caso propio, no genérico: en `generico()`, la clave `id` se
     // muestra como "Proyecto" (es lo que significa en PROYECTO_ELIMINADO), y acá significaría otra
     // cosa por completo.
     case 'EVIDENCIA_ELIMINADA':
+    case 'EVIDENCIA_NUEVA_VERSION':
       return datos.id != null ? `Archivo #${datos.id}` : 'Un archivo'
     default:
       return generico(entrada, datos)

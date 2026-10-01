@@ -30,7 +30,7 @@ const { listarRiesgos, crearRiesgo, actualizarRiesgo, borrarRiesgo, getMapaCalor
 
 const RIESGO = {
   descripcion: 'Subvaluación de inventarios',
-  categoria: 'Existencias',
+  cicloId: 7,
   manejoRiesgo: 'MITIGAR' as const,
   impacto: 5,
   probabilidad: 3,
@@ -57,7 +57,14 @@ describe('api/riesgos', () => {
   it('pide el mapa de calor de la fase', async () => {
     get.mockResolvedValue({ data: [] })
     await getMapaCalor(500)
-    expect(get).toHaveBeenCalledWith('/fases/500/riesgos/mapa-calor')
+    expect(get).toHaveBeenCalledWith('/fases/500/riesgos/mapa-calor', { params: undefined })
+  })
+
+  /** Un mapa por ciclo (2026-09-30): el filtro lo hace el backend. */
+  it('pide el mapa de calor de un solo ciclo', async () => {
+    get.mockResolvedValue({ data: [] })
+    await getMapaCalor(500, 7)
+    expect(get).toHaveBeenCalledWith('/fases/500/riesgos/mapa-calor', { params: { cicloId: 7 } })
   })
 
   it('edita y borra por id de riesgo, sin la fase en la ruta', async () => {

@@ -8,6 +8,7 @@ import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
+import AccesoGoogle from '@/components/auth/AccesoGoogle.vue'
 import { useAuthStore } from '@/stores/auth'
 import { normalizarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -51,6 +52,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <template #title>Crear cuenta</template>
     <template #subtitle>Regístrate para empezar a trabajar en proyectos</template>
     <template #content>
+      <AccesoGoogle texto="signup_with" />
       <Form
         v-slot="$form"
         :resolver="resolver"

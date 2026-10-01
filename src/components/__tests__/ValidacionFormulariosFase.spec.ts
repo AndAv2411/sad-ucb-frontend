@@ -57,28 +57,34 @@ vi.mock('@/composables/useMaterialidad', () => ({
 }))
 
 vi.mock('@/composables/useMuestreo', () => ({
-  useConfiguracionMuestreo: () => query({
-    materialidadEjecucion: null,
-    incorreccionEsperada: null,
-    riesgoIncorreccionMaterial: null,
-    otrosProcedimientosSustantivos: false,
-    finalidadPrueba: null,
-    cuentaExaminada: null,
-    objetivoPrueba: null,
-    poblacionProbada: null,
-    unidadMuestreo: null,
-    procedimiento: null,
-    definicionError: null,
-    justificacion: null,
-    poblacionNombre: 'Cartera',
-    totalRegistrosPoblacion: 40,
-    totalMontoPoblacion: 1000,
-    valorPartidasEspecificas: 0,
-    valorPoblacionSujetaAMuestreo: 1000,
-    calculo: null,
-    ejecucion: null,
-  }),
-  useGuardarConfiguracionMuestreo: () => mutacion(guardarMuestreo),
+  useMuestreo: () =>
+    query({
+      id: 7,
+      faseId: 1,
+      nombre: 'Cuentas por cobrar',
+      poblacionNombre: 'cartera',
+      totalRegistrosPoblacion: 50,
+      totalMontoPoblacion: 1000,
+      partidasEspecificas: 0,
+      finalidadPrueba: null,
+      cuentaExaminada: null,
+      objetivoPrueba: null,
+      poblacionProbada: null,
+      unidadMuestreo: null,
+      procedimiento: null,
+      definicionError: null,
+      justificacion: null,
+      tamanoMuestra: null,
+      semilla: null,
+      registroDesde: null,
+      registroHasta: null,
+      permitirDuplicados: false,
+      registrosElegibles: 50,
+      ejecutadoEn: null,
+      elementosSorteados: 0,
+      version: 'v1',
+    }),
+  useGuardarMuestreo: () => mutacion(guardarMuestreo),
   useEjecutarMuestreo: () => mutacion(ejecutarMuestreo),
 }))
 
@@ -222,19 +228,12 @@ describe('MaterialidadForm · rango de desempeño', () => {
 })
 
 describe('MuestreoConfiguracion · validación', () => {
-  type Vm = {
-    form: {
-      materialidadEjecucion: number | null
-      incorreccionEsperada: number | null
-      riesgoIncorreccionMaterial: 'ALTO' | 'MODERADO' | 'BAJO' | null
-      justificacion: string
-    }
-  }
+  type Vm = { form: { tamanoMuestra: number | null; registroDesde: number | null; registroHasta: number | null } }
 
   /** `muestreo.justificacion` es `TEXT`: el tope de 5000 es de la UI, no de la base. */
   it('no guarda si la justificación se pasa de 5000', async () => {
     guardarMuestreo.mockClear()
-    const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
     await w.find('#justificacion').setValue('A'.repeat(5001))
     await w.find('form').trigger('submit')
 
@@ -242,50 +241,39 @@ describe('MuestreoConfiguracion · validación', () => {
     expect(w.text()).toContain('Máximo 5000 caracteres')
   })
 
-  /** `materialidad_ejecucion` es `NUMERIC(14,2)`: pasarse de doce cifras enteras desborda la columna. */
-  it('no guarda un monto que no cabe en la columna, y lo dice junto al campo', async () => {
+  it('no guarda un rango invertido, y lo dice junto al registro final', async () => {
     guardarMuestreo.mockClear()
-    const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
-    ;(w.vm as unknown as Vm).form.incorreccionEsperada = 1_000_000_000_000
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
+    const vm = w.vm as unknown as Vm
+    vm.form.registroDesde = 20
+    vm.form.registroHasta = 5
     await w.find('form').trigger('submit')
 
     expect(guardarMuestreo).not.toHaveBeenCalled()
-    expect(w.text()).toContain('Es demasiado grande')
+    expect(w.text()).toContain('El registro final no puede ser anterior al inicial')
   })
 
-  /**
-   * Ejecutar guarda primero, así que si la validación viviera solo en el botón
-   * de guardar, este camino la saltearía entera.
-   */
-  it('tampoco ejecuta el muestreo con la configuración inválida', async () => {
+  /** Sortear guarda primero: si la validación viviera solo en "Guardar", este camino la saltearía. */
+  it('no sortea sin tamaño, y tampoco guarda', async () => {
     guardarMuestreo.mockClear()
     ejecutarMuestreo.mockClear()
-    const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
-    const vm = w.vm as unknown as Vm
-    vm.form.materialidadEjecucion = 500
-    vm.form.riesgoIncorreccionMaterial = 'MODERADO'
-    await w.find('#justificacion').setValue('A'.repeat(5001))
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
+    await w.find('[data-testid="sortear"]').trigger('click')
 
-    const ejecutarBtn = w
-      .findAll('button')
-      .find((b) => b.text().includes('Ejecutar'))
-    expect(ejecutarBtn, 'debería existir el botón de ejecutar').toBeTruthy()
-    await ejecutarBtn!.trigger('click')
-
-    expect(ejecutarMuestreo).not.toHaveBeenCalled()
     expect(guardarMuestreo).not.toHaveBeenCalled()
+    expect(ejecutarMuestreo).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Indica cuántos registros sortear')
   })
 
-  it('guarda cuando todo está dentro de los límites', async () => {
-    guardarMuestreo.mockClear()
-    const w = mount(MuestreoConfiguracion, { props: { faseId: 1 } })
+  it('no sortea un registro final más allá de la población', async () => {
+    ejecutarMuestreo.mockClear()
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
     const vm = w.vm as unknown as Vm
-    vm.form.materialidadEjecucion = 487500
-    vm.form.incorreccionEsperada = 0
-    vm.form.riesgoIncorreccionMaterial = 'MODERADO'
-    await w.find('#justificacion').setValue('Riesgo moderado según la 4.3')
-    await w.find('form').trigger('submit')
+    vm.form.tamanoMuestra = 5
+    vm.form.registroHasta = 80
+    await w.find('[data-testid="sortear"]').trigger('click')
 
-    expect(guardarMuestreo).toHaveBeenCalledOnce()
+    expect(ejecutarMuestreo).not.toHaveBeenCalled()
+    expect(w.text()).toContain('La población tiene 50 registros')
   })
 })

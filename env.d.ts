@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL: string
   /** Origen del backend para el proxy de desarrollo de Vite (opcional). */
   readonly VITE_BACKEND_ORIGIN?: string
+  /** Client ID de Google para "Continuar con Google". Vacío = el botón no aparece. */
+  readonly VITE_GOOGLE_CLIENT_ID?: string
 }
 
 interface ImportMeta {

@@ -83,6 +83,7 @@ const versionCargada = ref<string | null>(null)
 interface FilaEspecifica {
   cuenta: string
   saldo: number | null
+  resultadoNormalizado: number | null
 }
 
 /** Todo en unidades de pantalla: los porcentajes como porcentaje, no en fracción. */
@@ -94,10 +95,12 @@ const form = reactive({
   rangoPieMax: null as number | null,
   porcentajeSeleccionado: null as number | null,
   valorRedondeado: null as number | null,
+  resultadoNormalizado: null as number | null,
   rangoDesempenoMin: null as number | null,
   rangoDesempenoMax: null as number | null,
   porcentajeDesempeno: null as number | null,
   valorDesempenoRedondeado: null as number | null,
+  resultadoNormalizadoDesempeno: null as number | null,
   baseMaterialidadEspecifica: null as number | null,
   especificas: [] as ConClave<FilaEspecifica>[],
 })
@@ -118,13 +121,19 @@ watch(
     form.rangoPieMax = d.rangoPieMax
     form.porcentajeSeleccionado = fraccionAPorcentaje(d.porcentajeSeleccionado)
     form.valorRedondeado = d.valorRedondeado
+    form.resultadoNormalizado = d.resultadoNormalizado ?? null
     form.rangoDesempenoMin = d.rangoDesempenoMin
     form.rangoDesempenoMax = d.rangoDesempenoMax
     form.porcentajeDesempeno = fraccionAPorcentaje(d.porcentajeDesempeno)
     form.valorDesempenoRedondeado = d.valorDesempenoRedondeado
+    form.resultadoNormalizadoDesempeno = d.resultadoNormalizadoDesempeno ?? null
     form.baseMaterialidadEspecifica = d.baseMaterialidadEspecifica
     form.especificas = conClaves(
-      (d.materialidadesEspecificas ?? []).map((e) => ({ cuenta: e.cuenta, saldo: e.saldo })),
+      (d.materialidadesEspecificas ?? []).map((e) => ({
+        cuenta: e.cuenta,
+        saldo: e.saldo,
+        resultadoNormalizado: e.resultadoNormalizado ?? null,
+      })),
     )
     marcarGuardado()
   },
@@ -172,7 +181,7 @@ function especificaDe(fila: FilaEspecifica): number | null {
 }
 
 function agregarEspecifica() {
-  form.especificas.push(conClave({ cuenta: '', saldo: null }))
+  form.especificas.push(conClave({ cuenta: '', saldo: null, resultadoNormalizado: null }))
 }
 
 function quitarEspecifica(indice: number) {
@@ -330,15 +339,22 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     // A fracción justo antes de enviar: es lo único que espera el backend.
     porcentajeSeleccionado: porcentajeAFraccion(form.porcentajeSeleccionado),
     valorRedondeado: form.valorRedondeado,
+    resultadoNormalizado: form.resultadoNormalizado,
     rangoDesempenoMin: form.rangoDesempenoMin,
     rangoDesempenoMax: form.rangoDesempenoMax,
     porcentajeDesempeno: porcentajeAFraccion(form.porcentajeDesempeno),
     valorDesempenoRedondeado: form.valorDesempenoRedondeado,
+    resultadoNormalizadoDesempeno: form.resultadoNormalizadoDesempeno,
     baseMaterialidadEspecifica: form.baseMaterialidadEspecifica,
     // Las filas vacías no se guardan: agregar una y no llenarla es lo más fácil del mundo.
     materialidadesEspecificas: form.especificas
       .filter((e) => e.cuenta.trim() !== '' || e.saldo != null)
-      .map((e, orden) => ({ cuenta: e.cuenta.trim(), saldo: e.saldo ?? 0, orden })),
+      .map((e, orden) => ({
+        cuenta: e.cuenta.trim(),
+        saldo: e.saldo ?? 0,
+        orden,
+        resultadoNormalizado: e.resultadoNormalizado,
+      })),
     version: versionCargada.value,
   }
   try {
@@ -641,6 +657,20 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               </p>
             </div>
 
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="resultadoNormalizado" :class="claseLabel">Resultado normalizado</label>
+              <CampoNumero
+                input-id="resultadoNormalizado"
+                v-model="form.resultadoNormalizado"
+                permitir-negativos
+                placeholder="Opcional"
+                :disabled="soloLectura"
+              />
+              <p class="text-xs text-surface-600 dark:text-surface-400">
+                Lo escribes tú. No cambia ningún cálculo.
+              </p>
+            </div>
+
             <Message v-if="avisoFueraDelCriterio" severity="warn" size="small" :closable="false">
               El valor redondeado queda fuera del rango del criterio. Puede estar bien si lo
               justificas, pero conviene revisarlo.
@@ -744,6 +774,17 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 Diferencia con lo calculado: {{ monto(difDesempeno) }}
               </p>
             </div>
+
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="resultadoNormalizadoDesempeno" :class="claseLabel">Resultado normalizado</label>
+              <CampoNumero
+                input-id="resultadoNormalizadoDesempeno"
+                v-model="form.resultadoNormalizadoDesempeno"
+                permitir-negativos
+                placeholder="Opcional"
+                :disabled="soloLectura"
+              />
+            </div>
           </section>
 
           <!-- ---------- Paso 3: materialidad específica por cuenta ---------- -->
@@ -793,7 +834,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <div
                 v-for="(fila, i) in form.especificas"
                 :key="fila.claveLocal"
-                class="grid gap-2 sm:grid-cols-[1.6fr_1fr_auto_auto] items-start"
+                class="grid gap-2 sm:grid-cols-[1.6fr_1fr_1fr_auto_auto] items-start"
               >
                 <div class="flex flex-col gap-1">
                   <InputText
@@ -831,6 +872,14 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     {{ errores[`especificas.${i}.saldo`] }}
                   </Message>
                 </div>
+
+                <CampoNumero
+                  v-model="fila.resultadoNormalizado"
+                  permitir-negativos
+                  placeholder="Resultado normalizado"
+                  :disabled="soloLectura"
+                  :aria-label="`Resultado normalizado de la cuenta ${i + 1}`"
+                />
 
                 <p
                   class="text-sm tabular-nums self-center px-1"

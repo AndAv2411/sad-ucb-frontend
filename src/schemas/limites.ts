@@ -42,6 +42,9 @@ export const MAX_RAZON_SOCIAL_COMPETIDOR = 200
  * de cordura de la UI, `MAX_TEXTO_LARGO`.
  */
 
+/** `usuario.nombre` (el registro con contraseña lo valida en `schemas/auth`; la cuenta con Google, en su diálogo) */
+export const MAX_NOMBRE_USUARIO = 150
+
 /** `equipo_encargo.nombre` / `.cargo` / `.responsabilidad` */
 export const MAX_EQUIPO_NOMBRE = 150
 export const MAX_EQUIPO_CARGO = 100
@@ -80,8 +83,7 @@ export const MAX_CUENTA_ESPECIFICA = 200
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500
 
-/** `riesgo.categoria` / `.referencia_nia` — ya estaban bien en `schemas/riesgo`. */
-export const MAX_CATEGORIA_RIESGO = 60
+/** `riesgo.referencia_nia`. La categoría dejó de ser texto el 2026-09-30: ahora es un ciclo del proyecto. */
 export const MAX_REFERENCIA_NIA = 50
 
 /**

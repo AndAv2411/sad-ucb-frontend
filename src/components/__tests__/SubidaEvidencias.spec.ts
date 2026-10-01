@@ -24,6 +24,8 @@ vi.mock('@/composables/useEvidencias', () => ({
   }),
   useSubirEvidencia: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
   useBorrarEvidencia: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
+  useNuevaVersionEvidencia: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
+  useVersionesEvidencia: () => ({ data: ref([]), isPending: ref(false) }),
 }))
 
 vi.mock('@/composables/useProyectos', () => ({
@@ -45,6 +47,9 @@ function evidencia(id: number, subidoPor: number): Evidencia {
     tamanoBytes: 100,
     subidoPor,
     subidoEn: '2026-09-22T10:00:00Z',
+    version: 1,
+    anteriorId: null,
+    reemplazadaEn: null,
   }
 }
 
@@ -56,6 +61,8 @@ function sesion(id: number) {
     rolSistema: 'USUARIO',
     activo: true,
     passwordTemporal: false,
+    tienePassword: true,
+    vinculadoConGoogle: false,
   } satisfies UsuarioActual
 }
 
@@ -105,5 +112,37 @@ describe('SubidaEvidencias · borrar solo lo propio', () => {
     const w = montar()
 
     expect(w.find('[aria-label="Eliminar"]').exists()).toBe(false)
+  })
+})
+
+/**
+ * Versiones (pedido de auditoría, 2026-09-30): cualquier miembro sube una versión nueva, aunque el
+ * archivo sea de otro, y la etiqueta «vN» abre el historial. Borrar sigue siendo solo de quien subió.
+ */
+describe('SubidaEvidencias · versiones', () => {
+  it('ofrece subir una versión nueva también del archivo de otro', () => {
+    sesion(1)
+    evidenciasActuales.value = [evidencia(10, 2)]
+    const w = montar()
+    expect(w.find('[data-testid="nueva-version"]').exists()).toBe(true)
+    expect(w.find('[aria-label="Eliminar"]').exists()).toBe(false)
+  })
+
+  it('marca la versión cuando hay más de una, y no cuando es la original', () => {
+    sesion(1)
+    evidenciasActuales.value = [{ ...evidencia(10, 1), version: 3, anteriorId: 9 }, evidencia(11, 1)]
+    const w = montar()
+    const etiquetas = w.findAll('[data-testid="version-archivo"]')
+    expect(etiquetas).toHaveLength(1)
+    expect(etiquetas[0]!.text()).toBe('v3')
+  })
+
+  it('con la fase bloqueada no ofrece versiones nuevas', () => {
+    sesion(1)
+    evidenciasActuales.value = [evidencia(10, 1)]
+    const w = mount(SubidaEvidencias, {
+      props: { proyectoId: 1, faseId: 1, contexto: 'OTRO', titulo: 'Documentos', bloqueado: true },
+    })
+    expect(w.find('[data-testid="nueva-version"]').exists()).toBe(false)
   })
 })

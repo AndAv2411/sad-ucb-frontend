@@ -14,18 +14,20 @@ const sugerir = vi.fn<() => Promise<SugerenciasRiesgo>>()
 const crear = vi.fn<(body: RiesgoCreate) => Promise<unknown>>()
 
 vi.mock('@/composables/useRiesgos', () => ({
-  useSugerirRiesgos: () => ({ mutateAsync: sugerir, isPending: ref(false) }),
   useCrearRiesgo: () => ({ mutateAsync: crear, isPending: ref(false) }),
 }))
+vi.mock('@/api/riesgos', () => ({ sugerirRiesgos: () => sugerir() }))
 vi.mock('@/lib/toast', () => ({ toastExito: vi.fn<() => void>() }))
 
 const SugerenciasRiesgoIa = (await import('@/components/fase/SugerenciasRiesgoIa.vue')).default
+const { limpiarConsultasIa } = await import('@/lib/consultasIa')
 
 const RESPUESTA: SugerenciasRiesgo = {
   sugerencias: [
     {
       descripcion: 'Ventas registradas sin documento de respaldo',
-      categoria: 'Ingresos',
+      cicloId: 5,
+      cicloNombre: 'Ingresos',
       impacto: 4,
       probabilidad: 3,
       referenciaNia: 'NIA 240',
@@ -33,7 +35,8 @@ const RESPUESTA: SugerenciasRiesgo = {
     },
     {
       descripcion: 'Inventario sin conteo físico confiable',
-      categoria: 'Inventarios',
+      cicloId: null,
+      cicloNombre: null,
       impacto: null,
       probabilidad: null,
       referenciaNia: null,
@@ -78,13 +81,20 @@ async function escribir(texto: string) {
 }
 
 beforeEach(() => {
+  // El estado de las consultas vive fuera del componente: sin esto, un test vería el resultado del anterior.
+  limpiarConsultasIa()
   document.body.innerHTML = ''
   sugerir.mockReset()
   crear.mockReset()
   crear.mockResolvedValue({})
 })
 
-describe('SugerenciasRiesgoIa', () => {
+/**
+ * 20 s y no los 5 por defecto, como en `ProgramaAuditoria.spec.ts`: cada test monta el diálogo de PrimeVue (a
+ * veces dos veces, para probar que el resultado sobrevive al desmontaje) y con la suite completa en paralelo el
+ * montaje en frío llegó a pasar de 5 s. Solo, el archivo entero tarda unos 3 s.
+ */
+describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
   it('consulta sola al abrirse, y una sola vez aunque se cierre y se reabra', async () => {
     const w = await abrir()
     expect(sugerir).toHaveBeenCalledTimes(1)
@@ -133,7 +143,7 @@ describe('SugerenciasRiesgoIa', () => {
     expect(crear).toHaveBeenCalledTimes(1)
     expect(crear.mock.calls[0]![0]).toMatchObject({
       descripcion: 'Ventas registradas sin documento de respaldo',
-      categoria: 'Ingresos',
+      cicloId: 5,
       impacto: 4,
       probabilidad: 3,
       referenciaNia: 'NIA 240',
@@ -210,6 +220,50 @@ describe('SugerenciasRiesgoIa', () => {
   it('sin sugerencias, lo dice en vez de mostrar una lista vacía', async () => {
     await abrir({ ...RESPUESTA, sugerencias: [] })
     expect($('[data-testid="sin-sugerencias"]')).not.toBeNull()
+  })
+
+  /**
+   * Lo que motivó sacar el estado del componente (2026-09-29): cerrar el diálogo y salir de la
+   * sub-fase desmontaba el componente y el resultado se perdía. Ahora, al volver, está.
+   */
+  it('si el componente se desmonta y vuelve, el resultado y las decisiones siguen ahí', async () => {
+    const w = await abrir()
+    await click($$('[data-testid="descartar"]')[0])
+    w.unmount()
+    document.body.innerHTML = ''
+
+    await abrir()
+    expect(sugerir).toHaveBeenCalledTimes(1)
+    expect($$('[data-testid="sugerencia"]')).toHaveLength(1)
+    expect($('[data-testid="balance"]')?.textContent).toContain('1 descartada')
+  })
+
+  it('si se vuelve mientras la consulta sigue, no lanza otra: muestra la que está en curso', async () => {
+    let terminar: (r: SugerenciasRiesgo) => void = () => {}
+    sugerir.mockImplementation(() => new Promise((r) => (terminar = r)))
+    const w = mount(SugerenciasRiesgoIa, {
+      props: { faseId: 7, visible: true },
+      attachTo: document.body,
+    })
+    await w.setProps({ visible: false })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    w.unmount()
+    document.body.innerHTML = ''
+
+    const otra = mount(SugerenciasRiesgoIa, {
+      props: { faseId: 7, visible: false, 'onUpdate:visible': (v: boolean) => otra.setProps({ visible: v }) },
+      attachTo: document.body,
+    })
+    await otra.setProps({ visible: true })
+    await flushPromises()
+    expect(sugerir).toHaveBeenCalledTimes(1)
+    expect($('[data-testid="consultando"]')).not.toBeNull()
+
+    terminar(RESPUESTA)
+    await flushPromises()
+    await nextTick()
+    expect($$('[data-testid="sugerencia"]')).toHaveLength(2)
   })
 
   it('volver a consultar reemplaza las sugerencias', async () => {

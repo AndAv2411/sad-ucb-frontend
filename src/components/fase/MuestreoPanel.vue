@@ -3,98 +3,82 @@ import { computed, ref, watch } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
 import Card from 'primevue/card'
 import Steps from 'primevue/steps'
+import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
+import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
 import MuestreoPoblacion from '@/components/fase/MuestreoPoblacion.vue'
 import MuestreoConfiguracion from '@/components/fase/MuestreoConfiguracion.vue'
 import MuestreoResultado from '@/components/fase/MuestreoResultado.vue'
-import { useConfiguracionMuestreo } from '@/composables/useMuestreo'
+import { useBorrarMuestreo, useCrearMuestreo, useMuestreos } from '@/composables/useMuestreo'
 import { usarRegistroFormularios } from '@/composables/useCambiosSinGuardar'
+import { nombreMuestreoSchema } from '@/schemas/muestreo'
+import { mensajeError, mostrarError } from '@/lib/errores'
+import { toastExito } from '@/lib/toast'
+import { descartarBorradorPoblacion } from '@/lib/borradoresPoblacion'
 
 /**
- * Sub-fase 4.2 — Muestreo de auditoría (Figuras 31-33).
+ * Sub-fase 4.2 — Muestreo de auditoría (backend V39, 2026-09-30).
  *
- * Tres pasos encadenados: **población → configuración → resultado**.
+ * **Varios muestreos**, uno por población (pedido de auditoría): arriba se elige cuál, se crea uno
+ * nuevo o se borra. Cada uno pasa por tres pasos: **población → sorteo → resultado**.
  *
- * El stepper es **navegable en cualquier orden**, no un asistente que bloquea.
- * El auditor vuelve constantemente a la población para revisar un saldo o
- * cambiar una partida específica, y cada paso avisa por su cuenta de lo que le
- * falta ("primero hay que cargar la población", "todavía no se ejecutó"). Un
- * flujo lineal obligaría a rehacer pasos ya hechos para volver atrás.
+ * El muestreo es **aleatorio simple de registros** con semilla, como el de IDEA: sin cálculo detrás,
+ * y con la misma semilla sobre el mismo universo sale la misma muestra.
  *
- * Al ejecutar el muestreo se salta al resultado: es lo que la persona quiere
- * ver en ese momento.
- *
- * **Cambiar de paso con cambios sin guardar avisa antes.** Los tres pasos se
- * montan con `v-if`, así que ir a "Población" desmonta el formulario de
- * configuración y se pierde lo escrito. El aviso de `FaseView` no cubre este
- * caso —no se sale de la página— y hasta el 2026-09-21 se descartaba en
- * silencio. Se usa el mismo texto y la misma convención que ese aviso, incluida
- * la de que cerrar con Escape cuenta como quedarse.
+ * El stepper se navega en cualquier orden, y cambiar de paso —o de muestreo— con cambios sin guardar
+ * pregunta antes: los pasos se montan con `v-if` y lo escrito se perdería.
  */
 const props = defineProps<{ faseId: number; bloqueado?: boolean; proyectoId?: number }>()
 
-const configuracion = useConfiguracionMuestreo(() => props.faseId)
-
-const PASOS = [{ label: 'Población' }, { label: 'Configuración' }, { label: 'Resultado' }]
-
+const muestreos = useMuestreos(() => props.faseId)
+const crear = useCrearMuestreo(() => props.faseId)
+const borrar = useBorrarMuestreo()
 const confirm = useConfirm()
 const registro = usarRegistroFormularios()
 
-/**
- * El paso real. `paso` (abajo) es la puerta por la que pasa el stepper, que
- * puede rechazar el cambio; los saltos que decide el propio panel —el
- * posicionamiento inicial y el salto al resultado tras ejecutar— escriben acá
- * directamente, porque no hay nada que preguntar.
- */
-const pasoActual = ref(0)
+const PASOS = [{ label: 'Población' }, { label: 'Sorteo' }, { label: 'Resultado' }]
 
-/**
- * Remonta el stepper cuando un cambio de paso **no** se hace (2026-09-22).
- *
- * `Steps` de PrimeVue guarda su propio paso activo y lo cambia apenas se pulsa,
- * antes de que el panel decida. Si el cambio se cancelaba, el stepper quedaba
- * marcando el paso pedido mientras la pantalla seguía en el anterior, y volver a
- * pulsarlo no hacía nada: para el componente ya estaba ahí. Así quedaba
- * atascado quien intentaba volver del paso 2 al 1 con el valor monetario
- * precargado. Remontarlo lo resincroniza con `pasoActual`.
- */
+const seleccionadoId = ref<number | null>(null)
+const pasoActual = ref(0)
+/** Remonta el stepper cuando un cambio de paso se cancela: `Steps` guarda su propio paso activo. */
 const versionPasos = ref(0)
 
-const paso = computed({
-  get: () => pasoActual.value,
-  set: (nuevo) => void intentarCambiarDePaso(nuevo),
-})
+const lista = computed(() => muestreos.data.value ?? [])
+const seleccionado = computed(() => lista.value.find((m) => m.id === seleccionadoId.value) ?? null)
 
-async function intentarCambiarDePaso(nuevo: number) {
-  if (nuevo === pasoActual.value) return
-  if (registro?.hayCambios()) {
-    const decision = await confirmarCambioDePaso()
-    if (decision === 'quedarse') return quedarse()
-    // Si no se pudo guardar, el motivo ya está a la vista en el formulario: no se cambia de paso.
-    if (decision === 'guardar' && (await registro.guardarPendientes()) === 'fallo') return quedarse()
-  }
-  pasoActual.value = nuevo
+/** Al llegar la lista (o cambiar), si no hay uno elegido que exista, el primero. */
+watch(
+  lista,
+  (l) => {
+    if (!l.some((m) => m.id === seleccionadoId.value)) {
+      seleccionadoId.value = l[0]?.id ?? null
+      posicionar()
+    }
+  },
+  { immediate: true },
+)
+
+/** Se arranca donde está el trabajo: con sorteo, en el resultado; con población, en el sorteo. */
+function posicionar() {
+  const m = seleccionado.value
+  if (!m) pasoActual.value = 0
+  else if (m.ejecutadoEn) pasoActual.value = 2
+  else if ((m.totalRegistrosPoblacion ?? 0) > 0) pasoActual.value = 1
+  else pasoActual.value = 0
 }
 
-function quedarse() {
-  versionPasos.value++
-}
+type DecisionCambio = 'guardar' | 'descartar' | 'quedarse'
 
-type DecisionCambioDePaso = 'guardar' | 'descartar' | 'quedarse'
-
-/**
- * Tres salidas (2026-09-22). Antes eran dos —seguir editando o perder lo
- * escrito— y la útil faltaba: guardar e irse. Es además la que conviene cuando
- * lo "pendiente" es solo el valor monetario que la pantalla precargó.
- *
- * PrimeVue llama a `accept`/`reject` antes de cerrar, así que `onHide` (la X o
- * Escape) solo gana si no se pulsó ningún botón: cerrar cuenta como quedarse.
- */
-function confirmarCambioDePaso(): Promise<DecisionCambioDePaso> {
+/** Tres salidas: guardar e irse, descartar e irse, o quedarse (cerrar con Escape cuenta como quedarse). */
+function confirmarCambio(): Promise<DecisionCambio> {
   return new Promise((resolver) => {
     confirm.require({
       header: 'Cambios sin guardar',
-      message:
-        'Hay cambios sin guardar en este paso. Puedes guardarlos antes de cambiar, o cambiar de paso y descartarlos.',
+      message: 'Hay cambios sin guardar. Puedes guardarlos antes de cambiar, o cambiar y descartarlos.',
       icon: 'pi pi-exclamation-triangle',
       acceptProps: { label: 'Guardar y cambiar' },
       rejectProps: { label: 'Descartar y cambiar', severity: 'danger', outlined: true },
@@ -105,51 +89,214 @@ function confirmarCambioDePaso(): Promise<DecisionCambioDePaso> {
   })
 }
 
-/**
- * Al abrir, se arranca en el paso donde está el trabajo: si ya hay muestra, en
- * el resultado; si hay población pero no muestra, en la configuración.
- */
-const yaPosicionado = ref(false)
-watch(
-  () => configuracion.data.value,
-  (d) => {
-    if (!d || yaPosicionado.value) return
-    yaPosicionado.value = true
-    if (d.ejecucion != null) pasoActual.value = 2
-    else if ((d.totalRegistrosPoblacion ?? 0) > 0) pasoActual.value = 1
-  },
-  { immediate: true },
-)
+/** `true` si se puede seguir: no había cambios, o se guardaron o descartaron. */
+async function puedeSalir(): Promise<boolean> {
+  if (!registro?.hayCambios()) return true
+  const decision = await confirmarCambio()
+  if (decision === 'quedarse') return false
+  if (decision === 'guardar' && (await registro.guardarPendientes()) === 'fallo') return false
+  return true
+}
 
-const titulo = computed(() => `Muestreo de auditoría · ${PASOS[paso.value]!.label}`)
+const paso = computed({
+  get: () => pasoActual.value,
+  set: (nuevo) => void cambiarDePaso(nuevo),
+})
+
+async function cambiarDePaso(nuevo: number) {
+  if (nuevo === pasoActual.value) return
+  if (!(await puedeSalir())) {
+    versionPasos.value++
+    return
+  }
+  pasoActual.value = nuevo
+}
+
+async function elegir(id: number) {
+  if (id === seleccionadoId.value) return
+  if (!(await puedeSalir())) return
+  seleccionadoId.value = id
+  posicionar()
+}
+
+// --- Crear ------------------------------------------------------------------------------------------
+
+const dialogoNuevo = ref(false)
+const nombreNuevo = ref('')
+const errorNuevo = ref('')
+
+function abrirNuevo() {
+  // Vacío: lo escribe quien lo crea (pedido de auditoría, 2026-09-30; antes venía "Cuentas por cobrar").
+  nombreNuevo.value = ''
+  errorNuevo.value = ''
+  dialogoNuevo.value = true
+}
+
+async function onCrear() {
+  const r = nombreMuestreoSchema.safeParse(nombreNuevo.value)
+  if (!r.success) {
+    errorNuevo.value = r.error.issues[0]!.message
+    return
+  }
+  if (!(await puedeSalir())) return
+  try {
+    const creado = await crear.mutateAsync(r.data)
+    dialogoNuevo.value = false
+    seleccionadoId.value = creado.id
+    pasoActual.value = 0
+    toastExito(`Se creó el muestreo «${creado.nombre}». Ahora carga su población.`, 'Muestreo')
+  } catch (e) {
+    errorNuevo.value = mensajeError(e)
+  }
+}
+
+// --- Borrar -----------------------------------------------------------------------------------------
+
+function onBorrar() {
+  const m = seleccionado.value
+  if (!m) return
+  confirm.require({
+    header: 'Borrar el muestreo',
+    message: `Se borra «${m.nombre}» con su población y su muestra. El Excel importado sigue en los archivos de la sub-fase.`,
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { label: 'Borrar', severity: 'danger' },
+    rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
+    accept: async () => {
+      try {
+        await borrar.mutateAsync(m.id)
+        descartarBorradorPoblacion(m.id)
+        toastExito(`Se borró «${m.nombre}».`, 'Muestreo')
+      } catch (e) {
+        mostrarError(e)
+      }
+    },
+  })
+}
 </script>
 
 <template>
   <Card>
-    <template #title>{{ titulo }}</template>
+    <template #title>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>Muestreo de auditoría</span>
+        <Button
+          v-if="!bloqueado && lista.length"
+          label="Nuevo muestreo"
+          icon="pi pi-plus"
+          size="small"
+          outlined
+          data-testid="nuevo-muestreo"
+          @click="abrirNuevo"
+        />
+      </div>
+    </template>
     <template #content>
-      <div class="flex flex-col gap-5 mt-1">
-        <Steps
-          :key="versionPasos"
-          v-model:activeStep="paso"
-          :model="PASOS"
-          :readonly="false"
-          class="text-sm"
-          aria-label="Pasos del muestreo"
+      <EsqueletoLista v-if="muestreos.isPending.value" :filas="2" :con-avatar="false" />
+
+      <ErrorDeCarga
+        v-else-if="muestreos.isError.value"
+        :consulta="muestreos"
+        mensaje="No se pudieron cargar los muestreos."
+      />
+
+      <EstadoVacio
+        v-else-if="!lista.length"
+        icono="pi pi-percentage"
+        titulo="Todavía no hay ningún muestreo"
+        detalle="Crea un muestreo por cada población que vayas a examinar."
+        compacto
+      >
+        <Button
+          v-if="!bloqueado"
+          label="Crear el primero"
+          icon="pi pi-plus"
+          data-testid="nuevo-muestreo"
+          @click="abrirNuevo"
         />
+      </EstadoVacio>
 
-        <MuestreoPoblacion v-if="paso === 0" :fase-id="faseId" :bloqueado="bloqueado" />
+      <div v-else class="flex flex-col gap-5 mt-1">
+        <!-- Los muestreos de la sub-fase: uno por población. -->
+        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Muestreos de la sub-fase">
+          <Button
+            v-for="m in lista"
+            :key="m.id"
+            :label="m.nombre"
+            :icon="m.ejecutadoEn ? 'pi pi-check-circle' : undefined"
+            size="small"
+            :outlined="m.id !== seleccionadoId"
+            :severity="m.id === seleccionadoId ? undefined : 'secondary'"
+            role="tab"
+            :aria-selected="m.id === seleccionadoId"
+            data-testid="muestreo"
+            @click="elegir(m.id)"
+          />
+          <Button
+            v-if="!bloqueado && seleccionado"
+            icon="pi pi-trash"
+            text
+            rounded
+            size="small"
+            severity="danger"
+            :aria-label="`Borrar el muestreo ${seleccionado.nombre}`"
+            v-tooltip.top="'Borrar este muestreo'"
+            @click="onBorrar"
+          />
+        </div>
 
-        <MuestreoConfiguracion
-          v-else-if="paso === 1"
-          :fase-id="faseId"
-          :proyecto-id="proyectoId"
-          :bloqueado="bloqueado"
-          @ejecutado="pasoActual = 2"
-        />
+        <template v-if="seleccionadoId">
+          <Steps
+            :key="versionPasos"
+            v-model:activeStep="paso"
+            :model="PASOS"
+            :readonly="false"
+            class="text-sm"
+            aria-label="Pasos del muestreo"
+          />
 
-        <MuestreoResultado v-else :fase-id="faseId" :bloqueado="bloqueado" />
+          <MuestreoPoblacion
+            v-if="paso === 0"
+            :key="`p${seleccionadoId}`"
+            :fase-id="faseId"
+            :muestreo-id="seleccionadoId"
+            :bloqueado="bloqueado"
+          />
+          <MuestreoConfiguracion
+            v-else-if="paso === 1"
+            :key="`c${seleccionadoId}`"
+            :muestreo-id="seleccionadoId"
+            :bloqueado="bloqueado"
+            @ejecutado="pasoActual = 2"
+          />
+          <MuestreoResultado
+            v-else
+            :key="`r${seleccionadoId}`"
+            :muestreo-id="seleccionadoId"
+            :nombre="seleccionado?.nombre"
+          />
+        </template>
       </div>
     </template>
   </Card>
+
+  <Dialog v-model:visible="dialogoNuevo" modal header="Nuevo muestreo" class="w-[min(28rem,92vw)]">
+    <form class="flex flex-col gap-3 pt-1" @submit.prevent="onCrear">
+      <label for="nombreMuestreo" class="text-sm font-medium">Nombre</label>
+      <InputText
+        id="nombreMuestreo"
+        v-model="nombreNuevo"
+        fluid
+        autofocus
+        :invalid="!!errorNuevo"
+      />
+      <Message v-if="errorNuevo" severity="error" size="small" variant="simple">{{ errorNuevo }}</Message>
+      <p class="text-xs text-surface-600 dark:text-surface-400">
+        Uno por población. La población, la ficha y el sorteo se completan después.
+      </p>
+    </form>
+    <template #footer>
+      <Button label="Cancelar" text severity="secondary" @click="dialogoNuevo = false" />
+      <Button label="Crear" icon="pi pi-check" :loading="crear.isPending.value" @click="onCrear" />
+    </template>
+  </Dialog>
 </template>

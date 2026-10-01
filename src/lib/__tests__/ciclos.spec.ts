@@ -25,6 +25,9 @@ const archivo = (id: number, cicloId: number | null, contexto: ContextoEvidencia
   tamanoBytes: 1024,
   subidoPor: 3,
   subidoEn: '2026-09-02T10:00:00Z',
+  version: 1,
+  anteriorId: null,
+  reemplazadaEn: null,
 })
 
 const VENTAS = ciclo(1, 'Ventas')

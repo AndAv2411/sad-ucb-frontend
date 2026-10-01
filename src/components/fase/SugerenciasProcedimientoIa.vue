@@ -6,17 +6,25 @@ import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
 import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
-import { useCrearProcedimiento, useSugerirProcedimientos } from '@/composables/useProgramaAuditoria'
+import { useCrearProcedimiento } from '@/composables/useProgramaAuditoria'
+import {
+  claveConsulta,
+  consultaIa,
+  consultar as consultarIa,
+  decidirSugerencia,
+  type DecisionSugerencia,
+} from '@/lib/consultasIa'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import {
   ETIQUETA_ASERCION,
+  sugerirProcedimientos,
   type SugerenciaProcedimiento,
   type SugerenciasProcedimiento,
 } from '@/api/programa'
 
 /**
- * Sugerencias de procedimientos con IA (sub-fase 5.1): el punto 2 del **candado pedagógico**.
+ * Sugerencias de procedimientos con IA (sub-fase 5.3): el punto 2 del **candado pedagógico**.
  *
  * Mismo trato que las sugerencias de riesgos de 4.3 (`SugerenciasRiesgoIa`): nada está guardado, y
  * cada sugerencia se acepta —diciendo por qué—, se edita antes de aceptarla en el diálogo del
@@ -28,27 +36,54 @@ const props = defineProps<{ faseId: number }>()
 const visible = defineModel<boolean>('visible', { required: true })
 const emit = defineEmits<{ editar: [sugerencia: SugerenciaProcedimiento, clave: number] }>()
 
-const sugerir = useSugerirProcedimientos(() => props.faseId)
 const crear = useCrearProcedimiento(() => props.faseId)
 
-type Decision = 'pendiente' | 'aceptada' | 'descartada'
+/**
+ * La consulta de esta sub-fase vive fuera del componente (`lib/consultasIa.ts`, 2026-09-29): si el
+ * usuario cierra el diálogo y se va a otra pantalla mientras la IA trabaja, al volver ve el progreso
+ * real o el resultado, con lo que ya había decidido. Antes se perdía, y la consulta nueva quedaba en
+ * cola detrás de la anterior.
+ */
+const clave = computed(() => claveConsulta('procedimientos', props.faseId))
+const consulta = computed(() => consultaIa<SugerenciasProcedimiento>(clave.value))
+const consultando = computed(() => consulta.value.consultando)
+const resultado = computed(() => consulta.value.resultado)
+/** El error de aceptar una sugerencia; el de la consulta lo guarda la propia consulta. */
+const errorAccion = ref('')
+const error = computed(() => errorAccion.value || consulta.value.error)
+const aceptando = ref<number | null>(null)
+/** La tarjeta que tiene abierto el campo de la justificación. Una a la vez. */
+const justificando = ref<number | null>(null)
+
 interface Item {
   clave: number
   sugerencia: SugerenciaProcedimiento
-  decision: Decision
+  decision: DecisionSugerencia
 }
 
-const resultado = ref<SugerenciasProcedimiento | null>(null)
-const items = ref<Item[]>([])
-const error = ref('')
-const aceptando = ref<number | null>(null)
-const justificando = ref<number | null>(null)
-
+const items = computed<Item[]>(() =>
+  (resultado.value?.sugerencias ?? []).map((sugerencia, i) => ({
+    clave: i,
+    sugerencia,
+    decision: consulta.value.decisiones[i] ?? 'pendiente',
+  })),
+)
 const pendientes = computed(() => items.value.filter((i) => i.decision === 'pendiente'))
 const aceptadas = computed(() => items.value.filter((i) => i.decision === 'aceptada').length)
 const descartadas = computed(() => items.value.filter((i) => i.decision === 'descartada').length)
 
-const segundos = ref(0)
+// --- Consulta -----------------------------------------------------------------
+
+/**
+ * Segundos desde que empezó la consulta, contados desde su inicio real: si se sale y se vuelve a
+ * mitad de camino, el contador sigue donde iba en vez de arrancar de cero.
+ */
+const ahora = ref(Date.now())
+const segundos = computed(() =>
+  consulta.value.iniciadaEn
+    ? Math.max(0, Math.floor((ahora.value - consulta.value.iniciadaEn) / 1000))
+    : 0,
+)
 let reloj: ReturnType<typeof setInterval> | undefined
 
 function pararReloj() {
@@ -56,45 +91,49 @@ function pararReloj() {
   reloj = undefined
 }
 
-async function consultar() {
-  error.value = ''
-  segundos.value = 0
-  justificando.value = null
-  pararReloj()
-  reloj = setInterval(() => segundos.value++, 1000)
-  try {
-    const r = await sugerir.mutateAsync()
-    resultado.value = r
-    items.value = r.sugerencias.map((sugerencia, clave) => ({ clave, sugerencia, decision: 'pendiente' }))
-  } catch (e) {
-    error.value = mensajeError(e)
-  } finally {
+watch(
+  consultando,
+  (enCurso) => {
     pararReloj()
-  }
-}
-
-watch(visible, (v) => {
-  if (v && !resultado.value && !sugerir.isPending.value) consultar()
-})
+    if (enCurso) {
+      ahora.value = Date.now()
+      reloj = setInterval(() => (ahora.value = Date.now()), 1000)
+    }
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(pararReloj)
 
-function decidir(clave: number, decision: Decision) {
-  const item = items.value.find((i) => i.clave === clave)
-  if (item) item.decision = decision
+/** Si ya hay una en curso para esta sub-fase, no lanza otra. */
+function consultar() {
+  errorAccion.value = ''
+  justificando.value = null
+  void consultarIa(clave.value, () => sugerirProcedimientos(props.faseId))
+}
+
+// La primera vez que se abre, consulta sola: para eso se apretó el botón.
+watch(visible, (v) => {
+  if (v && !resultado.value && !consultando.value) consultar()
+})
+
+// --- Decisiones ---------------------------------------------------------------
+
+function decidir(indice: number, decision: DecisionSugerencia) {
+  decidirSugerencia(clave.value, indice, decision)
 }
 
 async function aceptar(item: Item, justificacion: string) {
   aceptando.value = item.clave
-  error.value = ''
+  errorAccion.value = ''
   const s = item.sugerencia
   try {
     await crear.mutateAsync({
       procedimiento: s.procedimiento,
       riesgoId: s.riesgoId,
-      cicloId: null,
-      asercion: s.asercion,
-      responsableId: null,
+      cicloId: s.cicloId,
+      aserciones: s.aserciones,
+      responsable: null,
       referenciaPapelTrabajo: null,
       referenciaNia: s.referenciaNia,
       sugeridoPorIa: true,
@@ -104,7 +143,7 @@ async function aceptar(item: Item, justificacion: string) {
     decidir(item.clave, 'aceptada')
     toastExito('Se agregó al programa con la marca «IA».', 'Sugerencia aceptada')
   } catch (e) {
-    error.value = mensajeError(e)
+    errorAccion.value = mensajeError(e)
   } finally {
     aceptando.value = null
   }
@@ -132,7 +171,7 @@ defineExpose({ marcarAceptada })
         y lo que aceptes queda marcado como «IA» en el programa.
       </Message>
 
-      <div v-if="sugerir.isPending.value" class="flex flex-col gap-2 py-4" data-testid="consultando">
+      <div v-if="consultando" class="flex flex-col gap-2 py-4" data-testid="consultando">
         <ProgressBar mode="indeterminate" style="height: 4px" />
         <p class="text-sm text-surface-700 dark:text-surface-300">
           Buscando en las NIA cómo responder a los riesgos de la matriz…
@@ -191,8 +230,8 @@ defineExpose({ marcarAceptada })
             </div>
 
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-600 dark:text-surface-400">
-              <span v-if="item.sugerencia.asercion">
-                Aserción: {{ ETIQUETA_ASERCION[item.sugerencia.asercion] }}
+              <span v-if="item.sugerencia.aserciones.length">
+                Aserción: {{ item.sugerencia.aserciones.map((a) => ETIQUETA_ASERCION[a]).join(', ') }}
               </span>
               <span v-else>Sin aserción: elígela al editar</span>
               <span v-if="item.sugerencia.referenciaNia" data-testid="referencia">
@@ -296,7 +335,7 @@ defineExpose({ marcarAceptada })
 
     <template #footer>
       <Button
-        v-if="resultado && !sugerir.isPending.value"
+        v-if="resultado && !consultando"
         label="Volver a consultar"
         icon="pi pi-refresh"
         size="small"

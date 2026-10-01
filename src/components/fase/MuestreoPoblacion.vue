@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
@@ -8,78 +8,75 @@ import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
 import Column from 'primevue/column'
 import Checkbox from 'primevue/checkbox'
 import {
+  useGuardarPartidasEspecificas,
+  useImportarPoblacion,
+  useObservaciones,
   usePoblacion,
   useVistaPreviaPoblacion,
-  useImportarPoblacion,
-  useGuardarPartidasEspecificas,
-  useRevisionPoblacion,
 } from '@/composables/useMuestreo'
 import {
+  SIN_COLUMNA,
+  columnaParaApi,
   etiquetaColumna,
   filaHeaderDesdeCabecera,
   motivoMapeoInvalido,
   totalColumnas,
-  columnaParaApi,
-  SIN_COLUMNA,
   type FilaPreview,
 } from '@/lib/muestreo'
 import { nombrePoblacionSchema } from '@/schemas/muestreo'
 import { mensajeError, mostrarError } from '@/lib/errores'
-import type { HojaExcel, ResumenImportacion } from '@/api/muestreo'
+import { descargarObservaciones, type HojaExcel, type ResumenImportacion } from '@/api/muestreo'
 import { toastExito } from '@/lib/toast'
+import {
+  descartarBorradorPoblacion,
+  guardarBorradorPoblacion,
+  leerBorradorPoblacion,
+} from '@/lib/borradoresPoblacion'
 import { formatearMonto } from '@/lib/formato'
 
 /**
- * Paso A del muestreo (4.2): cargar la población desde un Excel y marcar las
- * partidas específicas.
+ * Paso 1 de un muestreo (4.2): importar la población desde un Excel y marcar las partidas
+ * específicas.
  *
- * **Por qué hay un paso de mapeo y no una subida directa.** Los Excel de
- * cuentas por cobrar reales no tienen un formato fijo: la cabecera puede estar
- * en la fila 3 tras un membrete, y las columnas en cualquier orden. Así que
- * primero se pide una vista previa cruda —que **no persiste nada**— y el
- * usuario dice dónde está la cabecera y qué es cada columna.
+ * **Mapeo antes de importar.** Los Excel reales no tienen un formato fijo —la cabecera puede estar
+ * en la fila 7 tras un membrete, las columnas en cualquier orden—, así que primero se pide una vista
+ * previa que no guarda nada y el usuario dice dónde está la cabecera y qué es cada columna.
  *
- * Importar es **reemplazo completo**: borra la población anterior, las partidas
- * específicas y cualquier muestra ya calculada. Por eso se avisa antes.
+ * **Importación simple** (2026-09-30, pedido de auditoría): las cuatro columnas son opcionales,
+ * también el saldo —no todos los registros lo tienen—. Un registro sin saldo se importa y puede
+ * salir sorteado. Los registros se numeran 1..N en el orden del archivo: ese es el número de
+ * registro del sorteo, como en IDEA.
  *
- * **Hoja** (2026-09-22): si el libro tiene más de una hoja visible, se elige en
- * cuál está la población. Hasta esa fecha el backend leía siempre la primera, y
- * un Excel con una carátula delante se importaba mal sin ningún aviso.
+ * **Observaciones.** Lo que conviene mirar antes de sortear se resume acá en recuentos, y el
+ * detalle registro por registro se descarga en un .txt: auditoría prefirió un archivo a una lista
+ * larga en pantalla.
  */
-const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+const props = defineProps<{ faseId: number; muestreoId: number; bloqueado?: boolean }>()
 
 const soloLectura = computed(() => props.bloqueado === true)
 
 const pagina = ref(0)
 const poblacion = usePoblacion(
-  () => props.faseId,
+  () => props.muestreoId,
   () => pagina.value,
 )
 const vistaPrevia = useVistaPreviaPoblacion(() => props.faseId)
-const importar = useImportarPoblacion(() => props.faseId)
-const guardarPartidas = useGuardarPartidasEspecificas(() => props.faseId)
-const revision = useRevisionPoblacion(() => props.faseId)
+const importar = useImportarPoblacion(() => props.muestreoId)
+const guardarPartidas = useGuardarPartidasEspecificas(() => props.muestreoId)
 
 const hayPoblacion = computed(() => (poblacion.data.value?.totalElementos ?? 0) > 0)
+const observaciones = useObservaciones(() => props.muestreoId, hayPoblacion)
 
-// --- Carga y mapeo ----------------------------------------------------------
+// --- Carga y mapeo ------------------------------------------------------------------------------
 
 const inputArchivo = ref<HTMLInputElement | null>(null)
 const archivo = ref<File | null>(null)
 const filas = ref<FilaPreview[]>([])
-/** Las hojas visibles del libro y la que se está previsualizando. */
 const hojas = ref<HojaExcel[]>([])
 const hoja = ref<number | null>(null)
 const errorArchivo = ref('')
 
-/**
- * Hasta qué fila de la hoja se ha mirado, y cuántas tiene (2026-09-24).
- *
- * La vista previa viene por tandas y se **acumulan**: hasta esta fecha eran 15
- * filas fijas, así que una planilla con carátula o con varias líneas de título
- * antes de la tabla era imposible de mapear —la fila de la cabecera ni siquiera
- * aparecía en el desplegable para elegirla, y sin elegirla no hay importación—.
- */
+/** La vista previa viene por tandas de 30 filas y se acumulan (una cabecera puede estar lejos). */
 const hastaFila = ref(0)
 const totalFilas = ref(0)
 const hayMasFilas = computed(() => hastaFila.value < totalFilas.value)
@@ -109,11 +106,7 @@ const OPCIONES_COLUMNA = computed(() =>
   })),
 )
 
-/**
- * Qué ofrece cada desplegable (2026-09-22). Los Excel reales no siempre traen
- * número, código o cliente, así que esos tres tienen una opción para decirlo;
- * el saldo no, porque sin saldo no hay muestreo monetario.
- */
+/** Cada campo tiene su "no tiene": el Excel puede no traerlo. También el saldo, desde el 2026-09-30. */
 const CAMPOS_COLUMNA = computed(() => [
   {
     clave: 'colNumeroFila' as const,
@@ -130,28 +123,73 @@ const CAMPOS_COLUMNA = computed(() => [
   },
   {
     clave: 'colCliente' as const,
-    etiqueta: 'Columna: cliente',
+    etiqueta: 'Columna: cliente o descripción',
     opciones: [{ valor: SIN_COLUMNA, etiqueta: '(no tiene)' }, ...OPCIONES_COLUMNA.value],
   },
-  { clave: 'colSaldo' as const, etiqueta: 'Columna: saldo', opciones: OPCIONES_COLUMNA.value },
+  {
+    clave: 'colSaldo' as const,
+    etiqueta: 'Columna: saldo',
+    opciones: [{ valor: SIN_COLUMNA, etiqueta: '(no tiene)' }, ...OPCIONES_COLUMNA.value],
+  },
 ])
 
-/** Lo que dejó afuera la última importación. Se muestra hasta la próxima. */
+/** Lo que se supo al importar. No se guarda: se muestra hasta la próxima carga. */
 const ultimaImportacion = ref<ResumenImportacion | null>(null)
-
-/** Hasta cuántos clientes omitidos se listan por nombre; el resto se cuenta. */
-const MAX_OMITIDAS_LISTADAS = 10
 
 const hayAvisosImportacion = computed(() => {
   const r = ultimaImportacion.value
-  return (
-    !!r &&
-    (r.omitidasSinSaldo.length > 0 ||
-      r.filasNoDatos.length > 0 ||
-      r.saldosNegativos > 0 ||
-      r.saldosEnCero > 0)
-  )
+  return !!r && (r.sinSaldo > 0 || r.filasNoDatos.length > 0 || r.saldosNegativos > 0 || r.saldosEnCero > 0)
 })
+
+// --- Carga a medio hacer -------------------------------------------------------------------------
+
+/**
+ * Si se había empezado a cargar un Excel en este muestreo y se cambió a otro (u otro paso, u otra sub-fase), la carga
+ * se retoma como se dejó. Se guarda al desmontar, no se importa sola: ver `lib/borradoresPoblacion`.
+ */
+const retomada = ref(false)
+const borrador = leerBorradorPoblacion(props.muestreoId)
+if (borrador) {
+  archivo.value = borrador.archivo
+  filas.value = borrador.filas
+  hojas.value = borrador.hojas
+  hoja.value = borrador.hoja
+  hastaFila.value = borrador.hastaFila
+  totalFilas.value = borrador.totalFilas
+  Object.assign(mapeo, borrador.mapeo)
+  nombrePoblacion.value = borrador.nombrePoblacion
+  retomada.value = true
+}
+
+onBeforeUnmount(() => {
+  if (archivo.value && filas.value.length) {
+    guardarBorradorPoblacion(props.muestreoId, {
+      archivo: archivo.value,
+      filas: filas.value,
+      hojas: hojas.value,
+      hoja: hoja.value,
+      hastaFila: hastaFila.value,
+      totalFilas: totalFilas.value,
+      mapeo: { ...mapeo },
+      nombrePoblacion: nombrePoblacion.value,
+    })
+  } else {
+    descartarBorradorPoblacion(props.muestreoId)
+  }
+})
+
+/** Deja el paso como si no se hubiera elegido archivo: lo que hay importado no se toca. */
+function descartarCarga() {
+  archivo.value = null
+  filas.value = []
+  hojas.value = []
+  hoja.value = null
+  hastaFila.value = 0
+  totalFilas.value = 0
+  retomada.value = false
+  errorArchivo.value = ''
+  descartarBorradorPoblacion(props.muestreoId)
+}
 
 const motivoInvalido = computed(() => {
   if (!archivo.value) return 'Elige un archivo .xlsx.'
@@ -167,14 +205,13 @@ async function onArchivoElegido(evento: Event) {
 
   errorArchivo.value = ''
   filas.value = []
-  // El backend acepta .xlsx y .xlsm —el mismo formato por dentro—; comprobarlo
-  // acá evita subir el archivo entero para recibir un 400.
   if (!/\.xls[xm]$/i.test(elegido.name)) {
     errorArchivo.value =
       'El archivo debe ser un Excel .xlsx o .xlsm. Si es un .xls de Excel 97-2003, ábrelo en Excel y guárdalo como .xlsx.'
     return
   }
   archivo.value = elegido
+  retomada.value = false
   nombrePoblacion.value = elegido.name.replace(/\.xls[xm]$/i, '')
   ultimaImportacion.value = null
   hojas.value = []
@@ -188,11 +225,7 @@ async function onArchivoElegido(evento: Event) {
   }
 }
 
-/**
- * Pide la vista previa de una hoja (`null` = la que elija el backend, la
- * primera visible) y reinicia el mapeo: las columnas de otra hoja son otras, y
- * dejar las anteriores elegidas importaría la hoja nueva con el mapeo de la vieja.
- */
+/** Vista previa de una hoja; reinicia el mapeo, porque las columnas de otra hoja son otras. */
 async function previsualizar(indice: number | null) {
   if (!archivo.value) return
   const vista = await vistaPrevia.mutateAsync({ archivo: archivo.value, hoja: indice })
@@ -205,17 +238,12 @@ async function previsualizar(indice: number | null) {
   mapeo.colCodigo = null
   mapeo.colCliente = null
   mapeo.colSaldo = null
-  // Suposición razonable, editable: la primera fila con varias celdas con
-  // texto suele ser la cabecera.
+  // Suposición razonable, editable: la primera fila con varias celdas con texto suele ser la cabecera.
   const probable = filas.value.find((f) => f.celdas.filter((c) => c.trim()).length >= 3)
   mapeo.filaCabecera = probable?.numeroFilaExcel ?? filas.value[0]?.numeroFilaExcel ?? null
 }
 
-/**
- * La tanda siguiente, **agregada** a lo que ya se ve. No reemplaza: el
- * desplegable de la cabecera tiene que seguir ofreciendo las filas de antes, y
- * el usuario tiene que poder comparar el encabezado con las filas de datos.
- */
+/** La tanda siguiente, agregada: el desplegable de la cabecera sigue ofreciendo las de antes. */
 async function cargarMasFilas() {
   if (!archivo.value || !hayMasFilas.value) return
   errorArchivo.value = ''
@@ -226,8 +254,6 @@ async function cargarMasFilas() {
       desdeFila: hastaFila.value + 1,
     })
     filas.value = [...filas.value, ...vista.filas]
-    // El máximo, no el valor a secas: una tanda más allá del final devuelve la
-    // última fila de la hoja, y sin esto el contador retrocedería.
     hastaFila.value = Math.max(hastaFila.value, vista.hastaFila)
     totalFilas.value = vista.totalFilas
   } catch (e) {
@@ -246,11 +272,6 @@ async function onCambiarHoja(indice: number) {
   }
 }
 
-/**
- * El nombre se prellena con el del archivo, que puede ser larguísimo — la
- * columna es `VARCHAR(150)`. Se valida acá porque el error tiene que salir
- * junto al campo y no como un toast después de subir el Excel entero.
- */
 const errorNombre = computed(() => {
   const r = nombrePoblacionSchema.safeParse(nombrePoblacion.value)
   return r.success ? '' : r.error.issues[0]!.message
@@ -265,7 +286,7 @@ async function onImportar() {
       colNumeroFila: columnaParaApi(mapeo.colNumeroFila!),
       colCodigo: columnaParaApi(mapeo.colCodigo!),
       colCliente: columnaParaApi(mapeo.colCliente!),
-      colSaldo: mapeo.colSaldo!,
+      colSaldo: columnaParaApi(mapeo.colSaldo!),
       nombrePoblacion: nombrePoblacion.value.trim() || null,
       hoja: hoja.value,
     })
@@ -276,31 +297,27 @@ async function onImportar() {
     hastaFila.value = 0
     totalFilas.value = 0
     archivo.value = null
+    retomada.value = false
+    descartarBorradorPoblacion(props.muestreoId)
     pagina.value = 0
+    sincronizado.value = false
     toastExito(`${resumen.totalRegistrosPoblacion ?? 0} registros importados.`, 'Población cargada')
   } catch (e) {
     errorArchivo.value = mensajeError(e)
   }
 }
 
-// --- Partidas específicas ---------------------------------------------------
+// --- Partidas específicas -----------------------------------------------------------------------
 
 /**
- * Ids marcados. Se guarda el conjunto **entero** porque el endpoint es de
- * reemplazo: mandar solo lo que cambió desmarcaría todo lo demás. Como la tabla
- * está paginada, hay que acumular los de otras páginas — de ahí que se siembre
- * con lo que ya venía marcado del servidor.
+ * Ids marcados. Se guarda el conjunto entero porque el endpoint es de reemplazo; como la tabla está
+ * paginada, se siembra con lo que ya venía marcado del servidor.
  */
 const seleccionados = ref<Set<number>>(new Set())
 const sincronizado = ref(false)
 
 const elementos = computed(() => poblacion.data.value?.elementos ?? [])
-
-// Al llegar la primera página se toma como base lo ya seleccionado en el
-// servidor; después manda lo que el usuario vaya marcando.
-const marcadosDelServidor = computed(() =>
-  elementos.value.filter((e) => e.seleccionado).map((e) => e.id),
-)
+const marcadosDelServidor = computed(() => elementos.value.filter((e) => e.seleccionado).map((e) => e.id))
 
 function estaMarcado(id: number): boolean {
   if (!sincronizado.value) return marcadosDelServidor.value.includes(id)
@@ -322,27 +339,30 @@ async function onGuardarPartidas() {
   try {
     await guardarPartidas.mutateAsync([...seleccionados.value])
     sincronizado.value = false
-    toastExito('Se guardaron las partidas específicas.', 'Muestreo')
+    toastExito('Se guardaron las partidas específicas. No entran al sorteo.', 'Muestreo')
   } catch (e) {
     mostrarError(e)
   }
 }
 
-/**
- * Lo que la revisión aritmética encontró y todavía no está marcado. Los ya marcados salen de la lista: el
- * panel está para señalar lo que falta mirar, no para repetir lo que el auditor ya decidió.
- */
-const porRevisar = computed(() =>
-  (revision.data.value?.candidatos ?? []).filter((c) => !estaMarcado(c.poblacionElementoId)),
-)
-
-/** Marca de una vez todo lo que el panel señala. Sigue siendo una acción deliberada, y hay que guardar. */
-function marcarTodosLosCandidatos() {
-  for (const c of porRevisar.value) alternar(c.poblacionElementoId)
-}
-
 function onPagina(evento: DataTablePageEvent) {
   pagina.value = evento.page
+}
+
+// --- Observaciones ------------------------------------------------------------------------------
+
+const gruposConAlgo = computed(() => (observaciones.data.value?.grupos ?? []).filter((g) => g.cantidad > 0))
+const descargando = ref(false)
+
+async function onDescargarObservaciones() {
+  descargando.value = true
+  try {
+    await descargarObservaciones(props.muestreoId, poblacion.data.value?.poblacionNombre ?? 'poblacion')
+  } catch (e) {
+    mostrarError(e)
+  } finally {
+    descargando.value = false
+  }
 }
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
@@ -361,28 +381,18 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </span>
       <span>
         <span class="text-surface-600 dark:text-surface-400">Registros:</span>
-        <strong class="tabular-nums">
-          {{ poblacion.data.value?.totalRegistrosPoblacion ?? 0 }}</strong
-        >
+        <strong class="tabular-nums"> {{ poblacion.data.value?.totalRegistrosPoblacion ?? 0 }}</strong>
       </span>
       <span>
-        <span class="text-surface-600 dark:text-surface-400">Monto total:</span>
-        <strong class="tabular-nums">
-          {{ formatearMonto(poblacion.data.value?.totalMontoPoblacion ?? 0) }}</strong
-        >
+        <span class="text-surface-600 dark:text-surface-400">Saldo total:</span>
+        <strong class="tabular-nums"> {{ formatearMonto(poblacion.data.value?.totalMontoPoblacion ?? 0) }}</strong>
       </span>
     </div>
 
     <!-- ---------- Carga del Excel ---------- -->
     <section v-if="!soloLectura" class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-3">
-        <input
-          ref="inputArchivo"
-          type="file"
-          class="hidden"
-          accept=".xlsx,.xlsm"
-          @change="onArchivoElegido"
-        />
+        <input ref="inputArchivo" type="file" class="hidden" accept=".xlsx,.xlsm" @change="onArchivoElegido" />
         <Button
           :label="hayPoblacion ? 'Reemplazar población' : 'Cargar población (Excel)'"
           icon="pi pi-upload"
@@ -393,60 +403,61 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <span v-if="archivo" class="text-sm text-surface-600 dark:text-surface-400">{{ archivo.name }}</span>
       </div>
 
+      <Message
+        v-if="retomada && archivo && filas.length"
+        severity="info"
+        size="small"
+        :closable="false"
+        data-testid="carga-retomada"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Retomaste la carga de <strong>{{ archivo.name }}</strong> que dejaste a medias. Todavía no se importó.
+          </span>
+          <Button
+            label="Descartar esta carga"
+            severity="secondary"
+            text
+            size="small"
+            data-testid="descartar-carga"
+            @click="descartarCarga"
+          />
+        </div>
+      </Message>
+
       <Message v-if="errorArchivo" severity="error" size="small" @close="errorArchivo = ''">
         {{ errorArchivo }}
       </Message>
 
-      <!-- Lo que la última importación dejó afuera o no entra al sorteo. No se guarda en el
-           servidor: es la única vez que se puede ver, así que se queda hasta la próxima carga. -->
       <Message
         v-if="hayAvisosImportacion && ultimaImportacion"
         severity="warn"
         size="small"
+        data-testid="avisos-importacion"
         @close="ultimaImportacion = null"
       >
-        <p class="font-medium">Revisa lo que no se importó o no entra a la muestra:</p>
+        <p class="font-medium">Al importar:</p>
         <ul class="list-disc pl-5 mt-1 flex flex-col gap-0.5">
-          <li v-if="ultimaImportacion.omitidasSinSaldo.length">
-            {{ ultimaImportacion.omitidasSinSaldo.length }}
-            {{ ultimaImportacion.omitidasSinSaldo.length === 1 ? 'cliente sin saldo no se importó' : 'clientes sin saldo no se importaron' }}:
-            <template
-              v-for="(o, i) in ultimaImportacion.omitidasSinSaldo.slice(0, MAX_OMITIDAS_LISTADAS)"
-              :key="o.filaExcel"
-              >{{ i ? ', ' : '' }}{{ o.cliente ?? 'sin nombre' }} (fila {{ o.filaExcel }})</template
-            ><template v-if="ultimaImportacion.omitidasSinSaldo.length > MAX_OMITIDAS_LISTADAS">
-              y {{ ultimaImportacion.omitidasSinSaldo.length - MAX_OMITIDAS_LISTADAS }} más</template
-            >.
+          <li v-if="ultimaImportacion.sinSaldo">
+            {{ ultimaImportacion.sinSaldo }}
+            {{ ultimaImportacion.sinSaldo === 1 ? 'registro vino' : 'registros vinieron' }} sin saldo: se
+            importaron igual y pueden salir en el sorteo.
           </li>
           <li v-if="ultimaImportacion.filasNoDatos.length">
             Se saltaron {{ ultimaImportacion.filasNoDatos.length === 1 ? 'la fila' : 'las filas' }}
-            {{ ultimaImportacion.filasNoDatos.join(', ') }}: no identifican a ningún cliente (suelen ser
-            totales o subtotales).
+            {{ ultimaImportacion.filasNoDatos.join(', ') }}: no identifican a ningún registro (suelen ser totales
+            o subtotales).
           </li>
           <li v-if="ultimaImportacion.saldosNegativos || ultimaImportacion.saldosEnCero">
-            <template v-if="ultimaImportacion.saldosNegativos"
-              >{{ ultimaImportacion.saldosNegativos }}
-              {{ ultimaImportacion.saldosNegativos === 1 ? 'saldo negativo' : 'saldos negativos' }}</template
-            ><template v-if="ultimaImportacion.saldosNegativos && ultimaImportacion.saldosEnCero">
-              y </template
-            ><template v-if="ultimaImportacion.saldosEnCero"
-              >{{ ultimaImportacion.saldosEnCero }}
-              {{ ultimaImportacion.saldosEnCero === 1 ? 'saldo en cero' : 'saldos en cero' }}</template
-            >: suman al total de la población, pero no entran a la muestra, ni por sorteo ni como partida
-            específica. Un saldo negativo en cuentas por cobrar es un saldo acreedor: si hay que
-            revisarlo, se hace aparte.
+            {{ ultimaImportacion.saldosNegativos }} con saldo negativo y {{ ultimaImportacion.saldosEnCero }} en
+            cero: se importaron; conviene revisarlos en las observaciones.
           </li>
         </ul>
       </Message>
 
-      <Message
-        v-if="hayPoblacion && !filas.length"
-        severity="secondary"
-        size="small"
-        :closable="false"
-      >
-        Cargar un archivo nuevo <strong>reemplaza</strong> la población actual, las partidas
-        específicas y la muestra ya calculada.
+      <Message v-if="hayPoblacion && !filas.length" severity="secondary" size="small" :closable="false">
+        Cargar un archivo nuevo <strong>reemplaza</strong> la población actual, las partidas específicas y el
+        sorteo.
       </Message>
     </section>
 
@@ -455,11 +466,11 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       <div>
         <h3 :class="claseLabel">Vista previa del archivo</h3>
         <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
-          Todavía no se importó nada. Indica dónde está la cabecera y qué significa cada columna.
+          Todavía no se importó nada. Indica dónde está la cabecera y qué significa cada columna. Ninguna es
+          obligatoria, tampoco el saldo, pero hace falta al menos una.
         </p>
       </div>
 
-      <!-- Solo con más de una hoja: con una sola no hay nada que elegir. -->
       <div v-if="hojas.length > 1" class="flex flex-col gap-1.5 sm:max-w-sm">
         <label for="hojaPoblacion" :class="claseLabel">Hoja</label>
         <Select
@@ -474,8 +485,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           @update:model-value="onCambiarHoja"
         />
         <p class="text-xs text-surface-600 dark:text-surface-400">
-          El archivo tiene {{ hojas.length }} hojas. Elige la que tiene la población; cambiarla
-          vuelve a pedir el mapeo de columnas.
+          El archivo tiene {{ hojas.length }} hojas. Elige la que tiene la población; cambiarla vuelve a pedir el
+          mapeo de columnas.
         </p>
       </div>
 
@@ -485,29 +496,21 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <tr
               v-for="f in filas"
               :key="f.numeroFilaExcel"
-              :class="
-                f.numeroFilaExcel === mapeo.filaCabecera
-                  ? 'bg-primary-50 dark:bg-primary-950/40 font-medium'
-                  : ''
-              "
+              :class="f.numeroFilaExcel === mapeo.filaCabecera ? 'bg-primary-50 dark:bg-primary-950/40 font-medium' : ''"
             >
               <td
                 class="px-2 py-1 text-surface-600 dark:text-surface-400 tabular-nums border-r border-surface-200 dark:border-surface-700"
               >
                 {{ f.numeroFilaExcel }}
               </td>
-              <!-- clave-por-posicion: son las celdas de una fila de la planilla.
-                   La identidad de una celda *es* su columna, y la vista previa
-                   es de solo lectura: no se agrega ni se quita ninguna. -->
-              <td v-for="(celda, i) in f.celdas" :key="i" class="px-2 py-1 whitespace-nowrap">
-                {{ celda }}
-              </td>
+              <!-- clave-por-posicion: la identidad de una celda es su columna, y la vista previa es de solo lectura. -->
+              <td v-for="(celda, i) in f.celdas" :key="i" class="px-2 py-1 whitespace-nowrap">{{ celda }}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div v-if="filas.length" class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <p class="text-xs text-surface-600 dark:text-surface-400" data-testid="filas-mostradas">
           Mostrando las filas 1–{{ hastaFila }} de {{ totalFilas }} de la hoja.
         </p>
@@ -537,23 +540,14 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           />
           <p class="text-xs text-surface-600 dark:text-surface-400">
             Los datos empiezan en la fila siguiente.
-            <span v-if="hayMasFilas">
-              Si la cabecera está más abajo, carga más filas para poder elegirla.
-            </span>
+            <span v-if="hayMasFilas">Si la cabecera está más abajo, carga más filas para poder elegirla.</span>
           </p>
         </div>
 
         <div class="flex flex-col gap-1.5">
           <label for="nombrePoblacion" :class="claseLabel">Nombre de la población</label>
-          <InputText
-            id="nombrePoblacion"
-            v-model="nombrePoblacion"
-            fluid
-            :invalid="!!errorNombre"
-          />
-          <Message v-if="errorNombre" severity="error" size="small" variant="simple">
-            {{ errorNombre }}
-          </Message>
+          <InputText id="nombrePoblacion" v-model="nombrePoblacion" fluid :invalid="!!errorNombre" />
+          <Message v-if="errorNombre" severity="error" size="small" variant="simple">{{ errorNombre }}</Message>
         </div>
 
         <div v-for="campo in CAMPOS_COLUMNA" :key="campo.clave" class="flex flex-col gap-1.5">
@@ -579,9 +573,52 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           size="small"
           :disabled="!!motivoInvalido"
           :loading="importar.isPending.value"
+          data-testid="importar"
           @click="onImportar"
         />
       </div>
+    </section>
+
+    <!-- ---------- Observaciones: el resumen acá, el detalle en .txt ---------- -->
+    <section
+      v-if="hayPoblacion && observaciones.data.value"
+      class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 flex flex-col gap-2"
+      data-testid="observaciones"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 :class="claseLabel">Observaciones sobre la población</h3>
+        <Button
+          label="Descargar detalle (.txt)"
+          icon="pi pi-download"
+          size="small"
+          outlined
+          :loading="descargando"
+          data-testid="descargar-observaciones"
+          @click="onDescargarObservaciones"
+        />
+      </div>
+      <p v-if="!gruposConAlgo.length" class="text-sm text-surface-600 dark:text-surface-400">
+        No hay nada que señalar en los {{ observaciones.data.value.registros }} registros.
+      </p>
+      <ul v-else class="flex flex-col gap-1 text-sm">
+        <li v-for="g in gruposConAlgo" :key="g.clave" :data-testid="`observacion-${g.clave}`">
+          <strong class="tabular-nums">{{ g.cantidad }}</strong> · {{ g.titulo }}
+          <span v-if="g.yaEspecificas" class="text-xs text-surface-600 dark:text-surface-400">
+            ({{ g.yaEspecificas }} ya {{ g.yaEspecificas === 1 ? 'es partida específica' : 'son partidas específicas' }})
+          </span>
+          <span class="block text-xs text-surface-600 dark:text-surface-400">{{ g.sugerencia }}</span>
+        </li>
+      </ul>
+      <p class="text-xs text-surface-600 dark:text-surface-400">
+        <template v-if="observaciones.data.value.materialidadEjecucion != null">
+          La materialidad de ejecución es la de 4.1:
+          {{ formatearMonto(observaciones.data.value.materialidadEjecucion) }}.
+        </template>
+        <template v-else>
+          Sin materialidad de ejecución en 4.1, la regla que la usa no se aplica.
+        </template>
+        Señalan, no marcan: marcar una partida específica es decisión del auditor.
+      </p>
     </section>
 
     <!-- ---------- Población cargada + partidas específicas ---------- -->
@@ -590,20 +627,18 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <div>
           <h3 :class="claseLabel">Partidas específicas</h3>
           <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
-            Marca los saldos que quieras incluir sí o sí, por anómalos o por su tamaño.
+            Marca los registros que se examinan sí o sí. Van enteros a la muestra y no vuelven a entrar al sorteo.
           </p>
         </div>
-        <div class="flex items-center gap-2">
-          <Button
-            v-if="!soloLectura"
-            label="Guardar selección"
-            icon="pi pi-save"
-            size="small"
-            :disabled="!sincronizado"
-            :loading="guardarPartidas.isPending.value"
-            @click="onGuardarPartidas"
-          />
-        </div>
+        <Button
+          v-if="!soloLectura"
+          label="Guardar selección"
+          icon="pi pi-save"
+          size="small"
+          :disabled="!sincronizado"
+          :loading="guardarPartidas.isPending.value"
+          @click="onGuardarPartidas"
+        />
       </div>
 
       <DataTable
@@ -624,140 +659,26 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               :model-value="estaMarcado(data.id)"
               binary
               :disabled="soloLectura"
-              :aria-label="`Marcar el registro ${data.numeroFila ?? data.id} como partida específica`"
+              :aria-label="`Marcar el registro ${data.posicion} como partida específica`"
               @update:model-value="alternar(data.id)"
             />
           </template>
         </Column>
+        <Column field="posicion" header="Reg." class="w-16" />
         <Column field="numeroFila" header="N°" class="w-20" />
         <Column field="codigo" header="Código" class="w-32" />
         <Column field="cliente" header="Cliente" />
         <Column header="Saldo" class="w-40">
           <template #body="{ data }">
-            <span class="tabular-nums">{{ formatearMonto(data.saldo ?? 0) }}</span>
+            <span v-if="data.saldo != null" class="tabular-nums">{{ formatearMonto(data.saldo) }}</span>
+            <span v-else class="text-xs text-surface-600 dark:text-surface-400">sin saldo</span>
           </template>
         </Column>
       </DataTable>
-
-      <!--
-        La revisión de la población (2026-09-24), **debajo de la tabla** y a pedido del usuario: primero el
-        dato, después lo que se observó sobre él. Y antes de los hallazgos, la rúbrica de dónde sale cada
-        umbral, igual que las de 4.1, 4.2 y 4.3.
-
-        SEÑALA, NO MARCA: "Marcar todos" agrega a la selección, que sigue necesitando "Guardar selección". Y
-        los que ya están marcados salen de la lista — se muestra lo que falta mirar, no lo ya decidido.
-      -->
-      <details class="rounded-lg border border-surface-200 dark:border-surface-700 p-3" data-testid="rubrica-revision">
-        <summary class="text-xs font-medium cursor-pointer text-surface-700 dark:text-surface-300">
-          Qué se revisa de la población, y de dónde sale cada umbral
-        </summary>
-
-        <table class="w-full mt-2 text-xs border-collapse" data-testid="tabla-reglas">
-          <thead>
-            <tr class="text-left text-surface-600 dark:text-surface-400">
-              <th class="py-1 pr-2 font-medium">Se señala cuando</th>
-              <th class="py-1 px-2 font-medium">El umbral sale de</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="border-t border-surface-200 dark:border-surface-700">
-              <td class="py-1 pr-2">El saldo llega al intervalo de muestreo</td>
-              <td class="py-1 px-2">
-                <template v-if="revision.data.value?.intervalo">
-                  materialidad de ejecución ÷ factor de confiabilidad =
-                  <span class="tabular-nums">{{ formatearMonto(revision.data.value.intervalo) }}</span>
-                </template>
-                <template v-else>el cálculo de la configuración, que falta completar</template>
-              </td>
-            </tr>
-            <tr class="border-t border-surface-200 dark:border-surface-700">
-              <td class="py-1 pr-2">El saldo llega a la materialidad de ejecución</td>
-              <td class="py-1 px-2">
-                <template v-if="revision.data.value?.materialidadEjecucion">
-                  lo cargado en la configuración =
-                  <span class="tabular-nums">{{
-                    formatearMonto(revision.data.value.materialidadEjecucion)
-                  }}</span>
-                </template>
-                <template v-else>la configuración, que falta completar</template>
-              </td>
-            </tr>
-            <tr class="border-t border-surface-200 dark:border-surface-700">
-              <td class="py-1 pr-2">El saldo es negativo</td>
-              <td class="py-1 px-2 text-surface-600 dark:text-surface-400">no usa umbral</td>
-            </tr>
-            <tr class="border-t border-surface-200 dark:border-surface-700">
-              <td class="py-1 pr-2">El saldo es cero</td>
-              <td class="py-1 px-2 text-surface-600 dark:text-surface-400">no usa umbral</td>
-            </tr>
-            <tr class="border-t border-surface-200 dark:border-surface-700">
-              <td class="py-1 pr-2">El código se repite en la población</td>
-              <td class="py-1 px-2 text-surface-600 dark:text-surface-400">no usa umbral</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p class="mt-2 text-xs text-surface-600 dark:text-surface-400">
-          Un saldo que llega al intervalo entra a la muestra con certeza, no por azar. Los dos primeros
-          umbrales salen del propio cálculo: mientras falte la configuración, esas reglas no se aplican.
-        </p>
-      </details>
-
-      <Message
-        v-if="porRevisar.length"
-        severity="secondary"
-        :closable="false"
-        size="small"
-        data-testid="revision"
-      >
-        <div class="flex flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              <strong>{{ porRevisar.length }}</strong> de
-              {{ revision.data.value?.revisados ?? 0 }} registros conviene revisarlos antes de sortear.
-            </span>
-            <Button
-              v-if="!soloLectura"
-              label="Marcar todos"
-              icon="pi pi-check"
-              size="small"
-              text
-              data-testid="marcar-candidatos"
-              @click="marcarTodosLosCandidatos"
-            />
-          </div>
-
-          <ul class="flex flex-col gap-1">
-            <li
-              v-for="c in porRevisar"
-              :key="c.poblacionElementoId"
-              class="text-xs flex flex-wrap items-baseline gap-x-2"
-              :data-testid="`candidato-${c.poblacionElementoId}`"
-            >
-              <!-- El número de registro va primero: es con lo que se busca la fila en la tabla de arriba. -->
-              <span class="tabular-nums text-surface-600 dark:text-surface-400">
-                N.º {{ c.numeroFila ?? '—' }}
-              </span>
-              <span class="tabular-nums font-medium">{{ formatearMonto(c.saldo) }}</span>
-              <span>{{ c.cliente }}</span>
-              <span class="text-surface-600 dark:text-surface-400">— {{ c.motivos.join(' · ') }}</span>
-            </li>
-          </ul>
-
-          <p
-            v-if="revision.data.value?.importesSinCentavos"
-            class="text-xs text-surface-600 dark:text-surface-400"
-          >
-            Al margen: {{ revision.data.value.importesSinCentavos }} de
-            {{ revision.data.value.revisados }} saldos vienen sin centavos, que puede indicar estimaciones
-            o asientos manuales.
-          </p>
-        </div>
-      </Message>
     </section>
 
     <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
-      Todavía no se cargó ninguna población.
+      Todavía no se cargó ninguna población en este muestreo.
     </p>
   </div>
 </template>

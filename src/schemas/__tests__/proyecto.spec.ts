@@ -121,9 +121,9 @@ describe('schemas/proyecto', () => {
    * dominio. Este test las ata: si mañana se agrega un quinto rol al backend y
    * al dominio pero no al select, el formulario quedaría sin poder elegirlo.
    */
-  it('las opciones de rol cubren exactamente revisores y operativos', () => {
+  it('las opciones de rol cubren exactamente socio, revisores y operativos', () => {
     const valores = ROLES_PROYECTO.map((r) => r.valor).sort()
-    expect(valores).toEqual([...ROLES_REVISOR, ...ROLES_OPERATIVO].sort())
+    expect(valores).toEqual(['SOCIO', ...ROLES_REVISOR, ...ROLES_OPERATIVO].sort())
   })
 })
 

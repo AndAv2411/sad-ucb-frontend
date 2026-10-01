@@ -38,38 +38,60 @@ Siempre `multipart/form-data`, nunca JSON con base64. Los campos que no son el a
 Los endpoints de descarga (`/evidencias/{id}/download`, `/diccionario/{id}/download`) requieren el header `Authorization` — **no se pueden usar como `<a href="...">` directo**, el navegador no manda el header en un link simple. Hay que hacer `fetch`/`axios` con el header, recibir la respuesta como `Blob`, y disparar la descarga desde ahí (`URL.createObjectURL` + link invisible clickeado programáticamente). Con GCS activo (`sad-ucb.storage.tipo=gcs`, todavía no configurado en ningún ambiente real) el endpoint responde `302` con un `Location` a una signed URL en vez del archivo — el mismo código de `fetch` debe seguir la redirección (el comportamiento por defecto de `fetch`/`axios` ya lo hace).
 
 ### Paginación
-Los endpoints paginados (`GET /usuarios`, `GET /proyectos`, `GET /notificaciones`, `GET /muestreo/poblacion`) usan `Pageable` de Spring — query params `?page=0&size=20&sort=campo,asc`. La respuesta trae `content` (el array) y un objeto `page` con `size`, `number`, `totalElements`, `totalPages` (`PagedModel` de Spring Data, no HATEOAS).
+Los endpoints paginados (`GET /usuarios`, `GET /proyectos`, `GET /notificaciones`, `GET /muestreos/{id}/poblacion`) usan `Pageable` de Spring — query params `?page=0&size=20&sort=campo,asc`. La respuesta trae `content` (el array) y un objeto `page` con `size`, `number`, `totalElements`, `totalPages` (`PagedModel` de Spring Data, no HATEOAS).
 
 ### CORS
 Ya configurado — orígenes por defecto `http://localhost:5173` (Vite), `http://localhost:3000` (CRA), `http://localhost:4200` (Angular). Si el dev server corre en otro puerto, hay que agregarlo a la variable de entorno `SAD_UCB_CORS_ALLOWED_ORIGINS` del backend.
 
 ### Roles
 - **Rol de sistema** (`Usuario.rolSistema`): `ADMINISTRADOR` | `USUARIO`. Gestiona usuarios, diccionario y bitácora. **[ACTUALIZACIÓN — 2026-09-20]** Se llamaba `SUPERADMIN` y tenía bypass total sobre cualquier proyecto; ahora su bypass es **de solo lectura**: entra a ver cualquier proyecto sin ser miembro, y recibe **403 en toda escritura** (preparar, aprobar, observar, editar formularios, subir o borrar evidencias, invitar, cambiar roles del equipo). Única excepción: `DELETE /proyectos/{id}`, que conserva. Si tiene que trabajar en un proyecto, hay que invitarlo como miembro. **La UI espeja esta regla** (`usePermisos`, `AvisoSoloLectura`): si no, se dibujan botones que el servidor va a rechazar. **El sistema opera con un único ADMINISTRADOR** — ver la nota de auto-bloqueo en la Figura 27, más abajo.
-- **Rol de proyecto** (`ProyectoMiembro.rol`): `GERENTE`, `SUPERVISOR` (**revisores**) | `SENIOR`, `JUNIOR` (**operativos**). Un operativo prepara contenido/fases; un revisor aprueba u observa. Es por-proyecto: la misma persona puede ser GERENTE en un proyecto y JUNIOR en otro.
+- **Rol de proyecto** (`ProyectoMiembro.rol`): `GERENTE`, `SUPERVISOR` (**revisores**) | `SENIOR`, `JUNIOR` (**operativos**). Un operativo prepara contenido/fases; un revisor aprueba u observa. Es por-proyecto: la misma persona puede ser GERENTE en un proyecto y JUNIOR en otro. **[ACTUALIZACIÓN 2026-09-30, V37]** Se suma `SOCIO` (aprobador) y hay **tres firmas**: cualquier miembro elabora (`preparar`), `GERENTE`/`SUPERVISOR` revisan (`revisar`) y el `SOCIO` aprueba (`aprobar`). Observan revisores y socio. Quien elaboró puede revisar; cada firma queda con nombre y fecha en `FaseResponse` (`preparadoPorNombre`, `revisadoPorNombre`, `aprobadoPorNombre`, `observadoPorNombre` y sus `…En`).
 - Casi todos los endpoints de contenido de un proyecto piden **ser miembro** (cualquier rol) para leer/escribir — solo `preparar` (operativo), `aprobar`/`observar` (revisor), y borrar el proyecto (revisor) piden un rol específico. El detalle está en cada sección de abajo.
 
 ### El encabezado repetido: Preparado / Revisado / Aprobado
-Aparece en **todas** las pantallas de contenido de fase (Figuras 21-25, 26, 29, 30, 31, y las 4 de muestreo). Es siempre el mismo mecanismo, documentado acá una sola vez:
+Aparece en **todas** las pantallas de contenido de fase (Figuras 21-25, 26, 29, 30, 31, y las 4 de muestreo). Es siempre el mismo mecanismo, documentado acá una sola vez. **Los botones van dos veces, arriba en el encabezado y al pie de la sub-fase** (pedido de los clientes, 2026-09-30: no tener que desplazarse en ningún sentido); es el mismo bloque dibujado dos veces (`EncabezadoFase`, prop `destinoAcciones`).
 
 | Acción en la UI | Endpoint | Rol | Body |
 |---|---|---|---|
-| Checkbox "Preparado" | `POST /fases/{id}/preparar` | operativo (SENIOR/JUNIOR) de ese proyecto | ninguno |
-| Retirar de revisión (desde el 2026-09-22) | `POST /fases/{id}/retirar` | operativo (SENIOR/JUNIOR) | ninguno |
-| Checkbox "Revisado" ✓ (aprobar) | `POST /fases/{id}/aprobar` | revisor (GERENTE/SUPERVISOR) | ninguno |
-| Checkbox "Revisado" con comentario (rechazar) | `POST /fases/{id}/observar` | revisor | `{"comentario": "texto obligatorio"}` |
+| Botón "Preparado" (elaborar) | `POST /fases/{id}/preparar` | **cualquier miembro** (desde V37; antes SENIOR/JUNIOR) | ninguno |
+| Retirar de revisión (desde el 2026-09-22) | `POST /fases/{id}/retirar` | cualquier miembro, solo desde `PREPARADO` | ninguno |
+| Botón "Revisado" (V37) | `POST /fases/{id}/revisar` | GERENTE, SUPERVISOR o **SOCIO** (el socio, desde el 2026-09-30), desde `PREPARADO`. Bloquea el contenido (409 en todo PUT/POST/DELETE de contenido). El socio que revisa puede después aprobar: las dos firmas quedan a su nombre | ninguno |
+| Deshacer la revisión (V37) | `POST /fases/{id}/deshacer-revision` | quien puede revisar (gerente, supervisor o socio), desde `REVISADO` → vuelve a `PREPARADO`; historial con `retirada=true` | ninguno |
+| Botón "Aprobado" | `POST /fases/{id}/aprobar` | **SOCIO**, desde `REVISADO` (antes: revisor desde `PREPARADO`). Terminal | ninguno |
+| Botón "Observado" (con comentario) | `POST /fases/{id}/observar` | revisor o socio, desde `PREPARADO` o `REVISADO` | `{"comentario": "texto obligatorio"}` |
 | Ver por qué se observó / historial de cambios | `GET /fases/{id}/historial` | miembro | — |
 | Cargar el estado actual de la fase (para pintar los checkboxes) | `GET /fases/{id}` | miembro | — |
 
-`GET /fases/{id}` devuelve `FaseResponse`: `id, proyectoId, fasePadre, codigo, nombre, orden, estado, preparadoPor, preparadoEn, revisadoPor, revisadoEn, comentarioObservacion`. `estado` es uno de `null | PREPARADO | APROBADO | OBSERVADO`.
+`GET /fases/{id}` devuelve `FaseResponse`: `id, proyectoId, fasePadre, codigo, nombre, orden, estado, preparadoPor, preparadoEn, revisadoPor, revisadoEn, comentarioObservacion`. `estado` es uno de `null | EN_PROCESO | PREPARADO | REVISADO | APROBADO | OBSERVADO`.
 
-**Mapeo estado → etiqueta de UI** (usar esta tabla en toda la app, es la que ya usan los mockups):
+**Mapeo estado → etiqueta de UI** (`ETIQUETA_ESTADO_FASE` en `types/domain.ts`; en pasado, como los botones, desde el 2026-09-30):
 
-| `estado` | Etiqueta |
-|---|---|
-| `null` | "Por iniciar" |
-| `PREPARADO` | "En revisión" |
-| `APROBADO` | "Aprobado" |
-| `OBSERVADO` | "Observado" |
+| `estado` | Etiqueta | Color del Tag |
+|---|---|---|
+| `null` | "Por iniciar" | gris (`secondary`) |
+| `EN_PROCESO` | "En proceso" | azul (`info`), como el "En proceso" del proyecto |
+| `PREPARADO` | "Preparado" | ámbar (`warn`) |
+| `REVISADO` | "Revisado" | `contrast` (era `info` hasta que llegó "En proceso") |
+| `APROBADO` | "Aprobado" | verde (`success`) |
+| `OBSERVADO` | "Observado" | rojo (`danger`) |
+
+**[2026-09-30, V41] "En proceso".** Antes una sub-fase seguía "Por iniciar" aunque tuviera el formulario guardado a
+medias. Ahora **el primer guardado de contenido** (cualquier PUT/POST/DELETE de contenido: formularios, riesgos,
+muestreos, procedimientos, archivos) la pasa de `null` a `EN_PROCESO`, y queda en el historial quién la empezó. No hay
+endpoint propio: lo hace el backend dentro del mismo guardado (si el guardado falla, no cambia). Una `OBSERVADO` sigue
+`OBSERVADO` al guardar (la observación queda a la vista hasta que se vuelva a preparar). Desde `EN_PROCESO` se prepara
+igual que desde `null`, y **retirar de revisión sin observación vuelve a `EN_PROCESO`**, no a "Por iniciar". El
+recordatorio cuenta las `EN_PROCESO` como pendientes. Lo que solo consulta sin guardar (las sugerencias de IA) no la
+cambia. Las sub-fases que ya tenían contenido al aplicar V41 pasaron a `EN_PROCESO`. **En el frontend**, como ningún
+composable de contenido se entera del cambio, `lib/query.ts` invalida `['fases']`, `['proyectos']` y `['dashboard']`
+después de **cualquier** mutación exitosa.
+
+**[2026-09-30] El socio también revisa** (pedido del autor: responde por todo el encargo). Consecuencias: el aviso
+«espera tu revisión» les llega a gerentes y supervisores, y **al socio si el proyecto no tiene ninguno**; la regla que
+no deja quitar ni degradar al último revisor protege ahora al último que **puede revisar** (gerente, supervisor o socio),
+así que con un socio en el equipo el único gerente se puede ir, y el socio pasa a estar protegido si queda como único
+(`motivoRolDejariaSinCobertura` lo espeja en el selector de roles); y el aviso amarillo de `faltaRevisor` con socio dice
+«el socio tendrá que revisar y también aprobar sus sub-fases» en vez de «nadie puede revisar».
 
 **Reglas importantes:**
 - No hay desbloqueo secuencial — cualquier operativo puede preparar cualquier sub-fase en cualquier momento, sin importar el estado de las anteriores (decisión deliberada, contradice a propósito el diseño original documentado en `HANDOFF.md` §6 regla 5).
@@ -96,6 +118,49 @@ Guardar `accessToken`/`refreshToken` en el cliente (localStorage/memoria+cookie 
 | Botón "Iniciar sesión" | navega a Figura 13 | — |
 
 Todo registro público entra con `rolSistema = USUARIO`, fijo — no hay forma de auto-registrarse como ADMINISTRADOR.
+
+### Continuar con Google (2026-09-30, V40) — en las Figuras 13 y 14
+
+**Qué es.** "Iniciar sesión con Google" es OpenID Connect: el botón de Google (Google Identity Services, en ventana
+emergente) le entrega al navegador un **ID token** (`credential`), un JWT firmado por Google que dice quién es la
+persona. El frontend no lo abre ni lo valida: lo reenvía al backend, que comprueba firma (claves públicas de Google),
+emisor, **audiencia = nuestro Client ID**, vencimiento y correo verificado, y devuelve **el mismo par de tokens que
+`/auth/login`**. Desde ahí todo sigue igual (refresh con rotación, logout, RBAC). No se pide acceso a nada de Google en
+nombre del usuario y el *client secret* no se usa.
+
+**Configuración.** El Client ID es público. Va en `VITE_GOOGLE_CLIENT_ID` (frontend, para dibujar el botón) y en
+`SAD_UCB_GOOGLE_CLIENT_ID` (backend, para comprobar la audiencia; en el perfil `dev` ya viene puesto). Sin él, el botón
+no aparece y los endpoints responden 503. **No se limita el dominio** (decisión del 2026-09-30: el sistema se quiere
+ofrecer también fuera de la UCB); si algún día hace falta, `SAD_UCB_GOOGLE_DOMINIOS_PERMITIDOS=ucb.edu.bo` (403 fuera de
+la lista). En la consola de Google (Google Auth Platform → Clients, tipo «Aplicación web») los orígenes son
+`http://localhost` y `http://localhost:5173`; al desplegar se agrega el dominio real. Con el público en **Interno**, solo
+entran cuentas de la organización del proyecto de Google (hoy, ucb.edu.bo): para abrirlo hay que pasarlo a **Externo**.
+
+| Elemento | Endpoint | Notas |
+|---|---|---|
+| Botón «Iniciar sesión con Google» (login) / «Registrarse con Google» (registro) | `POST /auth/google` — body `{credential}` | 200 `TokenResponse`. **404 `title: "Cuenta no registrada"`** con `email` y `nombre` en el cuerpo cuando no hay cuenta: no es un fallo, es la señal para preguntar. **409 «Cuenta existente»**: hay una cuenta con ese correo que no se vincula sola (correo que no es de Google, o la cuenta ya está vinculada a otra cuenta de Google). **401** token inválido o cuenta desactivada; **403** dominio no admitido; **503** sin Client ID o Google sin respuesta. Va por `httpAuth`: un 401 acá no es una sesión vencida. |
+| Diálogo «Crear tu cuenta» (correo de Google + nombre editable) → «Crear mi cuenta» | `POST /auth/google/registro` — body `{credential, nombre}` | 201 `TokenResponse` (ya deja la sesión iniciada). Se reenvía **el mismo** `credential` (dura una hora): no hay que guardar nada entre las dos llamadas. `nombre` vacío = el de Google. Si la cuenta ya existe (doble clic), entra a ella. «Usar otra cuenta de Google» cierra sin crear nada. |
+
+**Cómo se reconoce la cuenta.** Por la cuenta de Google (`sub`), no por el correo. Si todavía no está vinculada pero hay
+una cuenta con ese correo, se vincula sola **solo si Google es el dueño del correo**: Gmail o Google Workspace (las de la
+UCB lo son). Una cuenta de Google creada con un correo de otro proveedor (un Hotmail) recibe 409 y entra con su
+contraseña. La vinculación queda en la bitácora (`USUARIO_GOOGLE_VINCULADO`).
+
+**Por qué se pregunta antes de crear la cuenta.** A los proyectos se entra por invitación al correo. Crear la cuenta en
+silencio dejaba un riesgo concreto: entrar sin querer con el Gmail personal en vez del institucional, quedar con una
+cuenta vacía y no ver nunca la invitación del docente. El diálogo muestra el correo con el que va a quedar.
+
+**Perfil.** `UsuarioResponse` (y `/auth/me`) suman `tienePassword` y `vinculadoConGoogle`. Una cuenta creada con Google
+**no tiene contraseña**: el login con contraseña le responde 401 como a una equivocada, y `POST /auth/cambiar-password`
+409 «Cuenta sin contraseña». En el perfil, en vez de «Cambiar contraseña», ve **«Definir contraseña»**. Mientras no la
+tenga, un **aviso amarillo** en el layout (en todas las pantallas menos el perfil, `AvisoPasswordGoogle`) se lo recuerda,
+con «Ir a mi perfil» y «Ahora no» (oculto hasta cerrar la pestaña); desaparece solo cuando `tienePassword` pasa a
+`true`. Es un aviso y no una notificación porque depende del estado y porque las notificaciones solo llevan a un proyecto
+o a una sub-fase:
+
+| Elemento | Endpoint | Notas |
+|---|---|---|
+| Contraseña + repetirla → botón de Google (hace de «Guardar») | `POST /auth/definir-password` — body `{credential, passwordNueva}` | Con sesión. En vez de la contraseña actual, que no existe, pide un `credential` **recién emitido (hasta 10 minutos) y de la misma cuenta de Google vinculada**: estar logueado no alcanza, porque con una sesión robada se podría fijar una contraseña y quedarse con la cuenta. 204; **no** cierra las demás sesiones (se agregó una credencial, no se cambió). 401 si la confirmación es de otra cuenta o vieja; 409 «Contraseña ya definida» si ya tiene. |
 
 ---
 
@@ -153,7 +218,8 @@ Reemplaza el agregado directo como forma recomendada de sumar gente a un proyect
 | Elemento | Endpoint | Notas |
 |---|---|---|
 | Título, datos del proyecto | `GET /proyectos/{id}` | `ProyectoResponse`, ver Figura 16 para el shape. |
-| Índice de fases (las 11 sub-fases agrupadas en 5 padres, con progreso) | `GET /proyectos/{id}/fases` | `FaseIndiceResponse[] = [{fasePadre, nombreFasePadre, progresoPorcentaje, fases: FaseResumenResponse[]}]`, siempre 5 elementos en ese orden fijo. `FaseResumenResponse {id, codigo, nombre, fasePadre, orden, estado}`. Click en una sub-fase navega a su pantalla correspondiente (ver secciones 4-7). |
+| Índice de fases (las 12 sub-fases agrupadas en 5 padres, con progreso; 11 hasta V36) | `GET /proyectos/{id}/fases` | `FaseIndiceResponse[] = [{fasePadre, nombreFasePadre, progresoPorcentaje, fases: FaseResumenResponse[]}]`, siempre 5 elementos en ese orden fijo. `FaseResumenResponse {id, codigo, nombre, fasePadre, orden, estado}`. Click en una sub-fase navega a su pantalla correspondiente (ver secciones 4-7). |
+| Recordar pendientes (solo revisor) | `POST /proyectos/{id}/recordatorio` | Sin body. `{proyectoId, fasesPendientes: string[], avisados}`: notifica a los operativos las sub-fases por iniciar y observadas. Sin pendientes, `fasesPendientes` vacío y no avisa a nadie. 403 si no es revisor. |
 | "Progreso: X%" por fase padre | mismo `progresoPorcentaje` de arriba | Mide **contenido cargado**, no aprobación: `% de sub-fases con estado != null` (es decir que ya pasaron por `PREPARADO` al menos una vez, sin importar si después quedaron `OBSERVADO` o llegaron a `APROBADO`). Un padre puede estar 100% y "En revisión" al mismo tiempo — eso es correcto, no un bug. |
 | Estado por fila (Aprobado / En revisión / Por iniciar / Observado) | mismo `estado` por sub-fase, mapeado con la tabla de la sección 1 | No hay un campo de estado agregado por fase padre — si necesitás mostrar un solo estado por grupo, es criterio del frontend cómo resumir las 2-3 sub-fases (por ejemplo: "la más avanzada", o "Observado" si alguna lo está). |
 | Botón "Nuevo Hallazgo" | `POST /proyectos/{id}/hallazgos` | body `HallazgoRequest {condicion, criterio, causa, efecto, recomendacion}` (todos opcionales como texto libre — sin validación `@NotBlank` en el backend, decisión de dejarlo abierto). Cualquier miembro puede crear/editar/borrar hallazgos (`esMiembro`, no se restringe a revisor). `GET /proyectos/{id}/hallazgos` para listarlos, `PUT /hallazgos/{id}` para editar, `DELETE /hallazgos/{id}` para borrar — no hay pantalla propia en el mockup para listarlos/editarlos, pero el endpoint está listo si hace falta agregar una. |
@@ -236,6 +302,8 @@ Mismo layout para las dos — comparten catálogo de ciclos y el mismo mecanismo
 | Listado de cuestionarios subidos | `GET /proyectos/{id}/evidencias?contexto=CUESTIONARIO_CI` (agregá `&cicloId=N` si además filtrás por ciclo, y/o `&faseId=N` para traer solo las de una sub-fase puntual — los tres filtros son independientes y opcionales) | Array de `EvidenciaResponse`. `subidoPor` es solo el **id numérico** del usuario — para mostrar el nombre, cruzalo contra `GET /proyectos/{id}/miembros`. `faseId` es útil sobre todo para el bloque "Documentos de respaldo" (`contexto=OTRO`, presente en las 11 sub-fases): sin `faseId` el listado por proyecto trae mezclados los `OTRO` de todas las sub-fases; con `?faseId={id}&contexto=OTRO` trae solo los de esta pantalla, sin recortar en el cliente. |
 | Botón "Descargar" por fila | `GET /evidencias/{id}/download` (blob + header Authorization) | Cualquier miembro del proyecto puede descargar cualquier evidencia, sin importar quién la subió. |
 | Botón "Eliminar" por fila | `DELETE /evidencias/{id}` | Mismo criterio — cualquier miembro puede borrar, no solo quien subió. 409 si la fase ya está `APROBADO`. |
+| Botón "Subir versión nueva" por fila (2026-09-30, V38) | `POST /evidencias/{id}/versiones` (multipart: `archivo`, `descripcion` opcional) | **Cualquier miembro**, aunque el archivo sea de otro. Hereda sub-fase, contexto y ciclo; sin descripción conserva la anterior. La nueva (`version` +1, `anteriorId`) reemplaza a la vigente en el listado; la anterior queda con `reemplazadaEn` y se descarga desde el historial. 409 «Versión no disponible» si ya fue reemplazada o el contexto no admite versiones (`POBLACION_MUESTREO`, `MPA_*`). Avisa a quien subió la anterior; bitácora `EVIDENCIA_NUEVA_VERSION`. Borrar (solo el autor) borra la vigente y la anterior vuelve a serlo; borrar una ya reemplazada da 409. |
+| Etiqueta «vN» → historial | `GET /evidencias/{id}/versiones` | De la vigente a la original, sin las borradas. Miembro de la evidencia. |
 | Estado de cada ciclo ("Completo" / "Falta el flujograma") | Cruce manual: por cada ciclo, ¿hay alguna evidencia con `contexto=FLUJOGRAMA` y ese mismo `cicloId`? | Se pide `GET /proyectos/{id}/evidencias?contexto=FLUJOGRAMA` **una sola vez y sin `faseId`** (ese contexto solo existe en 3.2) y se agrupa por `cicloId` en el cliente: `armarCiclosConEmparejamiento` en `src/lib/ciclos.ts`. |
 
 ### Figura 26 — Flujogramas (3.2)
@@ -254,64 +322,81 @@ Idéntico a la Figura 25, dos únicos cambios:
 | Campo | Endpoint | Notas |
 |---|---|---|
 | Toda la pantalla, al cargar | `GET /fases/{id}/materialidad` | `MaterialidadResponse {empresaPie, puntoReferencia, valorBase, rangoPieMin, rangoPieMax, porcentajeSeleccionado, materialidadCriterioMin, materialidadCriterioMax, valorCalculado, valorRedondeado, rangoDesempenoMin, rangoDesempenoMax, porcentajeDesempeno, valorDesempenoCalculado, valorDesempenoRedondeado}`. 200 con todo en `null`/`false` si no se llenó (`MaterialidadResponse.vacio()`). |
-| Checkbox "Empresa PIE o listada en bolsa", Punto de referencia, Valor base, Rango PIE % (min-max), % seleccionado, tabla "Materialidad global" (celda Redondeo), tabla "Materialidad de desempeño" (% desempeño, celda Redondeo) → "Guardar" | `PUT /fases/{id}/materialidad` | Body `MaterialidadRequest {empresaPie, puntoReferencia (máx 60 char, texto libre — el dropdown "Utilidad antes de impuestos" es solo sugerencia del frontend, no un enum), valorBase, rangoPieMin, rangoPieMax, porcentajeSeleccionado, valorRedondeado, porcentajeDesempeno, valorDesempenoRedondeado}`. **Importante:** `materialidadCriterioMin/Max`, `valorCalculado` y `valorDesempenoCalculado` son **de solo lectura, calculados por el servidor** — no van en el request, no se pueden editar a mano, se recalculan solos a partir de `valorBase`+`rangoPieMin/Max`+`porcentajeSeleccionado`/`porcentajeDesempeno`. Los campos "Redondeo" (`valorRedondeado`, `valorDesempenoRedondeado`) sí los escribe el usuario — es el criterio del auditor, no una fórmula. **[2026-09-23]** La materialidad de desempeño también tiene un **rango** (`rangoDesempenoMin`/`Max`, en puntos porcentuales, opcional): se elige primero y `porcentajeDesempeno` tiene que caer dentro (400 `"porcentajeDesempeno: ..."` si no). Lo mismo vale para `porcentajeSeleccionado` y el rango PIE (desde el 2026-09-22). Los bordes cuentan como dentro, y sin rango no se compara: que se elija antes lo exige la pantalla, no el API. Además, los siete campos numéricos rechazan negativos y pasarse de la columna (400). **[2026-09-23]** `valorDesempenoCalculado` sale de `valorRedondeado` y, **si viene en `null`, de `valorCalculado`** (hay prácticas de la cátedra que no redondean: 1.965.925,82 × 75 % = 1.474.444,37). El rango por base lo sugiere el frontend desde una tabla confirmada por dos casos (ingresos y total activo 0,5–1 % PIE / 0,5–3 % no PIE; utilidad antes de impuestos 3–5 % / 3–10 %; patrimonio 0,5–2 % / 1–5 %), y `empresaPie` decide la columna; el API no impone ninguna de las dos cosas. |
+| Checkbox "Empresa PIE o listada en bolsa", Punto de referencia, Valor base, Rango PIE % (min-max), % seleccionado, tabla "Materialidad global" (celda Redondeo), tabla "Materialidad de desempeño" (% desempeño, celda Redondeo) → "Guardar" | `PUT /fases/{id}/materialidad` | Body `MaterialidadRequest {empresaPie, puntoReferencia (máx 60 char, texto libre — el dropdown "Utilidad antes de impuestos" es solo sugerencia del frontend, no un enum), valorBase, rangoPieMin, rangoPieMax, porcentajeSeleccionado, valorRedondeado, porcentajeDesempeno, valorDesempenoRedondeado}`. **Importante:** `materialidadCriterioMin/Max`, `valorCalculado` y `valorDesempenoCalculado` son **de solo lectura, calculados por el servidor** — no van en el request, no se pueden editar a mano, se recalculan solos a partir de `valorBase`+`rangoPieMin/Max`+`porcentajeSeleccionado`/`porcentajeDesempeno`. Los campos "Redondeo" (`valorRedondeado`, `valorDesempenoRedondeado`) sí los escribe el usuario — es el criterio del auditor, no una fórmula. **[2026-09-23]** La materialidad de desempeño también tiene un **rango** (`rangoDesempenoMin`/`Max`, en puntos porcentuales, opcional): se elige primero y `porcentajeDesempeno` tiene que caer dentro (400 `"porcentajeDesempeno: ..."` si no). Lo mismo vale para `porcentajeSeleccionado` y el rango PIE (desde el 2026-09-22). Los bordes cuentan como dentro, y sin rango no se compara: que se elija antes lo exige la pantalla, no el API. Además, los siete campos numéricos rechazan negativos y pasarse de la columna (400). **[2026-09-23]** `valorDesempenoCalculado` sale de `valorRedondeado` y, **si viene en `null`, de `valorCalculado`** (hay prácticas de la cátedra que no redondean: 1.965.925,82 × 75 % = 1.474.444,37). El rango por base lo sugiere el frontend desde una tabla confirmada por dos casos (ingresos y total activo 0,5–1 % PIE / 0,5–3 % no PIE; utilidad antes de impuestos 3–5 % / 3–10 %; patrimonio 0,5–2 % / 1–5 %), y `empresaPie` decide la columna; el API no impone ninguna de las dos cosas. **[2026-09-30, V35]** `resultadoNormalizado` y `resultadoNormalizadoDesempeno` (en el cuerpo y en la respuesta), y `resultadoNormalizado` en cada elemento de `materialidadesEspecificas`: un dato que escribe el auditor, puede ser negativo y no entra en ningún cálculo. |
 | Link "Subir estados financieros" | `POST /evidencias` con `contexto="ESTADOS_FINANCIEROS"`, `faseId` de 4.1 | Evidencia aparte, no es parte del formulario de materialidad — mismo mecanismo genérico que las demás subidas de archivo (ver Figura 25). |
 
 ### Figura 30 — Evaluación de riesgos (4.3)
 | Elemento | Endpoint | Notas |
 |---|---|---|
 | Botón "Sugerencias de riesgos IA" | — | **Atenuado/deshabilitado con nota "Próximamente"** — diseñado (`HANDOFF.md` §7) pero bloqueado hasta el sprint de IA. No hay ningún endpoint detrás todavía. |
-| Tabla "Matriz de riesgos", al cargar | `GET /fases/{id}/riesgos` | `RiesgoResponse[] {id, faseId, descripcion, categoria, manejoRiesgo, impacto, probabilidad, puntuacion, riesgoInherente, riesgoControl, riesgoIncorreccionMaterial, riesgoDeteccion, estrategiaControl, comentarios, sugeridoPorIa, referenciaNia, creadoEn, version}`. **[ACTUALIZACIÓN — 2026-09-17]** `puntuacion`, `riesgoInherente` y `riesgoIncorreccionMaterial` los calcula el servidor: se muestran, nunca se envían. |
-| Fila nueva → "Guardar" | `POST /fases/{id}/riesgos` | Body `RiesgoRequest {descripcion (@NotBlank), categoria (máx 60), manejoRiesgo, impacto, probabilidad, estrategiaControl, comentarios, referenciaNia (máx 50), riesgoControl, riesgoDeteccion}`. **Modelo de riesgo de auditoría (2026-09-17):** los dos últimos son `ALTO`\|`MODERADO`\|`BAJO` y opcionales. El **riesgo inherente** es la banda de `puntuacion` (1–5 bajo · 6–12 moderado · 15–25 alto, `lib/riesgo.ts`), y el de **incorrección material** sale de inherente × control; los dos son de solo lectura. El de detección lo sugiere el sistema como inverso del de incorrección material, pero se guarda lo que elija el auditor. `manejoRiesgo`: `"MITIGAR"`\|`"ACEPTAR"`\|`"TRANSFERIR"`\|`"EVITAR"`. `impacto`/`probabilidad`: enteros **1 a 5**. |
+| Tabla "Matriz de riesgos", al cargar | `GET /fases/{id}/riesgos` | `RiesgoResponse[] {id, faseId, descripcion, cicloId, cicloNombre, manejoRiesgo, impacto, probabilidad, puntuacion, riesgoInherente, riesgoControl, riesgoIncorreccionMaterial, riesgoDeteccion, estrategiaControl, comentarios, sugeridoPorIa, referenciaNia, creadoEn, version}`. **[ACTUALIZACIÓN — 2026-09-17]** `puntuacion`, `riesgoInherente` y `riesgoIncorreccionMaterial` los calcula el servidor: se muestran, nunca se envían. |
+| Fila nueva → "Guardar" | `POST /fases/{id}/riesgos` | Body `RiesgoRequest {descripcion (@NotBlank), cicloId (un ciclo del mismo proyecto, si no 400 `cicloId: …`; **[2026-09-30, V35]** reemplaza a `categoria`), manejoRiesgo, impacto, probabilidad, estrategiaControl, comentarios, referenciaNia (máx 50), riesgoControl, riesgoDeteccion}`. **Modelo de riesgo de auditoría (2026-09-17):** los dos últimos son `ALTO`\|`MODERADO`\|`BAJO` y opcionales. El **riesgo inherente** es la banda de `puntuacion` (1–5 bajo · 6–12 moderado · 15–25 alto, `lib/riesgo.ts`), y el de **incorrección material** sale de inherente × control; los dos son de solo lectura. El de detección lo sugiere el sistema como inverso del de incorrección material, pero se guarda lo que elija el auditor. `manejoRiesgo`: `"MITIGAR"`\|`"ACEPTAR"`\|`"TRANSFERIR"`\|`"EVITAR"`. `impacto`/`probabilidad`: enteros **1 a 5**. |
 | Editar una fila | `PUT /riesgos/{id}` | Mismo body que crear. |
 | Borrar una fila | `DELETE /riesgos/{id}` | — |
-| Mapa de calor (grilla 5×5 debajo de la tabla) | `GET /fases/{id}/riesgos/mapa-calor` | `CeldaMapaCalor[] {impacto, probabilidad, puntuacion, cantidadRiesgos}` — una celda por cada combinación impacto×probabilidad que tenga al menos un riesgo (no vienen las 25 combinaciones si algunas están en cero, chequealo). **[ACTUALIZACIÓN — 2026-09-17]** El mapa no cambió, pero su banda ya no es solo color: **es el riesgo inherente**, y por eso el backend ahora también la calcula (la necesita para el documento del MPA), con los mismos cortes. El Excel de referencia (`0105_Risk-Assessment-Spreadsheet.xlsm`, hoja "Heat Map") tiene un ejemplo de esquema de colores, pero es solo inspiración visual. |
-| Botón "Sugerencias IA" → diálogo con Aceptar / Editar y aceptar / Descartar | `POST /fases/{id}/riesgos/sugerencias-ia` (sin cuerpo) | **[2026-09-28]** Punto 1 del candado. Responde `{sugerencias: [{descripcion, categoria, impacto, probabilidad, referenciaNia, justificacion}], cuestionariosLeidos, cuestionariosOmitidos: [{nombreArchivo, motivo}], normasConsultadas, contextoRecortado, modelo}` **sin guardar nada**. Aceptar = `POST /fases/{id}/riesgos` con `sugeridoPorIa: true` (solo al crear; al editar se ignora y la marca queda). Tarda ~1 minuto con el modelo local: timeout largo. **409** "Base de conocimientos vacía", **503** IA no disponible, **400** fuera de 4.3. Solo miembros (el administrador no miembro recibe 403, como en toda escritura). |
+| Mapa de calor (grilla 5×5 debajo de la tabla) | `GET /fases/{id}/riesgos/mapa-calor` (opcional `?cicloId=` para contar solo los riesgos de un ciclo, **2026-09-30**) | `CeldaMapaCalor[] {impacto, probabilidad, puntuacion, cantidadRiesgos}` — una celda por cada combinación impacto×probabilidad que tenga al menos un riesgo (no vienen las 25 combinaciones si algunas están en cero, chequealo). **[ACTUALIZACIÓN — 2026-09-17]** El mapa no cambió, pero su banda ya no es solo color: **es el riesgo inherente**, y por eso el backend ahora también la calcula (la necesita para el documento del MPA), con los mismos cortes. El Excel de referencia (`0105_Risk-Assessment-Spreadsheet.xlsm`, hoja "Heat Map") tiene un ejemplo de esquema de colores, pero es solo inspiración visual. |
+| Botón "Sugerencias IA" → diálogo con Aceptar / Editar y aceptar / Descartar | `POST /fases/{id}/riesgos/sugerencias-ia` (sin cuerpo) | **[2026-09-28]** Punto 1 del candado. Responde `{sugerencias: [{descripcion, cicloId, cicloNombre (el ciclo del proyecto que eligió la IA, o `null`), impacto, probabilidad, referenciaNia, justificacion}], cuestionariosLeidos, cuestionariosOmitidos: [{nombreArchivo, motivo}], normasConsultadas, contextoRecortado, modelo}` **sin guardar nada**. Aceptar = `POST /fases/{id}/riesgos` con `sugeridoPorIa: true` (solo al crear; al editar se ignora y la marca queda). Tarda ~1 minuto con el modelo local: timeout largo. **409 «Consulta en curso»** si ya hay una consulta a la IA para esa sub-fase (desde el 2026-09-29: una a la vez, ver `ConsultasIaEnCurso`); **409** "Base de conocimientos vacía", **503** IA no disponible, **400** fuera de 4.3. Solo miembros (el administrador no miembro recibe 403, como en toda escritura). |
 | Botón "Descargar como imagen" (recomendado, no en el mockup original) | Exportar el mapa de calor renderizado a PNG del lado del cliente, luego `POST /evidencias` con `contexto="ANALISIS_RIESGO"` | `ANALISIS_RIESGO` está reservado en el enum desde el baseline, sin usar hasta ahora. Subir esa imagen la deja disponible para el anexo del borrador del MPA (ver Figura 31). |
 
-### Figura 32 — Muestreo: carga de población, paso 1/2 (4.2.1, vista previa y mapeo)
+### Sub-fase 4.2 — Muestreo aleatorio simple (V39, 2026-09-30)
+
+**Cambio de contrato completo: reemplaza a la MUS de la NIA 530 que había desde el 2026-09-22.** Auditoría pidió
+reproducir el muestreo como lo hace CaseWare IDEA (*Random Record Sampling*): el auditor fija **cuántos registros** y un
+**número inicial aleatorio (semilla)**, opcionalmente un rango de registros y si se permiten duplicados, y con la
+misma población, las mismas partidas específicas y esos parámetros el sorteo da **exactamente los mismos registros**.
+Sus palabras: *"No hay cálculos por detrás. Es selección randómica."* Las partidas específicas marcadas antes **no
+vuelven a entrar al sorteo**. Se fue todo lo de la MUS: materialidad de ejecución, incorrección esperada, riesgo,
+factor de confiabilidad, intervalo, arranque aleatorio, `calculo`, `ejecucion` y `POST /confirmar`.
+
+Tres cambios de forma:
+
+- **Varios muestreos por sub-fase** (uno por población: cuentas por cobrar, inventarios…). Los endpoints de un
+  muestreo cuelgan de `/muestreos/{id}`, no de la fase. El permiso es el mismo, miembro del proyecto
+  (`esMiembroDeMuestreo`): el administrador que no es miembro solo lee.
+- **Los registros se numeran 1..N en el orden del Excel** (`posicion`, la columna «Reg.» de la pantalla). Sobre esa
+  numeración trabajan el rango y el sorteo, igual que el número de registro de IDEA. `numeroFila` sigue siendo el
+  número que trae la planilla, si se mapeó.
+- **El saldo es opcional al importar**: no todas las poblaciones tienen un importe por registro. Hace falta al menos
+  una columna. Un registro sin saldo **se importa y puede salir sorteado**; antes se omitía.
+
+El sorteo usa `java.util.Random(semilla)`, cuyo algoritmo fija la especificación de Java: el mismo en cualquier
+máquina y versión. Sin duplicados es un Fisher–Yates parcial; con duplicados, extracciones independientes. La
+semilla **reproduce dentro de SAD-UCB, no en IDEA**: la misma semilla en IDEA da otra muestra, porque su generador
+es otro. Lo que se anota en el papel de trabajo es la semilla, el tamaño, el rango y los duplicados.
+
+### Figura 32 — Lista de muestreos y carga de población (4.2, paso 1)
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Botón "Subir Excel de población" | `POST /fases/{id}/muestreo/poblacion/vista-previa` (multipart, campo `archivo`) | **No persiste nada.** `PoblacionVistaPreviaResponse {hojas: HojaExcelDto[], hoja, filas: FilaPreviewDto[], desdeFila, hastaFila, totalFilas}` — desde el 2026-09-22 trae las hojas **visibles** del libro (`HojaExcelDto {indice, nombre}`, con `indice` = posición real en el libro, contando las ocultas) y la previsualizada. `hoja` es un parámetro opcional de esta llamada y de `POST /poblacion`: sin ella se usa la primera hoja visible; una inexistente u oculta da 400. Hay que mandar a la importación la misma que se previsualizó. `FilaPreviewDto {numeroFilaExcel (1-based), celdas: string[]}` — una tanda de 30 filas del Excel, **todas las columnas, sin ningún mapeo aplicado**. **[2026-09-24]** `desdeFila` (parámetro opcional, 1-based) pide la tanda que arranca ahí, y la respuesta la acota con `desdeFila`/`hastaFila`/`totalFilas`: antes eran 15 filas fijas y una planilla con carátula era imposible de mapear, porque la fila del encabezado no aparecía para poder elegirla. Una tanda que empieza después del final no es un error: viene vacía. `totalFilas` cuenta el **contenido**, no los renglones que Excel dejó creados: la planilla de BEBA termina en la 472 y declara 1000. El cliente **acumula** las tandas en vez de reemplazarlas. **[2026-09-24]** Se aceptan `.xlsx` y `.xlsm`, y el formato se decide por el **contenido** del archivo (la firma ZIP), no por el tipo MIME que declare el cliente: el mismo `.xlsx` llega como `application/octet-stream` desde una máquina sin Excel instalado y antes se rechazaba. Un `.xls` de Excel 97-2003 da 400 diciendo cómo convertirlo. Los Excel reales de población no tienen layout fijo (filas de metadata antes del encabezado, columnas no contiguas) — por eso este paso es necesario, no es opcional. **[2026-09-22]** En `POST /poblacion`, `colNumeroFila`, `colCodigo` y `colCliente` son opcionales (sin número se usa la fila del Excel). La respuesta suma `omitidasSinSaldo [{filaExcel, numeroRegistro, cliente}]`, `filasNoDatos` (totales saltados), `saldosNegativos` y `saldosEnCero`: los clientes sin saldo se omiten, las filas que no identifican a nadie se saltan, y los saldos como texto aceptan `2.181,61` y `2,181.61`, con guion o paréntesis como negativo. |
-| Campos "Fila de encabezado", "Columna Nro. fila", "Columna Código", "Columna Cliente", "Columna Saldo" | el usuario los completa mirando la vista previa cruda | **Todos los índices son 0-based** (la primera fila/columna del Excel es el índice `0`), aunque `numeroFilaExcel` en la respuesta de vista previa se muestra 1-based para lectura humana — restale 1 al armar el form, o mostrale al usuario directamente el índice 0-based y listo. `filaHeader` es el índice de la **primera fila de datos** (la fila siguiente al encabezado real), no el índice del encabezado en sí — el parser arranca a leer datos exactamente desde esa fila, inclusive. |
-| Botón "Importar población" | `POST /fases/{id}/muestreo/poblacion` (multipart) | Campos: `archivo`, `nombrePoblacion` (opcional — si se omite, usa el nombre del archivo), `filaHeader`, `colNumeroFila`, `colCodigo`, `colCliente`, `colSaldo` (los 5 últimos como texto/número en el multipart, no JSON). **Reemplazo completo** — importar de nuevo borra las filas de población y de muestreo ya calculadas. También guarda el Excel original como evidencia (`contexto="POBLACION_MUESTREO"`) automáticamente, no hace falta subirlo aparte. Devuelve `PoblacionResumenResponse {poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion}`. 400 si alguna fila de datos tiene la columna de número de fila o saldo no numérica (`ArchivoInvalidoException`, con el número de fila real del Excel en el mensaje). |
+| Botones con los muestreos de la sub-fase, al cargar | `GET /fases/{id}/muestreos` | `MuestreoResumenResponse[] {id, nombre, poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion, tamanoMuestra, ejecutadoEn}`, en orden de creación. `ejecutadoEn` en `null` = sin sorteo vigente. Lista vacía si no hay ninguno. |
+| "Nuevo muestreo" | `POST /fases/{id}/muestreos` | Body `{nombre}` (obligatorio, máx 150). 201 con `MuestreoConfiguracionResponse` (ver Figura 33). 400 fuera de la 4.2. |
+| "Borrar muestreo" | `DELETE /muestreos/{id}` | 204. Se lleva su población y su muestra. La pantalla pide confirmación. |
+| Botón "Subir Excel de población" | `POST /fases/{id}/muestreos/vista-previa` (multipart, campo `archivo`, opcionales `hoja` y `desdeFila`) | **No persiste nada** y cuelga de la fase, no de un muestreo. `PoblacionVistaPreviaResponse {hojas: HojaExcelDto[], hoja, filas: FilaPreviewDto[], desdeFila, hastaFila, totalFilas}` sin cambios: hojas **visibles** (`HojaExcelDto {indice, nombre}`, `indice` = posición real en el libro), tandas de 30 filas (`FilaPreviewDto {numeroFilaExcel (1-based), celdas: string[]}`) que el cliente acumula, `totalFilas` contando contenido y no renglones creados. `.xlsx` y `.xlsm` por firma ZIP; un `.xls` da 400 con instrucciones. |
+| Campos "Fila de encabezado" y columnas | el usuario los completa mirando la vista previa | **Índices 0-based.** `filaHeader` es la **primera fila de datos**. Columnas `colNumeroFila`, `colCodigo`, `colCliente`, `colSaldo`: **las cuatro opcionales, al menos una** (si no, 400 «Indica al menos una columna…»). |
+| Botón "Importar población" | `POST /muestreos/{id}/poblacion` (multipart) | Campos `archivo`, `nombrePoblacion` (opcional, si no el nombre del archivo), `hoja`, `filaHeader`, y las columnas. 201 con `PoblacionResumenResponse {poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion, sinSaldo, filasNoDatos: number[], saldosNegativos, saldosEnCero}`. `sinSaldo` son registros **importados** sin importe (ya no hay `omitidasSinSaldo`); `filasNoDatos` son las filas de totales o vacías que se saltaron. **Reemplazo completo**: borra la población anterior, las partidas específicas, el sorteo y el rango (el de otra población no tiene por qué valer). Guarda el Excel como evidencia `POBLACION_MUESTREO`. |
 
-### Figura 32b — Muestreo: población importada (4.2.1, resultado)
+### Figura 32b — Población importada, observaciones y partidas específicas (4.2, paso 1)
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Encabezado (nombre de población, total registros, total monto) + tabla, al cargar | `GET /fases/{id}/muestreo/poblacion?page=0&size=N` | `PoblacionPaginadaResponse {elementos: PoblacionElementoResponse[], pagina, totalPaginas, totalElementos, poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion}`. `PoblacionElementoResponse {id, numeroFila, codigo, cliente, saldo, seleccionado}` — `seleccionado` indica si esa fila ya está marcada como partida específica. |
-| Checkbox "Partida específica" por fila → confirmar selección | `POST /fases/{id}/muestreo/partidas-especificas` | Body `{poblacionElementoIds: [id1, id2, ...]}` — **reemplazo completo del conjunto seleccionado**, no un toggle individual. Mandá siempre la lista completa de ids que deberían quedar marcados (los que ya estaban + los nuevos, menos los que se desmarcaron), no solo el que cambió. **[2026-09-24]** `GET /fases/{id}/muestreo/revision` devuelve `RevisionPoblacionDto {intervalo, materialidadEjecucion, revisados, importesSinCentavos, candidatos}` — la revisión **aritmética** de la población, que ocupa el lugar que el diseño le daba a la IA en esta sub-fase. Seis reglas: saldo ≥ intervalo, saldo ≥ materialidad de ejecución, negativos, ceros y códigos repetidos. Las dos con umbral lo toman del modelo y, si el cuestionario está incompleto, no se aplican — `intervalo` y `materialidadEjecucion` vienen en `null` para que la pantalla lo diga. `importesSinCentavos` es un **recuento**, no un motivo: como motivo marcaba 93 de 462 filas de la planilla real y ahogaba a los 11 candidatos de verdad. Se calcula al vuelo y no se guarda. **SEÑALA, no marca**: confirmar sigue siendo `POST /partidas-especificas`. Nada que ver con `candidato_ia`, que es de la IA. |
-| Botón "Identificar candidatos con IA" | — | Atenuado/"Próximamente" — mismo criterio que Figura 30, sin backend todavía. |
+| Tabla de la población | `GET /muestreos/{id}/poblacion?page=0&size=N` | `PoblacionPaginadaResponse {elementos, pagina, totalPaginas, totalElementos, poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion}`. `PoblacionElementoResponse {id, posicion, numeroFila, codigo, cliente, saldo (puede ser null), seleccionado}`, ordenada por `posicion`. |
+| Tarjeta "Observaciones" | `GET /muestreos/{id}/observaciones` | Reemplaza a `/muestreo/revision`. `ObservacionesResponse {materialidadEjecucion, registros, grupos: [{clave, titulo, sugerencia, cantidad, yaEspecificas}], importesSinCentavos}`. Claves: `SOBRE_MATERIALIDAD` (saldo ≥ la materialidad de **desempeño de 4.1**, redondeada si la hay o si no la calculada; el grupo no aparece si 4.1 no la tiene y `materialidadEjecucion` viene `null`), `SIN_SALDO`, `NEGATIVO`, `CERO`, `CODIGO_REPETIDO`. Vienen todos los grupos aplicables, también con `cantidad` 0 (la pantalla muestra solo los que tienen algo); `yaEspecificas` cuenta los que ya están marcados. `importesSinCentavos` es un recuento, no un grupo. **Señala, no marca.** |
+| Botón "Descargar detalle (.txt)" | `GET /muestreos/{id}/observaciones.txt` | `text/plain; charset=UTF-8`, `Content-Disposition: attachment`: el mismo resumen **con cada registro listado** (reg., código, cliente, saldo en «Bs 1.234,56» o «US$» según la moneda del proyecto). Con `Authorization`, así que se descarga como Blob. Pedido de auditoría: *observaciones como documento descargable*. |
+| Checkbox "Partida específica" por fila → guardar | `POST /muestreos/{id}/partidas-especificas` | Body `{poblacionElementoIds: [...]}`, **reemplazo completo del conjunto**. 204. Deja sin efecto el sorteo vigente: cambia qué registros pueden salir. |
 
-### Figura 33 — Muestreo: configuración (4.2.2)
-
-**[2026-09-22] Cambio de contrato, la pantalla hay que rehacerla.** El cuestionario viejo mezclaba dos muestreos distintos y pedía a mano números que la norma dice cómo derivar. Ahora el auditor toma **cuatro decisiones** (más la justificación para el papel de trabajo) y el sistema calcula el resto, mostrando cada paso. Lo que se fue: `valorMonetarioPoblacion`, `factorConfianza`, `desviacionesEsperadas`, `reduccionRiesgoPruebasControles`, `reduccionRiesgoOtrosProcedimientos`. `justificacionFactorConfianza` ahora se llama `justificacion`.
-
+### Figura 33 — Parámetros del sorteo y ficha de la prueba (4.2, paso 2)
 | Campo | Endpoint | Notas |
 |---|---|---|
-| Toda la pantalla, al cargar | `GET /fases/{id}/muestreo` | `MuestreoConfiguracionResponse {poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion, valorPartidasEspecificas, valorPoblacionSujetaAMuestreo, materialidadEjecucion, incorreccionEsperada, riesgoIncorreccionMaterial, otrosProcedimientosSustantivos, justificacion, calculo, ejecucion, version}`. Tres bloques: la **población** (los 5 primeros, solo lectura, vienen del Excel importado), el **cuestionario** (los 5 del medio, editables) y lo **derivado** (`calculo` y `ejecucion`). |
-| Materialidad de ejecución, Incorrección esperada, Riesgo de incorrección material, ¿Otros procedimientos sustantivos?, Justificación → "Guardar" | `PUT /fases/{id}/muestreo` | Body `MuestreoConfiguracionRequest {materialidadEjecucion, incorreccionEsperada, riesgoIncorreccionMaterial, otrosProcedimientosSustantivos, justificacion, version}`. `materialidadEjecucion` es la que se fijó en 4.1 y debe ser > 0; `incorreccionEsperada` es monetaria y opcional (omitirla = esperar cero errores); `riesgoIncorreccionMaterial` es `"ALTO"`\|`"MODERADO"`\|`"BAJO"` y normalmente se copia de la matriz de 4.3; `otrosProcedimientosSustantivos` es un checkbox (¿hay revisión analítica u otra prueba sustantiva sobre la misma afirmación?). **400** si la incorrección esperada, ampliada por el factor de expansión, llega a la materialidad de ejecución: ahí no hay muestra posible y el mensaje lo explica. Guardar **invalida** la muestra ya ejecutada (`ejecucion` vuelve a `null`). |
-| Bloque "Cómo se calcula" (solo lectura, se actualiza con cada guardado) | `calculo` del mismo `GET`/`PUT` | `CalculoMuestreoDto {riesgoAceptacionIncorrecta, factorConfiabilidad, factorExpansion, incorreccionEsperadaAjustada, intervalo, tamanoMuestra}`. Es `null` mientras falte la materialidad o el riesgo. `riesgoAceptacionIncorrecta` viene en tanto por uno (`0.0500` = 5 %). `factorExpansion` e `incorreccionEsperadaAjustada` vienen en `null` cuando no se espera ninguna incorrección, que es el caso habitual: no los muestres, esa línea no explica nada si no hay nada que ampliar. Mostralo como la cadena de la NIA 530: riesgo valorado → riesgo de aceptación incorrecta → factor → intervalo → tamaño. **El factor ya no se teclea**: sale de `-ln(riesgo)`, que es la tabla del AICPA que el auditor copiaba a mano. |
-| Bloque "Muestra ejecutada" (solo lectura) | `ejecucion` del mismo `GET` | `EjecucionMuestreoDto {arranqueAleatorio, elementosSeleccionados}`. `null` si todavía no se ejecutó, o si se cambió el cuestionario, la población o las partidas específicas después — o sea: si viene, la muestra que hay corresponde a lo que muestra `calculo`, y el intervalo y el tamaño de la corrida son los de ahí, no se repiten acá. `elementosSeleccionados` (filas sorteadas, sin contar las partidas específicas) suele ser **menor** que `calculo.tamanoMuestra` (unidades monetarias): un saldo mayor al intervalo cubre varias posiciones y se examina una sola vez. `arranqueAleatorio` va en el papel de trabajo: con él y el intervalo, la muestra se reconstruye. |
-| Botón "Ejecutar muestreo aleatorio" | `POST /fases/{id}/muestreo/ejecutar` | Sin body. Calcula sobre la población sujeta a muestreo y corre la selección sistemática (arranque aleatorio + recorrido por intervalo monetario). Devuelve `MuestreoElementoResponse[]` — navegá a la Figura 34 con este resultado (o volvé a pedirlo con `GET .../resultado`). **400** si falta la materialidad, falta el riesgo o no hay población importada. |
+| Toda la pantalla, al cargar | `GET /muestreos/{id}` | `MuestreoConfiguracionResponse {id, faseId, nombre, poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion, partidasEspecificas, finalidadPrueba, cuentaExaminada, objetivoPrueba, poblacionProbada, unidadMuestreo, procedimiento, definicionError, justificacion, tamanoMuestra, semilla, registroDesde, registroHasta, permitirDuplicados, registrosElegibles, ejecutadoEn, elementosSorteados, version}`. `registrosElegibles` = los del rango que no son partida específica: lo que dice «Pueden salir N de M registros». `registroDesde`/`registroHasta` en `null` = del 1 al último. |
+| Nombre, ficha (ocho textos), tamaño, semilla, desde/hasta, duplicados → "Guardar" | `PUT /muestreos/{id}` | Body `MuestreoConfiguracionRequest {nombre (obligatorio, máx 150), finalidadPrueba, cuentaExaminada, objetivoPrueba, poblacionProbada, unidadMuestreo, procedimiento, definicionError, justificacion (máx 5000 cada uno), tamanoMuestra (>0), semilla (0 a 2^53−1), registroDesde, registroHasta (>0), permitirDuplicados, version}`. 400 si `registroDesde > registroHasta`. 409 «Conflicto de edición» con `version` vieja. **Solo cambiar un parámetro del sorteo lo deja sin efecto**; editar la ficha o el nombre no toca la muestra. La semilla **se conserva** siempre: es un parámetro, no el resultado. La semilla la puede generar el cliente (el botón «Generar», `crypto.getRandomValues`, hasta 2.147.483.647) o dejarse vacía: el backend genera una al sortear y la guarda. |
+| Botón "Sortear" | `POST /muestreos/{id}/ejecutar` | Sin body. Devuelve `ResultadoMuestreoResponse` (Figura 34). **400 «Configuración de muestreo inválida»** si no hay población, falta el tamaño, `registroHasta` pasa del último registro, o sin duplicados se piden más registros de los que hay en el rango (el mensaje dice cuántos pueden salir y qué cambiar). Volver a sortear sin cambiar nada da la misma muestra. |
 
-Las fórmulas, por si la pantalla las muestra: `intervalo = (materialidadEjecucion − incorreccionEsperada × factorExpansion) / factorConfiabilidad`, `tamaño = CEILING(valorPoblacionSujetaAMuestreo / intervalo)`. Sin incorrección esperada es la de siempre, `materialidadEjecucion / factorConfiabilidad`. El detalle de por qué cada factor es el que es está en `ModeloMuestreoMum` (backend), con la NIA 530 y la tabla del AICPA citadas.
-
-Nota: las partidas específicas se marcan en la Figura 32b, no acá. Sí cambian esta pantalla: salen de `valorPoblacionSujetaAMuestreo` y entran a `valorPartidasEspecificas`, porque se examinan al 100 % y no son muestreo. Marcarlas o desmarcarlas también invalida la muestra ejecutada.
-
-**Cómo lo muestra el frontend (2026-09-23).** El factor **no se escribe**. La pantalla muestra el cálculo como una
-lista de pasos, con los riesgos **en porcentaje** (igual que 4.1): riesgo de aceptación incorrecta (`0,0833` → *8,33 %*),
-la confianza que se busca (`1 − riesgo` → *91,67 %*), el factor de confiabilidad ya calculado (*2,49*), el intervalo y el
-tamaño. Cambiar el cuestionario sin guardar avisa que el cálculo está desactualizado: `calculo` es el del último guardado.
-La materialidad de ejecución se **sugiere** desde la global calculada de 4.1 y sigue siendo editable. "Ejecutar" avisa en el
-campo si falta la materialidad o el riesgo, en vez de esperar el 400.
-
-### Figura 34 — Muestreo: resultado de la muestra (4.2.3)
+### Figura 34 — Resultado de la muestra (4.2, paso 3)
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Tabla "Puntos de partida específicos" + tabla "Selección aleatoria", al cargar | `GET /fases/{id}/muestreo/resultado` | `MuestreoElementoResponse[] {id, tipo, numeroRegistro, cliente, saldo}` — `tipo` es `"PARTIDA_ESPECIFICA"` \| `"ALEATORIO"`, separá la respuesta en las dos tablas filtrando por ese campo. |
-| Botón "Volver a generar" | `POST /fases/{id}/muestreo/ejecutar` (mismo endpoint que en Figura 33) | Corre una nueva selección aleatoria (las partidas específicas no cambian, son las que ya estaban marcadas). |
-| Botón "Confirmar muestra" | `POST /fases/{id}/muestreo/confirmar` | Sin body. Devuelve `MuestreoElementoResponse[]`. **Solo valida que ya se ejecutó — no cambia el estado de la fase** (la fase sigue necesitando su propio `preparar`/`aprobar` por separado, ver sección 1). Es a propósito: deja la puerta abierta a que la IA ajuste las partidas específicas más adelante sin invalidar un muestreo ya "aprobado" en el sentido de fase. |
+| Parámetros + tabla, al cargar | `GET /muestreos/{id}/resultado` | `ResultadoMuestreoResponse {ejecutadoEn, semilla, tamanoMuestra, registroDesde, registroHasta, permitirDuplicados, partidasEspecificas, sorteados, elementos}`. `ejecutadoEn` en `null` = no hay sorteo vigente (y `elementos` vacío). `MuestreoElementoResponse {id, tipo ("PARTIDA_ESPECIFICA" \| "ALEATORIO"), posicion, numeroRegistro, codigo, cliente, saldo}`: primero las partidas específicas, después los sorteados por `posicion`. Con duplicados, un registro puede aparecer más de una vez. |
+| Botón "Descargar en Excel" (2026-09-30) | `GET /muestreos/{id}/resultado.xlsx` | Papel de trabajo generado al vuelo, siempre del sorteo vigente, con tres hojas: **Muestra** (proyecto, entidad y gestión; población, método, tamaño, semilla, rango, fecha del sorteo, cuántas específicas y sorteados, la nota de reproducción y las tres firmas de la 4.2; la tabla N°, Tipo, Reg., N° de registro, Código, Cliente, Saldo y el total), **Ficha de la prueba** y **Población** (todos los registros, con los de la muestra resaltados y marcados «Partida específica», «Sorteado» o «Sorteado (n veces)»). Los saldos van como **números** con formato de miles; los totales, como fórmulas con su valor ya calculado; la **semilla como texto**, porque Excel guarda 15 cifras y una semilla de 16 se redondearía. Nombre: «Muestreo - <nombre>.xlsx». **409 «Sin sorteo»** si todavía no se sorteó (la pantalla solo ofrece el botón con un sorteo vigente). Sin columnas para el resultado de la prueba: evaluar la muestra es ejecución, fuera del alcance. |
+| Preparado / Revisado / Aprobado | igual que la sección 1 | El resultado **no** manda la sub-fase a revisión, y ya no hay "Confirmar muestra": la firma es la de la sub-fase. |
+
+**Alcance (acordado con los tutores):** solo planificación. El sistema diseña y sortea la muestra; evaluar sus
+resultados (proyectar errores, NIA 530 párrafos 14–15) es ejecución y queda fuera.
 
 ---
 
@@ -326,15 +411,19 @@ campo si falta la materialidad o el riesgo, en vez de esperar el 400.
 | Botón "Revisión IA" | — | Atenuado/"Próximamente" — sin backend, mismo criterio que las demás integraciones de IA. |
 | Checkboxes Preparado/Revisado/Aprobado del encabezado | igual que la sección 1 | No son un estado propio del MPA — son el mecanismo genérico de la fase. |
 
-### Sub-fase 5.1 — Programa de auditoría (Figura 35) — formulario desde el 2026-09-28
+### Sub-fase 5.1 — Asuntos clave de auditoría — nueva desde el 2026-09-30 (V36)
+Todavía **sin formulario propio** (auditoría dijo que será parecido a los hallazgos). La pantalla muestra el aviso de
+"sin implementar", el encabezado de estado y los documentos de respaldo (`contexto=OTRO`), que sí funcionan.
+
+### Sub-fase 5.3 — Planificación detallada: programa de auditoría (Figura 35) — era la 5.1 hasta el 2026-09-30
 Antes era "solo subida de archivos"; ahora es un CRUD de procedimientos como la matriz de 4.3, **y la subida sigue** (`POST /evidencias`, `contexto="PROGRAMA_AUDITORIA"`) para el programa en su formato original.
 
 | Acción | Endpoint | Detalle |
 |---|---|---|
-| Listar | `GET /fases/{id}/procedimientos` | Solo 5.1 (400 en otra). `ProcedimientoResponse[] {id, faseId, riesgoId, riesgoDescripcion, cicloId, cicloNombre, procedimiento, asercion, responsableId, responsableNombre, referenciaPapelTrabajo, referenciaNia, sugeridoPorIa, justificacionAceptacion, creadoEn, version}`, en el orden en que se cargaron. Los nombres ya vienen resueltos; si el riesgo se borró, `riesgoId` y `riesgoDescripcion` llegan `null` (ON DELETE SET NULL). |
-| Agregar | `POST /fases/{id}/procedimientos` | Body `{procedimiento (obligatorio, ≤5000), riesgoId, cicloId, asercion, responsableId, referenciaPapelTrabajo (≤20), referenciaNia (≤50), sugeridoPorIa, justificacionAceptacion}`. `riesgoId` tiene que ser un riesgo de la 4.3 **del mismo proyecto**, `cicloId` un ciclo del proyecto y `responsableId` un miembro: si no, 400 `campo: motivo`. `asercion`: `EXISTENCIA`, `OCURRENCIA`, `INTEGRIDAD`, `EXACTITUD`, `VALORACION`, `CORTE`, `CLASIFICACION`, `DERECHOS_OBLIGACIONES`, `PRESENTACION`. |
+| Listar | `GET /fases/{id}/procedimientos` | Solo 5.3 (400 en otra, también en la 5.1 nueva). `ProcedimientoResponse[] {id, faseId, riesgoId, riesgoDescripcion, cicloId, cicloNombre, procedimiento, aserciones (lista, en el orden del catálogo; **2026-09-30**: puede haber más de una), responsable, referenciaPapelTrabajo, referenciaNia, sugeridoPorIa, justificacionAceptacion, creadoEn, version}`, en el orden en que se cargaron. Los nombres ya vienen resueltos; si el riesgo se borró, `riesgoId` y `riesgoDescripcion` llegan `null` (ON DELETE SET NULL). |
+| Agregar | `POST /fases/{id}/procedimientos` | Body `{procedimiento (obligatorio, ≤5000), riesgoId, cicloId, aserciones (lista), responsable (texto, ≤260), referenciaPapelTrabajo (≤20), referenciaNia (≤50), sugeridoPorIa, justificacionAceptacion}`. `riesgoId` tiene que ser un riesgo de la 4.3 **del mismo proyecto**, `cicloId` un ciclo del proyecto: si no, 400 `campo: motivo`. `responsable` es texto libre desde V34 (2026-09-29): la pantalla ofrece primero el equipo del encargo de 2.1 («Nombre · Cargo», puede no tener cuenta) y después los miembros («Nombre · Rol»); el backend no lo valida contra ninguna lista. `asercion`: `EXISTENCIA`, `OCURRENCIA`, `INTEGRIDAD`, `EXACTITUD`, `VALORACION`, `CORTE`, `CLASIFICACION`, `DERECHOS_OBLIGACIONES`, `PRESENTACION`. |
 | Editar / borrar | `PUT` / `DELETE /procedimientos/{id}` | `version` para el bloqueo optimista (409). Uno ajeno o inexistente: 403. |
-| "Sugerir procedimientos con IA" | `POST /fases/{id}/procedimientos/sugerencias-ia` | Punto 2 del candado. **No guarda nada.** `{sugerencias: [{riesgoId, riesgoDescripcion, procedimiento, asercion, referenciaNia, justificacion}], riesgosConsultados: [{id, descripcion}], riesgosSinConsultar, normasConsultadas, modelo}`. Consulta hasta 4 riesgos por vez —primero los que no tienen procedimientos, luego por puntuación— y hasta 4 sugerencias. ~1–2 min con el modelo local. **409** "Sin riesgos evaluados" (matriz de 4.3 vacía) o "Base de conocimientos vacía"; **503** IA no disponible. Aceptar = `POST /fases/{id}/procedimientos` con `sugeridoPorIa: true` y `justificacionAceptacion`. |
+| "Sugerir procedimientos con IA" | `POST /fases/{id}/procedimientos/sugerencias-ia` | Punto 2 del candado. **No guarda nada.** `{sugerencias: [{riesgoId, riesgoDescripcion, cicloId (el del riesgo), procedimiento, aserciones, referenciaNia, justificacion}], riesgosConsultados: [{id, descripcion}], riesgosSinConsultar, normasConsultadas, modelo}`. Consulta hasta 4 riesgos por vez —primero los que no tienen procedimientos, luego por puntuación— y hasta 4 sugerencias. ~1–2 min con el modelo local. **409 «Consulta en curso»** si ya hay una consulta a la IA para esa sub-fase (desde el 2026-09-29: una a la vez, ver `ConsultasIaEnCurso`); **409** "Sin riesgos evaluados" (matriz de 4.3 vacía) o "Base de conocimientos vacía"; **503** IA no disponible. Aceptar = `POST /fases/{id}/procedimientos` con `sugeridoPorIa: true` y `justificacionAceptacion`. |
 
 **Justificación de la aceptación (2026-09-28, 4.3 y 5.1):** crear con `sugeridoPorIa: true` exige `justificacionAceptacion` (al menos 10 caracteres, máx. 2000) → si no, 400 `justificacionAceptacion: …`. En un elemento cargado a mano se ignora. Al editar uno de la IA, si viene la reemplaza y si no viene queda la que tenía. Se devuelve en `RiesgoResponse` y `ProcedimientoResponse`.
 
@@ -379,9 +468,8 @@ solo se marca como leída.
 
 | Función | Dónde aparecería en los mockups | Estado |
 |---|---|---|
-| Sugerencias de riesgos por IA | Figura 30 | Diseñado (`HANDOFF.md` §7), sin implementar — bloqueado por el método de pago de Gemini. |
-| Identificar candidatos de muestreo por IA | Figura 32b | Ídem. |
-| Revisión del MPA por IA | Figura 31 | Ídem. |
+| Identificar candidatos de muestreo por IA | Figura 32b | **Descartado (2026-09-30).** Su lugar lo ocupan las observaciones de la población (`GET /muestreos/{id}/observaciones`), que son reglas fijas y no un modelo. Las sugerencias de riesgos (4.3) y de procedimientos (5.3) por IA sí existen desde el 2026-09-28/29. |
+| Revisión del MPA por IA | Figura 31 | Diseñado (`HANDOFF.md` §7), sin implementar. |
 | Notificación de invitación con botones de acción integrados | Figura 15 | La invitación en sí existe (§3.2); lo que falta es que `Notificacion` traiga un id de invitación estructurado — hoy hay que cruzar dos endpoints a mano en el frontend. |
 | Despliegue real a GCS (`sad-ucb.storage.tipo=gcs`) | — | El código existe (`GcsStorageService`) pero nunca se probó contra un bucket real — no hay cuenta de GCP todavía. Todo el almacenamiento hoy es local (`sad-ucb.storage.tipo=local`, por defecto). |
 | Notificaciones por correo (solo in-app hoy) | — | No decidido si hace falta — implicaría proveedor SMTP. |
@@ -397,6 +485,9 @@ solo se marca como leída.
 | POST | `/auth/login` | 13 | público |
 | POST | `/auth/refresh` | — | público (requiere refresh token válido) |
 | POST | `/auth/logout` | — | autenticado |
+| POST | `/auth/google` | 13, 14 | público (requiere un ID token de Google) |
+| POST | `/auth/google/registro` | 13, 14 | público (requiere un ID token de Google) |
+| POST | `/auth/definir-password` | perfil | autenticado, cuenta sin contraseña |
 | GET | `/auth/me` | — | autenticado |
 | GET | `/usuarios?q=&activo=` (ambos opcionales) | 27 | ADMINISTRADOR |
 | POST | `/usuarios` | 27 | ADMINISTRADOR |
@@ -424,10 +515,12 @@ solo se marca como leída.
 | PATCH | `/notificaciones/{id}/leer` | 15 | dueño de la notificación |
 | GET | `/fases/{id}` | todas las de fase | miembro de la fase |
 | GET | `/fases/{id}/historial` | todas las de fase | miembro de la fase |
-| POST | `/fases/{id}/preparar` | todas las de fase | operativo de la fase |
-| POST | `/fases/{id}/retirar` | todas las de fase | operativo de la fase |
-| POST | `/fases/{id}/aprobar` | todas las de fase | revisor de la fase |
-| POST | `/fases/{id}/observar` | todas las de fase | revisor de la fase |
+| POST | `/fases/{id}/preparar` | todas las de fase | miembro de la fase |
+| POST | `/fases/{id}/retirar` | todas las de fase | miembro de la fase |
+| POST | `/fases/{id}/revisar` | todas las de fase | gerente, supervisor o socio de la fase |
+| POST | `/fases/{id}/deshacer-revision` | todas las de fase | gerente, supervisor o socio de la fase |
+| POST | `/fases/{id}/aprobar` | todas las de fase | socio de la fase |
+| POST | `/fases/{id}/observar` | todas las de fase | revisor o socio de la fase |
 | GET/PUT | `/fases/{id}/entorno-externo` | 21 | miembro de la fase |
 | GET/PUT | `/fases/{id}/naturaleza-entidad` | 22 | miembro de la fase |
 | GET/PUT | `/fases/{id}/alcance-objetivo` | 23 | miembro de la fase |
@@ -442,15 +535,18 @@ solo se marca como leída.
 | POST | `/evidencias` | 25, 26, 29, 30 | miembro de la fase |
 | GET | `/proyectos/{id}/evidencias?contexto=&cicloId=&faseId=` (los tres opcionales) | 25, 26 | miembro |
 | GET | `/evidencias/{id}/download` | 25, 26 | miembro de la evidencia |
+| POST | `/evidencias/{id}/versiones` | 25, 26 | miembro de la evidencia |
+| GET | `/evidencias/{id}/versiones` | 25, 26 | miembro de la evidencia |
 | DELETE | `/evidencias/{id}` | 25, 26 | miembro de la evidencia |
-| POST | `/fases/{id}/muestreo/poblacion/vista-previa` | 32 | miembro de la fase |
-| POST | `/fases/{id}/muestreo/poblacion` | 32 | miembro de la fase |
-| GET | `/fases/{id}/muestreo/poblacion` | 32b | miembro de la fase |
-| POST | `/fases/{id}/muestreo/partidas-especificas` | 32b | miembro de la fase |
-| GET/PUT | `/fases/{id}/muestreo` | 33 | miembro de la fase |
-| POST | `/fases/{id}/muestreo/ejecutar` | 33, 34 | miembro de la fase |
-| GET | `/fases/{id}/muestreo/resultado` | 34 | miembro de la fase |
-| POST | `/fases/{id}/muestreo/confirmar` | 34 | miembro de la fase |
+| GET/POST | `/fases/{id}/muestreos` | 32 | miembro de la fase |
+| POST | `/fases/{id}/muestreos/vista-previa` | 32 | miembro de la fase |
+| GET/PUT/DELETE | `/muestreos/{id}` | 32, 33 | miembro del proyecto del muestreo |
+| POST/GET | `/muestreos/{id}/poblacion` | 32, 32b | miembro del proyecto del muestreo |
+| POST | `/muestreos/{id}/partidas-especificas` | 32b | miembro del proyecto del muestreo |
+| GET | `/muestreos/{id}/observaciones`, `/muestreos/{id}/observaciones.txt` | 32b | miembro del proyecto del muestreo |
+| POST | `/muestreos/{id}/ejecutar` | 33, 34 | miembro del proyecto del muestreo |
+| GET | `/muestreos/{id}/resultado` | 34 | miembro del proyecto del muestreo |
+| GET | `/muestreos/{id}/resultado.xlsx` | 34 | miembro del proyecto del muestreo |
 | GET | `/fases/{id}/mpa` | 31 | miembro de la fase |
 | GET | `/fases/{id}/mpa/borrador` | 31 | miembro de la fase |
 | POST | `/fases/{id}/mpa/final` | 31 | miembro de la fase |

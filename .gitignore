@@ -55,3 +55,8 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# Credenciales de Google OAuth descargadas de la consola: traen el client_secret.
+# Viven fuera del repo (Documentos/SAD-UCB-credenciales); el Client ID va en las variables de entorno.
+OAuth.json
+client_secret*.json

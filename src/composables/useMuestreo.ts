@@ -1,75 +1,87 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
-  confirmarMuestreo,
+  borrarMuestreo,
+  crearMuestreo,
   ejecutarMuestreo,
-  getConfiguracion,
+  getMuestreo,
+  getObservaciones,
   getPoblacion,
   getResultado,
-  getRevisionPoblacion,
-  guardarConfiguracion,
+  guardarMuestreo,
   guardarPartidasEspecificas,
   importarPoblacion,
+  listarMuestreos,
   vistaPreviaPoblacion,
-  type ConfiguracionMuestreo,
   type ImportarPoblacionArgs,
+  type MuestreoGuardar,
 } from '@/api/muestreo'
 
+/**
+ * Consultas del muestreo (4.2). Desde V39 hay varios por sub-fase: la lista va por fase y todo lo
+ * demás por muestreo. Cualquier escritura invalida la clave entera: importar, marcar partidas o
+ * cambiar un parámetro dejan sin efecto el sorteo, así que la lista, la configuración, las
+ * observaciones y el resultado cambian juntos.
+ */
 export const CLAVE_MUESTREO = ['muestreo'] as const
 
-const habilitado = (faseId: MaybeRefOrGetter<number>) =>
-  computed(() => Number.isInteger(toValue(faseId)) && toValue(faseId) > 0)
-
-const claveDe = (faseId: MaybeRefOrGetter<number>, ...resto: unknown[]) =>
-  computed(() => [...CLAVE_MUESTREO, toValue(faseId), ...resto])
-
-export function usePoblacion(faseId: MaybeRefOrGetter<number>, pagina: MaybeRefOrGetter<number>) {
-  return useQuery({
-    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(faseId), 'poblacion', toValue(pagina)]),
-    queryFn: () => getPoblacion(toValue(faseId), { page: toValue(pagina), size: 20 }),
-    enabled: habilitado(faseId),
+const valido = (id: MaybeRefOrGetter<number | null | undefined>) =>
+  computed(() => {
+    const v = toValue(id)
+    return v != null && Number.isInteger(v) && v > 0
   })
-}
 
-export function useConfiguracionMuestreo(faseId: MaybeRefOrGetter<number>) {
-  return useQuery({
-    queryKey: claveDe(faseId, 'configuracion'),
-    queryFn: () => getConfiguracion(toValue(faseId)),
-    enabled: habilitado(faseId),
-  })
-}
-
-/**
- * La revisión aritmética de la población. Depende de la población **y** del cuestionario —el intervalo
- * sale de ahí—, así que cuelga de la clave de la fase y se invalida con todo lo demás.
- */
-export function useRevisionPoblacion(faseId: MaybeRefOrGetter<number>) {
-  return useQuery({
-    queryKey: claveDe(faseId, 'revision'),
-    queryFn: () => getRevisionPoblacion(toValue(faseId)),
-    enabled: habilitado(faseId),
-  })
-}
-
-export function useResultadoMuestreo(faseId: MaybeRefOrGetter<number>) {
-  return useQuery({
-    queryKey: claveDe(faseId, 'resultado'),
-    queryFn: () => getResultado(toValue(faseId)),
-    enabled: habilitado(faseId),
-  })
-}
-
-/**
- * Todo lo que toca la población o la configuración invalida **toda** la clave
- * de la fase: importar reinicia la muestra, y ejecutar cambia el resultado y
- * también el intervalo y el tamaño que viven en la configuración.
- */
-function useInvalidarTodo(faseId: MaybeRefOrGetter<number>) {
+function useInvalidar() {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: [...CLAVE_MUESTREO, toValue(faseId)] })
+  return () => qc.invalidateQueries({ queryKey: CLAVE_MUESTREO })
 }
 
-/** No persiste nada: solo lee el archivo para armar el mapeo. */
+export function useMuestreos(faseId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, 'fase', toValue(faseId)]),
+    queryFn: () => listarMuestreos(toValue(faseId)),
+    enabled: valido(faseId),
+  })
+}
+
+export function useCrearMuestreo(faseId: MaybeRefOrGetter<number>) {
+  const invalidar = useInvalidar()
+  return useMutation({
+    mutationFn: (nombre: string) => crearMuestreo(toValue(faseId), nombre),
+    onSuccess: invalidar,
+  })
+}
+
+export function useBorrarMuestreo() {
+  const invalidar = useInvalidar()
+  return useMutation({ mutationFn: (id: number) => borrarMuestreo(id), onSuccess: invalidar })
+}
+
+export function useMuestreo(muestreoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'configuracion']),
+    queryFn: () => getMuestreo(toValue(muestreoId)),
+    enabled: valido(muestreoId),
+  })
+}
+
+export function useGuardarMuestreo(muestreoId: MaybeRefOrGetter<number>) {
+  const invalidar = useInvalidar()
+  return useMutation({
+    mutationFn: (body: MuestreoGuardar) => guardarMuestreo(toValue(muestreoId), body),
+    onSuccess: invalidar,
+  })
+}
+
+export function usePoblacion(muestreoId: MaybeRefOrGetter<number>, pagina: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'poblacion', toValue(pagina)]),
+    queryFn: () => getPoblacion(toValue(muestreoId), { page: toValue(pagina), size: 20 }),
+    enabled: valido(muestreoId),
+  })
+}
+
+/** Por fase: la vista previa no guarda nada y no necesita muestreo. */
 export function useVistaPreviaPoblacion(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
     mutationFn: ({
@@ -84,41 +96,39 @@ export function useVistaPreviaPoblacion(faseId: MaybeRefOrGetter<number>) {
   })
 }
 
-export function useImportarPoblacion(faseId: MaybeRefOrGetter<number>) {
-  const invalidar = useInvalidarTodo(faseId)
+export function useImportarPoblacion(muestreoId: MaybeRefOrGetter<number>) {
+  const invalidar = useInvalidar()
   return useMutation({
-    mutationFn: (args: ImportarPoblacionArgs) => importarPoblacion(toValue(faseId), args),
+    mutationFn: (args: ImportarPoblacionArgs) => importarPoblacion(toValue(muestreoId), args),
     onSuccess: invalidar,
   })
 }
 
-export function useGuardarPartidasEspecificas(faseId: MaybeRefOrGetter<number>) {
-  const invalidar = useInvalidarTodo(faseId)
+export function useGuardarPartidasEspecificas(muestreoId: MaybeRefOrGetter<number>) {
+  const invalidar = useInvalidar()
   return useMutation({
-    mutationFn: (ids: number[]) => guardarPartidasEspecificas(toValue(faseId), ids),
+    mutationFn: (ids: number[]) => guardarPartidasEspecificas(toValue(muestreoId), ids),
     onSuccess: invalidar,
   })
 }
 
-export function useGuardarConfiguracionMuestreo(faseId: MaybeRefOrGetter<number>) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: ConfiguracionMuestreo) => guardarConfiguracion(toValue(faseId), body),
-    onSuccess: (data) => {
-      // El `PUT` devuelve el objeto en memoria, no lo persistido. Acá coincide
-      // porque los montos son `NUMERIC(_,2)` y ya se mandan con dos decimales;
-      // donde no coincidía era en materialidad, que por eso relee.
-      qc.setQueryData([...CLAVE_MUESTREO, toValue(faseId), 'configuracion'], data)
-    },
+export function useObservaciones(muestreoId: MaybeRefOrGetter<number>, habilitado: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'observaciones']),
+    queryFn: () => getObservaciones(toValue(muestreoId)),
+    enabled: computed(() => valido(muestreoId).value && toValue(habilitado)),
   })
 }
 
-export function useEjecutarMuestreo(faseId: MaybeRefOrGetter<number>) {
-  const invalidar = useInvalidarTodo(faseId)
-  return useMutation({ mutationFn: () => ejecutarMuestreo(toValue(faseId)), onSuccess: invalidar })
+export function useResultadoMuestreo(muestreoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'resultado']),
+    queryFn: () => getResultado(toValue(muestreoId)),
+    enabled: valido(muestreoId),
+  })
 }
 
-export function useConfirmarMuestreo(faseId: MaybeRefOrGetter<number>) {
-  const invalidar = useInvalidarTodo(faseId)
-  return useMutation({ mutationFn: () => confirmarMuestreo(toValue(faseId)), onSuccess: invalidar })
+export function useEjecutarMuestreo(muestreoId: MaybeRefOrGetter<number>) {
+  const invalidar = useInvalidar()
+  return useMutation({ mutationFn: () => ejecutarMuestreo(toValue(muestreoId)), onSuccess: invalidar })
 }

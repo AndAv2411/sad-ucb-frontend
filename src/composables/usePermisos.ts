@@ -1,6 +1,6 @@
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { esRevisor, esOperativo, type RolProyecto } from '@/types/domain'
+import { esDireccion, esSocio, puedeRevisarRol, type RolProyecto } from '@/types/domain'
 
 /**
  * Helper de RBAC dinamico: el rol NO es global, depende del proyecto abierto
@@ -35,11 +35,20 @@ export function usePermisos(rolEnProyecto: MaybeRefOrGetter<RolProyecto | null |
      * equipo: todo lo que muestre la pantalla es de solo lectura.
      */
     soloLecturaPorAdministracion: computed(() => auth.esAdministrador && !esMiembroReal.value),
-    /** Grupo revisor: aprueba / observa fases. */
-    puedeRevisar: computed(() => esRevisor(rol.value)),
-    /** Grupo operativo: prepara fases (marca "Preparado"). */
-    puedePreparar: computed(() => esOperativo(rol.value)),
-    /** Borrar el proyecto: revisores del proyecto, o el administrador del sistema. */
-    puedeBorrarProyecto: computed(() => auth.esAdministrador || esRevisor(rol.value)),
+    /**
+     * Elaborar (marcar "Preparado") y retirar: **cualquier miembro** desde el 2026-09-30 (antes solo
+     * senior y junior). Auditoría pidió que todos puedan llenar la sub-fase.
+     */
+    puedePreparar: computed(() => esMiembroReal.value),
+    /** Revisar y deshacer la revisión: gerente, supervisor o socio (el socio, desde el 2026-09-30). */
+    puedeRevisar: computed(() => puedeRevisarRol(rol.value)),
+    /** Aprobar: el socio. */
+    puedeAprobar: computed(() => esSocio(rol.value)),
+    /** Observar: revisores o socio. */
+    puedeObservar: computed(() => esDireccion(rol.value)),
+    /** Recordar pendientes, evaluar al equipo: revisores o socio. */
+    puedeDirigir: computed(() => esDireccion(rol.value)),
+    /** Borrar el proyecto: revisores o socio del proyecto, o el administrador del sistema. */
+    puedeBorrarProyecto: computed(() => auth.esAdministrador || esDireccion(rol.value)),
   }
 }

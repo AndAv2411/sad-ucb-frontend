@@ -10,20 +10,21 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useEvidencias, useBorrarEvidencia, useSubirEvidencia } from '@/composables/useEvidencias'
 import { useMiembros } from '@/composables/useProyectos'
 import { useAuthStore } from '@/stores/auth'
-import { esAutorDeEvidencia } from '@/lib/evidencias'
+import { esAutorDeEvidencia, mensajeBorrarEvidencia, validarArchivoEvidencia } from '@/lib/evidencias'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
 import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
-import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA, type ContextoEvidencia } from '@/types/domain'
+import { MIME_EVIDENCIA, type ContextoEvidencia } from '@/types/domain'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
+import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
 
 /**
  * Subida genérica de archivos de una sub-fase: el análisis de riesgo (4.3), los estados
- * financieros (4.1), los programas de auditoría (5.1) y los documentos de respaldo de las once.
+ * financieros (4.1), los programas de auditoría (5.3) y los documentos de respaldo de las doce.
  *
  * Elegir el archivo no lo sube todavía: abre `DialogoSubirArchivo`, que deja escribirle una
  * descripción opcional (2026-09-22).
@@ -82,15 +83,8 @@ async function onArchivoElegido(evento: Event) {
   input.value = '' // permite volver a elegir el mismo archivo
   if (!archivo) return
 
-  errorArchivo.value = ''
-  if (archivo.size > MAX_EVIDENCIA_BYTES) {
-    errorArchivo.value = `El archivo pesa ${formatearBytes(archivo.size)}. El máximo es 25 MB.`
-    return
-  }
-  if (archivo.type && !MIME_EVIDENCIA.includes(archivo.type as (typeof MIME_EVIDENCIA)[number])) {
-    errorArchivo.value = 'Formato no permitido. Se aceptan PDF, imágenes, Word y Excel.'
-    return
-  }
+  errorArchivo.value = validarArchivoEvidencia(archivo) ?? ''
+  if (errorArchivo.value) return
 
   archivoPendiente.value = archivo
 }
@@ -126,7 +120,7 @@ async function onDescargar(evidencia: Evidencia) {
 function onBorrar(evidencia: Evidencia) {
   confirm.require({
     header: 'Eliminar archivo',
-    message: `¿Eliminar "${evidencia.nombreArchivo}"? No se puede deshacer.`,
+    message: mensajeBorrarEvidencia(evidencia),
     icon: 'pi pi-exclamation-triangle',
     acceptLabel: 'Eliminar',
     rejectLabel: 'Cancelar',
@@ -179,7 +173,7 @@ function onBorrar(evidencia: Evidencia) {
       </Message>
 
       <Message v-if="bloqueado" severity="info" class="mb-3" :closable="false">
-        La fase está aprobada: no se pueden agregar ni eliminar archivos.
+        La fase está revisada o aprobada: no se pueden agregar, reemplazar ni eliminar archivos.
       </Message>
 
       <EsqueletoTabla v-if="evidencias.isPending.value" :filas="3" />
@@ -218,9 +212,11 @@ function onBorrar(evidencia: Evidencia) {
         <Column header="Fecha">
           <template #body="{ data }">{{ formatearFechaHora(data.subidoEn) }}</template>
         </Column>
-        <Column header="" class="w-24">
+        <Column header="" class="w-36">
           <template #body="{ data }">
-            <div class="flex justify-end gap-1">
+            <div class="flex items-center justify-end gap-1">
+              <!-- Versión nueva e historial (2026-09-30): cualquier miembro, aunque el archivo sea de otro. -->
+              <VersionesArchivo :evidencia="data" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
               <Button
                 text
                 rounded

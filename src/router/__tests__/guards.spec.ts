@@ -31,6 +31,8 @@ const USUARIO: UsuarioActual = {
   rolSistema: 'USUARIO',
   activo: true,
   passwordTemporal: false,
+  tienePassword: true,
+  vinculadoConGoogle: false,
 }
 
 function loguear(rol: 'USUARIO' | 'ADMINISTRADOR' = 'USUARIO') {

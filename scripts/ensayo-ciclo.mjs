@@ -27,11 +27,14 @@ function ok(desc, cond, detalle = '') {
   return !!cond
 }
 
-async function llamar(token, metodo, ruta, { json, form, params, crudo } = {}) {
+async function llamar(token, metodo, ruta, { json, form, params, crudo, accept } = {}) {
   const url = new URL(API + ruta)
   for (const [k, v] of Object.entries(params ?? {})) url.searchParams.set(k, v)
   const headers = {}
   if (token) headers.Authorization = 'Bearer ' + token
+  // Para pedir como el frontend, que manda `Accept: application/json` también al descargar. Sin esto, fetch manda
+  // "*/*" y un endpoint que rechazaba ese Accept pasaba el ensayo y fallaba desde el botón (2026-09-30).
+  if (accept) headers.Accept = accept
   let body
   if (json !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -85,6 +88,12 @@ try {
     json: { nombre: 'Ensayo Estudiante', email: estudianteEmail, password: PASS },
   })
   ok('registro estudiante', r.status === 201 || r.status === 200, det(r))
+  // Tres firmas (2026-09-30): el socio aprueba lo que el docente (gerente) revisó.
+  const socioEmail = `ensayo.socio.${MARCA}@ucb.edu.bo`
+  r = await llamar(null, 'POST', '/auth/register', {
+    json: { nombre: 'Ensayo Socio', email: socioEmail, password: PASS },
+  })
+  ok('registro socio', r.status === 201 || r.status === 200, det(r))
   r = await llamar(null, 'POST', '/auth/register', {
     json: { nombre: 'X', email: `debil.${MARCA}@ucb.edu.bo`, password: 'soloLetras' },
   })
@@ -102,6 +111,9 @@ try {
   ok('/auth/me devuelve al estudiante', r.data?.email === estudianteEmail, det(r))
   const estId = r.data.id
   const docId = (await llamar(doc.accessToken, 'GET', '/auth/me')).data.id
+  const soc = await entrar(socioEmail, PASS)
+  const S = soc.accessToken
+  const socioId = (await llamar(S, 'GET', '/auth/me')).data.id
 
   // rotación del refresh token
   r = await llamar(null, 'POST', '/auth/refresh', { json: { refreshToken: doc.refreshToken } })
@@ -136,6 +148,8 @@ try {
   })
   ok('docente crea proyecto como GERENTE', r.status === 201 || r.status === 200, det(r))
   const P = r.data.id
+  r = await llamar(D, 'POST', `/proyectos/${P}/miembros`, { json: { usuarioId: socioId, rol: 'SOCIO' } })
+  ok('docente agrega al socio', r.status === 201, det(r))
   r = await llamar(D, 'POST', `/proyectos/${P}/invitaciones`, {
     json: { email: estudianteEmail, rol: 'JUNIOR' },
   })
@@ -164,7 +178,7 @@ try {
     ok('acceso concedido al vencer la caché (61 s)', r.status === 200, det(r))
   }
   r = await llamar(D, 'GET', `/proyectos/${P}/miembros`)
-  ok('equipo con 2 miembros', r.data?.length === 2, det(r))
+  ok('equipo con 3 miembros (gerente, socio, junior)', r.data?.length === 3, det(r))
   r = await llamar(D, 'GET', `/proyectos/${P}/invitaciones`)
   ok(
     'historial de invitaciones (aceptada)',
@@ -198,10 +212,10 @@ try {
   const fases = {}
   if (!Array.isArray(r.data)) throw new Error('fases no es una lista: ' + det(r))
   for (const padre of r.data) for (const f of padre.fases) fases[f.codigo] = f.id
-  ok('11 sub-fases creadas', Object.keys(fases).length === 11, det(r))
+  ok('12 sub-fases creadas', Object.keys(fases).length === 12, det(r))
 
   // ───────────────────────────── Contenido de las sub-fases
-  sec('3. Contenido de las 11 sub-fases (estudiante)')
+  sec('3. Contenido de las 12 sub-fases (estudiante)')
   const subir = async (codigo, contexto, nombre, extra = {}) => {
     const rr = await llamar(E, 'POST', '/evidencias', {
       form: archivo(nombre, PDF),
@@ -233,6 +247,9 @@ try {
     det(r),
   )
   const version11 = r.data.version
+  // V41: guardar sin preparar deja la sub-fase "En proceso", no "Por iniciar".
+  const fase11 = await llamar(E, 'GET', `/fases/${fases['1.1']}`)
+  ok('1.1 guardada sin preparar queda "En proceso"', fase11.data?.estado === 'EN_PROCESO', det(fase11))
   r = await llamar(D, 'PUT', `/fases/${fases['1.1']}/entorno-externo`, {
     json: { ...r.data, sectorEconomico: 'Manufactura textil' },
   })
@@ -353,13 +370,14 @@ try {
   )
   await subir('4.1', 'ESTADOS_FINANCIEROS', '4.1-estados-financieros-2025.pdf')
 
-  // 4.2 muestreo
+  // 4.2 muestreo: aleatorio simple de registros con semilla, como IDEA (V39, 2026-09-30); varios por sub-fase.
   const F42 = fases['4.2']
   const xlsx = () => archivo('4.2-poblacion-cuentas-por-cobrar.xlsx', XLSX)
-  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/poblacion/vista-previa`, { form: xlsx() })
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreos`, { json: { nombre: 'Cuentas por cobrar' } })
+  ok('4.2 crea el muestreo de cuentas por cobrar', r.status === 201 && r.data?.id, det(r))
+  const M = r.data.id
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreos/vista-previa`, { form: xlsx() })
   ok('4.2 vista previa del Excel', r.status === 200 && r.data?.filas?.length > 0, det(r))
-  // La tanda y el total (2026-09-24): con ellos el cliente sabe si quedan filas por mirar para
-  // encontrar la cabecera. El total cuenta el contenido, no los renglones formateados del final.
   ok(
     '4.2 la vista previa acota la tanda y dice cuántas filas tiene la hoja',
     r.data?.desdeFila === 1 &&
@@ -367,7 +385,7 @@ try {
       r.data?.totalFilas >= r.data?.hastaFila,
     det(r),
   )
-  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/poblacion`, {
+  r = await llamar(E, 'POST', `/muestreos/${M}/poblacion`, {
     form: xlsx(),
     params: {
       filaHeader: 3,
@@ -383,14 +401,22 @@ try {
     (r.status === 200 || r.status === 201) && r.data?.totalRegistrosPoblacion === 60,
     det(r),
   )
-  r = await llamar(E, 'GET', `/fases/${F42}/muestreo/poblacion`, { params: { page: 0, size: 100 } })
+  r = await llamar(E, 'GET', `/muestreos/${M}/poblacion`, { params: { page: 0, size: 100 } })
   const grandes = (r.data?.elementos ?? []).filter((x) => Number(x.saldo) > 500000)
   ok(
-    '4.2 primera fila bien mapeada (N° 1, código CXC-1001)',
-    r.data?.elementos?.[0]?.codigo === 'CXC-1001',
+    '4.2 primera fila bien mapeada (registro 1, código CXC-1001)',
+    r.data?.elementos?.[0]?.codigo === 'CXC-1001' && r.data?.elementos?.[0]?.posicion === 1,
     det(r),
   )
-  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/partidas-especificas`, {
+  r = await llamar(E, 'GET', `/muestreos/${M}/observaciones`)
+  ok('4.2 resumen de observaciones', r.status === 200 && r.data?.registros === 60, det(r))
+  const txt = await llamar(E, 'GET', `/muestreos/${M}/observaciones.txt`, { crudo: true, accept: 'application/json' })
+  ok(
+    '4.2 observaciones descargables en .txt',
+    txt.status === 200 && txt.buf.toString('utf8').includes('OBSERVACIONES SOBRE LA POBLACIÓN'),
+    `${txt.status}`,
+  )
+  r = await llamar(E, 'POST', `/muestreos/${M}/partidas-especificas`, {
     json: { poblacionElementoIds: grandes.map((x) => x.id) },
   })
   ok(
@@ -398,33 +424,40 @@ try {
     (r.status === 200 || r.status === 204) && grandes.length === 2,
     det(r),
   )
-  // Cuestionario NIA 530 (2026-09-22): cuatro decisiones y la justificación; el factor lo deriva el backend.
-  r = await llamar(E, 'PUT', `/fases/${F42}/muestreo`, {
+  r = await llamar(E, 'PUT', `/muestreos/${M}`, {
     json: {
-      materialidadEjecucion: 50000,
-      incorreccionEsperada: 0,
-      riesgoIncorreccionMaterial: 'MODERADO',
-      otrosProcedimientosSustantivos: false,
-      justificacion: 'Riesgo moderado según la matriz de 4.3',
+      nombre: 'Cuentas por cobrar',
+      cuentaExaminada: 'Cuentas por cobrar comerciales',
+      tamanoMuestra: 15,
+      semilla: 20260930,
+      permitirDuplicados: false,
+      justificacion: 'Tamaño acordado con el gerente; los dos saldos mayores se examinan enteros',
     },
   })
-  ok('4.2 guarda configuración', r.status === 200, det(r))
-  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/ejecutar`)
-  ok('4.2 ejecuta muestreo', r.status === 200 && r.data?.length > 0, det(r))
-  const tipos = new Set((r.data ?? []).map((x) => x.tipo))
+  ok('4.2 guarda tamaño y semilla', r.status === 200 && r.data?.registrosElegibles === 58, det(r))
+  r = await llamar(E, 'POST', `/muestreos/${M}/ejecutar`)
+  const primera = (r.data?.elementos ?? []).filter((x) => x.tipo === 'ALEATORIO').map((x) => x.posicion)
   ok(
-    '4.2 muestra con partidas específicas y aleatorias',
-    tipos.has('PARTIDA_ESPECIFICA') && tipos.has('ALEATORIO'),
-    [...tipos].join(','),
-  )
-  r = await llamar(E, 'GET', `/fases/${F42}/muestreo`)
-  ok(
-    '4.2 cálculo derivado (riesgo, factor, intervalo, tamaño) y corrida ejecutada',
-    r.data?.calculo?.factorConfiabilidad && r.data?.calculo?.intervalo && r.data?.calculo?.tamanoMuestra && r.data?.ejecucion,
+    '4.2 sortea 15 registros más las 2 partidas específicas',
+    r.status === 200 && r.data?.sorteados === 15 && r.data?.partidasEspecificas === 2,
     det(r),
   )
-  r = await llamar(E, 'POST', `/fases/${F42}/muestreo/confirmar`)
-  ok('4.2 confirma la muestra', r.status === 200, det(r))
+  const especificas = (r.data?.elementos ?? []).filter((x) => x.tipo === 'PARTIDA_ESPECIFICA').map((x) => x.posicion)
+  ok('4.2 las partidas específicas no salen sorteadas', !primera.some((x) => especificas.includes(x)), det(r))
+  r = await llamar(E, 'POST', `/muestreos/${M}/ejecutar`)
+  const segunda = (r.data?.elementos ?? []).filter((x) => x.tipo === 'ALEATORIO').map((x) => x.posicion)
+  ok('4.2 con la misma semilla sale la misma muestra', JSON.stringify(primera) === JSON.stringify(segunda), det(r))
+  const resultadoXlsx = await llamar(E, 'GET', `/muestreos/${M}/resultado.xlsx`, { crudo: true, accept: 'application/json' })
+  ok(
+    '4.2 el resultado se descarga en Excel (.xlsx), con el Accept del frontend',
+    resultadoXlsx.status === 200 &&
+      resultadoXlsx.buf.subarray(0, 2).toString() === 'PK' &&
+      /Muestreo - Cuentas por cobrar\.xlsx/.test(decodeURIComponent(resultadoXlsx.headers.get('content-disposition') ?? '')),
+    `${resultadoXlsx.status} ${resultadoXlsx.headers.get('content-disposition')}`,
+  )
+  r = await llamar(E, 'POST', `/fases/${F42}/muestreos`, { json: { nombre: 'Inventarios' } })
+  r = await llamar(E, 'GET', `/fases/${F42}/muestreos`)
+  ok('4.2 varios muestreos en la sub-fase', r.data?.length === 2, det(r))
 
   // 4.3 riesgos
   const F43 = fases['4.3']
@@ -477,7 +510,7 @@ try {
   ok('4.3 mapa de calor: celda 5×4 con 1 riesgo', celda?.cantidadRiesgos === 1, det(r))
   await subir('4.3', 'ANALISIS_RIESGO', '4.3-analisis-riesgo-matriz.pdf')
 
-  await subir('5.1', 'PROGRAMA_AUDITORIA', '5.1-programa-auditoria-cxc.pdf')
+  await subir('5.3', 'PROGRAMA_AUDITORIA', '5.1-programa-auditoria-cxc.pdf') // el archivo de demo conserva su nombre de antes de V36
 
   const F52 = fases['5.2']
   r = await llamar(E, 'GET', `/fases/${F52}/mpa`)
@@ -566,19 +599,52 @@ try {
   r = await llamar(E, 'POST', `/fases/${fases['1.1']}/preparar`)
   ok('estudiante vuelve a preparar', r.data?.estado === 'PREPARADO', det(r))
 
+  r = await llamar(D, 'POST', `/fases/${fases['1.1']}/aprobar`)
+  ok('el gerente NO aprueba: aprueba el socio (403)', r.status === 403, det(r))
+  r = await llamar(S, 'POST', `/fases/${fases['1.1']}/aprobar`)
+  ok('el socio no aprueba sin revisión (409)', r.status === 409, det(r))
+  // El socio también revisa (2026-09-30): lo prueba y deshace su revisión, para que la 1.1 la revise el gerente abajo.
+  r = await llamar(S, 'POST', `/fases/${fases['1.1']}/revisar`)
+  ok('el socio también revisa', r.status === 200 && r.data?.estado === 'REVISADO', det(r))
+  r = await llamar(S, 'POST', `/fases/${fases['1.1']}/deshacer-revision`)
+  ok('el socio deshace su revisión', r.status === 200 && r.data?.estado === 'PREPARADO', det(r))
+
   let aprobadas = 0
   for (const [codigo, id] of Object.entries(fases)) {
     if (codigo !== '1.1') {
       const p = await llamar(E, 'POST', `/fases/${id}/preparar`)
       if (p.status !== 200) ok(`preparar ${codigo}`, false, det(p))
     }
-    const a = await llamar(D, 'POST', `/fases/${id}/aprobar`)
+    // La 5.1 la revisa el socio, que después la aprueba: las dos firmas a su nombre.
+    const v = await llamar(codigo === '5.1' ? S : D, 'POST', `/fases/${id}/revisar`)
+    if (v.status !== 200 || v.data?.estado !== 'REVISADO') ok(`revisar ${codigo}`, false, det(v))
+    const a = await llamar(S, 'POST', `/fases/${id}/aprobar`)
     if (a.status === 200 && a.data?.estado === 'APROBADO') aprobadas++
     else ok(`aprobar ${codigo}`, false, det(a))
   }
-  ok('las 11 sub-fases aprobadas', aprobadas === 11, `${aprobadas}/11`)
+  ok('las 12 sub-fases aprobadas (tres firmas)', aprobadas === 12, `${aprobadas}/12`)
+  r = await llamar(E, 'GET', `/fases/${fases['1.1']}`)
+  ok(
+    'la 1.1 muestra las tres firmas con nombre',
+    r.data?.preparadoPorNombre === 'Ensayo Estudiante' &&
+      r.data?.revisadoPorNombre === 'Ensayo Docente' &&
+      r.data?.aprobadoPorNombre === 'Ensayo Socio',
+    det(r),
+  )
+  r = await llamar(E, 'GET', `/fases/${fases['5.1']}`)
+  ok(
+    'la 5.1, revisada y aprobada por el socio, muestra las dos firmas a su nombre',
+    r.data?.revisadoPorNombre === 'Ensayo Socio' && r.data?.aprobadoPorNombre === 'Ensayo Socio',
+    det(r),
+  )
   r = await llamar(E, 'GET', `/fases/${fases['1.1']}/historial`)
-  ok('historial de 1.1 con 4 transiciones', r.data?.length === 4, det(r))
+  // 8: "En proceso" al guardar el formulario (V41), preparar, observar, preparar, la revisión del socio y su
+  // deshacer (2026-09-30), y la revisión del gerente y la aprobación.
+  ok(
+    'historial de 1.1 con 8 transiciones, la primera "En proceso"',
+    r.data?.length === 8 && r.data.at(-1)?.estadoNuevo === 'EN_PROCESO',
+    det(r),
+  )
   r = await llamar(E, 'GET', `/proyectos/${P}`)
   ok(
     'estado del proyecto recalculado',
@@ -689,7 +755,9 @@ try {
     `${dl.status}`,
   )
   r = await llamar(A, 'POST', `/diccionario/${dd}/ia`)
-  ok('"Usar en la IA" responde 503 (servicio IA aún no existe, esperado)', r.status === 503, det(r))
+  // Con el servicio de IA levantado (SAD_UCB_IA_URL) indexa y responde 200; sin él, 503. Las dos son
+  // correctas: lo que no puede pasar es un 500. Enseguida se quita de la base, para no dejarla sucia.
+  ok('"Usar en la IA" responde 200 (con IA) o 503 (sin IA)', r.status === 200 || r.status === 503, det(r))
   r = await llamar(A, 'DELETE', `/diccionario/${dd}/ia`)
   ok('"Quitar de la IA" limpia el estado', r.status === 200 || r.status === 204, det(r))
   r = await llamar(A, 'DELETE', `/diccionario/${dd}`)

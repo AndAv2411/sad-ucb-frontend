@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   borrarEvidencia,
   listarEvidencias,
+  listarVersiones,
   subirEvidencia,
+  subirNuevaVersion,
   type SubirEvidenciaArgs,
 } from '@/api/evidencias'
 import type { ContextoEvidencia } from '@/types/domain'
@@ -15,7 +17,7 @@ export const CLAVE_EVIDENCIAS = ['evidencias'] as const
  * sub-fase.
  *
  * El endpoint lista **por proyecto**, así que sin filtrar por `faseId` los
- * documentos de respaldo (`contexto=OTRO`, presentes en las 11 sub-fases)
+ * documentos de respaldo (`contexto=OTRO`, presentes en las 12 sub-fases)
  * aparecerían repetidos en todas las pantallas. El recorte lo hace el servidor:
  * baja solo lo que la pantalla va a mostrar.
  */
@@ -62,5 +64,27 @@ export function useBorrarEvidencia() {
   return useMutation({
     mutationFn: (id: number) => borrarEvidencia(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_EVIDENCIAS }),
+  })
+}
+
+/** Versión nueva de un archivo (2026-09-30). Invalida los listados y los historiales. */
+export function useNuevaVersionEvidencia() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (args: { id: number; archivo: File; descripcion?: string | null }) =>
+      subirNuevaVersion(args.id, args.archivo, args.descripcion),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_EVIDENCIAS }),
+  })
+}
+
+/** El historial de versiones; se pide solo al abrirlo (`habilitado`). */
+export function useVersionesEvidencia(
+  id: MaybeRefOrGetter<number>,
+  habilitado: MaybeRefOrGetter<boolean>,
+) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_EVIDENCIAS, 'versiones', toValue(id)]),
+    queryFn: () => listarVersiones(toValue(id)),
+    enabled: computed(() => toValue(habilitado)),
   })
 }

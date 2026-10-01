@@ -20,37 +20,43 @@
 
 ## Estado actual
 
-**Última actualización:** 22 de septiembre de 2026 (integración continua, con lint y tipos en
-verde; años de gestión hasta tres por delante; espacio entre las acciones del encabezado; 1.2 sin
-bloque propio de análisis de riesgo y descripción opcional en los archivos; retirar una sub-fase de
-revisión; objetivos específicos como lista; elegir la hoja del Excel de población; importar planillas reales como la de BEBA; volver de paso en el muestreo y el factor de
-confianza; muestreo NIA 530; advertencia de fases previas sin empezar antes de subir el MPA; los
-cuatro rangos de fecha de la app ya no dejan elegir un intervalo inválido; el período académico,
-aparte y arriba de todo en crear/editar proyecto; borrar un archivo, solo quien lo subió; y ese
-borrado traducido en la bitácora — ver notas al final)
+**Última actualización:** 30 de septiembre de 2026. Auditoría vio el sistema y dejó 17 observaciones; se
+implementaron en seis lotes (detalle en las notas del final, entradas del 2026-09-30):
 
-**El software está completo y sin defectos abiertos conocidos.** Hecho: F0, F1, F1b, F1c, FV, **F2**,
-**F3**, **F5**, **F6**, **F7**, **F8**, y de **F9** **las tandas A, B y el pulido visual**. Lo del
-2026-09-22 ya está commiteado (`abc4e43`, `c70a6eb`).
+1. Textos y ajustes chicos, botones de estado al pie de la sub-fase, «Recordar pendientes».
+2. Riesgos por **ciclo** con mapa de calor por ciclo, **varias aserciones** por procedimiento, **resultado
+   normalizado** en las materialidades.
+3. **Fase 5 en tres sub-fases**: 5.1 Asuntos clave (sin formulario todavía), 5.2 MPA, 5.3 Planificación detallada (el
+   programa). Mapas de calor por ciclo en el borrador del MPA.
+4. Rol **Socio** y **tres firmas** (elaborado → revisado → aprobado), avisos amarillos de equipo incompleto.
+5. **Versiones** de los archivos adjuntos.
+6. **Muestreo aleatorio simple con semilla**, como IDEA: varios muestreos por sub-fase, saldo opcional,
+   observaciones descargables en `.txt`.
 
-**Las 11 sub-fases tienen pantalla propia y no queda ninguna vista en placeholder.** Formulario
-propio en 1.1, 1.2, 2.1, 2.2, 4.1 y 4.3; subida de archivos en 3.1, 3.2 y 5.1 (3.1 y 3.2
-**organizadas por ciclo**, un bloque por ciclo con su estado de emparejamiento, desde el
-2026-09-17); el muestreo en tres pasos en 4.2; el panel del MPA en 5.2. Fuera de las fases:
-hallazgos y evaluación del equipo en la pantalla del proyecto, y el diccionario completo. Todas las
-sub-fases tienen además documentos de respaldo y la máquina de estados funcionando.
+Además, el mismo día: **Continuar con Google** (V40), sin límite de dominio, con confirmación antes de crear una
+cuenta y «Definir contraseña» para las cuentas creadas con Google. Falta probar el ingreso real en un navegador.
+
+**Sin commitear**: todo lo del 2026-09-30, en los tres repos (último commit del frontend: `26ddabb`).
+
+**Las 12 sub-fases tienen pantalla**, y todas menos la 5.1 tienen su contenido propio. Formulario en 1.1, 1.2, 2.1,
+2.2, 4.1, 4.3 y 5.3 (programa de auditoría, con sugerencias de IA); subida de archivos por ciclo en 3.1 y 3.2; los
+muestreos en 4.2; el panel del MPA en 5.2. La 5.1 muestra el aviso de «sin formulario» y deja adjuntar respaldos y
+firmar, hasta que auditoría defina qué lleva. Fuera de las fases: hallazgos y evaluación final en la pantalla del
+proyecto, el diccionario y la bitácora.
 
 **Lo que queda NO son defectos, es trabajo pendiente:**
 
 - **Tanda C — manual de usuario y capturas.** No empezó, y **es un entregable de la tesis**, no
   pulido opcional. Hay un proyecto sembrado listo para eso: el **99, "Auditoría Industrias Altiplano
-  S.A."**, con las 11 sub-fases llenas, equipo, hallazgos, evaluaciones y estados variados. El
+  S.A."**, con las 11 sub-fases de antes llenas (la 5.1 nueva está vacía), equipo, hallazgos, evaluaciones y estados variados. El
   **guion de demostración** (`docs/guion-demostracion.md`, 2026-09-16) es un buen punto de partida
   para el manual. Ojo: ya
   no se puede borrar por UI porque tiene fases aprobadas, y su materialidad se revisó (usa 1 %
   entero, no arrastra el truncado viejo de porcentajes)
-- **Tandas D y E**: despliegue (bloqueado por la cuenta de GCP) e IA (bloqueada por el pago de
-  Gemini). Ninguna depende del frontend para arrancar
+- **Tanda D — despliegue**, bloqueada por la cuenta de GCP. La **tanda E, IA**, ya funciona en local
+  con Ollama desde el 2026-09-28/29; falta la revisión del MPA por IA
+- **5.1 Asuntos clave de auditoría**: sin formulario hasta que auditoría lo defina (dijeron que será
+  parecido a los hallazgos)
 - ~~El administrador del sistema~~ — **hecho el 20 de septiembre.** El rol `SUPERADMIN` pasó a
   llamarse `ADMINISTRADOR`, su acceso a proyectos ajenos quedó en **solo lectura**, y se sumó la
   pantalla **Bitácora**. Detalle en las notas del final
@@ -58,7 +64,8 @@ sub-fases tienen además documentos de respaldo y la máquina de estados funcion
   que una contraseña perdida era una cuenta perdida, porque sin correo no puede haber "olvidé mi
   contraseña". Detalle en las notas del final
 
-**Calidad medida:** **822 tests** (backend: 418; ensayo contra el backend real: 126/126).
+**Calidad medida (2026-09-30):** **808 tests** (backend: 455; servicio de IA: 105; ensayo contra el backend real:
+135/135).
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
@@ -107,11 +114,11 @@ pasarse da un 500 opaco.**
 5. **Las listas editables se identifican con `claveLocal`** (`lib/listaEditable.ts`), nunca con el
    índice del array — hay una guarda que lo comprueba.
 
-**Backend:** Sprints 0–7B completos + Sprint 8 parcial + módulo de invitaciones, hasta la migración
-**V16**. **Sin IA** (Sprint 9, bloqueado por el pago de Gemini) y **sin despliegue real** (bloqueado
-por la cuenta de GCP). Corre en local con `docker compose up -d` +
-`mvn spring-boot:run -Dspring-boot.run.profiles=dev`; **Docker solo levanta la base, Spring hay que
-arrancarlo aparte**.
+**Backend:** migraciones hasta **V39**. **La IA funciona en local** (servicio `sad-ucb-ia`, Ollama con
+`llama3.1:8b`): la base de conocimiento desde el diccionario, las sugerencias de riesgos en 4.3 y las de
+procedimientos en 5.3. **Sin despliegue real** (bloqueado por la cuenta de GCP). Corre en local con
+`docker compose up -d` + `mvn spring-boot:run -Dspring-boot.run.profiles=dev`, con `SAD_UCB_IA_URL=http://localhost:8000`
+para la IA; **Docker solo levanta la base, Spring y el servicio de IA hay que arrancarlos aparte**.
 
 Entre el 7 y el 9 de septiembre el backend cerró, a pedido de este repo: auto-bloqueo de SUPERADMIN,
 FK que impedían borrar proyectos, contraseña por bytes, filtro `SIN_PERIODO`, break-glass del
@@ -3739,3 +3746,333 @@ incluye el programa de 5.1 y las marcas de IA con su justificación. El trabajo 
 Acordado con los tutores: el sistema es **solo planificación**. La evaluación de los resultados de la muestra (NIA
 530 ¶12-15) es ejecución y **no se implementa**; tampoco cualquier otra cosa de ejecución (resultados de pruebas,
 conclusiones). Detalle en el `NEXT_STEPS.md` del backend.
+
+### 2026-09-29 — Salir y volver durante una consulta a la IA
+
+Pregunta del autor: qué pasa si se cierra el diálogo mientras la IA procesa. Respuesta: nada se cancelaba (ni el
+backend ni el modelo), pero si además se salía de la sub-fase **el resultado se perdía** —vivía en el componente— y
+al volver se lanzaba otra consulta que quedaba en cola detrás de la primera en el modelo.
+
+- **`lib/consultasIa.ts`**: el estado de cada consulta (en curso, resultado, error, decisiones sobre cada
+  sugerencia) vive fuera del componente, identificado por tipo y sub-fase. Al volver se ve el progreso real (el
+  contador sigue desde el inicio verdadero) o el resultado con lo ya aceptado y descartado. Nunca hay dos consultas a
+  la vez para la misma sub-fase desde el mismo navegador.
+- Se vacía al iniciar, cerrar o expirar la sesión, junto con `queryClient.clear()`: son sugerencias sobre un proyecto.
+  Una consulta que termina después de cerrar la sesión escribe en un objeto que ya no está en el mapa, así que no
+  aparece en la sesión siguiente (lo fija un test).
+- Los botones de IA de 4.3 y 5.1 muestran «IA consultando…» con un spinner mientras sigue una consulta de esa
+  sub-fase, aunque se haya pedido antes de salir.
+- Se quitaron `useSugerirRiesgos` y `useSugerirProcedimientos`: los diálogos piden a la API por medio del módulo.
+
+Verificado en el navegador contra Ollama (8 comprobaciones): pedir → cerrar → ir a 4.2 → otra petición a 4.3 recibe
+409 → volver → el botón dice «IA consultando…» → al reabrir el contador sigue (11 s, no 0) → llegan las sugerencias,
+con **una sola** consulta registrada. **870 tests**, tres corridas seguidas estables.
+
+**Nota:** durante esta sesión los tests fallaban por timeout al azar. La causa no era el proyecto: un minero de
+criptomonedas (XMRig, disfrazado de `find.exe` en `C:\ProgramData\SwiftRescue-…`) tenía el procesador al 100 %. Se
+detuvo y se borró, y se bloqueó su servidor en el firewall. Si los tests vuelven a fallar por timeout sin motivo, mirar
+primero la carga del equipo.
+
+### 2026-09-29 — Responsable de 5.1: el equipo de 2.1 primero
+
+Pedido del autor: el selector de responsable solo traía los miembros del proyecto, y el equipo del encargo de 2.1
+puede tener gente sin cuenta en el sistema. Ahora el responsable se guarda como **texto** (backend V34) y el selector
+ofrece dos grupos, en este orden: **Equipo del encargo (2.1)** («Nombre · Cargo») y **Miembros del proyecto**
+(«Nombre · Rol»).
+
+- **`lib/responsables.ts`**: arma los grupos. Un miembro con la misma etiqueta que alguien de 2.1 no se repite; las
+  filas de 2.1 sin nombre se saltan; al editar, un responsable que ya no figura en ninguna lista se conserva en un
+  grupo «Asignado antes» para no borrarlo sin avisar.
+- En la tabla, un responsable que ya no figura en ninguna lista se muestra con un aviso (`responsable-fuera`).
+- `api/programa.ts`: `responsableId`/`responsableNombre` → `responsable: string | null`. GUIA actualizada.
+
+Verificado: **878 tests** (dos corridas), navegador contra el backend real (se guarda y se muestra como texto).
+Backend completo tras V34: **476 tests, 0 fallas**.
+
+### 2026-09-30 — Observaciones de auditoría tras la presentación: plan y primer lote
+
+La recepción fue positiva y dejaron 17 observaciones. Se agruparon en lotes; **hecho el lote 1** (los cambios chicos):
+
+- Diccionario: «Categoría» en vez de «Sección» (solo el texto; el campo sigue siendo `descripcion`).
+- Panel del proyecto: «Evaluación final» en vez de «Evaluación del equipo».
+- Materialidad: «Activo total» («total activo» sigue reconociéndose como sinónimo al leer lo ya guardado).
+- Botones del encabezado de la sub-fase en pasado: «Preparado», «Aprobado», «Observado».
+- Los botones de estado van **al pie** de la sub-fase (`EncabezadoFase` los dibuja con `Teleport` en `#acciones-fase` de `FaseView`: mismo guardado previo
+  y misma confirmación de la 5.2).
+- Fecha de inicio anterior a hoy: **ya se podía** (ni el formulario ni el backend la limitan). Lo que sí limitaba era
+  la gestión, que solo ofrecía el año anterior: ahora ofrece cinco hacia atrás (`ANIOS_HACIA_ATRAS`).
+- «Recordar pendientes» en la página del proyecto, solo revisores: `POST /proyectos/{id}/recordatorio` notifica a los
+  operativos las sub-fases por iniciar y observadas.
+
+**Pendiente, en este orden** (decisiones ya tomadas entre paréntesis):
+
+1. Lote 2: riesgos por **ciclo** en vez de categoría, con mapa de calor por ciclo; **varias aserciones** por
+   procedimiento; campo **«resultado normalizado»** en todas las materialidades (un dato que escribe el usuario, no
+   cambia el cálculo).
+2. Fase 5: 5.1 Asuntos clave de auditoría (nueva, vacía por ahora, parecida a hallazgos), 5.2 MPA, 5.3 Planificación
+   detallada (el programa de hoy). El borrador del MPA sigue incluyendo el programa, por ahora.
+3. Rol **Socio** y tres firmas: elaborado → revisado (gerente/supervisor) → aprobado (socio). El socio también
+   observa. Quien elaboró puede revisar, pero cada acción muestra bien claro quién la hizo. Confirmación en observar,
+   revisar y aprobar; «revisado» se puede deshacer mientras no esté aprobado; «aprobado» es definitivo. **Todos los
+   miembros pueden llenar y guardar** cualquier sub-fase. Aviso amarillo en `/proyectos` para los proyectos sin socio o
+   sin gerente/supervisor. Supuesto sin confirmar: lo ya aprobado queda aprobado y el socio no es obligatorio al crear.
+4. Muestreo aleatorio simple con semilla, varias poblaciones, importación sin saldo obligatorio, observaciones en un
+   `.txt` descargable. **Falta que el autor diga de dónde sale el tamaño de la muestra.**
+5. Versiones de archivos adjuntos (opcional para auditoría): cualquiera sube una versión nueva y queda registrado.
+
+Verificado: 878 tests, tipos y lint en verde. Backend: `FaseControllerTest` 21/21 con los dos tests nuevos.
+
+### 2026-09-30 — Observaciones de auditoría, lote 2: riesgos por ciclo, varias aserciones, resultado normalizado
+
+- **Riesgos por ciclo.** La «Categoría» de texto libre de la matriz pasó a ser el **ciclo** del proyecto (los mismos de
+  3.1 y 3.2): selector en el formulario, columna «Ciclo» en la tabla. Las categorías ya escritas no se perdieron: la
+  migración V35 las convirtió en ciclos del proyecto. `MatrizRiesgos` y `MapaCalorRiesgos` reciben `proyectoId`.
+- **Mapa de calor por ciclo.** Un selector «Ciclo» sobre el mapa; sin elegir, todos los riesgos. Filtra el backend
+  (`?cicloId=`). Solo aparece si el proyecto tiene ciclos.
+- **IA de 4.3.** La IA recibe los ciclos del proyecto y cuelga cada sugerencia de uno; si nombra otro, queda sin ciclo.
+- **Varias aserciones.** En 5.1 el selector es múltiple (`MultiSelect`) y la tabla las lista separadas por coma.
+  Al elegir un riesgo con ciclo, el procedimiento hereda ese ciclo si no tenía; una sugerencia de IA aceptada también.
+- **Resultado normalizado.** Campo opcional junto a la materialidad global, a la de desempeño y en cada cuenta con
+  materialidad específica. Admite negativos (`CampoNumero permitir-negativos`, su primer uso) y no toca el cálculo.
+- Se quitó `MAX_CATEGORIA_RIESGO`.
+
+**No hecho de este lote:** el borrador del MPA sigue con un solo mapa de calor (no uno por ciclo).
+
+Verificado: 879 tests, tipos y lint en verde; backend 484/484; IA 104/104. Contra el backend real (proyecto 233): los
+riesgos volvieron con su ciclo, el mapa por ciclo cuenta bien y los procedimientos traen `aserciones`. **No se miró en
+el navegador.**
+
+### 2026-09-30 — Observaciones de auditoría, lote 3: fase 5 reordenada y mapas de calor en el MPA
+
+- **Fase 5 en tres sub-fases** (backend V36): 5.1 **Asuntos clave de auditoría** (nueva, sin formulario todavía: cae
+  en el aviso de "sin implementar" y deja preparar/revisar y adjuntar respaldos), 5.2 **Memorando de Planificación de
+  Auditoría General (MPA)** y 5.3 **Planificación detallada** (el programa, que era la 5.1). El proyecto tiene 12
+  sub-fases. `CONTENIDO_SUBFASE` y `CATALOGO_SUBFASES` actualizados; `scripts/ensayo-ciclo.mjs` sube el programa a
+  la 5.3 y espera 12 aprobadas.
+- En los proyectos existentes los procedimientos se movieron solos con la sub-fase (cuelgan del id). Los TERMINADO
+  pasaron a EN_PROCESO: les falta la 5.1 nueva.
+- **Borrador del MPA:** la sección 7 se llama «Planificación detallada: programa de auditoría» y la sección 6 dibuja
+  los **mapas de calor**: uno con todos los riesgos, uno por ciclo y, si hay riesgos con y sin ciclo, uno «Sin ciclo
+  asignado». El anexo de imágenes subidas solo aparece si hay alguna. Revisado exportando el .docx del proyecto 233 a
+  PDF con Word.
+
+**Pendiente de auditoría:** el formulario de 5.1 (Asuntos clave), cuando lo definan.
+
+Verificado: 880 tests, tipos y lint en verde; backend completo en verde; contra el backend real (proyecto 233) la
+fase 5 muestra las tres sub-fases y los 3 procedimientos quedaron en la 5.3. **No se miró la pantalla en el navegador.**
+
+### 2026-09-30 — Observaciones de auditoría, lote 4: rol Socio y tres firmas
+
+Backend V37. Frontend:
+
+- **Tres firmas**: `EncabezadoFase` muestra *Elaborado / Revisado / Aprobado* con nombre y fecha (o «Pendiente»), y
+  al pie solo los botones del estado actual: Preparado → (Retirar de revisión) Revisado / Observado → (Deshacer la
+  revisión) Aprobado / Observado. Los que el rol no permite, deshabilitados. **Revisar, deshacer y aprobar piden
+  confirmación** diciendo a nombre de quién queda la firma; observar ya la tenía (el diálogo del comentario). El
+  historial muestra quién hizo cada paso y distingue «Revisión deshecha» de «Retirada de revisión».
+- **Permisos** (`usePermisos`): `puedePreparar` = cualquier miembro; `puedeRevisar` = gerente/supervisor;
+  `puedeAprobar` = socio; `puedeObservar` y `puedeDirigir` (recordatorio, evaluaciones) = revisores o socio.
+- **Revisada bloquea el contenido** (`contenidoBloqueado`), igual que aprobada: el socio aprueba lo que se revisó.
+- **Etiquetas de estado en pasado**: Por iniciar, Preparado, Revisado, Aprobado, Observado.
+- **Avisos amarillos**: en `/proyectos`, bajo el nombre de cada proyecto sin gerente/supervisor o sin socio
+  (`faltaRevisor`/`faltaSocio` del listado), y arriba en la página del proyecto (`faltantesDelEquipo`).
+- **Roles**: SOCIO en el alta, las invitaciones y el cambio de rol. Repartir roles: socio, gerente o supervisor. Ya no
+  se impide dejar al proyecto sin operativos (el backend quitó esa regla).
+- `scripts/ensayo-ciclo.mjs` usa un socio: **132/132** contra el backend real. Se corrigió además una comprobación
+  vieja que esperaba 503 de la IA (hoy hay IA: 200 o 503 son válidos).
+
+Verificado: 888 tests (6 nuevos del encabezado), tipos y lint en verde; en el navegador, los avisos del listado y las
+firmas y botones al pie de la 1.1.
+
+**Nota de datos de desarrollo:** los proyectos 1–9 (de los primeros sprints) tienen un catálogo viejo con una
+sub-fase «5» y muestran 0/11. No es de V36; son datos de prueba anteriores.
+
+### 2026-09-30 — Observaciones de auditoría, lote 5: versiones de los archivos adjuntos
+
+Backend V38. Frontend: `VersionesArchivo.vue`, junto al botón de descargar en las dos listas de archivos
+(`SubidaEvidencias` y `EvidenciasPorCiclo`), así funciona igual en todas las sub-fases.
+
+- **Subir versión nueva**: cualquier miembro, aunque el archivo lo haya subido otro. Abre el mismo
+  `DialogoSubirArchivo` (que ganó `titulo`, `descripcionInicial` y `aviso`), con la descripción de la versión
+  anterior ya puesta y un aviso de qué pasa con ella.
+- **Historial**: la etiqueta «vN» (solo desde la versión 2) abre las versiones, con quién y cuándo, y deja descargar
+  cada una.
+- **Borrar** sigue siendo de quien subió, y borra la versión vigente: la confirmación dice que vuelve la anterior
+  (`mensajeBorrarEvidencia`).
+- Queda registrado: bitácora (`EVIDENCIA_NUEVA_VERSION`, con etiqueta en `lib/auditoria`) y aviso a quien subió la
+  anterior. La bitácora también ganó etiquetas para `FASE_REVISADA`, `REVISION_DESHECHA` y `RECORDATORIO_ENVIADO`.
+- No aplica a la población del muestreo ni al MPA, que tienen su propio flujo (`admiteVersiones`).
+
+Verificado: 894 tests, tipos y lint en verde; en el navegador (proyecto 233, 1.2), subir v1 y v2, la etiqueta «v2»,
+el historial con las dos, y limpieza (borrar v2 devuelve v1).
+
+**Pendiente de auditoría:** el muestreo (de dónde sale el tamaño de la muestra) y el formulario de 5.1. *(El muestreo se resolvió en el lote 6.)*
+
+### 2026-09-30 — Observaciones de auditoría, lote 6: muestreo aleatorio simple con semilla (como IDEA)
+
+**La respuesta de auditoría.** Mandaron los pasos de CaseWare IDEA para repetir un *Random Record Sampling*: mismo
+número de registros, mismo número inicial aleatorio (semilla), registro inicial y final por defecto, «permitir
+duplicados» sin marcar. Y lo confirmaron: *«Es lo que dices "Seed", la base de la reproducción de la misma muestra,
+asumiendo que se carga el mismo universo. No hay cálculos por detrás. Es selección randómica. El haber insertado la
+selección previa de "ítems específicos" es ideal, siempre que esos mismos "ítems" no vuelvan a ser tomados en cuenta
+en la muestra.»* Con eso se **reemplazó la MUS de la NIA 530** (del 2026-09-22) por un muestreo aleatorio simple de
+registros. Backend V39; contrato completo en `GUIA_FRONTEND.md`, sub-fase 4.2.
+
+- **Varios muestreos por sub-fase**, uno por población. `MuestreoPanel` lista los muestreos como botones, crea
+  («Nuevo muestreo», con nombre) y borra (con confirmación). Cada uno tiene sus tres pasos: Población / Sorteo /
+  Resultado. Un muestreo con población abre en el paso 2.
+- **Población** (`MuestreoPoblacion`): el mapeo de columnas ya no exige saldo (hace falta al menos una columna); los
+  registros sin saldo se importan y pueden salir sorteados. Nueva columna «Reg.» (el número 1..N en el orden del
+  Excel, sobre el que trabajan el rango y el sorteo). La tarjeta **Observaciones** reemplaza a la revisión aritmética:
+  saldos sobre la materialidad de desempeño de 4.1, sin saldo, negativos, en cero y códigos repetidos, con
+  **«Descargar detalle (.txt)»** (`descargarObservaciones`, por Blob con el header de autorización).
+- **Sorteo** (`MuestreoConfiguracion`): nombre, tamaño, **semilla** (con botón «Generar», `crypto.getRandomValues`,
+  hasta 2.147.483.647; vacía, la genera el backend al sortear y la guarda), registro desde/hasta (vacíos = todos),
+  «Permitir duplicados» sin marcar, y la ficha de la prueba y la justificación como antes. Dice «Pueden salir N de M
+  registros» (`registrosElegibles`: las partidas específicas no entran). Guardar un parámetro deja sin efecto el
+  sorteo; guardar la ficha, no.
+- **Resultado** (`MuestreoResultado`): arriba lo que se anota en el papel de trabajo para repetirlo (semilla, tamaño,
+  rango, duplicados, fecha), abajo las partidas específicas y los sorteados. Ya no hay «Confirmar muestra»: la firma es
+  la de la sub-fase.
+- **Se fue**: todo el cálculo MUS (materialidad de ejecución, incorrección esperada, riesgo, factor, intervalo), la
+  cascada de materialidad de 4.1 en 4.2, `SugerenciaRiesgoMuestreo.vue` y su riesgo sugerido desde 4.3, y la revisión
+  aritmética (`MuestreoPoblacionRevision.spec.ts`).
+- `api/muestreo.ts`, `lib/muestreo.ts`, `schemas/muestreo.ts` (`configuracionMuestreoSchema`, semilla hasta
+  `MAX_SAFE_INTEGER` para no perder precisión) y `useMuestreo.ts` reescritos contra los endpoints `/muestreos/{id}`.
+- `scripts/ensayo-ciclo.mjs`: crea el muestreo, importa las 60 filas, pide observaciones y el .txt, marca 2
+  partidas específicas, fija tamaño 15 y semilla 20260930, **sortea dos veces y compara que salga lo mismo**, y crea
+  un segundo muestreo. **135/135** contra el backend real.
+
+**Decisiones que conviene conocer:**
+
+- **La semilla reproduce dentro de SAD-UCB, no en IDEA.** El sorteo usa `java.util.Random(semilla)`, cuyo algoritmo
+  fija la especificación de Java (el mismo en cualquier máquina). IDEA usa otro generador: la misma semilla allá da
+  otra muestra. Lo que se pidió —repetir el sorteo con la misma población y la misma semilla— se cumple.
+- **Las muestras MUS viejas se borraron** (no se pueden reproducir con el algoritmo nuevo). Las poblaciones y las
+  partidas específicas marcadas se conservaron.
+- **La materialidad de las observaciones** es la de desempeño de 4.1 (redondeada si la hay). Sin ella, esa regla no se
+  aplica y la tarjeta lo dice.
+- **Alcance**: solo planificación. Evaluar los resultados de la muestra es ejecución y queda fuera.
+
+**Suite: 808 tests** (bajan de 894 porque se fueron las pruebas del modelo MUS: `MuestreoConfiguracion` 48 → 7,
+`lib/muestreo` 32 → 11, la revisión aritmética 14 → 0; entran `MuestreoPoblacionObservaciones` y más casos en
+`MuestreoPanel`). Tipos y lint en verde. Backend 455/455, IA 105/105. En el navegador (proyecto 233, con un muestreo
+temporal que después se borró): «Pueden salir 60 de 60 registros»; sorteo con semilla 4242 y 12 registros, y el
+resultado muestra esa semilla y 12 filas; en el paso 1, las observaciones con la materialidad 1.500.000,00 de 4.1 y
+el botón de descarga.
+
+**Pendiente de auditoría:** el formulario de 5.1 (Asuntos clave de auditoría).
+
+### 2026-09-30 — Continuar con Google (OpenID Connect)
+
+Pedido del autor, con dos decisiones: **no limitar a @ucb.edu.bo** (se quiere ofrecer el sistema a otro público) y
+**preguntar antes de crear una cuenta**. Backend V40; contrato en `GUIA_FRONTEND.md`, «Continuar con Google».
+
+- **Cómo funciona.** El botón oficial de Google (Google Identity Services, ventana emergente) devuelve un ID token; el
+  frontend lo reenvía a `POST /auth/google` y el backend lo verifica (firma, emisor, audiencia, vencimiento, correo
+  verificado) y entrega los tokens de siempre. El script de Google se carga **solo al montar un botón**, una vez, y GIS
+  se inicializa una sola vez con un callback que reparte la credencial al botón montado (`lib/google.ts`).
+- **Pantallas.** `AccesoGoogle` arriba del formulario en login y registro, con el separador «o con tu correo». Sin
+  cuenta: `DialogoCuentaGoogle` muestra el correo de Google y el nombre (editable) antes de crear nada; «Usar otra
+  cuenta de Google» cierra sin crear. Errores del servidor en el mismo recuadro que el formulario.
+- **Perfil.** «Entras con: Contraseña / Google / Contraseña y Google». Una cuenta creada con Google no tiene
+  contraseña: ve `DefinirPasswordGoogle` en vez de `CambiarPassword`, y el botón de Google hace de «Guardar» (confirmar
+  con Google reemplaza a la contraseña actual).
+- **Modo oscuro.** El iframe de Google salía con un **marco blanco**: con la página en esquema oscuro y el documento de
+  Google en claro, Chromium le pone al iframe un fondo opaco. El contenedor declara `color-scheme: light` y el iframe
+  queda transparente (comentado en `BotonGoogle.vue`). Tema del botón: `outline` en claro, `filled_black` en oscuro.
+- **Configuración.** `VITE_GOOGLE_CLIENT_ID` en `.env` (y en `.env.example`): es público. Sin él, no hay botón. Las
+  credenciales descargadas de la consola (con el *client secret*, que no se usa) viven **fuera del repo**, en
+  `Documentos/SAD-UCB-credenciales/`, y `.gitignore` ignora `OAuth.json` y `client_secret*.json` en los dos repos.
+- Bitácora: etiqueta para `USUARIO_GOOGLE_VINCULADO`, y `USUARIO_PASSWORD_DEFINIDA` dice cuándo fue en una cuenta de
+  Google.
+- **Aviso de cuenta sin contraseña** (pedido del autor): `AvisoPasswordGoogle`, en el layout, recuerda definirla con «Ir
+  a mi perfil» / «Ahora no» (`sessionStorage`, vuelve en la próxima sesión). No sale en el perfil y desaparece solo al
+  definirla. Se eligió un aviso y no una notificación: depende del estado (una notificación quedaría después de
+  resuelta) y las notificaciones solo saben llevar a un proyecto o a una sub-fase. El texto del perfil sobre recuperar
+  el acceso ahora depende de cómo entra la cuenta. Verificado en el navegador reescribiendo `/auth/me` por CDP (sin una
+  cuenta de Google real no hay otra forma de tener una sesión sin contraseña).
+
+**Pendiente:**
+- **Probar el ingreso real con Google en el navegador**: los tests usan un Google falso y el navegador headless no
+  puede iniciar sesión en Google. Con el público en **Interno**, solo entran cuentas de ucb.edu.bo; para abrirlo a
+  cualquiera, pasarlo a **Externo** (y, en modo prueba, agregar usuarios de prueba).
+- Al desplegar: agregar el dominio real a los orígenes del cliente en la consola de Google.
+
+Verificado: 838 tests (30 nuevos), tipos y lint en verde; en el navegador headless, el botón dibujado en los dos temas
+(capturas antes y después del arreglo del marco blanco) y el aviso en los dos temas.
+
+### 2026-09-30 — Botones de estado arriba y abajo, estado «En proceso» y tres arreglos del muestreo
+
+- **Botones de estado arriba y abajo** (pedido de los clientes): los mismos de siempre, ahora también en el encabezado
+  de la sub-fase, además del pie. Es el mismo bloque dibujado dos veces en `EncabezadoFase` (un `v-for` sobre
+  `arriba`/`abajo`; la copia de arriba deja el `Teleport` desactivado). Sin `destinoAcciones`, solo la de arriba.
+- **Estado «En proceso»** (pedido del autor; backend V41): el primer guardado de contenido saca a la sub-fase de «Por
+  iniciar». Etiqueta «En proceso», en azul como el «En proceso» del proyecto; **«Revisado» pasó a `contrast`** para no
+  confundirse. Se prepara desde ahí; retirar de revisión sin observación vuelve a «En proceso». Una observada sigue
+  observada al guardar. «Al llenar un campo» no alcanza: lo que no se guardó no existe para el resto del equipo, así que
+  cambia **al guardar**. Como ningún composable de contenido se entera del cambio de estado (lo hace el backend dentro del
+  guardado), `lib/query.ts` invalida `['fases']`, `['proyectos']` y `['dashboard']` después de cualquier mutación exitosa.
+  La guía tenía la tabla de etiquetas vieja («En revisión» para `PREPARADO`): corregida.
+- **Muestreo, sin referencia a IDEA en el aviso vacío**: «Crea un muestreo por cada población que vayas a examinar.»
+- **Muestreo nuevo con el nombre vacío** (antes, el primero venía con «Cuentas por cobrar» escrito, y había un
+  placeholder con lo mismo).
+- **La carga del Excel ya no se pierde al cambiar de muestreo** (ni de paso ni de sub-fase): `lib/borradoresPoblacion`
+  guarda en memoria, por muestreo, el archivo, la vista previa y el mapeo al desmontar el paso, y al volver se retoma con
+  el aviso «Retomaste la carga de … que dejaste a medias» y un «Descartar esta carga». **No se importa sola**, aunque
+  se pidió «guardado automático»: importar reemplaza la población, las partidas específicas y el sorteo, y hacerlo sin
+  que la persona lo pida podía borrar un muestreo terminado por un mapeo a medio elegir. Dura mientras la página esté
+  abierta (un `File` no se guarda en el almacenamiento del navegador) y se olvida al cerrar sesión.
+
+Verificado: 849 tests, tipos y lint en verde; backend 483/483; ensayo 136/136 (con una comprobación nueva: guardar la
+1.1 sin preparar la deja «En proceso», y su historial empieza ahí). En el navegador (proyecto 233): la 1.1 se ve «En
+proceso» y con los botones arriba y abajo; en la 4.2, cargar el Excel en un muestreo, cambiar a otro y volver retoma la
+carga con su aviso; el muestreo nuevo arranca sin nombre. Los dos muestreos de prueba se borraron.
+
+### 2026-09-30 — El socio también revisa
+
+Pedido del autor («más responsabilidad que los otros»). Backend sin migración. Frontend:
+
+- `puedeRevisar` (`usePermisos`) = gerente, supervisor **o socio** (`puedeRevisarRol` en `types/domain`, espejo de
+  `RolProyecto.puedeRevisar`). Con eso el socio ve habilitados «Revisado» y «Deshacer la revisión». Si revisa, la
+  confirmación y el aviso le dicen que después puede aprobarla él mismo; las dos firmas quedan a su nombre, a la vista
+  (mismo criterio que quien elabora y revisa).
+- **Avisos del equipo**: sin gerente ni supervisor **pero con socio**, ya no dice «nadie puede revisar», sino «el socio
+  tendrá que revisar y también aprobar sus sub-fases»; sin nadie, «No tiene gerente, supervisor ni socio…».
+- **Selector de roles** (`motivoRolDejariaSinCobertura`): espeja la regla nueva del backend, que protege al último que
+  **puede revisar**. Con un socio, el único gerente puede dejar de serlo; el socio, si queda como único, no.
+- Textos que todavía decían «el revisor aprueba» (alta del proyecto y diálogo del equipo, viejos desde V37) y la
+  bitácora («Un gerente, un supervisor o el socio la revisó»).
+- `scripts/ensayo-ciclo.mjs`: «el socio NO revisa (403)» pasó a «el socio también revisa» y «deshace su revisión», y la
+  5.1 la revisa y aprueba el socio. **138/138.**
+
+Verificado: 852 tests, tipos y lint en verde; backend 486/486.
+
+### 2026-09-30 — Resultado del muestreo descargable en Excel, y una descarga que estaba rota
+
+- **«Descargar en Excel»** en el paso «Resultado» de cada muestreo (`descargarResultado` en `api/muestreo`). El archivo lo
+  arma el backend (`GET /muestreos/{id}/resultado.xlsx`): hojas **Muestra** (parámetros que reproducen el sorteo, firmas
+  de la 4.2, registros y total), **Ficha de la prueba** y **Población** (todos los registros, con los de la muestra
+  resaltados y marcados). Saldos como números; semilla como texto (Excel guarda 15 cifras). Sin columnas de
+  resultados de la prueba: eso es ejecución. Revisado a la vista exportándolo a PDF con Excel.
+- **Defecto encontrado de paso: «Descargar detalle (.txt)» de las observaciones respondía 500 desde el botón.** El cliente
+  HTTP manda `Accept: application/json` también al descargar, y el endpoint declaraba `produces = text/plain`. Andaba con
+  curl y en el ensayo (que pedía sin `Accept`), así que nadie lo vio. Arreglado en los dos lados: el backend ya no
+  restringe el tipo en el endpoint, y `descargarArchivo` pide `Accept: */*`. El ensayo ahora pide las descargas con el
+  `Accept` del frontend.
+- `descargarArchivo` también **lee el `ProblemDetail` cuando el error llega como Blob** (con `responseType: 'blob'`, axios
+  entrega así también los errores): el aviso decía «Error» a secas en vez del motivo. Vale para todas las descargas.
+
+Verificado: 857 tests, tipos y lint en verde; backend 492/492; ensayo 139/139. En el navegador (proyecto 233, con un
+muestreo de prueba que después se borró): los dos botones de descarga responden 200, mirado en la red.
+
+### 2026-09-30 — PENDIENTE (aprobado por el autor, a retomar cuando avise): compatibilidad de poblaciones en el muestreo
+
+Probado con 12 planillas contra el backend real (scripts en el scratchpad de la sesión: `poblaciones/generar.py` y
+`probar.py`). **Paso 1, defectos:** números largos en formato General se guardan como «1,23457E+12» (NIT, cuentas);
+N° de registro de 11 cifras queda 2147483647 (cast a int); filas «TOTAL»/«Subtotal» con texto entran como registro y
+duplican el total; «US$ 1,234.56», «USD» y «-» (cero contable) rechazan el archivo; descripción > 200 caracteres
+rechaza el archivo; sin columna de monto, las observaciones marcan todo «sin saldo»; aviso engañoso con celdas
+combinadas («suelen ser totales»); filas ocultas sin aviso; importar 50.000 filas tarda 52 s (inserts uno a uno).
+**Paso 2, diseño:** guardar todas las columnas originales de cada registro y mostrarlas en la población y en el Excel
+del resultado; usar los nombres de columna del Excel en vez de «Cliente»/«Saldo».

@@ -4,7 +4,7 @@ import { riesgoSchema } from '@/schemas/riesgo'
 /** Espejo de `RiesgoRequest` del backend, con el modelo de riesgo de auditoría (2026-09-17). */
 const base = {
   descripcion: 'Sobrevaloración de inventario',
-  categoria: null,
+  cicloId: null,
   manejoRiesgo: null,
   impacto: null,
   probabilidad: null,

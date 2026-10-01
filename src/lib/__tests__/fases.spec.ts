@@ -82,10 +82,17 @@ describe('lib/fases', () => {
 
     /**
      * El caso que de verdad protege: una sub-fase puede estar "implementada"
-     * con solo `evidencia` y sin `formulario` (3.1, 3.2, 5.1). Si alguien
-     * simplificara `sinImplementar` a mirar únicamente el formulario, esas tres
+     * con solo `evidencia` y sin `formulario` (3.1 y 3.2). Si alguien
+     * simplificara `sinImplementar` a mirar únicamente el formulario, esas dos
      * volverían a marcarse como pendientes.
      */
+    /** La 5.1 nueva (Asuntos clave, 2026-09-30) todavía no tiene formulario; el programa pasó a la 5.3. */
+    it('la 5.1 queda sin implementar y el programa es la 5.3', () => {
+      expect(sinImplementar('5.1')).toBe(true)
+      expect(contenidoDe('5.3').formulario).toBe('programa-auditoria')
+      expect(contenidoDe('5.2').formulario).toBe('mpa')
+    })
+
     it('no marca ninguna de las que están en el mapa, tengan formulario o solo subida', () => {
       for (const codigo of Object.keys(CONTENIDO_SUBFASE)) {
         expect(sinImplementar(codigo)).toBe(false)
@@ -105,6 +112,8 @@ describe('lib/fases', () => {
       expect(transicionesDisponibles(null)).toEqual({
         preparar: true,
         retirar: false,
+        revisar: false,
+        deshacerRevision: false,
         aprobar: false,
         observar: false,
       })
@@ -118,15 +127,33 @@ describe('lib/fases', () => {
       expect(transicionesDisponibles('OBSERVADO').preparar).toBe(true)
     })
 
+    /** "En proceso" (V41) es "Por iniciar" con algo guardado: lo único que sigue es prepararla. */
+    it('desde EN_PROCESO, igual que desde "Por iniciar", solo se puede preparar', () => {
+      expect(transicionesDisponibles('EN_PROCESO')).toEqual(transicionesDisponibles(null))
+    })
+
     /**
-     * En revisión, el revisor la aprueba u observa, y el operativo que la marcó
-     * por error puede retirarla (2026-09-22). Hasta esa fecha no había
-     * "despreparar" y dependía de que un revisor la observara.
+     * Preparada, el revisor la revisa u observa, y quien la marcó por error puede retirarla
+     * (2026-09-22). No se aprueba directo: desde el 2026-09-30 el socio aprueba lo revisado.
      */
-    it('desde PREPARADO se aprueba, se observa o se retira de revisión', () => {
+    it('desde PREPARADO se revisa, se observa o se retira de revisión', () => {
       expect(transicionesDisponibles('PREPARADO')).toEqual({
         preparar: false,
         retirar: true,
+        revisar: true,
+        deshacerRevision: false,
+        aprobar: false,
+        observar: true,
+      })
+    })
+
+    /** Revisada, el socio la aprueba u observa, o el revisor deshace su revisión (2026-09-30). */
+    it('desde REVISADO se aprueba, se observa o se deshace la revisión', () => {
+      expect(transicionesDisponibles('REVISADO')).toEqual({
+        preparar: false,
+        retirar: false,
+        revisar: false,
+        deshacerRevision: true,
         aprobar: true,
         observar: true,
       })
@@ -141,6 +168,8 @@ describe('lib/fases', () => {
       expect(transicionesDisponibles('APROBADO')).toEqual({
         preparar: false,
         retirar: false,
+        revisar: false,
+        deshacerRevision: false,
         aprobar: false,
         observar: false,
       })
@@ -148,9 +177,12 @@ describe('lib/fases', () => {
   })
 
   describe('estadoAlRetirar', () => {
-    /** El caso típico: la marcó por error recién terminada. */
-    it('sin observación vuelve a "Por iniciar"', () => {
-      expect(estadoAlRetirar({ comentarioObservacion: null })).toBeNull()
+    /**
+     * El caso típico: la marcó por error recién terminada. Vuelve a "En proceso" y no a "Por iniciar" (desde el
+     * 2026-09-30): ya se trabajó en ella.
+     */
+    it('sin observación vuelve a "En proceso"', () => {
+      expect(estadoAlRetirar({ comentarioObservacion: null })).toBe('EN_PROCESO')
     })
 
     /**
@@ -171,9 +203,11 @@ describe('lib/fases', () => {
      * antes de intentarlo: es mejor no ofrecer el botón que mostrar un error
      * después de que el usuario escribió media pantalla.
      */
-    it('solo bloquea el contenido cuando la fase está aprobada', () => {
+    it('bloquea el contenido con la fase revisada o aprobada', () => {
       const estados: EstadoFase[] = [null, 'PREPARADO', 'OBSERVADO']
       for (const estado of estados) expect(contenidoBloqueado(estado)).toBe(false)
+      // Revisada también (2026-09-30): el socio aprueba lo mismo que el revisor revisó.
+      expect(contenidoBloqueado('REVISADO')).toBe(true)
       expect(contenidoBloqueado('APROBADO')).toBe(true)
     })
   })

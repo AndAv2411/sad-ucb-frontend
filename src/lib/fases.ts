@@ -67,18 +67,24 @@ export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
     evidencia: 'ANALISIS_RIESGO',
     tituloEvidencia: 'Análisis de riesgo',
   },
-  // 5.1 pasó de ser solo una subida de archivos a tener su formulario (2026-09-28, Figura 35): el
-  // programa, procedimiento por procedimiento, vinculado a los riesgos de 4.3. La subida sigue abajo,
-  // para el papel de trabajo o el programa en su formato original.
-  '5.1': {
-    formulario: 'programa-auditoria',
-    evidencia: 'PROGRAMA_AUDITORIA',
-    tituloEvidencia: 'Archivos del programa de auditoría',
-  },
+  // La fase 5 se reordenó el 2026-09-30 a pedido de auditoría (backend V36): 5.1 Asuntos clave de
+  // auditoría (nueva), 5.2 MPA, 5.3 Planificación detallada (el programa, que antes era la 5.1).
+  //
+  // 5.1 todavía no tiene formulario: auditoría dijo que será parecido a los hallazgos. Mientras tanto
+  // no figura acá, así que `FaseView` muestra el aviso de "sin implementar" y los documentos de
+  // respaldo, y el preparar / revisar funciona igual.
+  //
   // 5.2 no se llena: se descarga el borrador que arma el backend y se sube la
   // versión final. El bloque de subida lo maneja el propio panel, porque el
   // endpoint es `mpa/final`, no el genérico de evidencias.
   '5.2': { formulario: 'mpa' },
+  // 5.3 es el programa, procedimiento por procedimiento, vinculado a los riesgos de 4.3 (Figura 35).
+  // La subida sigue abajo, para el papel de trabajo o el programa en su formato original.
+  '5.3': {
+    formulario: 'programa-auditoria',
+    evidencia: 'PROGRAMA_AUDITORIA',
+    tituloEvidencia: 'Archivos del programa de auditoría',
+  },
 }
 
 export function contenidoDe(codigo: string | undefined): ContenidoSubFase {
@@ -97,6 +103,11 @@ export interface TransicionesFase {
   preparar: boolean
   /** Retirar de revisión: deshacer un "preparar" por error (2026-09-22). */
   retirar: boolean
+  /** Revisar: el gerente o el supervisor firman la revisión (2026-09-30). */
+  revisar: boolean
+  /** Deshacer la revisión: un "revisar" por error. */
+  deshacerRevision: boolean
+  /** Aprobar: el socio, sobre lo revisado. */
   aprobar: boolean
   observar: boolean
 }
@@ -113,21 +124,23 @@ export interface TransicionesFase {
  */
 export function transicionesDisponibles(estado: EstadoFase): TransicionesFase {
   return {
-    preparar: estado === null || estado === 'OBSERVADO',
+    preparar: estado === null || estado === 'EN_PROCESO' || estado === 'OBSERVADO',
     retirar: estado === 'PREPARADO',
-    aprobar: estado === 'PREPARADO',
-    observar: estado === 'PREPARADO',
+    revisar: estado === 'PREPARADO',
+    deshacerRevision: estado === 'REVISADO',
+    aprobar: estado === 'REVISADO',
+    observar: estado === 'PREPARADO' || estado === 'REVISADO',
   }
 }
 
 /**
  * A qué estado vuelve una sub-fase al retirarla de revisión. Es la misma regla
  * del backend (`FaseService.retirar`): si tiene una observación, venía de ahí y
- * vuelve a `OBSERVADO` con la observación a la vista; si no, a "Por iniciar".
- * Sirve para decirlo en la confirmación **antes** de hacerlo.
+ * vuelve a `OBSERVADO` con la observación a la vista; si no, a `EN_PROCESO` (desde el 2026-09-30; antes, a "Por
+ * iniciar"). Sirve para decirlo en la confirmación **antes** de hacerlo.
  */
 export function estadoAlRetirar(fase: Pick<Fase, 'comentarioObservacion'>): EstadoFase {
-  return fase.comentarioObservacion ? 'OBSERVADO' : null
+  return fase.comentarioObservacion ? 'OBSERVADO' : 'EN_PROCESO'
 }
 
 /**
@@ -162,7 +175,10 @@ export function faseVecinas(
   return { anterior: todas[i - 1] ?? null, siguiente: todas[i + 1] ?? null }
 }
 
-/** Con la fase aprobada el backend responde 409 a todo cambio de contenido. */
+/**
+ * Con la fase aprobada el backend responde 409 a todo cambio de contenido, y desde el 2026-09-30
+ * también con la fase revisada: lo que el socio aprueba tiene que ser lo que el revisor revisó.
+ */
 export function contenidoBloqueado(estado: EstadoFase): boolean {
-  return estado === 'APROBADO'
+  return estado === 'APROBADO' || estado === 'REVISADO'
 }

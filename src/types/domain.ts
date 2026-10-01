@@ -12,14 +12,42 @@
 /** Nivel sistema: usuario.rol_sistema */
 export type RolSistema = 'ADMINISTRADOR' | 'USUARIO'
 
-/** Nivel proyecto: proyecto_miembro.rol */
-export type RolProyecto = 'GERENTE' | 'SUPERVISOR' | 'SENIOR' | 'JUNIOR'
+/**
+ * Nivel proyecto: proyecto_miembro.rol. El SOCIO existe desde el 2026-09-30 (backend V37): hay tres
+ * firmas por sub-fase — cualquier miembro elabora, el gerente o el supervisor revisan, el socio aprueba.
+ */
+export type RolProyecto = 'SOCIO' | 'GERENTE' | 'SUPERVISOR' | 'SENIOR' | 'JUNIOR'
 
 export const ROLES_REVISOR: RolProyecto[] = ['GERENTE', 'SUPERVISOR']
 export const ROLES_OPERATIVO: RolProyecto[] = ['SENIOR', 'JUNIOR']
 
+/**
+ * Gerente o supervisor: los revisores **de oficio**. No es la única forma de revisar: desde el 2026-09-30 el socio
+ * también puede (`puedeRevisarRol`).
+ */
 export function esRevisor(rol: RolProyecto | null | undefined): boolean {
   return !!rol && ROLES_REVISOR.includes(rol)
+}
+
+/** Aprueba lo revisado. */
+export function esSocio(rol: RolProyecto | null | undefined): boolean {
+  return rol === 'SOCIO'
+}
+
+/**
+ * Quienes conducen el encargo: revisores y socio. Observan, recuerdan pendientes, evalúan, reparten
+ * roles y pueden borrar el proyecto (espejo de `RolProyecto.esDireccion` del backend).
+ */
+export function esDireccion(rol: RolProyecto | null | undefined): boolean {
+  return esRevisor(rol) || esSocio(rol)
+}
+
+/**
+ * Revisar y deshacer la revisión: gerente, supervisor o socio (espejo de `RolProyecto.puedeRevisar` del backend). El
+ * socio, pedido del autor del 2026-09-30: responde por todo el encargo.
+ */
+export function puedeRevisarRol(rol: RolProyecto | null | undefined): boolean {
+  return esRevisor(rol) || esSocio(rol)
 }
 
 export function esOperativo(rol: RolProyecto | null | undefined): boolean {
@@ -30,13 +58,21 @@ export function esOperativo(rol: RolProyecto | null | undefined): boolean {
 
 /**
  * Estado de una sub-fase. `null` = "Por iniciar" (ausencia de estado, no un
- * cuarto valor). APROBADO es terminal: no hay transicion de salida.
+ * valor más). APROBADO es terminal: no hay transicion de salida. REVISADO
+ * existe desde el 2026-09-30: lo revisó un gerente, un supervisor o el socio, y espera la aprobación del socio.
  */
-export type EstadoFase = 'PREPARADO' | 'APROBADO' | 'OBSERVADO' | null
+/**
+ * `null` es "Por iniciar". `EN_PROCESO` (2026-09-30, V41): ya tiene algo guardado y todavía no se preparó; lo pone
+ * el backend en el primer guardado de contenido, y es adonde vuelve al retirarla de revisión sin observación.
+ */
+export type EstadoFase = 'EN_PROCESO' | 'PREPARADO' | 'REVISADO' | 'APROBADO' | 'OBSERVADO' | null
 
+/** En pasado, como los botones (pedido de auditoría, 2026-09-30). */
 export const ETIQUETA_ESTADO_FASE: Record<string, string> = {
   NULL: 'Por iniciar',
-  PREPARADO: 'En revisión',
+  EN_PROCESO: 'En proceso',
+  PREPARADO: 'Preparado',
+  REVISADO: 'Revisado',
   APROBADO: 'Aprobado',
   OBSERVADO: 'Observado',
 }
@@ -45,10 +81,15 @@ export function etiquetaEstadoFase(estado: EstadoFase): string {
   return ETIQUETA_ESTADO_FASE[estado ?? 'NULL'] ?? 'Por iniciar'
 }
 
-/** Severidad del `<Tag>` de PrimeVue por estado de sub-fase. */
+/**
+ * Severidad del `<Tag>` de PrimeVue por estado de sub-fase. "En proceso" va en azul, como el "En proceso" del
+ * proyecto; "Revisado" pasó a `contrast` para no confundirse con él (2026-09-30).
+ */
 export const SEVERIDAD_ESTADO_FASE: Record<string, string> = {
   NULL: 'secondary',
+  EN_PROCESO: 'info',
   PREPARADO: 'warn',
+  REVISADO: 'contrast',
   APROBADO: 'success',
   OBSERVADO: 'danger',
 }
@@ -76,6 +117,7 @@ export const SEVERIDAD_ESTADO_PROYECTO: Record<EstadoProyecto, string> = {
 
 /** Etiqueta corta del rol de proyecto, para tags y selects. */
 export const ETIQUETA_ROL_PROYECTO: Record<RolProyecto, string> = {
+  SOCIO: 'Socio',
   GERENTE: 'Gerente',
   SUPERVISOR: 'Supervisor',
   SENIOR: 'Senior',
@@ -208,7 +250,8 @@ export const SEVERIDAD_ESTADO_INVITACION: Record<EstadoInvitacion, 'warn' | 'suc
 // --- Catalogo de fases -------------------------------------------------
 
 /**
- * Las 11 sub-fases fijas, agrupadas en 5 fases padre.
+ * Las 12 sub-fases fijas, agrupadas en 5 fases padre (eran 11 hasta el 2026-09-30, cuando la
+ * fase 5 se reordenó a pedido de auditoría: backend V36).
  * Espejo de FaseCatalogo.java. El backend siembra estas filas al crear
  * un proyecto; `orden` es solo para presentacion (no hay desbloqueo secuencial).
  */
@@ -237,6 +280,12 @@ export const CATALOGO_SUBFASES: SubFaseCatalogo[] = [
   { codigo: '4.1', nombre: 'Cálculo de materialidad', fasePadre: 4, orden: 7 },
   { codigo: '4.2', nombre: 'Muestreo de auditoría', fasePadre: 4, orden: 8 },
   { codigo: '4.3', nombre: 'Evaluación de riesgos', fasePadre: 4, orden: 9 },
-  { codigo: '5.1', nombre: 'Programas de auditoría', fasePadre: 5, orden: 10 },
-  { codigo: '5.2', nombre: 'Elaboración del MPA', fasePadre: 5, orden: 11 },
+  { codigo: '5.1', nombre: 'Asuntos clave de auditoría', fasePadre: 5, orden: 10 },
+  {
+    codigo: '5.2',
+    nombre: 'Memorando de Planificación de Auditoría General (MPA)',
+    fasePadre: 5,
+    orden: 11,
+  },
+  { codigo: '5.3', nombre: 'Planificación detallada', fasePadre: 5, orden: 12 },
 ]

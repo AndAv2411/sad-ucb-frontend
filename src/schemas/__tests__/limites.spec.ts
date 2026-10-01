@@ -5,7 +5,6 @@ import { miembroEquipoSchema } from '@/schemas/alcanceObjetivo'
 import { sucursalSchema } from '@/schemas/tiempoRecurso'
 import { materialidadSchema } from '@/schemas/materialidad'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
-import { riesgoSchema } from '@/schemas/riesgo'
 import * as L from '@/schemas/limites'
 
 /**
@@ -47,10 +46,7 @@ const materialidad = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 const muestreo = (extra: Record<string, unknown> = {}) => ({
-  materialidadEjecucion: null,
-  incorreccionEsperada: null,
-  riesgoIncorreccionMaterial: null,
-  otrosProcedimientosSustantivos: false,
+  nombre: 'Cuentas por cobrar',
   finalidadPrueba: '',
   cuentaExaminada: '',
   objetivoPrueba: '',
@@ -59,6 +55,11 @@ const muestreo = (extra: Record<string, unknown> = {}) => ({
   procedimiento: '',
   definicionError: '',
   justificacion: '',
+  tamanoMuestra: null,
+  semilla: null,
+  registroDesde: null,
+  registroHasta: null,
+  permitirDuplicados: false,
   ...extra,
 })
 
@@ -98,23 +99,6 @@ describe('límites de columna: cada esquema corta donde corta la base', () => {
       '4.2 justificacion',
       L.MAX_TEXTO_LARGO,
       (v) => configuracionMuestreoSchema.safeParse(muestreo({ justificacion: v })),
-    ],
-    [
-      '4.3 riesgo.categoria',
-      L.MAX_CATEGORIA_RIESGO,
-      (v) =>
-        riesgoSchema.safeParse({
-          descripcion: 'x',
-          categoria: v,
-          manejoRiesgo: null,
-          impacto: null,
-          probabilidad: null,
-          estrategiaControl: null,
-          comentarios: null,
-          referenciaNia: null,
-          riesgoControl: null,
-          riesgoDeteccion: null,
-        }),
     ],
   ]
 
@@ -186,48 +170,31 @@ describe('schemas/materialidad', () => {
 })
 
 describe('schemas/muestreo', () => {
-  it('acepta la configuración vacía', () => {
+  it('acepta un muestreo con solo el nombre', () => {
     expect(configuracionMuestreoSchema.safeParse(muestreo()).success).toBe(true)
   })
 
-  /**
-   * El enum es ALTO | MODERADO | BAJO. "MEDIO" parece razonable y no lo es —
-   * mandarlo hace responder 500 al backend, no 400.
-   */
-  it('rechaza un nivel de riesgo que no está en el enum', () => {
-    expect(
-      configuracionMuestreoSchema.safeParse(muestreo({ riesgoIncorreccionMaterial: 'MODERADO' }))
-        .success,
-    ).toBe(true)
-    expect(
-      configuracionMuestreoSchema.safeParse(muestreo({ riesgoIncorreccionMaterial: 'MEDIO' }))
-        .success,
-    ).toBe(false)
+  it('el tamaño y el rango son enteros positivos', () => {
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ tamanoMuestra: 30 })).success).toBe(true)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ tamanoMuestra: 0 })).success).toBe(false)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ tamanoMuestra: 2.5 })).success).toBe(false)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ registroDesde: -1 })).success).toBe(false)
   })
 
-  /** El backend exige la materialidad de ejecución positiva: cero no sirve para dividir. */
-  it('la materialidad de ejecución tiene que ser mayor que cero', () => {
-    expect(configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: 1 })).success).toBe(true)
-    expect(configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: 0 })).success).toBe(false)
-    expect(configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: -5 })).success).toBe(false)
+  /** Más allá del mayor entero exacto de JavaScript, la semilla se redondearía y dejaría de reproducir la muestra. */
+  it('la semilla es un entero exacto', () => {
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ semilla: 0 })).success).toBe(true)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ semilla: Number.MAX_SAFE_INTEGER })).success).toBe(true)
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ semilla: Number.MAX_SAFE_INTEGER + 2 })).success).toBe(false)
   })
 
-  /** Esperar cero errores es lo habitual: la incorrección esperada puede ser 0, pero no negativa. */
-  it('la incorrección esperada puede ser cero, pero no negativa', () => {
-    expect(configuracionMuestreoSchema.safeParse(muestreo({ incorreccionEsperada: 0 })).success).toBe(true)
-    expect(configuracionMuestreoSchema.safeParse(muestreo({ incorreccionEsperada: -1 })).success).toBe(false)
+  it('el registro final no puede ser anterior al inicial', () => {
+    const r = configuracionMuestreoSchema.safeParse(muestreo({ registroDesde: 9, registroHasta: 3 }))
+    expect(r.success).toBe(false)
+    expect(r.error!.issues[0]!.path).toEqual(['registroHasta'])
   })
 
-  /** `NUMERIC(14,2)`: doce cifras enteras. Pasarse desbordaría la columna. */
-  it('los montos no pasan de lo que cabe en la columna', () => {
-    expect(
-      configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: L.MAX_MONTO_MUESTREO })).success,
-    ).toBe(true)
-    expect(
-      configuracionMuestreoSchema.safeParse(muestreo({ materialidadEjecucion: 1_000_000_000_000 })).success,
-    ).toBe(false)
-    expect(
-      configuracionMuestreoSchema.safeParse(muestreo({ incorreccionEsperada: 1_000_000_000_000 })).success,
-    ).toBe(false)
+  it('sin nombre no se guarda', () => {
+    expect(configuracionMuestreoSchema.safeParse(muestreo({ nombre: '  ' })).success).toBe(false)
   })
 })

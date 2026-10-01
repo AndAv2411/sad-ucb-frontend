@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
 import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Tag from 'primevue/tag'
+import Message from 'primevue/message'
 import Button from 'primevue/button'
 import ProgressBar from 'primevue/progressbar'
 import ProgressSpinner from 'primevue/progressspinner'
@@ -15,10 +16,14 @@ import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
 import EditarProyecto from '@/components/proyecto/EditarProyecto.vue'
 import PanelHallazgos from '@/components/proyecto/PanelHallazgos.vue'
 import PanelEvaluaciones from '@/components/proyecto/PanelEvaluaciones.vue'
-import { useProyecto, useRolEnProyecto } from '@/composables/useProyectos'
+import { useMiembros, useProyecto, useRolEnProyecto } from '@/composables/useProyectos'
+import { avisosDelEquipo, faltantesDelEquipo } from '@/lib/proyectos'
 import { useIndiceFases } from '@/composables/useFases'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatearFecha } from '@/lib/fecha'
+import { recordarPendientes } from '@/api/proyectos'
+import { mostrarError } from '@/lib/errores'
+import { toastExito, toastInfo } from '@/lib/toast'
 import { sinImplementar } from '@/lib/fases'
 import {
   ETIQUETA_ESTADO_PROYECTO,
@@ -28,7 +33,7 @@ import {
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 
 /**
- * Figura 17 — Página principal del proyecto: datos generales, índice de las 11
+ * Figura 17 — Página principal del proyecto: datos generales, índice de las 12
  * sub-fases agrupadas en 5 padres, y el equipo.
  *
  * No hay desbloqueo secuencial: cualquier sub-fase se puede abrir y preparar en
@@ -45,14 +50,42 @@ const indice = useIndiceFases(proyectoId)
 // Hallazgos y evaluación piden ser miembro; el listado de evaluaciones, además,
 // solo se le muestra a los revisores (ver la nota de `PanelEvaluaciones`).
 const { rol } = useRolEnProyecto(proyectoId)
-const { esMiembro, puedeRevisar, soloLecturaPorAdministracion } = usePermisos(rol)
+const { esMiembro, puedeDirigir, soloLecturaPorAdministracion } = usePermisos(rol)
+
+/** Sin revisor o sin socio las sub-fases no se pueden cerrar: se avisa en amarillo (2026-09-30). */
+const miembros = useMiembros(proyectoId)
+const avisosEquipo = computed(() =>
+  miembros.data.value ? avisosDelEquipo(faltantesDelEquipo(miembros.data.value.map((m) => m.rol))) : [],
+)
 
 /**
  * El progreso mide **contenido cargado** (sub-fases con estado != null), no
  * aprobación: un grupo puede estar al 100% y seguir teniendo fases en revisión.
  */
-/** El índice viene agrupado por fase padre; la regla de borrado necesita las 11 sueltas. */
+/** El índice viene agrupado por fase padre; la regla de borrado necesita las 12 sueltas. */
 const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
+
+/** El revisor avisa a los operativos lo que falta preparar (pedido de auditoría, 2026-09-30). */
+const recordando = ref(false)
+
+async function onRecordar() {
+  recordando.value = true
+  try {
+    const r = await recordarPendientes(proyectoId.value)
+    if (r.fasesPendientes.length === 0) {
+      toastInfo('No hay sub-fases por preparar: no se avisó a nadie.', 'Sin pendientes')
+    } else {
+      toastExito(
+        `Se avisó al equipo operativo (${r.avisados}) sobre ${r.fasesPendientes.join(', ')}.`,
+        'Recordatorio enviado',
+      )
+    }
+  } catch (e) {
+    mostrarError(e)
+  } finally {
+    recordando.value = false
+  }
+}
 </script>
 
 <template>
@@ -77,11 +110,33 @@ const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
           :value="ETIQUETA_ESTADO_PROYECTO[proyecto.data.value.estado]"
           :severity="SEVERIDAD_ESTADO_PROYECTO[proyecto.data.value.estado]"
         />
+        <Button
+          v-if="puedeDirigir"
+          label="Recordar pendientes"
+          icon="pi pi-bell"
+          severity="secondary"
+          outlined
+          size="small"
+          :loading="recordando"
+          data-testid="recordar-pendientes"
+          @click="onRecordar"
+        />
         <EditarProyecto :proyecto="proyecto.data.value" />
       </template>
     </PageHeader>
 
     <AvisoSoloLectura v-if="soloLecturaPorAdministracion" contexto="proyecto" />
+
+    <Message
+      v-for="aviso in avisosEquipo"
+      :key="aviso"
+      severity="warn"
+      :closable="false"
+      class="mb-4"
+      data-testid="aviso-equipo"
+    >
+      {{ aviso }} Se agrega o invita desde el panel del equipo.
+    </Message>
 
     <!--
       `min-w-0` en las dos columnas no es decorativo: un item de grid tiene
@@ -196,7 +251,7 @@ const todasLasFases = computed(() => indice.data.value?.flatMap((g) => g.fases))
 
       <div class="lg:col-span-1 min-w-0 flex flex-col gap-5">
         <PanelEquipo :proyecto-id="proyectoId" />
-        <PanelEvaluaciones v-if="puedeRevisar" :proyecto-id="proyectoId" />
+        <PanelEvaluaciones v-if="puedeDirigir" :proyecto-id="proyectoId" />
       </div>
     </div>
 

@@ -17,6 +17,10 @@ vi.mock('@/composables/useRiesgos', () => ({
   useMapaCalor: () => ({ data: celdas, isPending: ref(false), isError: ref(false), refetch: vi.fn<() => void>() }),
 }))
 
+vi.mock('@/composables/useCiclos', () => ({
+  useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
+}))
+
 const MapaCalorRiesgos = (await import('@/components/fase/MapaCalorRiesgos.vue')).default
 
 const montar = () => mount(MapaCalorRiesgos, { props: { faseId: 1 } })

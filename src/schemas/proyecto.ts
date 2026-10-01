@@ -23,6 +23,7 @@ export const MONEDAS: { valor: Moneda; etiqueta: string }[] = [
  * el RBAC es por proyecto: no se hereda de ningún rol global.
  */
 export const ROLES_PROYECTO: { valor: RolProyecto; etiqueta: string; grupo: string }[] = [
+  { valor: 'SOCIO', etiqueta: 'Socio', grupo: 'Aprobador' },
   { valor: 'GERENTE', etiqueta: 'Gerente', grupo: 'Revisor' },
   { valor: 'SUPERVISOR', etiqueta: 'Supervisor', grupo: 'Revisor' },
   { valor: 'SENIOR', etiqueta: 'Senior', grupo: 'Operativo' },
@@ -68,7 +69,7 @@ export const proyectoSchema = z
     ...camposComunes,
     // Obligatorio al crear: de acá en adelante todo proyecto nace con cohorte.
     periodo: periodoValido,
-    rolCreador: z.enum(['GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'], {
+    rolCreador: z.enum(['SOCIO', 'GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'], {
       error: 'Selecciona tu rol en el proyecto',
     }),
   })

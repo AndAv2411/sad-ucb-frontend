@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  avisosDelEquipo,
+  faltantesDelEquipo,
   motivoBloqueoBorrarProyecto,
   motivoBloqueoCambiarRol,
   motivoRolDejariaSinCobertura,
@@ -96,17 +98,19 @@ describe('lib/proyectos', () => {
     })
 
     it('un operativo no reparte roles', () => {
-      expect(motivoBloqueoCambiarRol('JUNIOR', false)).toMatch(/revisor/i)
-      expect(motivoBloqueoCambiarRol('SENIOR', false)).toMatch(/revisor/i)
+      expect(motivoBloqueoCambiarRol('JUNIOR', false)).toMatch(/socio, un gerente o un supervisor/i)
+      expect(motivoBloqueoCambiarRol('SENIOR', false)).toMatch(/socio, un gerente o un supervisor/i)
     })
 
     it('un revisor sí, sobre otra persona', () => {
       expect(motivoBloqueoCambiarRol('GERENTE', false)).toBeNull()
       expect(motivoBloqueoCambiarRol('SUPERVISOR', false)).toBeNull()
+      // El socio también reparte roles (2026-09-30).
+      expect(motivoBloqueoCambiarRol('SOCIO', false)).toBeNull()
     })
 
     it('quien no es miembro tampoco', () => {
-      expect(motivoBloqueoCambiarRol(null, false)).toMatch(/revisor/i)
+      expect(motivoBloqueoCambiarRol(null, false)).toMatch(/socio, un gerente o un supervisor/i)
     })
 
     /**
@@ -117,7 +121,7 @@ describe('lib/proyectos', () => {
      * equipo es del equipo.
      */
     it('el ADMINISTRADOR que no es miembro tampoco reparte roles', () => {
-      expect(motivoBloqueoCambiarRol(null, false)).toMatch(/revisor/i)
+      expect(motivoBloqueoCambiarRol(null, false)).toMatch(/socio, un gerente o un supervisor/i)
     })
 
     /**
@@ -134,14 +138,21 @@ describe('lib/proyectos', () => {
 
   describe('motivoRolDejariaSinCobertura', () => {
     /** Espeja el `validarBalanceMinimo` del backend, que responde 409. */
-    it('no deja degradar al único revisor', () => {
-      expect(motivoRolDejariaSinCobertura('GERENTE', 'JUNIOR', ['SENIOR'])).toMatch(/único revisor/i)
+    it('no deja degradar al único que puede revisar', () => {
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'JUNIOR', ['SENIOR'])).toMatch(/nadie podría revisarlas/i)
+      // Desde el 2026-09-30 el socio también revisa: si es el único que puede, tampoco se lo degrada…
+      expect(motivoRolDejariaSinCobertura('SOCIO', 'SENIOR', ['JUNIOR'])).toMatch(/nadie podría revisarlas/i)
     })
 
-    it('no deja ascender al único operativo', () => {
-      expect(motivoRolDejariaSinCobertura('JUNIOR', 'GERENTE', ['SUPERVISOR'])).toMatch(
-        /único operativo/i,
-      )
+    it('el socio cubre la revisión: con uno en el equipo, el gerente puede dejar de serlo', () => {
+      // …y si hay un socio, el único gerente puede pasar a otro rol, o el gerente pasar a socio.
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'JUNIOR', ['SOCIO', 'SENIOR'])).toBeNull()
+      expect(motivoRolDejariaSinCobertura('GERENTE', 'SOCIO', ['SENIOR'])).toBeNull()
+    })
+
+    /** Desde el 2026-09-30 cualquier miembro elabora: quedarse sin operativos ya no traba nada. */
+    it('deja ascender al único operativo', () => {
+      expect(motivoRolDejariaSinCobertura('JUNIOR', 'GERENTE', ['SUPERVISOR'])).toBeNull()
     })
 
     it('deja hacerlo si otro cubre el grupo que se vacía', () => {
@@ -158,5 +169,28 @@ describe('lib/proyectos', () => {
     it('el rol que ya tiene nunca se marca como inviable', () => {
       expect(motivoRolDejariaSinCobertura('GERENTE', 'GERENTE', [])).toBeNull()
     })
+  })
+})
+
+describe('avisos del equipo (2026-09-30)', () => {
+  it('sin gerente, supervisor ni socio nadie revisa, y sin socio nadie aprueba', () => {
+    expect(faltantesDelEquipo(['SENIOR'])).toEqual({ faltaSocio: true, faltaRevisor: true })
+    expect(faltantesDelEquipo(['SOCIO', 'SUPERVISOR'])).toEqual({
+      faltaSocio: false,
+      faltaRevisor: false,
+    })
+    expect(avisosDelEquipo({ faltaSocio: true, faltaRevisor: true })).toEqual([
+      'No tiene gerente, supervisor ni socio: nadie puede revisar sus sub-fases.',
+      'No tiene socio: nadie puede aprobar sus sub-fases.',
+    ])
+    expect(avisosDelEquipo({ faltaSocio: false, faltaRevisor: false })).toEqual([])
+  })
+
+  // Desde que el socio revisa (2026-09-30): sin gerente ni supervisor no se traba nada, pero se avisa igual, porque las
+  // dos firmas quedan a nombre del socio.
+  it('sin gerente ni supervisor pero con socio, avisa que el socio revisa y aprueba', () => {
+    expect(avisosDelEquipo({ faltaSocio: false, faltaRevisor: true })).toEqual([
+      'No tiene gerente ni supervisor: el socio tendrá que revisar y también aprobar sus sub-fases.',
+    ])
   })
 })

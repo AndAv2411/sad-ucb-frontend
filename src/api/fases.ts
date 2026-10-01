@@ -4,12 +4,15 @@ import type { EstadoFase } from '@/types/domain'
 /**
  * Sub-fases y su máquina de estados (GUIA_FRONTEND.md §1).
  *
- * `NULL`/`OBSERVADO` → `PREPARADO` → `APROBADO`. `APROBADO` es **terminal**:
- * no hay endpoint para desaprobar, y con la fase aprobada todos los endpoints
- * de contenido (PUT del formulario, subir/borrar evidencia) responden 409.
- * De `PREPARADO` se sale aprobando u observando (revisores) o **retirándola de
- * revisión** (operativos, desde el 2026-09-22), que la devuelve al estado que
- * tenía antes de prepararla.
+ * `NULL`/`OBSERVADO` → `PREPARADO` → `REVISADO` → `APROBADO`: tres firmas desde
+ * el 2026-09-30 (backend V37). Elabora cualquier miembro, revisa el gerente o el
+ * supervisor, aprueba el socio. `APROBADO` es **terminal**: no hay endpoint para
+ * desaprobar. Con la fase revisada o aprobada, todos los endpoints de contenido
+ * (PUT del formulario, subir/borrar evidencia) responden 409.
+ *
+ * Vueltas atrás: de `PREPARADO`, **retirar** (quien elaboró); de `REVISADO`,
+ * **deshacer la revisión** (el revisor); de las dos, **observar** (revisores o
+ * socio, con comentario).
  */
 
 /** Fila del índice de fases del proyecto. */
@@ -43,10 +46,20 @@ export interface Fase {
   nombre: string
   orden: number
   estado: EstadoFase
+  /** Las tres firmas, con el nombre ya resuelto (2026-09-30). */
   preparadoPor: number | null
+  preparadoPorNombre: string | null
   preparadoEn: string | null
   revisadoPor: number | null
+  revisadoPorNombre: string | null
   revisadoEn: string | null
+  aprobadoPor: number | null
+  aprobadoPorNombre: string | null
+  aprobadoEn: string | null
+  /** Quién observó por última vez. */
+  observadoPor: number | null
+  observadoPorNombre: string | null
+  observadoEn: string | null
   comentarioObservacion: string | null
 }
 
@@ -62,6 +75,8 @@ export interface FaseHistorial {
    */
   retirada: boolean
   usuarioId: number
+  /** Quién hizo el paso (2026-09-30). */
+  usuarioNombre: string | null
   creadoEn: string
 }
 
@@ -77,13 +92,13 @@ export function getHistorialFase(faseId: number) {
   return http.get<FaseHistorial[]>(`/fases/${faseId}/historial`).then((r) => r.data)
 }
 
-/** Solo operativos (SENIOR/JUNIOR) del proyecto — ADMINISTRADOR tiene bypass. */
+/** Cualquier miembro del proyecto (desde el 2026-09-30; antes solo SENIOR/JUNIOR). */
 export function prepararFase(faseId: number) {
   return http.post<Fase>(`/fases/${faseId}/preparar`).then((r) => r.data)
 }
 
 /**
- * Solo operativos, y solo desde `PREPARADO`: deshace un "preparar" por error.
+ * Cualquier miembro, y solo desde `PREPARADO`: deshace un "preparar" por error.
  * Vuelve a `OBSERVADO` si venía de una observación, o a "Por iniciar" si no
  * (ver `estadoAlRetirar`). 409 desde cualquier otro estado, incluido `APROBADO`.
  */
@@ -91,12 +106,22 @@ export function retirarFase(faseId: number) {
   return http.post<Fase>(`/fases/${faseId}/retirar`).then((r) => r.data)
 }
 
-/** Solo revisores (GERENTE/SUPERVISOR). Transición terminal. */
+/** GERENTE, SUPERVISOR o SOCIO, desde `PREPARADO`. Bloquea el contenido hasta que apruebe el socio. */
+export function revisarFase(faseId: number) {
+  return http.post<Fase>(`/fases/${faseId}/revisar`).then((r) => r.data)
+}
+
+/** Solo revisores, desde `REVISADO`: la devuelve a `PREPARADO` (un "revisar" por error). */
+export function deshacerRevisionFase(faseId: number) {
+  return http.post<Fase>(`/fases/${faseId}/deshacer-revision`).then((r) => r.data)
+}
+
+/** Solo el SOCIO, desde `REVISADO`. Transición terminal. */
 export function aprobarFase(faseId: number) {
   return http.post<Fase>(`/fases/${faseId}/aprobar`).then((r) => r.data)
 }
 
-/** Solo revisores. El comentario es obligatorio (@NotBlank en el backend). */
+/** Revisores o socio, desde `PREPARADO` o `REVISADO`. El comentario es obligatorio. */
 export function observarFase(faseId: number, comentario: string) {
   return http.post<Fase>(`/fases/${faseId}/observar`, { comentario }).then((r) => r.data)
 }

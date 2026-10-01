@@ -80,7 +80,7 @@ describe('FormDocumento · alta', () => {
     await abrirFormulario()
     expect($('#dicDetalle')).not.toBeNull()
     expect($('#dicDescripcion')).not.toBeNull()
-    expect(document.body.textContent).toContain('Sección')
+    expect(document.body.textContent).toContain('Categoría')
   })
 
   it('manda la descripción al crear', async () => {

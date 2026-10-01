@@ -44,6 +44,9 @@ export const materialidadSchema = z
       .max(100, 'Máximo 100 %')
       .nullable(),
     valorDesempenoRedondeado: z.number().min(0, 'No puede ser negativo').nullable(),
+    // Un dato del auditor, sin reglas: puede ser negativo (una pérdida) y no entra en ningún cálculo.
+    resultadoNormalizado: z.number().nullable().default(null),
+    resultadoNormalizadoDesempeno: z.number().nullable().default(null),
     /**
      * El denominador de la materialidad específica: ingresos o total del activo. Tiene que ser **mayor
      * que cero** cuando se usa, porque va abajo de una división; vacío está bien mientras no haya cuentas.
@@ -64,7 +67,13 @@ export const materialidadSchema = z
      * y el mensaje aparecería junto a la fila equivocada.
      */
     especificas: z
-      .array(z.object({ cuenta: z.string(), saldo: z.number().nullable() }))
+      .array(
+        z.object({
+          cuenta: z.string(),
+          saldo: z.number().nullable(),
+          resultadoNormalizado: z.number().nullable().default(null),
+        }),
+      )
       .default([])
       .superRefine((filas, ctx) => {
         filas.forEach((fila, i) => {

@@ -24,8 +24,15 @@ vi.mock('@/composables/useCambiosSinGuardar', () => ({
   useCambiosSinGuardar: () => ({ hayCambios: ref(false), marcarGuardado: vi.fn<() => void>() }),
 }))
 
+const lista = ref([
+  { id: 1, nombre: 'Cuentas por cobrar', poblacionNombre: null, totalRegistrosPoblacion: null, totalMontoPoblacion: null, tamanoMuestra: null, ejecutadoEn: null },
+  { id: 2, nombre: 'Inventarios', poblacionNombre: 'inv', totalRegistrosPoblacion: 30, totalMontoPoblacion: 100, tamanoMuestra: 5, ejecutadoEn: '2026-09-30T10:00:00Z' },
+])
+const crearMuestreo = vi.fn<(nombre: string) => Promise<unknown>>()
 vi.mock('@/composables/useMuestreo', () => ({
-  useConfiguracionMuestreo: () => ({ data: ref(null), isPending: ref(false), isError: ref(false) }),
+  useMuestreos: () => ({ data: lista, isPending: ref(false), isError: ref(false) }),
+  useCrearMuestreo: () => ({ mutateAsync: crearMuestreo, isPending: ref(false) }),
+  useBorrarMuestreo: () => ({ mutateAsync: vi.fn<() => Promise<void>>(), isPending: ref(false) }),
 }))
 
 // Los tres pasos se reemplazan por marcadores: acá se prueba el panel, no su contenido.
@@ -157,5 +164,72 @@ describe('MuestreoPanel · cambiar de paso', () => {
 
     await clicEnPaso(1)
     expect(requireConfirm).toHaveBeenCalledTimes(2)
+  })
+})
+
+/**
+ * Varios muestreos por sub-fase (pedido de auditoría, 2026-09-30): se elige cuál, y cambiar de muestreo
+ * con cambios sin guardar pregunta igual que cambiar de paso.
+ */
+describe('MuestreoPanel · varios muestreos', () => {
+  it('lista los muestreos y arranca en el primero', () => {
+    const w = montar()
+    expect(w.findAll('[data-testid="muestreo"]').map((b) => b.text())).toEqual(['Cuentas por cobrar', 'Inventarios'])
+    expect(w.find('[data-test="paso-poblacion"]').exists()).toBe(true)
+  })
+
+  it('al elegir uno con sorteo, va directo al resultado', async () => {
+    const w = montar()
+    await w.findAll('[data-testid="muestreo"]')[1]!.trigger('click')
+    await resolver()
+    expect(w.find('[data-test="paso-resultado"]').exists()).toBe(true)
+  })
+
+  it('con cambios pendientes, cambiar de muestreo pregunta antes', async () => {
+    hayCambios.mockReturnValue(true)
+    const w = montar()
+    await w.findAll('[data-testid="muestreo"]')[1]!.trigger('click')
+    await resolver()
+    expect(requireConfirm).toHaveBeenCalledOnce()
+    expect(w.find('[data-test="paso-poblacion"]').exists()).toBe(true)
+  })
+
+  it('crea un muestreo nuevo con el nombre que se escribe', async () => {
+    crearMuestreo.mockResolvedValue({ id: 3, nombre: 'Proveedores' })
+    const w = mount(MuestreoPanel, { props: { faseId: 1 }, attachTo: document.body })
+    await w.find('[data-testid="nuevo-muestreo"]').trigger('click')
+    await nextTick()
+    const campo = document.body.querySelector('#nombreMuestreo') as HTMLInputElement
+    campo.value = 'Proveedores'
+    campo.dispatchEvent(new Event('input'))
+    await nextTick()
+    ;(document.body.querySelector('.p-dialog form') as HTMLFormElement).dispatchEvent(new Event('submit'))
+    await resolver()
+    expect(crearMuestreo).toHaveBeenCalledWith('Proveedores')
+    w.unmount()
+  })
+
+  // Pedido de auditoría (2026-09-30): el nombre lo escribe quien crea el muestreo, aunque sea el primero.
+  it('el nombre del muestreo nuevo arranca vacío, también el del primero', async () => {
+    const antes = lista.value
+    lista.value = []
+    const w = mount(MuestreoPanel, { props: { faseId: 1 }, attachTo: document.body })
+    await w.find('[data-testid="nuevo-muestreo"]').trigger('click')
+    await nextTick()
+    const campo = document.body.querySelector('#nombreMuestreo') as HTMLInputElement
+    expect(campo.value).toBe('')
+    expect(campo.placeholder).toBe('')
+    w.unmount()
+    lista.value = antes
+  })
+
+  // Pedido de auditoría (2026-09-30): sin referencias a otras herramientas, breve.
+  it('sin muestreos, el aviso es breve y no menciona IDEA', () => {
+    const antes = lista.value
+    lista.value = []
+    const w = montar()
+    expect(w.text()).toContain('Crea un muestreo por cada población que vayas a examinar.')
+    expect(w.text()).not.toContain('IDEA')
+    lista.value = antes
   })
 })

@@ -1,7 +1,7 @@
 import { http, TIMEOUT_IA_MS } from '@/api/http'
 
 /**
- * Programa de auditoría de la sub-fase 5.1 (Figura 35): cada procedimiento responde, normalmente, a un
+ * Programa de auditoría de la sub-fase 5.3 (Figura 35): cada procedimiento responde, normalmente, a un
  * riesgo evaluado en 4.3 (NIA 330). Un CRUD de filas como la matriz de riesgos: listar y crear cuelgan
  * de la fase; editar y borrar, del procedimiento.
  */
@@ -44,9 +44,13 @@ export interface Procedimiento {
   cicloId: number | null
   cicloNombre: string | null
   procedimiento: string
-  asercion: Asercion | null
-  responsableId: number | null
-  responsableNombre: string | null
+  /** Un procedimiento puede probar más de una (auditoría, 2026-09-30). En el orden del catálogo. */
+  aserciones: Asercion[]
+  /**
+   * Texto, tal como se eligió ("Luis Quispe · Auditor junior"). Normalmente alguien del equipo del encargo de 2.1,
+   * que puede no tener cuenta en el sistema (V34, 2026-09-29).
+   */
+  responsable: string | null
   /** Referencia al papel de trabajo donde se documenta ("C-1"). */
   referenciaPapelTrabajo: string | null
   referenciaNia: string | null
@@ -61,8 +65,9 @@ export interface ProcedimientoCreate {
   procedimiento: string
   riesgoId: number | null
   cicloId: number | null
-  asercion: Asercion | null
-  responsableId: number | null
+  /** Un procedimiento puede probar más de una (auditoría, 2026-09-30). En el orden del catálogo. */
+  aserciones: Asercion[]
+  responsable: string | null
   referenciaPapelTrabajo: string | null
   referenciaNia: string | null
   /** Solo al editar: 409 si alguien lo cambió mientras tanto. */
@@ -76,9 +81,11 @@ export interface ProcedimientoCreate {
 export interface SugerenciaProcedimiento {
   riesgoId: number
   riesgoDescripcion: string
+  /** El ciclo del riesgo: el procedimiento aceptado cae en el mismo grupo del programa. */
+  cicloId: number | null
   procedimiento: string
   /** Vacía si el modelo no dio una de las aserciones válidas. */
-  asercion: Asercion | null
+  aserciones: Asercion[]
   referenciaNia: string | null
   justificacion: string | null
 }

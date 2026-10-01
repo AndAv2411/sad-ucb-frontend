@@ -5,7 +5,6 @@ import {
   borrarProcedimiento,
   crearProcedimiento,
   listarProcedimientos,
-  sugerirProcedimientos,
   type ProcedimientoCreate,
 } from '@/api/programa'
 
@@ -49,12 +48,5 @@ export function useBorrarProcedimiento(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
     mutationFn: (id: number) => borrarProcedimiento(id),
     onSuccess: invalidar,
-  })
-}
-
-/** Como `useSugerirRiesgos`: mutación, para que solo corra cuando el usuario la pide. */
-export function useSugerirProcedimientos(faseId: MaybeRefOrGetter<number>) {
-  return useMutation({
-    mutationFn: () => sugerirProcedimientos(toValue(faseId)),
   })
 }

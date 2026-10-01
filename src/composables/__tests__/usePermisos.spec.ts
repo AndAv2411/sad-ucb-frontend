@@ -27,6 +27,8 @@ function sesion(rolSistema: RolSistema) {
     rolSistema,
     activo: true,
     passwordTemporal: false,
+    tienePassword: true,
+    vinculadoConGoogle: false,
   } satisfies UsuarioActual
 }
 
@@ -75,16 +77,32 @@ describe('usePermisos · usuario normal', () => {
     expect(p.puedeBorrarProyecto.value).toBe(false)
   })
 
-  it('un revisor aprueba y borra; un operativo prepara', () => {
+  /**
+   * Tres firmas (2026-09-30): cualquiera elabora, el gerente o el supervisor revisan, el socio aprueba.
+   * Observar, dirigir y borrar el proyecto: revisores y socio.
+   */
+  it('cualquiera prepara, el gerente y el socio revisan, el socio aprueba', () => {
     sesion('USUARIO')
     const gerente = usePermisos(ref('GERENTE'))
+    expect(gerente.puedePreparar.value).toBe(true)
     expect(gerente.puedeRevisar.value).toBe(true)
-    expect(gerente.puedePreparar.value).toBe(false)
+    expect(gerente.puedeAprobar.value).toBe(false)
+    expect(gerente.puedeObservar.value).toBe(true)
     expect(gerente.puedeBorrarProyecto.value).toBe(true)
+
+    const socio = usePermisos(ref('SOCIO'))
+    expect(socio.puedePreparar.value).toBe(true)
+    // Desde el 2026-09-30 el socio también revisa: responde por todo el encargo.
+    expect(socio.puedeRevisar.value).toBe(true)
+    expect(socio.puedeAprobar.value).toBe(true)
+    expect(socio.puedeObservar.value).toBe(true)
+    expect(socio.puedeDirigir.value).toBe(true)
 
     const junior = usePermisos(ref('JUNIOR'))
     expect(junior.puedePreparar.value).toBe(true)
     expect(junior.puedeRevisar.value).toBe(false)
+    expect(junior.puedeAprobar.value).toBe(false)
+    expect(junior.puedeObservar.value).toBe(false)
     expect(junior.puedeBorrarProyecto.value).toBe(false)
   })
 })

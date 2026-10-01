@@ -27,3 +27,16 @@ export const cambiarPasswordSchema = z
   })
 
 export type CambiarPasswordForm = z.infer<typeof cambiarPasswordSchema>
+
+/**
+ * Definir una contraseña en una cuenta que solo entra con Google. No hay "actual": lo que la reemplaza es confirmar con
+ * Google en el momento (ver `definirPassword` en `api/auth`).
+ */
+export const definirPasswordSchema = z
+  .object({ passwordNueva, confirmarPassword: z.string() })
+  .refine((d) => d.passwordNueva === d.confirmarPassword, {
+    message: 'Las contraseñas no coinciden',
+    path: ['confirmarPassword'],
+  })
+
+export type DefinirPasswordForm = z.infer<typeof definirPasswordSchema>

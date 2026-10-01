@@ -32,7 +32,7 @@ import { FASES_PADRE } from '@/types/domain'
 
 /**
  * Pantalla de una sub-fase. El encabezado Preparado/Revisado es igual para las
- * 11; lo que cambia debajo es el contenido, que se resuelve por `codigo` a
+ * 12; lo que cambia debajo es el contenido, que se resuelve por `codigo` a
  * través de `lib/fases`. Las sub-fases sin pantalla construida todavía muestran
  * el encabezado (que sí funciona) y un aviso, en vez de romperse.
  */
@@ -165,6 +165,7 @@ const subtitulo = computed(() => {
 
     <div class="flex flex-col gap-5">
       <EncabezadoFase
+        destino-acciones="#acciones-fase"
         :fase="fase.data.value"
         :rol="rol"
         :confirmacion-preparar="confirmacionPreparar"
@@ -225,8 +226,8 @@ const subtitulo = computed(() => {
 
       <!-- 4.3 son dos bloques: la tabla que alimenta el mapa, y el mapa. -->
       <template v-else-if="contenido.formulario === 'matriz-riesgos'">
-        <MatrizRiesgos :fase-id="faseId" :bloqueado="bloqueado" />
-        <MapaCalorRiesgos :fase-id="faseId" />
+        <MatrizRiesgos :fase-id="faseId" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
+        <MapaCalorRiesgos :fase-id="faseId" :proyecto-id="proyectoId" />
       </template>
 
       <!--
@@ -255,12 +256,12 @@ const subtitulo = computed(() => {
         severity="info"
         :closable="false"
       >
-        El contenido propio de esta sub-fase todavía no está construido en el frontend. El flujo de
-        preparar / aprobar / observar y los documentos de respaldo de abajo sí funcionan.
+        El formulario propio de esta sub-fase todavía no está disponible. Mientras tanto se puede
+        preparar, revisar y observar, y adjuntar lo que corresponda en los documentos de respaldo de abajo.
       </Message>
 
       <!--
-        Respaldo genérico, presente en LAS 11 sub-fases: buena parte del trabajo
+        Respaldo genérico, presente en LAS 12 sub-fases: buena parte del trabajo
         de auditoría se hace fuera del sistema (planillas, actas, correos) y
         tiene que quedar adjunto a la fase que corresponde. Usa `contexto=OTRO`,
         que el backend define justamente para eso — `evidencia` es la tabla
@@ -275,6 +276,10 @@ const subtitulo = computed(() => {
         descripcion="Constancia de trabajo hecho fuera del sistema: planillas, actas, correos o cualquier documento que respalde esta sub-fase."
         :bloqueado="bloqueado"
       />
+
+      <!-- Acá dibuja `EncabezadoFase` sus botones de estado: al pie, después del contenido (pedido de auditoría,
+           2026-09-30). -->
+      <div id="acciones-fase" class="flex justify-end" />
 
       <!-- Al terminar de trabajar una sub-fase, seguir con la próxima sin subir ni volver al proyecto. -->
       <NavegacionFases

@@ -18,15 +18,24 @@ import { MAX_DESCRIPCION_EVIDENCIA } from '@/schemas/limites'
  */
 const archivo = defineModel<File | null>('archivo', { required: true })
 
-defineProps<{ subiendo?: boolean }>()
+const props = defineProps<{
+  subiendo?: boolean
+  /** Encabezado del diálogo; «Subir archivo» si no llega. */
+  titulo?: string
+  /** Con qué arranca la descripción. Una versión nueva arranca con la de la anterior (2026-09-30). */
+  descripcionInicial?: string
+  /** Una línea de contexto sobre el archivo, por ejemplo qué pasa con la versión anterior. */
+  aviso?: string
+}>()
 
 const emit = defineEmits<{ subir: [descripcion: string] }>()
 
 const descripcion = ref('')
 
 // Cada archivo empieza con la descripción vacía: arrastrar la del anterior sería describir mal el nuevo.
+// Salvo una versión nueva, que describe lo mismo y arranca con la de la versión anterior.
 watch(archivo, (nuevo) => {
-  if (nuevo) descripcion.value = ''
+  if (nuevo) descripcion.value = props.descripcionInicial ?? ''
 })
 
 const visible = computed({
@@ -47,11 +56,12 @@ function onSubir() {
   <Dialog
     v-model:visible="visible"
     modal
-    header="Subir archivo"
+    :header="titulo ?? 'Subir archivo'"
     class="w-[min(30rem,92vw)]"
     :closable="!subiendo"
   >
     <form v-if="archivo" class="flex flex-col gap-4 pt-1" @submit.prevent="onSubir">
+      <p v-if="aviso" class="text-sm text-surface-600 dark:text-surface-300" data-test="aviso">{{ aviso }}</p>
       <div class="flex items-center gap-3 rounded-lg bg-surface-100 dark:bg-surface-800 px-3 py-2">
         <i class="pi pi-file text-surface-600 dark:text-surface-300" aria-hidden="true" />
         <div class="min-w-0">

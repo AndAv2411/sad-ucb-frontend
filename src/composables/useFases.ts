@@ -2,6 +2,8 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   aprobarFase,
+  deshacerRevisionFase,
+  revisarFase,
   getFase,
   getHistorialFase,
   getIndiceFases,
@@ -71,6 +73,14 @@ export function useTransicionFase(faseId: MaybeRefOrGetter<number>) {
     mutationFn: () => retirarFase(toValue(faseId)),
     onSuccess: invalidar,
   })
+  const revisar = useMutation({
+    mutationFn: () => revisarFase(toValue(faseId)),
+    onSuccess: invalidar,
+  })
+  const deshacerRevision = useMutation({
+    mutationFn: () => deshacerRevisionFase(toValue(faseId)),
+    onSuccess: invalidar,
+  })
   const aprobar = useMutation({
     mutationFn: () => aprobarFase(toValue(faseId)),
     onSuccess: invalidar,
@@ -80,5 +90,5 @@ export function useTransicionFase(faseId: MaybeRefOrGetter<number>) {
     onSuccess: invalidar,
   })
 
-  return { preparar, retirar, aprobar, observar }
+  return { preparar, retirar, revisar, deshacerRevision, aprobar, observar }
 }

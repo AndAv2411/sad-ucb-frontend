@@ -51,7 +51,7 @@ vi.mock('@/composables/useMuestreo', () => {
       error: ref(null),
       refetch: vi.fn<() => void>(),
     }),
-    useRevisionPoblacion: () => ({
+    useObservaciones: () => ({
       data: ref(null),
       isPending: ref(false),
       isError: ref(false),
@@ -66,8 +66,9 @@ vi.mock('@/composables/useMuestreo', () => {
 })
 
 const MuestreoPoblacion = (await import('@/components/fase/MuestreoPoblacion.vue')).default
+const { limpiarBorradoresPoblacion } = await import('@/lib/borradoresPoblacion')
 
-const montar = () => mount(MuestreoPoblacion, { props: { faseId: 1 } })
+const montar = () => mount(MuestreoPoblacion, { props: { faseId: 1, muestreoId: 7 } })
 
 /**
  * Elige un archivo como lo haría el usuario. En jsdom `input.files` es de solo
@@ -86,6 +87,7 @@ async function elegirArchivo(w: ReturnType<typeof montar>, nombre: string) {
 beforeEach(() => {
   vistaPreviaMock.mockReset()
   vistaPreviaMock.mockResolvedValue(tanda(1, 30, 462))
+  limpiarBorradoresPoblacion()
 })
 
 describe('MuestreoPoblacion · elegir el archivo', () => {
@@ -169,5 +171,66 @@ describe('MuestreoPoblacion · la cabecera puede estar más abajo', () => {
     await nextTick()
 
     expect(w.find('[data-testid="filas-mostradas"]').text()).toMatch(/1.*30.*40/)
+  })
+})
+
+/**
+ * Pedido del autor (2026-09-30): cargar un Excel, cambiar a otro muestreo y volver borraba todo. Ahora la carga a
+ * medio hacer se retoma como se dejó. **No se importa sola**: importar reemplaza la población y el sorteo.
+ */
+describe('MuestreoPoblacion · carga a medio hacer', () => {
+  type Vm = { mapeo: { filaCabecera: number | null; colSaldo: number | null } }
+
+  it('al volver al muestreo, la carga sigue como se dejó, con aviso y sin importar nada', async () => {
+    const w = montar()
+    await elegirArchivo(w, 'cartera.xlsx')
+    ;(w.vm as unknown as Vm).mapeo.colSaldo = 2
+    w.unmount()
+
+    const otraVez = montar()
+    await nextTick()
+
+    expect(otraVez.find('[data-testid="carga-retomada"]').text()).toContain('cartera.xlsx')
+    expect((otraVez.vm as unknown as Vm).mapeo.colSaldo).toBe(2)
+    expect(otraVez.text()).toContain('Vista previa del archivo')
+    // Se retomó lo que había: no se volvió a pedir la vista previa.
+    expect(vistaPreviaMock).toHaveBeenCalledOnce()
+  })
+
+  it('cada muestreo tiene su propia carga', async () => {
+    const w = montar()
+    await elegirArchivo(w, 'cartera.xlsx')
+    w.unmount()
+
+    const otro = mount(MuestreoPoblacion, { props: { faseId: 1, muestreoId: 8 } })
+    await nextTick()
+    expect(otro.find('[data-testid="carga-retomada"]').exists()).toBe(false)
+    expect(otro.text()).not.toContain('Vista previa del archivo')
+  })
+
+  it('"Descartar esta carga" la olvida', async () => {
+    const w = montar()
+    await elegirArchivo(w, 'cartera.xlsx')
+    w.unmount()
+
+    const otraVez = montar()
+    await nextTick()
+    await otraVez.find('[data-testid="descartar-carga"]').trigger('click')
+    expect(otraVez.text()).not.toContain('Vista previa del archivo')
+    otraVez.unmount()
+
+    const terceraVez = montar()
+    await nextTick()
+    expect(terceraVez.find('[data-testid="carga-retomada"]').exists()).toBe(false)
+  })
+
+  it('cerrar sesión olvida las cargas a medio hacer', async () => {
+    const w = montar()
+    await elegirArchivo(w, 'cartera.xlsx')
+    w.unmount()
+
+    limpiarBorradoresPoblacion()
+
+    expect(montar().find('[data-testid="carga-retomada"]').exists()).toBe(false)
   })
 })

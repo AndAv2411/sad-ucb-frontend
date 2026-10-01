@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { Procedimiento, ProcedimientoCreate, SugerenciasProcedimiento } from '@/api/programa'
 
 /**
- * Programa de auditoría de 5.1 (Figura 35) y el punto 2 de la IA.
+ * Programa de auditoría de 5.3 (Figura 35) y el punto 2 de la IA.
  *
  * Lo que se fija: el programa se agrupa por ciclo como en el mockup; la marca «IA» y la justificación
  * se ven en la fila; la IA no se puede pedir con la matriz de 4.3 vacía; y aceptar una sugerencia —en
@@ -26,7 +26,10 @@ vi.mock('@/composables/useProgramaAuditoria', () => ({
   useCrearProcedimiento: () => ({ mutateAsync: crear, isPending: ref(false) }),
   useActualizarProcedimiento: () => ({ mutateAsync: vi.fn<() => void>(), isPending: ref(false) }),
   useBorrarProcedimiento: () => ({ mutateAsync: vi.fn<() => void>(), isPending: ref(false) }),
-  useSugerirProcedimientos: () => ({ mutateAsync: sugerir, isPending: ref(false) }),
+}))
+vi.mock('@/api/programa', async (original) => ({
+  ...(await original<typeof import('@/api/programa')>()),
+  sugerirProcedimientos: () => sugerir(),
 }))
 vi.mock('@/composables/useFases', () => ({
   useIndiceFases: () => ({ data: ref([{ fases: [{ id: 43, codigo: '4.3' }] }]) }),
@@ -37,8 +40,17 @@ vi.mock('@/composables/useRiesgos', () => ({
 vi.mock('@/composables/useCiclos', () => ({
   useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
 }))
+vi.mock('@/composables/useAlcanceObjetivo', () => ({
+  useAlcanceObjetivo: () => ({
+    data: ref({ equipo: [{ nombre: 'Luis Quispe', cargo: 'Auditor junior', responsabilidad: null, orden: 1 }] }),
+    isSuccess: ref(true),
+  }),
+}))
 vi.mock('@/composables/useProyectos', () => ({
-  useMiembros: () => ({ data: ref([{ usuarioId: 9, nombre: 'Ana Rojas', rol: 'JUNIOR' }]) }),
+  useMiembros: () => ({
+    data: ref([{ usuarioId: 9, nombre: 'Ana Rojas', rol: 'JUNIOR' }]),
+    isSuccess: ref(true),
+  }),
 }))
 vi.mock('@/lib/toast', () => ({
   toastExito: vi.fn<() => void>(),
@@ -48,6 +60,7 @@ vi.mock('@/lib/toast', () => ({
 const ProgramaAuditoria = (await import('@/components/fase/ProgramaAuditoria.vue')).default
 const SugerenciasProcedimientoIa = (await import('@/components/fase/SugerenciasProcedimientoIa.vue'))
   .default
+const { limpiarConsultasIa } = await import('@/lib/consultasIa')
 
 function proc(campos: Partial<Procedimiento>): Procedimiento {
   return {
@@ -58,9 +71,8 @@ function proc(campos: Partial<Procedimiento>): Procedimiento {
     cicloId: null,
     cicloNombre: null,
     procedimiento: 'Procedimiento',
-    asercion: null,
-    responsableId: null,
-    responsableNombre: null,
+    aserciones: [],
+    responsable: null,
     referenciaPapelTrabajo: null,
     referenciaNia: null,
     sugeridoPorIa: false,
@@ -76,8 +88,9 @@ const SUGERENCIAS: SugerenciasProcedimiento = {
     {
       riesgoId: 11,
       riesgoDescripcion: 'Saldos de clientes no confirmados',
+      cicloId: 5,
       procedimiento: 'Enviar confirmaciones externas de saldos a una muestra de clientes.',
-      asercion: 'EXISTENCIA',
+      aserciones: ['EXISTENCIA'],
       referenciaNia: 'NIA 330',
       justificacion: 'La entidad nunca confirma saldos.',
     },
@@ -100,6 +113,7 @@ async function escribir(sel: string, texto: string) {
 }
 
 beforeEach(() => {
+  limpiarConsultasIa()
   document.body.innerHTML = ''
   procedimientos.value = []
   riesgos.value = [{ id: 11, descripcion: 'Saldos de clientes no confirmados' }]
@@ -135,6 +149,30 @@ describe('ProgramaAuditoria', { timeout: 20_000 }, () => {
     expect(w.find('[data-testid="justificacion-aceptacion"]').text()).toContain(
       'Responde al riesgo más alto.',
     )
+  })
+
+  /** Un procedimiento puede probar más de una aserción (auditoría, 2026-09-30). */
+  it('muestra todas las aserciones del procedimiento', () => {
+    procedimientos.value = [proc({ aserciones: ['EXISTENCIA', 'VALORACION'] }), proc({ id: 2 })]
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
+    const celdas = w.findAll('[data-testid="aserciones"]').map((c) => c.text())
+    expect(celdas).toEqual(['Existencia, Valoración', '—'])
+  })
+
+  /**
+   * El responsable es texto (2026-09-29). Uno que ya no figura en el equipo de 2.1 ni entre los miembros —lo
+   * renombraron o se fue— se sigue mostrando, pero con un aviso.
+   */
+  it('avisa el responsable que ya no figura en el equipo de 2.1 ni entre los miembros', () => {
+    procedimientos.value = [
+      proc({ id: 1, responsable: 'Luis Quispe · Auditor junior' }),
+      proc({ id: 2, responsable: 'Ana Rojas · Junior' }),
+      proc({ id: 3, responsable: 'Pedro Mamani · Senior' }),
+    ]
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
+    const avisos = w.findAll('[data-testid="responsable-fuera"]')
+    expect(avisos).toHaveLength(1)
+    expect(w.text()).toContain('Pedro Mamani · Senior')
   })
 
   it('con la matriz de 4.3 vacía, la IA no se puede pedir', () => {
@@ -179,7 +217,8 @@ describe('ProgramaAuditoria', { timeout: 20_000 }, () => {
     expect(crear).toHaveBeenCalledTimes(1)
     expect(crear.mock.calls[0]![0]).toMatchObject({
       riesgoId: 11,
-      asercion: 'EXISTENCIA',
+      cicloId: 5,
+      aserciones: ['EXISTENCIA'],
       referenciaNia: 'NIA 330',
       sugeridoPorIa: true,
       justificacionAceptacion: 'Es la prueba que pide la NIA 330 para un riesgo alto.',
@@ -219,7 +258,8 @@ describe('SugerenciasProcedimientoIa', () => {
     expect(crear.mock.calls[0]![0]).toMatchObject({
       procedimiento: 'Enviar confirmaciones externas de saldos a una muestra de clientes.',
       riesgoId: 11,
-      asercion: 'EXISTENCIA',
+      cicloId: 5,
+      aserciones: ['EXISTENCIA'],
       sugeridoPorIa: true,
       justificacionAceptacion: 'La cartera es el saldo más material.',
     })

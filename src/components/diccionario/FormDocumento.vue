@@ -191,7 +191,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <label for="dicDescripcion" :class="claseLabel">Sección</label>
+        <label for="dicDescripcion" :class="claseLabel">Categoría</label>
         <InputText
           id="dicDescripcion"
           v-model="form.descripcion"

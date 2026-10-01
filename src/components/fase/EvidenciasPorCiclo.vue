@@ -13,6 +13,7 @@ import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
+import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
 import {
   useCiclos,
   useCrearCiclo,
@@ -23,7 +24,7 @@ import { useEvidencias, useSubirEvidencia, useBorrarEvidencia } from '@/composab
 import { useIndiceFases } from '@/composables/useFases'
 import { useMiembros } from '@/composables/useProyectos'
 import { useAuthStore } from '@/stores/auth'
-import { esAutorDeEvidencia } from '@/lib/evidencias'
+import { esAutorDeEvidencia, mensajeBorrarEvidencia } from '@/lib/evidencias'
 import { armarCiclosConEmparejamiento, CONTEXTO_PAR, type CicloConEstado } from '@/lib/ciclos'
 import { fasePorCodigo } from '@/lib/fases'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
@@ -186,7 +187,7 @@ async function onDescargar(evidencia: Evidencia) {
 function onBorrarArchivo(evidencia: Evidencia) {
   confirm.require({
     header: 'Eliminar archivo',
-    message: `¿Eliminar "${evidencia.nombreArchivo}"? No se puede deshacer.`,
+    message: mensajeBorrarEvidencia(evidencia),
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { label: 'Eliminar', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
@@ -451,6 +452,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                     </p>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
+                    <VersionesArchivo :evidencia="archivo" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
                     <Button
                       icon="pi pi-download"
                       text
@@ -562,6 +564,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                 </p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
+                <VersionesArchivo :evidencia="archivo" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
                 <Button
                   icon="pi pi-download"
                   text

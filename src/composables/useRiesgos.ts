@@ -6,7 +6,6 @@ import {
   crearRiesgo,
   getMapaCalor,
   listarRiesgos,
-  sugerirRiesgos,
   type RiesgoCreate,
 } from '@/api/riesgos'
 
@@ -28,10 +27,13 @@ export function useRiesgos(faseId: MaybeRefOrGetter<number>) {
  * cualquier alta, edición o borrado lo invalida — de ahí que las mutaciones
  * invaliden toda la clave y no solo el listado.
  */
-export function useMapaCalor(faseId: MaybeRefOrGetter<number>) {
+export function useMapaCalor(
+  faseId: MaybeRefOrGetter<number>,
+  cicloId: MaybeRefOrGetter<number | null> = null,
+) {
   return useQuery({
-    queryKey: computed(() => [...CLAVE_RIESGOS, toValue(faseId), 'mapa-calor']),
-    queryFn: () => getMapaCalor(toValue(faseId)),
+    queryKey: computed(() => [...CLAVE_RIESGOS, toValue(faseId), 'mapa-calor', toValue(cicloId)]),
+    queryFn: () => getMapaCalor(toValue(faseId), toValue(cicloId)),
     enabled: habilitado(faseId),
   })
 }
@@ -62,16 +64,5 @@ export function useBorrarRiesgo(faseId: MaybeRefOrGetter<number>) {
   return useMutation({
     mutationFn: (id: number) => borrarRiesgo(id),
     onSuccess: invalidar,
-  })
-}
-
-/**
- * Pedir sugerencias a la IA. Es una mutación y no una consulta aunque no escriba nada: cada llamada
- * cuesta un minuto de modelo y queda en el registro académico, así que solo corre cuando el usuario
- * la pide, nunca por un reintento o un foco de ventana.
- */
-export function useSugerirRiesgos(faseId: MaybeRefOrGetter<number>) {
-  return useMutation({
-    mutationFn: () => sugerirRiesgos(toValue(faseId)),
   })
 }

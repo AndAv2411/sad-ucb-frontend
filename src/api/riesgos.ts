@@ -13,7 +13,9 @@ export interface Riesgo {
   id: number
   faseId: number
   descripcion: string
-  categoria: string | null
+  /** El ciclo de auditoría del proyecto (2026-09-30; antes era una categoría de texto libre). */
+  cicloId: number | null
+  cicloNombre: string | null
   manejoRiesgo: ManejoRiesgo | null
   impacto: number | null
   probabilidad: number | null
@@ -49,7 +51,8 @@ export interface Riesgo {
 /** Lo que acepta el `POST`/`PUT`. Sin `puntuacion`: la deriva el backend. */
 export interface RiesgoCreate {
   descripcion: string
-  categoria: string | null
+  /** Un ciclo del mismo proyecto: si no, 400 `cicloId: …`. */
+  cicloId: number | null
   manejoRiesgo: ManejoRiesgo | null
   impacto: number | null
   probabilidad: number | null
@@ -77,7 +80,9 @@ export interface RiesgoCreate {
 /** Una sugerencia de la IA: los campos del alta de un riesgo, más el porqué, que no se guarda. */
 export interface SugerenciaRiesgo {
   descripcion: string
-  categoria: string | null
+  /** El ciclo del proyecto que eligió la IA; `null` si no eligió ninguno. */
+  cicloId: number | null
+  cicloNombre: string | null
   /** Puede venir vacío: si el modelo no dio una valoración, no se inventa. */
   impacto: number | null
   probabilidad: number | null
@@ -124,8 +129,13 @@ export function crearRiesgo(faseId: number, body: RiesgoCreate) {
   return http.post<Riesgo>(`/fases/${faseId}/riesgos`, body).then((r) => r.data)
 }
 
-export function getMapaCalor(faseId: number) {
-  return http.get<CeldaMapaCalor[]>(`/fases/${faseId}/riesgos/mapa-calor`).then((r) => r.data)
+/** `cicloId`: solo los riesgos de ese ciclo; sin él, todos. */
+export function getMapaCalor(faseId: number, cicloId?: number | null) {
+  return http
+    .get<CeldaMapaCalor[]>(`/fases/${faseId}/riesgos/mapa-calor`, {
+      params: cicloId ? { cicloId } : undefined,
+    })
+    .then((r) => r.data)
 }
 
 /**

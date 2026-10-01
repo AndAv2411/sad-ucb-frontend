@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios'
 import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 
 /**
@@ -12,10 +13,17 @@ import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 export async function descargarArchivo(url: string, nombrePorDefecto = 'archivo'): Promise<void> {
   // Timeout largo: un archivo de 25 MB en una conexión lenta no baja en los 30
   // segundos del tope general, y cortarlo a la mitad sería peor que esperar.
-  const respuesta = await http.get(url, {
-    responseType: 'blob',
-    timeout: TIMEOUT_ARCHIVOS_MS,
-  })
+  const respuesta = await http
+    .get(url, {
+      responseType: 'blob',
+      timeout: TIMEOUT_ARCHIVOS_MS,
+      // El cliente pide `application/json` por defecto, y un archivo no lo es: un endpoint que declara su tipo lo
+      // rechazaba (pasó con el .txt de observaciones del muestreo, 2026-09-30). Para descargar, cualquier tipo sirve.
+      headers: { Accept: '*/*' },
+    })
+    .catch(async (e: unknown) => {
+      throw await conProblemaLeido(e)
+    })
   const blob = respuesta.data as Blob
 
   const nombre = conExtension(
@@ -87,3 +95,20 @@ function nombreDesdeContentDisposition(header: unknown): string | null {
   const simple = /filename="?([^";]+)"?/i.exec(header)
   return simple?.[1] ?? null
 }
+
+/**
+ * Con `responseType: 'blob'`, axios entrega **también el error** como Blob, así que el `ProblemDetail` del servidor
+ * llegaba sin leer y el aviso decía un genérico "Error" en vez del motivo ("Sin sorteo", "Evidencia no encontrada"…).
+ * Si el Blob es JSON, se lee y se deja en su lugar, como en cualquier otra petición.
+ */
+async function conProblemaLeido(error: unknown): Promise<unknown> {
+  const datos = error instanceof AxiosError ? error.response?.data : undefined
+  if (!(datos instanceof Blob) || !/json/i.test(datos.type)) return error
+  try {
+    ;(error as AxiosError).response!.data = JSON.parse(await datos.text())
+  } catch {
+    // Si no se puede leer, queda como estaba: el aviso genérico sigue siendo mejor que ninguno.
+  }
+  return error
+}
+

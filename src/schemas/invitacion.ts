@@ -7,7 +7,7 @@ import { z } from 'zod'
  */
 export const invitacionSchema = z.object({
   email: z.email('Correo inválido').max(150, 'Máximo 150 caracteres'),
-  rol: z.enum(['GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'], {
+  rol: z.enum(['SOCIO', 'GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'], {
     error: 'Selecciona el rol que tendrá en el proyecto',
   }),
 })

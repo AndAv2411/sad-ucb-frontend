@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { AxiosError, AxiosHeaders } from 'axios'
 
 /**
  * Descarga de archivos que exigen el header `Authorization`.
@@ -125,4 +126,42 @@ describe('api/descargas', () => {
     // bajar legítimamente, lo que no puede es quedarse en el general de 30 s.
     expect(config.timeout).toBeGreaterThan(60_000)
   })
+
+  /**
+   * El cliente HTTP pide `application/json` por defecto. Con ese encabezado, el .txt de observaciones del muestreo
+   * respondía 500 (el endpoint declaraba su tipo): la descarga andaba con curl y no desde el botón. Para descargar se
+   * acepta cualquier tipo.
+   */
+  it('pide el archivo aceptando cualquier tipo, no solo JSON', async () => {
+    await nombreDescargado({}, 'text/plain', 'observaciones.txt')
+    const config = get.mock.calls[get.mock.calls.length - 1]![1] as { headers?: Record<string, string> }
+    expect(config.headers?.Accept).toBe('*/*')
+  })
+
+  /**
+   * Con `responseType: 'blob'` el error del servidor también llega como Blob. Sin leerlo, el aviso decía "Error" a
+   * secas en vez del motivo.
+   */
+  it('un error del servidor llega con su ProblemDetail leído', async () => {
+    const error = new AxiosError('fallo', '409')
+    error.response = {
+      status: 409,
+      data: new Blob([JSON.stringify({ status: 409, title: 'Sin sorteo', detail: 'Todavía no se sorteó.' })], {
+        type: 'application/problem+json',
+      }),
+      statusText: '',
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+    }
+    get.mockRejectedValue(error)
+
+    const lanzado = await descargarArchivo('/muestreos/7/resultado.xlsx').catch((e: unknown) => e)
+
+    expect((lanzado as AxiosError).response?.data).toEqual({
+      status: 409,
+      title: 'Sin sorteo',
+      detail: 'Todavía no se sorteó.',
+    })
+  })
 })
+

@@ -9,6 +9,9 @@ import { mount } from '@vue/test-utils'
  * el mismo patrón: plegada, arriba del contenido, con los datos que sostienen cada número. Sin ella, el
  * nivel de riesgo aparece en pantalla sin que nadie pueda decir por qué es ese y no otro.
  */
+vi.mock('@/composables/useCiclos', () => ({
+  useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
+}))
 vi.mock('@/composables/useRiesgos', () => {
   const mutacion = () => ({ mutateAsync: vi.fn<() => Promise<unknown>>(), isPending: ref(false) })
   return {
@@ -23,7 +26,6 @@ vi.mock('@/composables/useRiesgos', () => {
     useCrearRiesgo: mutacion,
     useActualizarRiesgo: mutacion,
     useBorrarRiesgo: mutacion,
-    useSugerirRiesgos: mutacion,
   }
 })
 

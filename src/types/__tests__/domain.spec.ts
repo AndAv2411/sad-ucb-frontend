@@ -27,12 +27,12 @@ import {
  */
 describe('dominio SAD-UCB', () => {
   /**
-   * Las 11 sub-fases son fijas: el backend las siembra al crear cada proyecto.
-   * Se comprueban los códigos exactos y que `orden` sea 1..11 sin huecos ni
+   * Las 12 sub-fases son fijas: el backend las siembra al crear cada proyecto.
+   * Se comprueban los códigos exactos y que `orden` sea 1..12 sin huecos ni
    * repetidos — el índice del proyecto las muestra en ese orden.
    */
-  it('tiene las 11 sub-fases del catálogo en orden', () => {
-    expect(CATALOGO_SUBFASES).toHaveLength(11)
+  it('tiene las 12 sub-fases del catálogo en orden', () => {
+    expect(CATALOGO_SUBFASES).toHaveLength(12)
     expect(CATALOGO_SUBFASES.map((f) => f.codigo)).toEqual([
       '1.1',
       '1.2',
@@ -45,8 +45,9 @@ describe('dominio SAD-UCB', () => {
       '4.3',
       '5.1',
       '5.2',
+      '5.3',
     ])
-    expect(CATALOGO_SUBFASES.map((f) => f.orden)).toEqual([...Array(11)].map((_, i) => i + 1))
+    expect(CATALOGO_SUBFASES.map((f) => f.orden)).toEqual([...Array(12)].map((_, i) => i + 1))
   })
 
   /**
@@ -98,7 +99,10 @@ describe('dominio SAD-UCB', () => {
   /** Traducción del enum a lenguaje de auditoría, incluido `null` → "Por iniciar". */
   it('mapea los estados de fase a etiqueta de UI', () => {
     expect(etiquetaEstadoFase(null)).toBe('Por iniciar')
-    expect(etiquetaEstadoFase('PREPARADO')).toBe('En revisión')
+    expect(etiquetaEstadoFase('EN_PROCESO')).toBe('En proceso')
+    // En pasado, como los botones (2026-09-30).
+    expect(etiquetaEstadoFase('PREPARADO')).toBe('Preparado')
+    expect(etiquetaEstadoFase('REVISADO')).toBe('Revisado')
     expect(etiquetaEstadoFase('APROBADO')).toBe('Aprobado')
     expect(etiquetaEstadoFase('OBSERVADO')).toBe('Observado')
   })
@@ -119,8 +123,11 @@ describe('dominio SAD-UCB', () => {
 
   /** Cuatro estados, cuatro colores distintos: si dos coincidieran, dejarían de distinguirse. */
   it('cada estado de fase tiene una severidad distinta para el Tag', () => {
-    expect(severidadEstadoFase(null)).toBe('secondary')
-    expect(severidadEstadoFase('PREPARADO')).toBe('warn')
+    const estados = [null, 'EN_PROCESO', 'PREPARADO', 'REVISADO', 'APROBADO', 'OBSERVADO'] as const
+    const severidades = estados.map(severidadEstadoFase)
+    expect(new Set(severidades).size).toBe(estados.length)
+    // "En proceso" en azul, como el "En proceso" del proyecto.
+    expect(severidadEstadoFase('EN_PROCESO')).toBe(SEVERIDAD_ESTADO_PROYECTO.EN_PROCESO)
     expect(severidadEstadoFase('APROBADO')).toBe('success')
     expect(severidadEstadoFase('OBSERVADO')).toBe('danger')
   })
@@ -133,7 +140,7 @@ describe('dominio SAD-UCB', () => {
   it('los mapas de estado de proyecto y de rol cubren todas las claves', () => {
     expect(Object.keys(SEVERIDAD_ESTADO_PROYECTO)).toEqual(Object.keys(ETIQUETA_ESTADO_PROYECTO))
     expect(Object.keys(ETIQUETA_ROL_PROYECTO).sort()).toEqual(
-      [...ROLES_REVISOR, ...ROLES_OPERATIVO].sort(),
+      ['SOCIO', ...ROLES_REVISOR, ...ROLES_OPERATIVO].sort(),
     )
   })
 

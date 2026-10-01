@@ -26,6 +26,7 @@ import {
   ETIQUETA_ROL_PROYECTO,
   SEVERIDAD_ESTADO_INVITACION,
   esRevisor,
+  esSocio,
   type RolProyecto,
 } from '@/types/domain'
 import type { Miembro } from '@/api/proyectos'
@@ -81,6 +82,7 @@ async function onInvitar(datos: { email: string; rol: RolProyecto }) {
 }
 
 function severidadRol(rol: RolProyecto) {
+  if (esSocio(rol)) return 'contrast'
   return esRevisor(rol) ? 'info' : 'secondary'
 }
 
@@ -139,7 +141,7 @@ const opcionesRol = computed(() => {
     .filter((otro) => otro.usuarioId !== m?.usuarioId)
     .map((otro) => otro.rol)
 
-  return (['GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'] as RolProyecto[]).map((rol) => {
+  return (['SOCIO', 'GERENTE', 'SUPERVISOR', 'SENIOR', 'JUNIOR'] as RolProyecto[]).map((rol) => {
     const motivo = m ? motivoRolDejariaSinCobertura(m.rol, rol, rolesDeLosDemas) : null
     return {
       valor: rol,
@@ -361,8 +363,8 @@ function onSalir() {
       </div>
 
       <p class="text-xs text-surface-600 dark:text-surface-400">
-        Los roles de revisión (gerente y supervisor) aprueban y observan fases; los operativos
-        (senior y junior) las preparan.
+        Cualquier miembro prepara las fases. Las revisan el gerente, el supervisor o el socio, y las aprueba el
+        socio; todos ellos pueden observarlas.
       </p>
 
       <div class="flex justify-end gap-2 pt-1">
