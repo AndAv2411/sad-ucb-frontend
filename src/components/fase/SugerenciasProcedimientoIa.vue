@@ -316,7 +316,7 @@ defineExpose({ marcarAceptada })
             <li>
               Riesgos de 4.3:
               {{ resultado.riesgosConsultados.map((r) => r.descripcion).join(' · ') }}, con su
-              detección aceptada y su estrategia de control.
+              detección aceptada y su estrategia de auditoría.
             </li>
             <li v-for="fuente in resultado.fuentesConsultadas" :key="fuente" data-testid="fuente">
               {{ fuente }}.

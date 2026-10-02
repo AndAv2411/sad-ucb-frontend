@@ -36,6 +36,7 @@ const RIESGO = {
   probabilidad: 3,
   estrategiaControl: null,
   comentarios: null,
+  justificacionNivel: null,
   referenciaNia: 'NIA 315',
   riesgoControl: 'MODERADO' as const,
   riesgoDeteccion: 'MODERADO' as const,

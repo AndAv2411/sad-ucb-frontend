@@ -10,6 +10,7 @@ const base = {
   probabilidad: null,
   estrategiaControl: null,
   comentarios: null,
+  justificacionNivel: null,
   referenciaNia: null,
   riesgoControl: null,
   riesgoDeteccion: null,
@@ -29,6 +30,16 @@ describe('riesgoSchema', () => {
   /** El vocabulario es ALTO | MODERADO | BAJO: "MEDIO" parece razonable y no existe. */
   it('rechaza un nivel que no está en el enum', () => {
     expect(riesgoSchema.safeParse({ ...base, riesgoControl: 'MEDIO' }).success).toBe(false)
+  })
+
+  /** V43 (2026-10-01): por qué ese impacto y esa probabilidad; opcional, con el tope de los textos libres. */
+  it('la justificación del nivel es opcional y tiene tope de 5000', () => {
+    expect(
+      riesgoSchema.safeParse({ ...base, justificacionNivel: 'La cuenta más grande' }).success,
+    ).toBe(true)
+    expect(riesgoSchema.safeParse({ ...base, justificacionNivel: 'x'.repeat(5001) }).success).toBe(
+      false,
+    )
   })
 
   it('sigue exigiendo la descripción y el rango 1–5', () => {

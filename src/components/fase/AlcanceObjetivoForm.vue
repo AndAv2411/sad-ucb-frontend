@@ -62,6 +62,7 @@ const form = reactive({
   objetivoPrincipal: '',
   objetivos: [] as ConClave<FilaObjetivo>[],
   alcanceTrabajo: '',
+  enfoqueAuditoria: '',
   equipo: [] as ConClave<FilaEquipo>[],
 })
 
@@ -95,6 +96,7 @@ watch(
       (objetivos.length || props.bloqueado ? objetivos : ['']).map((texto) => ({ texto })),
     )
     form.alcanceTrabajo = datos.alcanceTrabajo ?? ''
+    form.enfoqueAuditoria = datos.enfoqueAuditoria ?? ''
     form.equipo = conClaves(datos.equipo.map((m) => ({
       nombre: m.nombre,
       cargo: m.cargo ?? '',
@@ -183,6 +185,7 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     objetivoPrincipal: resultado.data.objetivoPrincipal || null,
     objetivosEspecificos: resultado.data.objetivosEspecificos || null,
     alcanceTrabajo: resultado.data.alcanceTrabajo || null,
+    enfoqueAuditoria: resultado.data.enfoqueAuditoria || null,
     equipo: resultado.data.equipo,
     version: versionCargada.value,
   }
@@ -219,6 +222,12 @@ const TEXTOS_DESPUES = [
     id: 'alcanceTrabajo',
     etiqueta: 'Alcance del trabajo',
     ayuda: 'Qué se cubre y qué queda fuera: períodos, áreas, limitaciones.',
+  },
+  // Pedido del Dr. Mendoza (2026-10-01). Va también al borrador del MPA y al contexto de la IA.
+  {
+    id: 'enfoqueAuditoria',
+    etiqueta: 'Enfoque de la auditoría',
+    ayuda: 'Cómo se va a encarar: basado en riesgos, sustantivo, de cumplimiento o combinado, y por qué.',
   },
 ] as const
 </script>

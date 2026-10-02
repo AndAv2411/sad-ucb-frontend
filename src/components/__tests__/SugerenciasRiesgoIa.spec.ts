@@ -32,6 +32,7 @@ const RESPUESTA: SugerenciasRiesgo = {
       probabilidad: 3,
       referenciaNia: 'NIA 240',
       justificacion: 'El cuestionario indica que no se concilian las ventas.',
+      justificacionNivel: 'Las ventas son la cuenta más grande del balance.',
     },
     {
       descripcion: 'Inventario sin conteo físico confiable',
@@ -41,6 +42,7 @@ const RESPUESTA: SugerenciasRiesgo = {
       probabilidad: null,
       referenciaNia: null,
       justificacion: null,
+      justificacionNivel: null,
     },
   ],
   cuestionariosLeidos: ['ventas.pdf'],
@@ -118,6 +120,9 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
     expect(primera).toContain('NIA 240')
     expect(primera).toContain('12 · Moderado')
     expect(primera).toContain('no se concilian las ventas')
+    // Por qué ese impacto y esa probabilidad (2026-10-01), aparte de por qué existe el riesgo.
+    expect(primera).toContain('Por qué ese nivel: Las ventas son la cuenta más grande del balance.')
+    expect($$('[data-testid="sugerencia"]')[1]!.querySelector('[data-testid="justificacion-nivel"]')).toBeNull()
     // Sin impacto ni probabilidad, lo dice: no inventa una valoración.
     expect($$('[data-testid="sugerencia"]')[1]!.textContent).toContain('Sin valorar')
   })
@@ -147,6 +152,8 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
       impacto: 4,
       probabilidad: 3,
       referenciaNia: 'NIA 240',
+      // La justificación del nivel que propuso la IA se guarda con el riesgo.
+      justificacionNivel: 'Las ventas son la cuenta más grande del balance.',
       sugeridoPorIa: true,
       justificacionAceptacion: 'El cuestionario de ventas lo confirma.',
     })

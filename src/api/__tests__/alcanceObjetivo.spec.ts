@@ -35,6 +35,7 @@ describe('api/alcanceObjetivo', () => {
       objetivoPrincipal: 'Dictaminar los estados financieros',
       objetivosEspecificos: null,
       alcanceTrabajo: null,
+      enfoqueAuditoria: null,
       version: null,
       equipo: [
         { nombre: 'Ana Pérez', cargo: 'Gerente', responsabilidad: 'Supervisión', orden: 1 },
@@ -57,6 +58,7 @@ describe('api/alcanceObjetivo', () => {
       objetivoPrincipal: null,
       objetivosEspecificos: null,
       alcanceTrabajo: null,
+      enfoqueAuditoria: null,
       version: null,
       equipo: [],
     })

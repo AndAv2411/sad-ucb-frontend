@@ -24,6 +24,8 @@ export interface AlcanceObjetivo {
   objetivoPrincipal: string | null
   objetivosEspecificos: string | null
   alcanceTrabajo: string | null
+  /** V43 (2026-10-01, Dr. Mendoza): basado en riesgos, sustantivo, de cumplimiento... Texto libre. */
+  enfoqueAuditoria: string | null
   equipo: MiembroEquipoEncargo[]
   /**
    * Marca de versión para el bloqueo optimista. Es un **timestamp ISO**, no un

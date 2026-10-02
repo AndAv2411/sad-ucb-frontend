@@ -33,6 +33,7 @@ export const riesgoSchema = z.object({
   probabilidad: nivel,
   estrategiaControl: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
   comentarios: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
+  justificacionNivel: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
   referenciaNia: z.string().trim().max(50, 'Máximo 50 caracteres').nullable(),
   riesgoControl: nivelRiesgo,
   riesgoDeteccion: nivelRiesgo,

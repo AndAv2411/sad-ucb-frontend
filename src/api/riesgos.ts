@@ -33,8 +33,11 @@ export interface Riesgo {
   riesgoControl: NivelRiesgo | null
   riesgoIncorreccionMaterial: NivelRiesgo | null
   riesgoDeteccion: NivelRiesgo | null
+  /** «Estrategia de auditoría» en la pantalla desde el 2026-10-01; el campo de la API conserva su nombre. */
   estrategiaControl: string | null
   comentarios: string | null
+  /** Por qué ese impacto y esa probabilidad (V43, pedido del Dr. Mendoza). */
+  justificacionNivel: string | null
   /**
    * Procedencia, no aceptación: `true` si el riesgo entró aceptando una sugerencia de la IA, aunque
    * después se haya editado. El backend la conserva para siempre (trazabilidad pedagógica).
@@ -58,6 +61,7 @@ export interface RiesgoCreate {
   probabilidad: number | null
   estrategiaControl: string | null
   comentarios: string | null
+  justificacionNivel: string | null
   referenciaNia: string | null
   /** Lo único valorable a mano del modelo de riesgo: el resto se deriva. */
   riesgoControl: NivelRiesgo | null
@@ -88,7 +92,10 @@ export interface SugerenciaRiesgo {
   probabilidad: number | null
   /** Solo normas que la IA recuperó de la base de conocimientos: una cita inventada llega vacía. */
   referenciaNia: string | null
+  /** De dónde sale el riesgo: se muestra y no se guarda. */
   justificacion: string | null
+  /** Por qué ese impacto y esa probabilidad: si se acepta la sugerencia, se guarda con el riesgo. */
+  justificacionNivel: string | null
 }
 
 export interface SugerenciasRiesgo {

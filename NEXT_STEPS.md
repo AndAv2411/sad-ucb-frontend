@@ -20,8 +20,8 @@
 
 ## Estado actual
 
-**Última actualización:** 30 de septiembre de 2026. Auditoría vio el sistema y dejó 17 observaciones; se
-implementaron en seis lotes (detalle en las notas del final, entradas del 2026-09-30):
+**Última actualización:** 1 de octubre de 2026. **El 30 de septiembre** auditoría vio el sistema y dejó 17
+observaciones; se implementaron en seis lotes (detalle en las notas del final, entradas del 2026-09-30):
 
 1. Textos y ajustes chicos, botones de estado al pie de la sub-fase, «Recordar pendientes».
 2. Riesgos por **ciclo** con mapa de calor por ciclo, **varias aserciones** por procedimiento, **resultado
@@ -38,17 +38,22 @@ cuenta y «Definir contraseña» para las cuentas creadas con Google. Probado en
 
 **1 de octubre:** población del muestreo desde CSV, las cuatro auditorías automáticas en cero (scripts en
 `scripts/auditorias/`), 2.2 con los datos del proyecto, revisión de entradas (path traversal y topes de columna) y las
-reglas de fechas, ciclos y textos. Detalle en las notas del final.
+reglas de fechas, ciclos y textos. Por la tarde, **reunión con el Dr. Mendoza: trece observaciones** más, ordenadas en
+el plan B1–B8 (sección «Próximo: observaciones del Dr. Mendoza», justo antes del plan de sprints), con las
+decisiones del autor. **B1 hecho** el mismo día: «Enfoque de la auditoría» en 2.1, justificación del nivel de riesgo
+y «Estrategia de auditoría» en 4.3 (backend V43). Detalle en las notas del final.
 
-**Siguiente: las observaciones del Dr. Mendoza del 2026-10-01.** Plan en la sección «Próximo: observaciones del
-Dr. Mendoza», justo antes del plan de sprints.
+**Siguiente: B2, la base visual.** La idea acordada: dos variantes que evolucionan el estilo actual (más jerarquía,
+profundidad, contraste en el texto y animación en los campos), con capturas antes/después de tres pantallas; el autor
+elige una y recién ahí se aplica a todo.
 
-**Sin commitear**: todo lo del 2026-09-30 y del 2026-10-01, en los tres repos (último commit del frontend: `26ddabb`).
+**Commits:** todo hasta la mañana del 2026-10-01 está commiteado (frontend `d002e1f`, backend `26ebecd`, IA
+`243fa0d`). B1 va en el commit siguiente de los tres repos.
 
 **Las 12 sub-fases tienen pantalla**, y todas menos la 5.1 tienen su contenido propio. Formulario en 1.1, 1.2, 2.1,
 2.2, 4.1, 4.3 y 5.3 (programa de auditoría, con sugerencias de IA); subida de archivos por ciclo en 3.1 y 3.2; los
-muestreos en 4.2; el panel del MPA en 5.2. La 5.1 muestra el aviso de «sin formulario» y deja adjuntar respaldos y
-firmar, hasta que auditoría defina qué lleva. Fuera de las fases: hallazgos y evaluación final en la pantalla del
+muestreos en 4.2; el panel del MPA en 5.2. La 5.1 todavía muestra el aviso de «sin formulario» y deja adjuntar
+respaldos y firmar; **su formulario quedó definido el 2026-10-01** y va en B7. Fuera de las fases: hallazgos y evaluación final en la pantalla del
 proyecto, el diccionario y la bitácora.
 
 **Lo que queda NO son defectos, es trabajo pendiente:**
@@ -62,8 +67,9 @@ proyecto, el diccionario y la bitácora.
   entero, no arrastra el truncado viejo de porcentajes)
 - **Tanda D — despliegue**, bloqueada por la cuenta de GCP. La **tanda E, IA**, ya funciona en local
   con Ollama desde el 2026-09-28/29; falta la revisión del MPA por IA
-- **5.1 Asuntos clave de auditoría**: sin formulario hasta que auditoría lo defina (dijeron que será
-  parecido a los hallazgos)
+- **5.1 Asuntos clave de auditoría**: definida el 2026-10-01 (varios asuntos clave, cada uno con título, lo que
+  hace la empresa, lo que dice la norma y lo que hace el auditor). Va en B7, con sugerencias de IA cuando llegue la
+  base que prometió auditoría
 - ~~El administrador del sistema~~ — **hecho el 20 de septiembre.** El rol `SUPERADMIN` pasó a
   llamarse `ADMINISTRADOR`, su acceso a proyectos ajenos quedó en **solo lectura**, y se sumó la
   pantalla **Bitácora**. Detalle en las notas del final
@@ -238,7 +244,7 @@ bloque, para poder volver a cualquiera.
 
 | Bloque | Contenido | Tamaño | Por qué en este lugar |
 |---|---|---|---|
-| **B1 Cambios rápidos** | 4.3: «Estrategia de auditoría» en vez de «de control» (rótulos y prompt de la IA; el campo `estrategiaControl` de la API no cambia) · 4.3: justificación del nivel de riesgo (campo nuevo; la IA de riesgos también la propone) · «Enfoque de la auditoría» | chico | Sin dependencias; deja un primer avance para mostrar |
+| **B1 Cambios rápidos** ✅ 2026-10-01 | 4.3: «Estrategia de auditoría» en vez de «de control» (rótulos y prompt de la IA; el campo `estrategiaControl` de la API no cambia) · 4.3: justificación del nivel de riesgo (campo nuevo; la IA de riesgos también la propone) · «Enfoque de la auditoría» | chico | Sin dependencias; deja un primer avance para mostrar |
 | **B2 Base visual** | Diagnóstico medido y propuesta con capturas antes/después, que se aprueba antes de aplicarla a todo · tipografía y pesos, texto secundario más oscuro, profundidad en las superficies, color por fase, animaciones de respuesta en los campos · revisar la regla 4 de estilo (movimiento): se mantienen el tope de 300 ms y `prefers-reduced-motion` | grande | Es la crítica más insistente y es global: lo que se construya después nace con el estilo nuevo en vez de rehacerse |
 | **B3 Gráficos y paneles** | Librería de gráficos (hoy no hay ninguna: el mapa de calor está hecho a mano) · 4.3: barras por nivel de riesgo y ciclo · panel gerencial del administrador y panel del proyecto (ideas abajo) | mediano | Usa la paleta de B2; cada bloque siguiente suma su indicador al panel |
 | **B4 Fase 3** | 3.1: preguntas del cuestionario por ciclo, que revisores y socio aprueban o rechazan una por una, con motivo (sin Sí / No / No aplica) · las aprobadas pasan también como contexto a la IA de riesgos, que hoy lee los archivos de 3.1 · 3.2: draw.io embebido, servido desde un Docker propio, guardado por ciclo como PNG que lleva el diagrama adentro (se ve en cualquier lado y se vuelve a editar), con las versiones de siempre | grande | Lo más pedido en lo funcional, y lo que más decisiones necesita |
@@ -250,22 +256,26 @@ bloque, para poder volver a cualquiera.
 **Después: tanda C, el manual de usuario.** Va al final a propósito: con el cambio visual de B2, cualquier captura
 tomada antes habría que rehacerla.
 
-**Sobre B2.** El doctor vio el sistema proyectado. Los grises que pasan WCAG AA en un monitor se lavan en un
-proyector, y eso explicaría «las letras apenas se ven» aunque la auditoría de contraste dé cero. Conviene probar la
-propuesta también proyectada.
+**Sobre B2.** El doctor lo vio en la computadora del autor, no solo proyectado, y opina lo mismo: no es un problema
+del proyector. No dio ninguna referencia, y al autor y a Milton les gusta como está. Por eso la propuesta **evoluciona
+el estilo actual** (misma identidad UCB) en vez de reemplazarlo: más jerarquía, profundidad, contraste en el texto y
+animación, en dos variantes para elegir con capturas antes/después.
 
-**Decisiones pendientes.** No bloquean empezar; cada una hace falta en su bloque:
-1. (B1) ¿Dónde va «Enfoque de la auditoría»: en 2.1, junto al objetivo y el alcance, o al cierre de 4.3, después de
-   evaluar los riesgos? ¿Texto libre, o una lista (basado en riesgos / sustantivo / de cumplimiento / combinado) con
-   una descripción?
-2. (B2) ¿Alguna aplicación o sitio cuyo estilo sirva de referencia?
-3. (B4) Cuestionario: ¿preguntas por ciclo? ¿Una rechazada se corrige y vuelve a revisión? ¿Se puede firmar la
-   sub-fase con preguntas pendientes o rechazadas? ¿Siguen los archivos de cuestionario que hoy se suben?
-4. (B6) Semilla principal: ¿una por muestreo, como hoy, o una del proyecto para todos sus muestreos? ¿El sorteo de
-   prueba se guarda o solo se muestra?
-5. (B7) 5.3: ¿la cuenta es texto libre o se elige de una lista, por ejemplo las cuentas de 4.1? ¿Es obligatorio
-   elegir una de las dos?
-6. (B7) 5.1: ¿varios asuntos clave por proyecto, cada uno con los tres campos?
+**Decisiones del autor (2026-10-01):**
+1. (B1) «Enfoque de la auditoría» va en **2.1**, junto al objetivo y el alcance. No se definió el formato: va como
+   texto libre, igual que los otros campos de 2.1; si después piden una lista, se agrega.
+2. (B2) Sin referencia (ver arriba).
+3. (B4) Cuestionario: preguntas **por ciclo**; una rechazada se **corrige y vuelve a revisión** (editar una aprobada
+   también la devuelve a revisión); los **archivos de cuestionario se mantienen**. No se firma la sub-fase con
+   preguntas sin resolver, leído así: «Preparado» no se puede con preguntas rechazadas (hay que corregirlas antes de
+   entregar), y «Revisado» y «Aprobado» no se pueden con preguntas pendientes o rechazadas. Las pendientes son
+   justamente lo que el revisor revisa después de «Preparado».
+4. (B6) Semilla: **una principal por muestreo**, como hoy, que es el registro del intento válido para replicarlo. La
+   prueba **se guarda** y la siguiente prueba reemplaza a la anterior.
+5. (B7) 5.3: la cuenta es **texto libre**, y hay que elegir **exactamente una** de las dos, ciclo o cuenta (el autor
+   lo consultó con los docentes).
+6. (B7) 5.1: **varios asuntos clave** por proyecto, cada uno con un título y los tres campos. Si después dicen que es
+   uno solo, se recorta.
 
 **Ideas para los paneles (B3, a elegir).**
 - Administrador: proyectos por estado y período; avance de las sub-fases de todos los proyectos; en qué sub-fases se
@@ -4245,3 +4255,28 @@ Tests: `RangosDeFecha.spec` (actualizado a los topes nuevos, +1), `fecha.spec` (
 891 tests, tipos y lint en verde; backend 536/536; contra el servidor real, el año 0001, el 9999, un encargo de 6 años,
 « cómpras » junto a «Compras» y un hallazgo de 5001 caracteres responden 400/409.
 
+### 2026-10-01 — B1 de las observaciones del Dr. Mendoza: cambios rápidos ✅
+
+- **«Enfoque de la auditoría» en 2.1** (backend V43, `alcance_objetivo.enfoque_auditoria`): texto libre después del
+  alcance, con su ayuda; va al borrador del MPA (sección 2) y al contexto de la IA.
+- **4.3: «Estrategia de auditoría»** en vez de «de control», en el diálogo, en el texto de 5.3 y en el prompt de
+  procedimientos. El campo de la API sigue siendo `estrategiaControl`.
+- **4.3: justificación del nivel de riesgo** (V43, `riesgo.justificacion_nivel`): campo en el diálogo, justo debajo de
+  impacto y probabilidad; el borrador del MPA la imprime bajo la matriz («Justificación de la valoración»). La **IA de
+  riesgos también la propone** (`justificacion_nivel` en `sad-ucb-ia/app/sugerencias.py`), aparte de su
+  `justificacion` de siempre (de dónde sale el riesgo); al aceptar la sugerencia se guarda con el riesgo.
+- Tests: `ObservacionesMendoza.spec` (nuevo: rótulos y campos), `SugerenciasRiesgoIa.spec` y `riesgo.spec` (+1 cada
+  uno). Verificado: 895 tests, tipos y lint en verde; backend 538/538; servicio de IA 100/100; ensayo 139/139; en el
+  navegador, 2.1 y el diálogo de 4.3; y una consulta real a la IA devolvió la justificación del nivel en las cinco
+  sugerencias.
+
+**Ojo con la velocidad de la IA.** La consulta real tardó **180 s** (el tope del backend es 240 s): Ollama cargó el
+modelo **75 % en la GPU y 25 % en el procesador** (`ollama ps`), porque la GPU de 6 GB no alcanzaba con Brave abierto
+usando aceleración por hardware. Eso no es por el cambio. El campo nuevo sí cuesta: la salida pasa de ~600 a ~800
+tokens, **unos 15–20 s más** con el modelo entero en la GPU (10–13 tokens por segundo, ver el README del servicio de
+IA). Si el tiempo pesa más que la propuesta, se puede sacar `justificacion_nivel` del prompt y dejar el campo a mano. **Antes de una demostración:** cerrar el navegador pesado (o desactivarle la
+aceleración por hardware) y reiniciar Ollama, y comprobar con `ollama ps` que diga 100 % GPU.
+
+**Para B4:** el canvas de mockups original tenía una pantalla **«Gestión de preguntas CI» (Figura 28)**, retirada en su
+momento porque no tenía backend (`GUIA_FRONTEND.md`). El pedido del cuestionario la revive: es el punto de partida del
+diseño.

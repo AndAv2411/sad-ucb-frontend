@@ -109,6 +109,7 @@ const form = reactive({
   riesgoDeteccion: null as NivelRiesgo | null,
   estrategiaControl: '',
   comentarios: '',
+  justificacionNivel: '',
   referenciaNia: '',
   justificacionAceptacion: '',
 })
@@ -175,6 +176,7 @@ function sembrar() {
   deteccionElegidaAMano.value = r?.riesgoDeteccion != null
   form.estrategiaControl = r?.estrategiaControl ?? ''
   form.comentarios = r?.comentarios ?? ''
+  form.justificacionNivel = r?.justificacionNivel ?? s?.justificacionNivel ?? ''
   form.referenciaNia = r?.referenciaNia ?? s?.referenciaNia ?? ''
   form.justificacionAceptacion = r?.justificacionAceptacion ?? ''
 }
@@ -240,6 +242,7 @@ async function guardar() {
     probabilidad: form.probabilidad,
     estrategiaControl: form.estrategiaControl.trim() || null,
     comentarios: form.comentarios.trim() || null,
+    justificacionNivel: form.justificacionNivel.trim() || null,
     referenciaNia: form.referenciaNia.trim() || null,
     riesgoControl: form.riesgoControl,
     riesgoDeteccion: form.riesgoDeteccion,
@@ -675,6 +678,23 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         {{ ETIQUETA_BANDA[bandaDeRiesgo(puntuacionPrevia)] }}
       </Message>
 
+      <!-- Pedido del Dr. Mendoza (2026-10-01): el nivel elegido se fundamenta. Va al borrador del MPA. -->
+      <div class="flex flex-col gap-1.5">
+        <label for="riesgoJustificacionNivel" :class="claseLabel">Justificación del nivel de riesgo</label>
+        <Textarea
+          id="riesgoJustificacionNivel"
+          v-model="form.justificacionNivel"
+          rows="2"
+          auto-resize
+          fluid
+          placeholder="Por qué ese impacto y esa probabilidad: el dato del proyecto que lo sostiene"
+          :invalid="!!errores.justificacionNivel"
+        />
+        <Message v-if="errores.justificacionNivel" severity="error" size="small" variant="simple">
+          {{ errores.justificacionNivel }}
+        </Message>
+      </div>
+
       <!--
         Modelo de riesgo de auditoría. El riesgo inherente NO se pregunta: es la banda de impacto ×
         probabilidad que ya se acaba de calcular arriba, que es como lo valora la NIA 315. Acá solo
@@ -756,7 +776,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </section>
 
       <div class="flex flex-col gap-1.5">
-        <label for="riesgoEstrategia" :class="claseLabel">Estrategia de control</label>
+        <!-- «De auditoría» y no «de control» (Dr. Mendoza, 2026-10-01): es cómo responde el auditor al
+             riesgo. El campo sigue llamándose `estrategiaControl` en el contrato de la API. -->
+        <label for="riesgoEstrategia" :class="claseLabel">Estrategia de auditoría</label>
         <Textarea
           id="riesgoEstrategia"
           v-model="form.estrategiaControl"

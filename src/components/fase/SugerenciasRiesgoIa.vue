@@ -137,6 +137,7 @@ async function aceptar(item: Item, justificacion: string) {
       probabilidad: s.probabilidad,
       estrategiaControl: null,
       comentarios: null,
+      justificacionNivel: s.justificacionNivel,
       referenciaNia: s.referenciaNia,
       riesgoControl: null,
       riesgoDeteccion: null,
@@ -262,6 +263,13 @@ function puntuacion(s: SugerenciaRiesgo) {
               data-testid="justificacion"
             >
               <span class="font-medium">Por qué:</span> {{ item.sugerencia.justificacion }}
+            </p>
+            <p
+              v-if="item.sugerencia.justificacionNivel"
+              class="text-sm text-surface-700 dark:text-surface-300"
+              data-testid="justificacion-nivel"
+            >
+              <span class="font-medium">Por qué ese nivel:</span> {{ item.sugerencia.justificacionNivel }}
             </p>
 
             <JustificarAceptacion

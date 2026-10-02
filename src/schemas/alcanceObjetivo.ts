@@ -39,6 +39,7 @@ export const alcanceObjetivoSchema = z.object({
   objetivoPrincipal: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   objetivosEspecificos: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   alcanceTrabajo: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
+  enfoqueAuditoria: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   equipo: z.array(miembroEquipoSchema),
 })
 
