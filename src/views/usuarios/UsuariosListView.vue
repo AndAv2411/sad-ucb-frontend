@@ -274,7 +274,7 @@ function esMiFila(usuario: Usuario) {
       encuentra a "Pérez"): decisión asumida allá, así que se avisa acá en vez
       de dejar que parezca un resultado incompleto.
     -->
-    <p v-if="busqueda.trim()" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
+    <p v-if="busqueda.trim()" class="text-xs texto-secundario mt-2">
       La búsqueda distingue acentos: prueba escribiéndolos tal como estén guardados.
     </p>
   </div>

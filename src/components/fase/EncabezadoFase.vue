@@ -15,7 +15,7 @@ import { usePermisos } from '@/composables/usePermisos'
 import { useAuthStore } from '@/stores/auth'
 import { mostrarError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
-import { formatearFechaHora } from '@/lib/fecha'
+import { formatearFecha, formatearFechaHora, formatearHora } from '@/lib/fecha'
 import { estadoAlRetirar, transicionesDisponibles } from '@/lib/fases'
 import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
 import type { Fase, FaseHistorial } from '@/api/fases'
@@ -306,12 +306,13 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
 </script>
 
 <template>
-  <Card>
+  <!-- El filo de la tarjeta va en el color del estado (B2, assets/estilo-marca.css). -->
+  <Card class="encabezado-fase" :class="`estado-${estado ?? 'POR_INICIAR'}`">
     <template #content>
       <AvisoSoloLectura v-if="soloLecturaPorAdministracion" contexto="fase" />
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">
+          <p class="text-xs uppercase tracking-wide texto-secundario">
             Estado de la sub-fase
           </p>
           <div class="mt-1 flex items-center gap-2">
@@ -330,21 +331,42 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
           </div>
         </div>
 
-        <!-- Las tres firmas, con nombre y fecha: quién hizo cada cosa queda a la vista. -->
-        <dl class="grid grid-cols-3 gap-x-5 gap-y-1 text-xs" data-testid="firmas">
-          <div v-for="f in firmas" :key="f.clave" :data-testid="`firma-${f.clave}`">
-            <dt class="uppercase tracking-wide text-surface-600 dark:text-surface-400">
+        <!--
+          Las tres firmas, con nombre y fecha: quién hizo cada cosa queda a la vista. Desde el 2026-10-02 van como pasos
+          unidos por una línea: la firma dada lleva un visto y se pinta el tramo hasta ella, así se ve de un vistazo
+          cuánto falta para cerrar la sub-fase; al aprobarse, las tres pasan a verde. Estilos en `estilo-marca.css`.
+        -->
+        <ol
+          class="flex w-full sm:w-[34rem]"
+          :class="{ 'firmas-aprobadas': aprobada }"
+          data-testid="firmas"
+        >
+          <li
+            v-for="(f, i) in firmas"
+            :key="f.clave"
+            class="relative flex min-w-0 flex-1 basis-0 flex-col items-center px-1 text-center text-xs"
+            :class="{ 'firma-dada': f.nombre }"
+            :data-testid="`firma-${f.clave}`"
+          >
+            <span v-if="i > 0" class="firma-linea" aria-hidden="true" />
+            <span class="firma-punto" aria-hidden="true">
+              <i v-if="f.nombre" class="pi pi-check" />
+              <template v-else>{{ i + 1 }}</template>
+            </span>
+            <span class="mt-1.5 font-semibold uppercase tracking-wide texto-secundario">
               {{ f.etiqueta }}
-            </dt>
-            <dd v-if="f.nombre" class="mt-0.5">
-              <span class="font-medium text-surface-900 dark:text-surface-0">{{ f.nombre }}</span>
-              <span class="block text-surface-600 dark:text-surface-400">{{
-                formatearFechaHora(f.fecha)
-              }}</span>
-            </dd>
-            <dd v-else class="mt-0.5 text-surface-600 dark:text-surface-400">Pendiente</dd>
-          </div>
-        </dl>
+            </span>
+            <template v-if="f.nombre">
+              <span class="mt-0.5 font-medium break-words text-surface-900 dark:text-surface-0">
+                {{ f.nombre }}
+              </span>
+              <!-- Fecha y hora en dos renglones: en uno, el «p. m.» se partía. -->
+              <span class="texto-secundario whitespace-nowrap">{{ formatearFecha(f.fecha) }}</span>
+              <span class="texto-secundario whitespace-nowrap">{{ formatearHora(f.fecha) }}</span>
+            </template>
+            <span v-else class="mt-0.5 texto-secundario">Pendiente</span>
+          </li>
+        </ol>
 
         <!--
           Los botones de estado van **arriba y abajo** a la vez (pedido de los clientes, 2026-09-30): abajo, al terminar
@@ -526,7 +548,7 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
     <EsqueletoLista v-if="historial.isPending.value" :filas="3" :con-avatar="false" />
     <p
       v-else-if="!historial.data.value?.length"
-      class="text-sm text-surface-600 dark:text-surface-400"
+      class="text-sm texto-secundario"
     >
       Todavía no hay movimientos registrados.
     </p>
@@ -544,16 +566,16 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
           <i class="pi pi-undo text-xs mr-1" aria-hidden="true" />{{ etiquetaVueltaAtras(h) }}
         </p>
         <p class="text-sm">
-          <span class="text-surface-600 dark:text-surface-400">{{
+          <span class="texto-secundario">{{
             etiquetaEstadoFase(h.estadoAnterior)
           }}</span>
-          <i class="pi pi-arrow-right text-xs mx-2 text-surface-600 dark:text-surface-400" />
+          <i class="pi pi-arrow-right text-xs mx-2 texto-secundario" />
           <span class="font-medium">{{ etiquetaEstadoFase(h.estadoNuevo) }}</span>
         </p>
         <p v-if="h.comentario" class="text-sm text-surface-600 dark:text-surface-300 mt-0.5">
           {{ h.comentario }}
         </p>
-        <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+        <p class="text-xs texto-secundario mt-0.5">
           <span v-if="h.usuarioNombre" class="font-medium" data-testid="historial-autor">{{
             h.usuarioNombre
           }}</span>

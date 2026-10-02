@@ -173,7 +173,7 @@ function onPagina(evento: DataTablePageEvent) {
       la acción: la bitácora guarda el id del autor, no su rol de entonces.
       Decirlo acá evita leer mal el resultado, que es peor que no filtrar.
     -->
-    <p v-if="soloAdministradores" class="text-xs text-surface-600 dark:text-surface-400">
+    <p v-if="soloAdministradores" class="text-xs texto-secundario">
       Muestra lo que hicieron quienes <strong>hoy</strong> tienen el rol de administrador, aunque en
       ese momento no lo tuvieran.
     </p>
@@ -221,10 +221,10 @@ function onPagina(evento: DataTablePageEvent) {
         <!-- Sin correo = la cuenta ya no existe. La fila sigue valiendo: el id es
              el rastro, y decirlo es más honesto que mostrar un hueco. -->
         <span v-if="data.usuarioEmail" class="break-all">{{ data.usuarioEmail }}</span>
-        <span v-else-if="data.usuarioId" class="text-surface-600 dark:text-surface-400">
+        <span v-else-if="data.usuarioId" class="texto-secundario">
           Cuenta eliminada (#{{ data.usuarioId }})
         </span>
-        <span v-else class="text-surface-600 dark:text-surface-400">El sistema</span>
+        <span v-else class="texto-secundario">El sistema</span>
       </template>
     </Column>
 
@@ -239,7 +239,7 @@ function onPagina(evento: DataTablePageEvent) {
         <span class="text-sm">{{ resumirDetalle(data) }}</span>
         <span
           v-if="descripcionAccion(data.accion)"
-          class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5"
+          class="block text-xs texto-secundario mt-0.5"
         >
           {{ descripcionAccion(data.accion) }}
         </span>

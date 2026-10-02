@@ -10,11 +10,14 @@ defineProps<{ titulo: string; subtitulo?: string }>()
       decorativa —el título se lee igual sin ella—, así que no necesita el
       contraste de un texto.
     -->
-    <div class="min-w-0 border-l-4 border-amarillo-400 pl-3">
-      <h1 class="break-words text-xl font-semibold text-surface-900 dark:text-surface-0">
+    <div class="min-w-0 border-l-[6px] border-amarillo-400 pl-3">
+      <!-- Estilo «Marcado» (B2): el título de la página, grande y en el azul de la marca. -->
+      <h1
+        class="break-words text-[1.625rem] leading-tight font-extrabold tracking-tight text-primary-900 dark:text-surface-0"
+      >
         {{ titulo }}
       </h1>
-      <p v-if="subtitulo" class="text-sm text-surface-600 dark:text-surface-400 mt-0.5">
+      <p v-if="subtitulo" class="text-sm texto-secundario mt-0.5">
         {{ subtitulo }}
       </p>
     </div>

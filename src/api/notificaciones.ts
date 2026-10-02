@@ -9,6 +9,12 @@ export interface Notificacion {
   proyectoId: number | null
   faseId: number | null
   creadoEn: string
+  /**
+   * Quién hizo la acción que se avisa (V44, 2026-10-02). `null` en las notificaciones anteriores a esa fecha y en
+   * las del propio sistema.
+   */
+  actorId: number | null
+  actorNombre: string | null
 }
 
 export function listarNotificaciones(query: PageQuery = {}) {

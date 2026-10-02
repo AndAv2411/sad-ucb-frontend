@@ -177,7 +177,7 @@ defineExpose({ marcarAceptada })
           Buscando en las NIA cómo responder a los riesgos de la matriz…
           <span class="tabular-nums">{{ segundos }} s</span>
         </p>
-        <p class="text-xs text-surface-600 dark:text-surface-400">
+        <p class="text-xs texto-secundario">
           El modelo corre en este equipo y suele tardar entre uno y dos minutos. Puedes cerrar esta
           ventana: la consulta sigue y el resultado te espera al volver.
         </p>
@@ -218,7 +218,7 @@ defineExpose({ marcarAceptada })
             class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 flex flex-col gap-2"
             data-testid="sugerencia"
           >
-            <p class="text-xs text-surface-600 dark:text-surface-400" data-testid="para-riesgo">
+            <p class="text-xs texto-secundario" data-testid="para-riesgo">
               <i class="pi pi-exclamation-triangle text-[0.7rem] mr-1" />Responde a:
               <span class="font-medium">{{ item.sugerencia.riesgoDescripcion }}</span>
             </p>
@@ -229,7 +229,7 @@ defineExpose({ marcarAceptada })
               </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-600 dark:text-surface-400">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs texto-secundario">
               <span v-if="item.sugerencia.aserciones.length">
                 Aserción: {{ item.sugerencia.aserciones.map((a) => ETIQUETA_ASERCION[a]).join(', ') }}
               </span>
@@ -288,7 +288,7 @@ defineExpose({ marcarAceptada })
 
         <p
           v-if="aceptadas || descartadas"
-          class="text-xs text-surface-600 dark:text-surface-400"
+          class="text-xs texto-secundario"
           data-testid="balance"
         >
           {{ aceptadas }} {{ aceptadas === 1 ? 'aceptada' : 'aceptadas' }} ·
@@ -310,7 +310,7 @@ defineExpose({ marcarAceptada })
           vuelve a consultar: la IA empieza por los riesgos que todavía no tienen ninguno.
         </Message>
 
-        <details class="text-xs text-surface-600 dark:text-surface-400" data-testid="contexto">
+        <details class="text-xs texto-secundario" data-testid="contexto">
           <summary class="cursor-pointer font-medium">Qué consultó la IA</summary>
           <ul class="mt-1 flex flex-col gap-0.5 pl-1">
             <li>

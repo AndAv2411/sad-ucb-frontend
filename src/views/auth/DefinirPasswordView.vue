@@ -84,14 +84,14 @@ async function cerrarSesion() {
   await router.replace({ name: 'login' })
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
   <Card>
     <template #title>Define tu contraseña</template>
     <template #content>
-      <p class="text-sm text-surface-600 dark:text-surface-400 mb-5">
+      <p class="text-sm texto-secundario mb-5">
         Un administrador restableció tu contraseña. Para volver a usar el sistema tienes que elegir
         una propia: así eres la única persona que la conoce.
       </p>
@@ -113,7 +113,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <Message v-if="errores.passwordActual" severity="error" size="small" variant="simple">
             {{ errores.passwordActual }}
           </Message>
-          <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+          <p v-else class="text-xs texto-secundario">
             La que te entregó el administrador, la misma con la que acabas de entrar.
           </p>
         </div>
@@ -121,7 +121,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <div class="flex flex-col gap-1.5">
           <div class="flex items-baseline justify-between gap-3">
             <label for="passwordNueva" :class="claseLabel">Contraseña nueva</label>
-            <span class="text-xs text-surface-600 dark:text-surface-400 whitespace-nowrap">
+            <span class="text-xs texto-secundario whitespace-nowrap">
               8+ caracteres · una letra · un número
             </span>
           </div>

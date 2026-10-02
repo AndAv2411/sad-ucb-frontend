@@ -49,7 +49,7 @@ async function alConfirmarConGoogle(credencial: string) {
   }
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
@@ -66,7 +66,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex flex-col gap-1.5">
             <div class="flex items-baseline justify-between gap-3">
               <label for="passwordDefinir" :class="claseLabel">Contraseña</label>
-              <span class="text-xs text-surface-600 dark:text-surface-400 whitespace-nowrap">
+              <span class="text-xs texto-secundario whitespace-nowrap">
                 8+ caracteres · una letra · un número
               </span>
             </div>
@@ -102,7 +102,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
           <Message v-if="errorServidor" severity="error" size="small">{{ errorServidor }}</Message>
 
-          <p class="text-sm font-medium text-surface-900 dark:text-surface-100">
+          <p class="etiqueta-campo">
             Para guardarla, confirma que eres tú:
           </p>
           <BotonGoogle texto="continue_with" :deshabilitado="enviando" @credencial="alConfirmarConGoogle" />

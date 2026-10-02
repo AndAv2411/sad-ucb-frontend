@@ -131,7 +131,7 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 
 /**
  * Los campos de texto de la sub-fase, con el mismo patrón que la 1.2.
@@ -226,7 +226,7 @@ const CAMPOS = [
             <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
               {{ errores[campo.id] }}
             </Message>
-            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
+            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
           </div>
 
           <div class="flex flex-col gap-2">
@@ -267,7 +267,7 @@ const CAMPOS = [
                 class="flex flex-col gap-1"
               >
               <div class="flex items-center gap-2">
-                <span class="text-sm text-surface-600 dark:text-surface-400 w-6 shrink-0">{{ i + 1 }}.</span>
+                <span class="text-sm texto-secundario w-6 shrink-0">{{ i + 1 }}.</span>
                 <InputText
                   v-model="competidor.razonSocial"
                   fluid

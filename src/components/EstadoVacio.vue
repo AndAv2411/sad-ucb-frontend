@@ -47,17 +47,20 @@ defineProps<{
         : '',
     ]"
   >
-    <i
-      :class="[icono, compacto ? 'text-xl' : 'text-3xl', 'text-surface-600 dark:text-surface-400']"
-      aria-hidden="true"
-    />
+    <!-- El ícono en un círculo de la marca (B2): el estado vacío se lee como una invitación, no como un hueco. -->
+    <span
+      class="flex items-center justify-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-400/15 dark:text-primary-300"
+      :class="compacto ? 'size-10' : 'size-16'"
+    >
+      <i :class="[icono, compacto ? 'text-lg' : 'text-2xl']" aria-hidden="true" />
+    </span>
     <p
-      class="mt-2 font-medium text-surface-900 dark:text-surface-0"
+      class="mt-3 font-semibold text-surface-900 dark:text-surface-0"
       :class="compacto ? 'text-sm' : 'text-base'"
     >
       {{ titulo }}
     </p>
-    <p v-if="detalle" class="mt-1 max-w-sm text-sm text-surface-600 dark:text-surface-400">
+    <p v-if="detalle" class="mt-1 max-w-sm text-sm texto-secundario">
       {{ detalle }}
     </p>
     <!-- La acción que saca al usuario del estado vacío, si la hay. -->

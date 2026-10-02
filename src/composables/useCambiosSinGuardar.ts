@@ -1,4 +1,4 @@
-import { computed, inject, onBeforeUnmount, provide, ref, type InjectionKey } from 'vue'
+import { computed, inject, onBeforeUnmount, provide, ref, shallowReactive, type InjectionKey } from 'vue'
 
 /**
  * Cambios sin guardar en los formularios de una sub-fase (pedido del usuario,
@@ -40,7 +40,12 @@ export interface RegistroFormularios {
 const CLAVE: InjectionKey<RegistroFormularios> = Symbol('formulariosDeFase')
 
 export function crearRegistroFormularios(): RegistroFormularios {
-  const formularios = new Set<FormularioRegistrado>()
+  /*
+   * Reactivo (2026-10-02): el aviso flotante de cambios sin guardar (`BarraCambiosSinGuardar`) pregunta
+   * `hayCambios()` dentro de un `computed`, y tiene que enterarse también de los formularios que se registran después.
+   * `shallowReactive` sigue altas, bajas e iteración sin envolver los formularios en proxies.
+   */
+  const formularios = shallowReactive(new Set<FormularioRegistrado>())
   return {
     registrar(formulario) {
       formularios.add(formulario)

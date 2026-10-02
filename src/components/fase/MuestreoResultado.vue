@@ -53,7 +53,7 @@ async function descargar() {
 
     <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el resultado." />
 
-    <p v-else-if="!resultado?.ejecutadoEn" class="text-sm text-surface-600 dark:text-surface-400 py-2">
+    <p v-else-if="!resultado?.ejecutadoEn" class="text-sm texto-secundario py-2">
       Todavía no hay un sorteo vigente para este muestreo. Se hace en el paso anterior; cambiar la población, las
       partidas específicas o un parámetro deja sin efecto el anterior.
     </p>
@@ -77,21 +77,21 @@ async function descargar() {
         data-testid="parametros-resultado"
       >
         <div>
-          <span class="block text-xs text-surface-600 dark:text-surface-400">Semilla</span>
+          <span class="block text-xs texto-secundario">Semilla</span>
           <strong class="tabular-nums" data-testid="semilla">{{ resultado.semilla }}</strong>
         </div>
         <div>
-          <span class="block text-xs text-surface-600 dark:text-surface-400">Tamaño</span>
+          <span class="block text-xs texto-secundario">Tamaño</span>
           <strong class="tabular-nums">{{ resultado.tamanoMuestra }}</strong>
-          <span class="text-xs text-surface-600 dark:text-surface-400">
+          <span class="text-xs texto-secundario">
             · {{ resultado.permitirDuplicados ? 'con duplicados' : 'sin duplicados' }}
           </span>
         </div>
         <div>
-          <span class="block text-xs text-surface-600 dark:text-surface-400">Registros</span>
+          <span class="block text-xs texto-secundario">Registros</span>
           <strong class="tabular-nums">del {{ resultado.registroDesde }} al {{ resultado.registroHasta }}</strong>
         </div>
-        <p class="sm:col-span-3 text-xs text-surface-600 dark:text-surface-400">
+        <p class="sm:col-span-3 text-xs texto-secundario">
           Sorteado el {{ formatearFechaHora(resultado.ejecutadoEn) }}: {{ resultado.sorteados }} por sorteo{{
             resultado.partidasEspecificas ? ` y ${resultado.partidasEspecificas} partidas específicas` : ''
           }}. Con la misma población, las mismas partidas específicas y estos parámetros, el sorteo da exactamente

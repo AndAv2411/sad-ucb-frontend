@@ -147,7 +147,7 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" />
 
-      <div v-else-if="!grupos.length" class="text-sm text-surface-600 dark:text-surface-400 py-6 text-center">
+      <div v-else-if="!grupos.length" class="text-sm texto-secundario py-6 text-center">
         <template v-if="hayFiltros">
           No hay resultados para esa búsqueda.
           <Button
@@ -170,10 +170,13 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
 
       <div v-else class="flex flex-col gap-6">
         <section v-for="grupo in grupos" :key="grupo.titulo">
-          <h2 class="text-sm font-semibold text-surface-900 dark:text-surface-0 mb-2">
+          <h2 class="mb-2 flex items-center gap-2 text-sm font-bold text-primary-800 dark:text-primary-200">
             {{ grupo.titulo }}
-            <span class="text-xs font-normal text-surface-600 dark:text-surface-400">
-              ({{ grupo.documentos.length }})
+            <!-- El paréntesis queda para el lector de pantalla y para quien copie: a la vista, una píldora. -->
+            <span
+              class="rounded-full bg-surface-100 px-2 text-xs font-semibold tabular-nums text-surface-700 dark:bg-surface-800 dark:text-surface-200"
+            >
+              <span class="sr-only">(</span>{{ grupo.documentos.length }}<span class="sr-only">)</span>
             </span>
           </h2>
           <ul class="flex flex-col gap-2">

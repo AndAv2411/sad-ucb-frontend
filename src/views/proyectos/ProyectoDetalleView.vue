@@ -149,23 +149,32 @@ async function onRecordar() {
     <div class="grid gap-5 lg:grid-cols-3">
       <div class="lg:col-span-2 min-w-0 flex flex-col gap-5">
         <Card>
-          <template #title>Datos del encargo</template>
+          <template #title><i class="titulo-icono pi pi-briefcase" aria-hidden="true" />Datos del encargo</template>
           <template #content>
-            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mt-2">
+            <!-- Cada dato con su ícono y el valor más marcado que la etiqueta (2026-10-02). -->
+            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm mt-2 datos-encargo">
               <div>
-                <dt class="text-surface-600 dark:text-surface-400 text-xs">Inicio</dt>
+                <dt class="flex items-center gap-1.5 texto-secundario text-xs">
+                  <i class="pi pi-calendar text-[0.8rem] text-primary-600 dark:text-primary-300" aria-hidden="true" />Inicio
+                </dt>
                 <dd class="font-medium">{{ formatearFecha(proyecto.data.value.fechaInicio) }}</dd>
               </div>
               <div>
-                <dt class="text-surface-600 dark:text-surface-400 text-xs">Fin</dt>
+                <dt class="flex items-center gap-1.5 texto-secundario text-xs">
+                  <i class="pi pi-flag text-[0.8rem] text-primary-600 dark:text-primary-300" aria-hidden="true" />Fin
+                </dt>
                 <dd class="font-medium">{{ formatearFecha(proyecto.data.value.fechaFin) }}</dd>
               </div>
               <div>
-                <dt class="text-surface-600 dark:text-surface-400 text-xs">Horas presupuestadas</dt>
+                <dt class="flex items-center gap-1.5 texto-secundario text-xs">
+                  <i class="pi pi-clock text-[0.8rem] text-primary-600 dark:text-primary-300" aria-hidden="true" />Horas presupuestadas
+                </dt>
                 <dd class="font-medium">{{ proyecto.data.value.horasPresupuestadas ?? '—' }}</dd>
               </div>
               <div>
-                <dt class="text-surface-600 dark:text-surface-400 text-xs">Moneda</dt>
+                <dt class="flex items-center gap-1.5 texto-secundario text-xs">
+                  <i class="pi pi-wallet text-[0.8rem] text-primary-600 dark:text-primary-300" aria-hidden="true" />Moneda
+                </dt>
                 <dd class="font-medium">
                   {{ ETIQUETA_MONEDA[proyecto.data.value.moneda] }}
                   ({{ proyecto.data.value.moneda }})
@@ -177,7 +186,9 @@ async function onRecordar() {
                 en vez de partir el string, que es lo que hace con un `LocalDate`.
               -->
               <div>
-                <dt class="text-surface-600 dark:text-surface-400 text-xs">Creado</dt>
+                <dt class="flex items-center gap-1.5 texto-secundario text-xs">
+                  <i class="pi pi-calendar-plus text-[0.8rem] text-primary-600 dark:text-primary-300" aria-hidden="true" />Creado
+                </dt>
                 <dd class="font-medium" data-testid="creado-en">
                   {{ formatearFecha(proyecto.data.value.creadoEn) }}
                 </dd>
@@ -187,7 +198,7 @@ async function onRecordar() {
         </Card>
 
         <Card>
-          <template #title>Fases de la planificación</template>
+          <template #title><i class="titulo-icono pi pi-sitemap" aria-hidden="true" />Fases de la planificación</template>
           <template #content>
             <EsqueletoLista v-if="indice.isPending.value" :filas="5" :con-avatar="false" />
 
@@ -195,11 +206,16 @@ async function onRecordar() {
 
             <div v-else class="flex flex-col gap-6 mt-1">
               <section v-for="grupo in indice.data.value" :key="grupo.fasePadre">
-                <div class="flex items-baseline justify-between gap-3 mb-2">
-                  <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
-                    {{ grupo.fasePadre }}. {{ grupo.nombreFasePadre }}
+                <div class="flex items-center justify-between gap-3 mb-2">
+                  <!--
+                    El número de la fase va en un cuadro (2026-10-02); para el lector de pantalla y para quien copie el
+                    texto sigue diciendo «1. Conocimiento…»: el número del cuadro sale del CSS (`.numero-fase`).
+                  -->
+                  <h3 class="flex items-center gap-2.5 text-sm font-semibold text-surface-900 dark:text-surface-0">
+                    <span class="numero-fase" :data-numero="grupo.fasePadre" aria-hidden="true" />
+                    <span><span class="sr-only">{{ grupo.fasePadre }}. </span>{{ grupo.nombreFasePadre }}</span>
                   </h3>
-                  <span class="text-xs text-surface-600 dark:text-surface-400 shrink-0">
+                  <span class="text-xs texto-secundario shrink-0">
                     {{ grupo.progresoPorcentaje }}% iniciado
                   </span>
                 </div>
@@ -224,19 +240,21 @@ async function onRecordar() {
                       class="flex items-center justify-between gap-3 py-2.5 transition-colors duration-150 hover:bg-surface-50 dark:hover:bg-surface-800/50 -mx-2 px-2 rounded no-underline text-inherit"
                     >
                       <div class="min-w-0 flex items-center gap-2">
-                        <span class="text-xs text-surface-600 dark:text-surface-400 tabular-nums shrink-0">
+                        <span
+                          class="shrink-0 rounded-md bg-surface-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-surface-700 dark:bg-surface-800 dark:text-surface-200"
+                        >
                           {{ fase.codigo }}
                         </span>
                         <span class="text-sm truncate">{{ fase.nombre }}</span>
                         <i
                           v-if="sinImplementar(fase.codigo)"
-                          class="pi pi-clock text-xs text-surface-600 dark:text-surface-400 shrink-0"
+                          class="pi pi-clock text-xs texto-secundario shrink-0"
                           v-tooltip.top="'Pantalla pendiente de construir'"
                         />
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
                         <EstadoFaseTag :estado="fase.estado" />
-                        <i class="pi pi-chevron-right text-xs text-surface-600 dark:text-surface-400" />
+                        <i class="pi pi-chevron-right text-xs texto-secundario" />
                       </div>
                     </RouterLink>
                   </li>

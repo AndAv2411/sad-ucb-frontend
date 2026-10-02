@@ -380,7 +380,7 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 // Misma constante que usa `CampoNumero`: si el formateo
 // de salida y el parseo de entrada usaran locales distintos, el monto calculado
 // se mostraría con un separador y habría que escribirlo con otro.
@@ -423,7 +423,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           </summary>
           <table class="w-full mt-2 text-xs border-collapse" data-testid="tabla-rangos">
             <thead>
-              <tr class="text-left text-surface-600 dark:text-surface-400">
+              <tr class="text-left texto-secundario">
                 <th class="py-1 pr-2 font-medium">Base</th>
                 <th
                   class="py-1 px-2 font-medium"
@@ -462,7 +462,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               </tr>
             </tbody>
           </table>
-          <p class="mt-2 text-xs text-surface-600 dark:text-surface-400">
+          <p class="mt-2 text-xs texto-secundario">
             Sobre la base elegida se aplica el % seleccionado, que tiene que caer dentro de su rango. Son
             sugerencias: el rango se puede ajustar.
           </p>
@@ -482,7 +482,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               />
               <label for="empresaPie" class="text-sm">
                 Empresa PIE o listada en bolsa
-                <span class="text-surface-600 dark:text-surface-400">
+                <span class="texto-secundario">
                   — decide qué columna de la tabla de rangos aplica</span
                 >
               </label>
@@ -508,7 +508,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 </Message>
                 <!-- Atajos a las cuatro bases de la tabla: escriben el nombre y traen su rango. -->
                 <div v-if="!soloLectura" class="flex flex-wrap items-center gap-1" data-testid="bases">
-                  <span class="text-xs text-surface-600 dark:text-surface-400">Bases habituales:</span>
+                  <span class="text-xs texto-secundario">Bases habituales:</span>
                   <Button
                     v-for="base in BASES_REFERENCIA"
                     :key="base.clave"
@@ -532,7 +532,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 <Message v-if="errores.valorBase" severity="error" size="small" variant="simple">
                   {{ errores.valorBase }}
                 </Message>
-                <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+                <p v-else class="text-xs texto-secundario">
                   Si esta magnitud es negativa (por ejemplo, una pérdida), elige otra base.
                 </p>
               </div>
@@ -553,7 +553,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     aria-label="Rango PIE, mínimo"
                     :disabled="soloLectura"
                   />
-                  <span class="text-surface-600 dark:text-surface-400">–</span>
+                  <span class="texto-secundario">–</span>
                   <CampoNumero
                     input-id="rangoPieMax"
                     v-model="form.rangoPieMax"
@@ -582,7 +582,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 -->
                 <p
                   v-else-if="rangoSugerido && !soloLectura"
-                  class="text-xs text-surface-600 dark:text-surface-400"
+                  class="text-xs texto-secundario"
                   data-testid="rango-sugerido"
                 >
                   Para {{ baseDetectada?.nombre }}, la tabla da
@@ -627,9 +627,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <p class="text-sm">
                 Valor calculado:
                 <strong class="tabular-nums">{{ monto(calculado) }}</strong>
-                <span class="text-surface-600 dark:text-surface-400"> = valor base × % seleccionado</span>
+                <span class="texto-secundario"> = valor base × % seleccionado</span>
               </p>
-              <p v-if="criterioMin != null || criterioMax != null" class="text-xs text-surface-600 dark:text-surface-400">
+              <p v-if="criterioMin != null || criterioMax != null" class="text-xs texto-secundario">
                 Criterio min–max: {{ monto(criterioMin) }} — {{ monto(criterioMax) }}
               </p>
             </div>
@@ -649,7 +649,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               >
                 {{ errores.valorRedondeado }}
               </Message>
-              <p class="text-xs text-surface-600 dark:text-surface-400">
+              <p class="text-xs texto-secundario">
                 Lo defines tú: el redondeo es criterio profesional, no una fórmula.
                 <span v-if="difGlobal" class="block">
                   Diferencia con lo calculado: {{ monto(difGlobal) }}
@@ -666,7 +666,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 placeholder="Opcional"
                 :disabled="soloLectura"
               />
-              <p class="text-xs text-surface-600 dark:text-surface-400">
+              <p class="text-xs texto-secundario">
                 Lo escribes tú. No cambia ningún cálculo.
               </p>
             </div>
@@ -683,7 +683,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5"
           >
             <h3 class="text-sm font-semibold">Materialidad de desempeño</h3>
-            <p class="text-xs text-surface-600 dark:text-surface-400 -mt-2">
+            <p class="text-xs texto-secundario -mt-2">
               Se calcula sobre la materialidad global <strong>ya redondeada</strong>; si no la
               redondeaste, sobre el valor calculado.
             </p>
@@ -703,7 +703,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   aria-label="Rango de desempeño, mínimo"
                   :disabled="soloLectura"
                 />
-                <span class="text-surface-600 dark:text-surface-400">–</span>
+                <span class="texto-secundario">–</span>
                 <CampoNumero
                   input-id="rangoDesempenoMax"
                   v-model="form.rangoDesempenoMax"
@@ -722,7 +722,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               </Message>
               <p
                 v-else-if="!rangoDesempenoCompleto && !soloLectura"
-                class="text-xs text-surface-600 dark:text-surface-400"
+                class="text-xs texto-secundario"
               >
                 Elige el rango antes de indicar el % usado.
               </p>
@@ -770,7 +770,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               >
                 {{ errores.valorDesempenoRedondeado }}
               </Message>
-              <p v-if="difDesempeno" class="text-xs text-surface-600 dark:text-surface-400">
+              <p v-if="difDesempeno" class="text-xs texto-secundario">
                 Diferencia con lo calculado: {{ monto(difDesempeno) }}
               </p>
             </div>
@@ -795,7 +795,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           -->
           <section class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5">
             <h3 class="text-sm font-semibold">Materialidad específica por cuenta</h3>
-            <p class="text-xs text-surface-600 dark:text-surface-400 -mt-2">
+            <p class="text-xs texto-secundario -mt-2">
               Para las cuentas que llevan una materialidad propia. Se calcula
               <strong>materialidad de desempeño × √(saldo de la cuenta ÷ base)</strong>.
             </p>
@@ -817,14 +817,14 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               >
                 {{ errores.baseMaterialidadEspecifica }}
               </Message>
-              <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+              <p v-else class="text-xs texto-secundario">
                 El denominador de la raíz. Es la misma para todas las cuentas.
               </p>
             </div>
 
             <p
               v-if="!form.especificas.length"
-              class="text-sm text-surface-600 dark:text-surface-400"
+              class="text-sm texto-secundario"
               data-testid="sin-especificas"
             >
               Todavía no hay cuentas con materialidad específica.

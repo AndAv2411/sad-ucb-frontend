@@ -105,7 +105,7 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 
 /**
  * Los tres campos de la sub-fase. Vuelven a ser uniformes: las tres columnas
@@ -173,7 +173,7 @@ const CAMPOS = [
             <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
               {{ errores[campo.id] }}
             </Message>
-            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
+            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
           </div>
 
           <div v-if="!soloLectura" class="flex justify-end">

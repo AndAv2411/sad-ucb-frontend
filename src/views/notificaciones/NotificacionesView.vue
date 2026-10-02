@@ -7,7 +7,7 @@ import DialogoInvitacion from '@/components/DialogoInvitacion.vue'
 import { useNotificaciones, useAbrirNotificacion } from '@/composables/useNotificaciones'
 import { useNombresDeProyecto } from '@/composables/useProyectos'
 import { formatearFechaHora } from '@/lib/fecha'
-import { destinoNotificacion as destino } from '@/lib/notificaciones'
+import { destinoNotificacion as destino, inicialesDe } from '@/lib/notificaciones'
 import type { Notificacion } from '@/api/notificaciones'
 
 const query = useNotificaciones({ size: 50 })
@@ -48,7 +48,11 @@ function nombreProyecto(n: Notificacion): string | null {
       />
     </template>
     <template #default="{ data }">
-      <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
+      <!--
+        Cada notificación es un bloque blanco con sombra (2026-10-02, pedido del autor): sobre el velo azul del
+        fondo, una lista sin fondo propio se perdía. Las no leídas llevan además un filo azul a la izquierda.
+      -->
+      <ul class="flex flex-col gap-3">
         <!--
           Las leídas **no se atenúan**. Se intentó con `opacity`, y atenuar la
           fila entera atenúa también el nombre del proyecto y la fecha, que
@@ -60,8 +64,26 @@ function nombreProyecto(n: Notificacion): string | null {
         <li
           v-for="n in data.content"
           :key="n.id"
-          class="flex items-start justify-between gap-4 py-3 -mx-2 px-2 rounded"
+          class="flex items-start gap-3 rounded-xl border border-surface-200 bg-surface-0 p-4 shadow-sm dark:border-surface-800 dark:bg-surface-900"
+          :class="{ 'border-l-4 border-l-primary': !n.leido }"
+          data-testid="notificacion"
         >
+          <!--
+            Quién hizo la acción, con sus iniciales como el avatar del encabezado (V44, 2026-10-02). Sin autor —una
+            notificación anterior a esa fecha o del propio sistema— va la campana.
+          -->
+          <span
+            class="flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+            :class="
+              n.actorNombre
+                ? 'bg-primary-100 text-primary-800 dark:bg-primary-400/20 dark:text-primary-200'
+                : 'bg-surface-100 texto-secundario dark:bg-surface-800'
+            "
+            aria-hidden="true"
+          >
+            <template v-if="n.actorNombre">{{ inicialesDe(n.actorNombre) }}</template>
+            <i v-else class="pi pi-bell" />
+          </span>
           <!--
             Lo clicable es el texto, no la fila entera: la fila ya contiene el
             botón "Marcar leída", y un botón dentro de otro botón no es marcado
@@ -75,7 +97,7 @@ function nombreProyecto(n: Notificacion): string | null {
           -->
           <button
             type="button"
-            class="min-w-0 text-left rounded transition-colors duration-150"
+            class="min-w-0 flex-1 text-left rounded -m-1 p-1 transition-colors duration-150"
             :class="
               destino(n) || !n.leido ? 'hover:bg-surface-100 dark:hover:bg-surface-800/50' : ''
             "
@@ -90,7 +112,10 @@ function nombreProyecto(n: Notificacion): string | null {
               {{ nombreProyecto(n) }}
             </p>
             <p class="text-sm mt-0.5" :class="{ 'font-medium': !n.leido }">{{ n.mensaje }}</p>
-            <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
+            <p class="text-xs texto-secundario mt-0.5">
+              <span v-if="n.actorNombre" class="font-semibold" data-testid="autor">{{ n.actorNombre }} · </span>
+              {{ formatearFechaHora(n.creadoEn) }}
+            </p>
           </button>
           <Button
             v-if="!n.leido"

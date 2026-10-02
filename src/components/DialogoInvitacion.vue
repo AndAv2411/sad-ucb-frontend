@@ -57,7 +57,7 @@ async function onResponder(aceptar: boolean) {
         Rol propuesto:
         <Tag :value="ETIQUETA_ROL_PROYECTO[invitacion.rolPropuesto]" severity="info" class="text-xs" />
       </p>
-      <p class="text-xs text-surface-600 dark:text-surface-400">
+      <p class="text-xs texto-secundario">
         Si aceptas, pasas a ser miembro del proyecto con ese rol.
       </p>
     </div>

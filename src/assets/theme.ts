@@ -39,7 +39,8 @@ import Aura from '@primeuix/themes/aura'
  *   amarillo como color de marca, un aviso amarillo se confundiría con ella.
  *
  * Todas las combinaciones de texto que la app usa pasan WCAG AA (4,5:1): el
- * blanco sobre el botón primario queda en 8,2:1 y el texto secundario en 7,0:1.
+ * blanco sobre el botón primario queda en 8,2:1 y el texto secundario (`texto-secundario`, gris 700 desde el
+ * estilo «Marcado» de B2) en 10,4:1.
  *
  * El modo oscuro se activa con la clase `.app-dark` (ver `useTema` y `main.ts`).
  */
@@ -127,6 +128,25 @@ export const SadUcbPreset = definePreset(Aura, {
           focusColor: '{primary.800}',
         },
         surface: NEUTRO_UCB,
+        /*
+         * Estilo «Marcado» (B2, 2026-10-02, observación del Dr. Mendoza: «se ve plano, las letras apenas se ven»).
+         *
+         * - Campos **rellenos**: un fondo apenas teñido y un borde más presente, que se aclaran al entrar
+         *   (`estilo-marca.css`). El texto de ejemplo sube un escalón: sobre el fondo teñido quedaba en 4,29:1.
+         * - **Solo lectura legible.** Una sub-fase revisada o aprobada, o la vista del administrador, pinta los
+         *   campos como deshabilitados, y Aura los dejaba en gris 500 sobre gris 200 (~3,2:1): casi ilegibles,
+         *   justo donde el revisor pasa más tiempo leyendo. WCAG exime a los deshabilitados, por eso la auditoría
+         *   no lo marcaba. Ahora el texto va en gris 800 sobre gris 100 (~12:1).
+         */
+        formField: {
+          background: '{surface.50}',
+          borderColor: '{surface.300}',
+          disabledBackground: '{surface.100}',
+          disabledColor: '{surface.800}',
+          placeholderColor: '{surface.600}',
+          // Al pasar por encima, el borde se tiñe de la marca: el campo «responde» antes del clic.
+          hoverBorderColor: '{primary.300}',
+        },
       },
       dark: {
         primary: {
@@ -143,6 +163,14 @@ export const SadUcbPreset = definePreset(Aura, {
           focusColor: 'rgba(255,255,255,0.87)',
         },
         surface: NEUTRO_UCB,
+        // Lo mismo que en claro, en oscuro: el de solo lectura pasa de ~3,3:1 a ~14:1.
+        formField: {
+          background: '{surface.950}',
+          borderColor: '{surface.700}',
+          disabledBackground: '{surface.900}',
+          disabledColor: '{surface.100}',
+          hoverBorderColor: '{primary.600}',
+        },
       },
     },
   },
@@ -200,14 +228,16 @@ export const SadUcbPreset = definePreset(Aura, {
           text: {
             secondary: { color: '{surface.600}' },
             danger: { color: '{red.700}' },
-            warn: { color: '{orange.700}' },
+            warn: { color: '{orange.800}' },
           },
           outlined: {
             secondary: { color: '{surface.600}' },
             danger: { color: '{red.700}' },
             // "Observar" es el otro botón del revisor; con naranja 500 sobre
-            // blanco quedaba en 2,80:1.
-            warn: { color: '{orange.700}' },
+            // blanco quedaba en 2,80:1. Y el 700 no alcanza sobre el fondo del estilo
+            // «Marcado» (B2): la copia de los botones al pie de la sub-fase va sobre la
+            // página, no sobre una tarjeta, y quedaba en 4,39:1.
+            warn: { color: '{orange.800}', borderColor: '{orange.800}' },
           },
         },
       },

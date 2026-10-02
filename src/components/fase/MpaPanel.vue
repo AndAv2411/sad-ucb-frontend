@@ -179,7 +179,7 @@ function onBorrar(evidencia: Evidencia) {
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             1 · Descargar el borrador
           </h3>
-          <p class="text-sm text-surface-600 dark:text-surface-400">
+          <p class="text-sm texto-secundario">
             El sistema arma un <code>.docx</code> con lo que ya esté cargado en las fases
             anteriores: antecedentes, objetivos, equipo, materialidad, riesgos y el programa de
             auditoría de 5.3, con la marca «IA» y la justificación de lo que se aceptó de la
@@ -206,7 +206,7 @@ function onBorrar(evidencia: Evidencia) {
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             2 · Subir la versión final
           </h3>
-          <p class="text-sm text-surface-600 dark:text-surface-400">
+          <p class="text-sm texto-secundario">
             El documento revisado y firmado, ya editado fuera del sistema. Puedes subir y borrar
             versiones mientras trabajas: el MPA se bloquea recién al marcar la sub-fase como
             preparada.
@@ -284,7 +284,7 @@ function onBorrar(evidencia: Evidencia) {
             <Column header="Subido por" class="w-52">
               <template #body="{ data }">
                 {{ nombreDe(data.subidoPor) }}
-                <span class="block text-xs text-surface-600 dark:text-surface-400">
+                <span class="block text-xs texto-secundario">
                   {{ formatearFechaHora(data.subidoEn) }}
                 </span>
               </template>

@@ -70,7 +70,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
     <template #title>Mapa de calor del riesgo inherente</template>
     <template #content>
       <div v-if="opcionesCiclo.length" class="mt-2 flex flex-wrap items-center gap-2">
-        <label for="mapaCiclo" class="text-sm font-medium text-surface-900 dark:text-surface-100">Ciclo</label>
+        <label for="mapaCiclo" class="etiqueta-campo">Ciclo</label>
         <Select
           input-id="mapaCiclo"
           v-model="cicloId"
@@ -82,7 +82,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
           class="w-full sm:w-72"
           data-testid="mapa-ciclo"
         />
-        <span v-if="nombreCiclo" class="text-xs text-surface-600 dark:text-surface-400">
+        <span v-if="nombreCiclo" class="text-xs texto-secundario">
           Solo los riesgos de «{{ nombreCiclo }}».
         </span>
       </div>
@@ -92,7 +92,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el mapa de calor." />
 
       <div v-else class="flex flex-col gap-4 mt-2">
-        <p class="text-sm text-surface-600 dark:text-surface-400">
+        <p class="text-sm texto-secundario">
           Impacto × probabilidad. Cada celda muestra la puntuación y, si los hay, cuántos riesgos
           caen en ella. Esa banda es el <strong>riesgo inherente</strong>, que después se combina con
           el riesgo de control de cada riesgo para obtener el de incorrección material.
@@ -136,7 +136,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                   v-for="p in NIVELES"
                   :key="p"
                   scope="col"
-                  class="pb-1 text-xs font-medium text-surface-600 dark:text-surface-400"
+                  class="pb-1 text-xs font-medium texto-secundario"
                 >
                   {{ p }}
                 </th>
@@ -146,7 +146,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
               <tr v-for="fila in grilla" :key="fila[0]!.impacto">
                 <th
                   scope="row"
-                  class="pr-2 text-right text-xs font-medium text-surface-600 dark:text-surface-400 whitespace-nowrap"
+                  class="pr-2 text-right text-xs font-medium texto-secundario whitespace-nowrap"
                 >
                   {{ fila[0]!.impacto }}
                 </th>
@@ -205,22 +205,22 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
 
         <!-- La leyenda: debajo en pantallas angostas, al costado desde lg. -->
         <div class="flex flex-col gap-3 text-xs lg:w-72 lg:shrink-0 lg:pt-8" data-testid="leyenda">
-          <span class="text-surface-600 dark:text-surface-400">Puntuación = impacto × probabilidad:</span>
+          <span class="texto-secundario">Puntuación = impacto × probabilidad:</span>
           <div class="flex flex-wrap items-center gap-x-5 gap-y-2 lg:flex-col lg:items-start">
             <span v-for="banda in BANDAS" :key="banda" class="flex items-center gap-1.5">
               <span class="inline-block w-3 h-3 rounded-sm" :class="CLASES_BANDA[banda]" />
               <span class="font-medium">{{ ETIQUETA_BANDA[banda] }}</span>
-              <span class="text-surface-600 dark:text-surface-400 tabular-nums">{{ RANGO_BANDA[banda] }}</span>
+              <span class="texto-secundario tabular-nums">{{ RANGO_BANDA[banda] }}</span>
             </span>
           </div>
 
-          <p class="text-surface-600 dark:text-surface-400">
+          <p class="texto-secundario">
             Los cortes entre bandas los define esta aplicación: no hay una norma que los fije. Se
             eligió el criterio prudente — un riesgo de impacto máximo con probabilidad media (5 × 3 =
             15) ya cuenta como alto.
           </p>
 
-          <p v-if="!total" class="text-sm text-surface-600 dark:text-surface-400">
+          <p v-if="!total" class="text-sm texto-secundario">
             Todavía no se registró ningún riesgo, así que el mapa está vacío.
           </p>
         </div>

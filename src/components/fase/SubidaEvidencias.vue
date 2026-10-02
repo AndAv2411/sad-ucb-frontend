@@ -163,7 +163,7 @@ function onBorrar(evidencia: Evidencia) {
     </template>
 
     <template #content>
-      <p class="text-sm text-surface-600 dark:text-surface-400 -mt-2 mb-4">
+      <p class="text-sm texto-secundario -mt-2 mb-4">
         <span v-if="descripcion" class="block mb-1">{{ descripcion }}</span>
         PDF, imagen, Word o Excel. Hasta 25 MB por archivo.
       </p>
@@ -201,7 +201,7 @@ function onBorrar(evidencia: Evidencia) {
               class="block text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line"
               >{{ data.descripcion }}</span
             >
-            <span class="block text-xs text-surface-600 dark:text-surface-400">{{
+            <span class="block text-xs texto-secundario">{{
               formatearBytes(data.tamanoBytes)
             }}</span>
           </template>

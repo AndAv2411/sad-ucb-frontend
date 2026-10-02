@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useTema } from '@/composables/useTema'
 import NotificacionesBell from '@/components/NotificacionesBell.vue'
 import AvisoPasswordGoogle from '@/components/perfil/AvisoPasswordGoogle.vue'
+import MarcaSad from '@/components/MarcaSad.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -90,14 +91,15 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
 </script>
 
 <template>
-  <div class="min-h-full flex flex-col bg-surface-50 dark:bg-surface-950">
+  <!-- `fondo-app` y `barra-app` son del estilo «Marcado» (assets/estilo-marca.css). -->
+  <div class="min-h-full flex flex-col fondo-app">
     <!--
       La barra azul con la franja amarilla es la firma visual de la UCB: el azul
       541 de la marca (primary-700) y, en oscuro, el tono más profundo de la
       misma rampa, para que la barra no encandile sobre el resto de la pantalla.
     -->
     <header
-      class="h-14 flex items-center justify-between px-3 sm:px-4 border-b-[3px] border-amarillo-400 bg-primary-700 dark:bg-primary-950"
+      class="h-14 flex items-center justify-between px-3 sm:px-4 border-b-[3px] border-amarillo-400 barra-app relative z-10"
     >
       <div class="flex items-center gap-4">
         <Button
@@ -111,8 +113,13 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
         >
           <i class="pi pi-bars" />
         </Button>
-        <RouterLink :to="{ name: 'dashboard' }" class="font-bold tracking-wide text-white">
-          SAD-<span class="text-amarillo-400">UCB</span>
+        <RouterLink
+          :to="{ name: 'dashboard' }"
+          class="flex items-center gap-2 font-bold tracking-wide text-white"
+        >
+          <!-- La marca (2026-10-02). El texto va en su propio <span>: suelto, el flex separaría «SAD-» de «UCB». -->
+          <MarcaSad class="size-7" />
+          <span>SAD-<span class="text-amarillo-400">UCB</span></span>
         </RouterLink>
         <nav class="hidden md:flex items-center gap-1">
           <RouterLink
@@ -150,7 +157,7 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
           <Avatar
             :label="iniciales"
             shape="circle"
-            class="!bg-amarillo-400 !text-primary-800 font-semibold"
+            class="!bg-amarillo-400 !text-primary-800 font-semibold ring-2 ring-white/25"
           />
         </Button>
         <Menu ref="menuUsuario" :model="itemsUsuario" popup class="!min-w-60">
@@ -162,7 +169,7 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
               <p class="text-sm font-medium text-surface-900 dark:text-surface-0 truncate">
                 {{ auth.usuario?.nombre ?? 'Sin sesión' }}
               </p>
-              <p class="text-xs text-surface-600 dark:text-surface-400 truncate">{{ auth.usuario?.email }}</p>
+              <p class="text-xs texto-secundario truncate">{{ auth.usuario?.email }}</p>
               <Tag
                 v-if="auth.esAdministrador"
                 value="Administrador"
@@ -175,7 +182,12 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
       </div>
     </header>
 
-    <Drawer v-model:visible="drawerAbierto" header="SAD-UCB" class="!w-64">
+    <Drawer v-model:visible="drawerAbierto" class="!w-64">
+      <template #header>
+        <span class="flex items-center gap-2 font-bold tracking-wide text-primary-800 dark:text-surface-0">
+          <MarcaSad solida class="size-7" />SAD-UCB
+        </span>
+      </template>
       <nav class="flex flex-col gap-1">
         <RouterLink
           v-for="item in nav"
@@ -219,5 +231,13 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
         </Transition>
       </RouterView>
     </main>
+
+    <!-- Pie discreto (2026-10-02): de quién es el sistema. Fuera de <main>, que es solo el contenido. -->
+    <footer
+      class="mt-6 border-t border-surface-200 py-4 px-4 text-center text-xs texto-secundario dark:border-surface-800"
+    >
+      <span class="font-semibold text-primary-800 dark:text-primary-200">SAD-UCB</span>
+      · Sistema de Auditoría Digital · Universidad Católica Boliviana «San Pablo»
+    </footer>
   </div>
 </template>

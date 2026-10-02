@@ -191,7 +191,7 @@ function puntuacion(s: SugerenciaRiesgo) {
           Leyendo el perfil de la entidad y los cuestionarios, y buscando en las NIA…
           <span class="tabular-nums">{{ segundos }} s</span>
         </p>
-        <p class="text-xs text-surface-600 dark:text-surface-400">
+        <p class="text-xs texto-secundario">
           El modelo corre en este equipo y suele tardar alrededor de un minuto. Puedes cerrar esta
           ventana: la consulta sigue y el resultado te espera al volver.
         </p>
@@ -239,7 +239,7 @@ function puntuacion(s: SugerenciaRiesgo) {
               </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-600 dark:text-surface-400">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs texto-secundario">
               <span v-if="item.sugerencia.cicloNombre" data-testid="ciclo">Ciclo: {{ item.sugerencia.cicloNombre }}</span>
               <span v-if="puntuacion(item.sugerencia)" class="flex items-center gap-1.5">
                 <span class="tabular-nums">
@@ -311,7 +311,7 @@ function puntuacion(s: SugerenciaRiesgo) {
           </li>
         </ul>
 
-        <p v-if="aceptadas || descartadas" class="text-xs text-surface-600 dark:text-surface-400" data-testid="balance">
+        <p v-if="aceptadas || descartadas" class="text-xs texto-secundario" data-testid="balance">
           {{ aceptadas }} {{ aceptadas === 1 ? 'aceptada' : 'aceptadas' }} ·
           {{ descartadas }} {{ descartadas === 1 ? 'descartada' : 'descartadas' }}
         </p>
@@ -340,7 +340,7 @@ function puntuacion(s: SugerenciaRiesgo) {
           entidad (1.1 y 1.2).
         </Message>
 
-        <details class="text-xs text-surface-600 dark:text-surface-400" data-testid="contexto">
+        <details class="text-xs texto-secundario" data-testid="contexto">
           <summary class="cursor-pointer font-medium">Qué consultó la IA</summary>
           <ul class="mt-1 flex flex-col gap-0.5 pl-1">
             <li>Perfil de la entidad de 1.1 y 1.2.</li>

@@ -60,6 +60,17 @@ export function formatearFechaHora(valor: string | number | Date | null | undefi
   return d ? fmtFechaHora.format(d) : '—'
 }
 
+const fmtHora = new Intl.DateTimeFormat(LOCALE, { timeZone: ZONA, hour: '2-digit', minute: '2-digit' })
+
+/**
+ * Solo la hora, "02:30 p. m.", en hora de Bolivia: para mostrar fecha y hora en dos renglones donde el ancho no
+ * alcanza para uno (las firmas de la sub-fase, 2026-10-02). La fecha va con `formatearFecha`.
+ */
+export function formatearHora(valor: string | number | Date | null | undefined): string {
+  const d = aDate(valor)
+  return d ? fmtHora.format(d) : '—'
+}
+
 /** "YYYY-MM-DD" para enviar al backend (campos `DATE` sin hora). */
 export function aFechaIso(valor: Date | null | undefined): string | null {
   if (!valor || Number.isNaN(valor.getTime())) return null

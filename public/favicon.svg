@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#0ea5e9" />
-  <text x="16" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="700"
-        text-anchor="middle" fill="#fff">SA</text>
+  <!-- La marca de SAD-UCB (src/components/MarcaSad.vue), con trazos más gruesos para que se lea a 16 px. -->
+  <rect width="32" height="32" rx="8" fill="#005289" />
+  <path d="M10.5 6.5h7.4l4.85 4.85V24.6a1.4 1.4 0 0 1-1.4 1.4H10.5a1.4 1.4 0 0 1-1.4-1.4V7.9a1.4 1.4 0 0 1 1.4-1.4z"
+        fill="none" stroke="#fff" stroke-width="2.3" stroke-linejoin="round" />
+  <path d="M17.7 6.7v4.85h4.85" fill="none" stroke="#fff" stroke-width="2.3" stroke-linejoin="round" />
+  <path d="M12.4 18.3l2.6 2.6 4.8-5.1" fill="none" stroke="#FFCD00" stroke-width="3" stroke-linecap="round"
+        stroke-linejoin="round" />
 </svg>

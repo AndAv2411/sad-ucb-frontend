@@ -197,16 +197,38 @@ export function faltantesDelEquipo(roles: RolProyecto[]): { faltaSocio: boolean;
   return { faltaSocio: !roles.some(esSocio), faltaRevisor: !roles.some(esRevisor) }
 }
 
-/** Los avisos, en palabras, para el mensaje amarillo. Vacío si el equipo está completo. */
-export function avisosDelEquipo(f: { faltaSocio: boolean; faltaRevisor: boolean }): string[] {
-  const avisos: string[] = []
+/** Un aviso del equipo, con su rótulo corto para el listado de proyectos. */
+export interface AvisoEquipo {
+  rotulo: string
+  aviso: string
+}
+
+/**
+ * Los avisos, con un rótulo corto para la etiqueta del listado (2026-10-02: la frase entera repetida en cada fila
+ * tapaba la lista). Vacío si el equipo está completo.
+ */
+export function avisosDelEquipoConRotulo(f: { faltaSocio: boolean; faltaRevisor: boolean }): AvisoEquipo[] {
+  const avisos: AvisoEquipo[] = []
   // Desde que el socio revisa, que falte el gerente o el supervisor no deja nada trabado si hay socio: él revisa
   // y aprueba. Igual se avisa, porque así las dos firmas quedan a nombre de la misma persona.
   if (f.faltaRevisor && f.faltaSocio) {
-    avisos.push('No tiene gerente, supervisor ni socio: nadie puede revisar sus sub-fases.')
+    avisos.push({
+      rotulo: 'Sin revisor',
+      aviso: 'No tiene gerente, supervisor ni socio: nadie puede revisar sus sub-fases.',
+    })
   } else if (f.faltaRevisor) {
-    avisos.push('No tiene gerente ni supervisor: el socio tendrá que revisar y también aprobar sus sub-fases.')
+    avisos.push({
+      rotulo: 'Sin gerente ni supervisor',
+      aviso: 'No tiene gerente ni supervisor: el socio tendrá que revisar y también aprobar sus sub-fases.',
+    })
   }
-  if (f.faltaSocio) avisos.push('No tiene socio: nadie puede aprobar sus sub-fases.')
+  if (f.faltaSocio) {
+    avisos.push({ rotulo: 'Sin socio', aviso: 'No tiene socio: nadie puede aprobar sus sub-fases.' })
+  }
   return avisos
+}
+
+/** Los avisos, en palabras, para el mensaje amarillo. Vacío si el equipo está completo. */
+export function avisosDelEquipo(f: { faltaSocio: boolean; faltaRevisor: boolean }): string[] {
+  return avisosDelEquipoConRotulo(f).map((a) => a.aviso)
 }

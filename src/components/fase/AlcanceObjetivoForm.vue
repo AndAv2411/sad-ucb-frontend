@@ -207,7 +207,7 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 
 const TEXTOS_ANTES = [
   {
@@ -266,20 +266,20 @@ const TEXTOS_DESPUES = [
             <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
               {{ errores[campo.id] }}
             </Message>
-            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
+            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
           </div>
 
           <section class="flex flex-col gap-2" aria-labelledby="tituloObjetivos">
             <div>
               <h3 id="tituloObjetivos" :class="claseLabel">Objetivos específicos</h3>
-              <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+              <p class="text-xs texto-secundario mt-0.5">
                 Los objetivos concretos que desagregan al principal<template v-if="!soloLectura"
                   >, uno por campo. Enter agrega el siguiente</template
                 >.
               </p>
             </div>
 
-            <p v-if="!form.objetivos.length" class="text-sm text-surface-600 dark:text-surface-400">
+            <p v-if="!form.objetivos.length" class="text-sm texto-secundario">
               Todavía no hay objetivos específicos.
             </p>
 
@@ -290,7 +290,7 @@ const TEXTOS_DESPUES = [
                 class="flex items-start gap-2"
               >
                 <span
-                  class="w-6 shrink-0 pt-2.5 text-right text-sm tabular-nums text-surface-600 dark:text-surface-400"
+                  class="w-6 shrink-0 pt-2.5 text-right text-sm tabular-nums texto-secundario"
                   aria-hidden="true"
                   >{{ i + 1 }}.</span
                 >
@@ -352,14 +352,14 @@ const TEXTOS_DESPUES = [
             <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
               {{ errores[campo.id] }}
             </Message>
-            <p v-else class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</p>
+            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
           </div>
 
           <section class="flex flex-col gap-3">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 :class="claseLabel">Equipo del encargo</h3>
-                <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+                <p class="text-xs texto-secundario mt-0.5">
                   Es la descripción que va en el papel de trabajo, no los permisos del sistema.
                 </p>
               </div>

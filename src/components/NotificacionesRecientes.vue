@@ -56,7 +56,9 @@ const restantes = computed(() => Math.max(0, props.totalNoLeidas - noLeidas.valu
 </script>
 
 <template>
-  <p v-if="!totalNoLeidas" class="text-sm text-surface-600 dark:text-surface-400">Nada pendiente.</p>
+  <p v-if="!totalNoLeidas" class="flex items-center gap-2 text-sm texto-secundario">
+    <i class="pi pi-check-circle text-green-700 dark:text-green-400" aria-hidden="true" />Nada pendiente.
+  </p>
 
   <div v-else class="flex flex-col gap-2">
     <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800 -my-1">
@@ -80,7 +82,11 @@ const restantes = computed(() => Math.max(0, props.totalNoLeidas - noLeidas.valu
             {{ nombreProyecto(n) }}
           </p>
           <p class="text-sm font-medium">{{ n.mensaje }}</p>
-          <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">{{ formatearFechaHora(n.creadoEn) }}</p>
+          <p class="text-xs texto-secundario mt-0.5">
+            <!-- Quién hizo la acción (V44, 2026-10-02); las anteriores no lo traen. -->
+            <span v-if="n.actorNombre" class="font-semibold" data-testid="autor">{{ n.actorNombre }} · </span>
+            {{ formatearFechaHora(n.creadoEn) }}
+          </p>
         </button>
       </li>
     </ul>

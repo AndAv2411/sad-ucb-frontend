@@ -129,7 +129,7 @@ async function onSubmit() {
   }
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 
 /** Topes del calendario: de hoy en adelante, cada punta por la otra, techo de diez años y encargo de hasta cinco. */
 const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()))
@@ -142,7 +142,7 @@ const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()
     <Card>
       <template #title>Período académico</template>
       <template #content>
-        <p class="text-sm text-surface-600 dark:text-surface-400 -mt-2 mb-4">
+        <p class="text-sm texto-secundario -mt-2 mb-4">
           Es un registro del sistema, no un dato del encargo de auditoría: agrupa los proyectos por
           semestre para encontrarlos después. Va aparte para que no se confunda con las fechas
           reales de la auditoría, más abajo.
@@ -262,7 +262,7 @@ const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()
           <div class="flex flex-col gap-1.5 sm:col-span-2">
             <div class="flex items-baseline justify-between gap-3">
               <label for="rolCreador" :class="claseLabel">Tu rol en este proyecto</label>
-              <span class="text-xs text-surface-600 dark:text-surface-400">
+              <span class="text-xs texto-secundario">
                 Todos preparan · Revisan gerente, supervisor o socio · Aprueba el socio
               </span>
             </div>
@@ -279,7 +279,7 @@ const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()
               <template #option="{ option }">
                 <div class="flex items-center justify-between gap-3 w-full">
                   <span>{{ option.etiqueta }}</span>
-                  <span class="text-xs text-surface-600 dark:text-surface-400">{{
+                  <span class="text-xs texto-secundario">{{
                     option.grupo
                   }}</span>
                 </div>
@@ -288,7 +288,7 @@ const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()
             <Message v-if="errores.rolCreador" severity="error" size="small" variant="simple">
               {{ errores.rolCreador }}
             </Message>
-            <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+            <p v-else class="text-xs texto-secundario">
               El rol es por proyecto: puedes tener uno distinto en cada encargo.
             </p>
           </div>
@@ -299,7 +299,7 @@ const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()
     <Card>
       <template #title>Invitar al equipo</template>
       <template #content>
-        <p class="text-sm text-surface-600 dark:text-surface-400 -mt-2 mb-4">
+        <p class="text-sm texto-secundario -mt-2 mb-4">
           Opcional. Las invitaciones se envían recién después de crear el proyecto; quien las reciba
           decide si acepta.
         </p>

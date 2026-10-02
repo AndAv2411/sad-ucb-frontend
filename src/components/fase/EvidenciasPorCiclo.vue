@@ -352,7 +352,7 @@ const ETIQUETA_ESTADO = computed(() => ({
       </EstadoVacio>
 
       <div v-else class="flex flex-col gap-4 mt-1">
-        <p class="text-sm text-surface-600 dark:text-surface-400" aria-live="polite">
+        <p class="text-sm texto-secundario" aria-live="polite">
           <template v-if="resumen.total">
             {{ resumen.completos }} de {{ resumen.total }}
             {{ resumen.total === 1 ? 'ciclo tiene' : 'ciclos tienen' }} cuestionario y flujograma.
@@ -430,7 +430,7 @@ const ETIQUETA_ESTADO = computed(() => ({
 
           <p
             v-if="c.ciclo.descripcion"
-            class="text-xs text-surface-600 dark:text-surface-400 -mt-1"
+            class="text-xs texto-secundario -mt-1"
           >
             {{ c.ciclo.descripcion }}
           </p>
@@ -439,7 +439,7 @@ const ETIQUETA_ESTADO = computed(() => ({
             <!-- Lo de esta sub-fase: es lo único que se puede tocar desde acá. -->
             <div class="flex flex-col gap-2 min-w-0">
               <h4
-                class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400"
+                class="text-xs font-medium uppercase tracking-wide texto-secundario"
               >
                 {{ textos.propio }}
                 <span v-if="c.propias.length > 1">({{ c.propias.length }} archivos)</span>
@@ -461,7 +461,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                     >
                       {{ archivo.descripcion }}
                     </p>
-                    <p class="text-xs text-surface-600 dark:text-surface-400">
+                    <p class="text-xs texto-secundario">
                       {{ formatearBytes(archivo.tamanoBytes) }} ·
                       {{ nombreDe(archivo.subidoPor) }} ·
                       {{ formatearFechaHora(archivo.subidoEn) }}
@@ -497,7 +497,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                 </li>
               </ul>
 
-              <p v-else class="text-sm text-surface-600 dark:text-surface-400">
+              <p v-else class="text-sm texto-secundario">
                 Todavía no se subió nada en este ciclo.
               </p>
 
@@ -518,7 +518,7 @@ const ETIQUETA_ESTADO = computed(() => ({
               class="flex flex-col gap-2 min-w-0 @md:border-l @md:border-surface-200 @md:dark:border-surface-700 @md:pl-4"
             >
               <h4
-                class="text-xs font-medium uppercase tracking-wide text-surface-600 dark:text-surface-400"
+                class="text-xs font-medium uppercase tracking-wide texto-secundario"
               >
                 {{ textos.ajeno }} (en {{ textos.codigoPar }})
               </h4>
@@ -536,7 +536,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                   {{ archivo.nombreArchivo }}
                 </li>
               </ul>
-              <p v-else class="text-sm text-surface-600 dark:text-surface-400">
+              <p v-else class="text-sm texto-secundario">
                 Todavía no se subió {{ textos.ajeno.toLowerCase() }} de este ciclo.
               </p>
               <RouterLink
@@ -562,7 +562,7 @@ const ETIQUETA_ESTADO = computed(() => ({
           <h3 id="sin-ciclo" class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             Archivos sin ciclo ({{ resumen.sinCiclo.length }})
           </h3>
-          <p class="text-xs text-surface-600 dark:text-surface-400">
+          <p class="text-xs texto-secundario">
             Se subieron sin elegir un ciclo, así que no se emparejan con {{ textos.nombrePar }}. Si
             los necesitas emparejados, vuelve a subirlos dentro de un ciclo y elimina estos.
           </p>
@@ -640,7 +640,7 @@ const ETIQUETA_ESTADO = computed(() => ({
           :maxlength="MAX_NOMBRE_CICLO"
           placeholder="Compras, Ventas, Nómina…"
         />
-        <p class="text-xs text-surface-600 dark:text-surface-400">
+        <p class="text-xs texto-secundario">
           El catálogo es del proyecto: este ciclo también aparece en {{ textos.nombrePar }}.
         </p>
       </div>

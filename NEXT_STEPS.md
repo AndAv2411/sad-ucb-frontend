@@ -43,12 +43,13 @@ el plan B1–B8 (sección «Próximo: observaciones del Dr. Mendoza», justo ant
 decisiones del autor. **B1 hecho** el mismo día: «Enfoque de la auditoría» en 2.1, justificación del nivel de riesgo
 y «Estrategia de auditoría» en 4.3 (backend V43). Detalle en las notas del final.
 
-**Siguiente: B2, la base visual.** La idea acordada: dos variantes que evolucionan el estilo actual (más jerarquía,
-profundidad, contraste en el texto y animación en los campos), con capturas antes/después de tres pantallas; el autor
-elige una y recién ahí se aplica a todo.
+**B2 hecho el 2026-10-02:** el estilo «Marcado», su ampliación (campos vivos, sin autocompletado, notificaciones con
+autor, backend V44) y un «maquillaje» final antes de volver a mostrar el sistema (marca propia, inicio de sesión en
+dos mitades, indicadores en el panel, firmas como pasos…). Detalle en las notas del final. **Siguiente: B3, gráficos
+y paneles.**
 
-**Commits:** todo hasta la mañana del 2026-10-01 está commiteado (frontend `d002e1f`, backend `26ebecd`, IA
-`243fa0d`). B1 va en el commit siguiente de los tres repos.
+**Commits:** B1 commiteado (frontend `4d78d38`, backend `a6809f2`, IA `efd57b0`). **B2 entero está sin commitear**:
+frontend (estilo «Marcado», ampliación y maquillaje) y backend (V44, notificaciones con autor).
 
 **Las 12 sub-fases tienen pantalla**, y todas menos la 5.1 tienen su contenido propio. Formulario en 1.1, 1.2, 2.1,
 2.2, 4.1, 4.3 y 5.3 (programa de auditoría, con sugerencias de IA); subida de archivos por ciclo en 3.1 y 3.2; los
@@ -114,19 +115,27 @@ ESLint ni `vue-tsc` ven, y que ya se coló una vez. Y `src/schemas/limites.ts` c
 columna de la base: **varias son `VARCHAR(n)` con `n` chico y el backend no siempre valida, así que
 pasarse da un 500 opaco.**
 
-**Tres reglas de estilo que salieron de medir y conviene no deshacer:**
+**Reglas de estilo que salieron de medir y conviene no deshacer:**
 
-1. **El texto secundario es `text-surface-600 dark:text-surface-400`**, y no `surface-500` ni
-   `surface-400` sueltos: los dos fallan AA en uno de los dos temas (`surface-500` da 3,75:1 en
-   oscuro, `surface-400` da 2,56:1 en claro).
+0. **El estilo «Marcado» (2026-10-02, B2).** Tokens en `assets/theme.ts` (campos rellenos y de solo lectura
+   legibles, naranja 800 en «Observado») y el resto en `assets/estilo-marca.css`, **sin capa** para ganarle a
+   PrimeVue: ahí van solo selectores de componente (`.p-card`, `.p-dialog-header`…) o de clase propia
+   (`.fondo-app`, `.barra-app`, `.encabezado-fase`), **nunca de elemento suelto** — un `h1 { color }` global pintó
+   de azul el «SAD-» blanco del inicio de sesión. Texto a 17 px de base (`html { font-size: 106.25% }`) y
+   `text-xs` a 13 px, en `main.css`.
+1. **El texto secundario es la utilidad `texto-secundario`** (`main.css`, gris 700 en claro y 300 en oscuro), que
+   reemplazó al par `text-surface-600 dark:text-surface-400` en sus 200 usos. No `surface-500` ni `surface-400`
+   sueltos: los dos fallan AA en uno de los dos temas.
 2. **No se atenúa texto con `opacity`.** Se usaba para marcar lo ya atendido —notificaciones leídas,
    invitaciones resueltas, usuarios desactivados— y hundía el texto secundario hasta 2,3:1. En los
    tres casos el estado ya lo dice una etiqueta con todas las letras.
 3. **Los errores de carga van con `<ErrorDeCarga>`**, que siempre trae botón de reintentar, y **los
    estados vacíos con `<EstadoVacio>`** (icono + qué falta + cómo se llena).
-4. **El movimiento explica, no decora.** Toda animación contesta "¿qué acaba de cambiar?"; las
-   duraciones salen de la escala del `@theme` (`--movimiento-rapido/normal/lento`, tope 300 ms) y
-   **nada se anima sin respetar `prefers-reduced-motion`**, que ahora se neutraliza globalmente.
+4. **El movimiento acompaña, con tope.** Las duraciones salen de la escala del `@theme`
+   (`--movimiento-rapido/normal/lento`, tope 300 ms) y **nada se anima sin respetar
+   `prefers-reduced-motion`**, que se neutraliza globalmente. Desde B2 (pedido del Dr. Mendoza de «más
+   animaciones») también hay movimiento de respuesta: tarjetas que entran escalonadas, halo al enfocar un campo,
+   botones que se hunden. La auditoría de movimiento lo controla.
 5. **Las listas editables se identifican con `claveLocal`** (`lib/listaEditable.ts`), nunca con el
    índice del array — hay una guarda que lo comprueba.
 
@@ -245,7 +254,7 @@ bloque, para poder volver a cualquiera.
 | Bloque | Contenido | Tamaño | Por qué en este lugar |
 |---|---|---|---|
 | **B1 Cambios rápidos** ✅ 2026-10-01 | 4.3: «Estrategia de auditoría» en vez de «de control» (rótulos y prompt de la IA; el campo `estrategiaControl` de la API no cambia) · 4.3: justificación del nivel de riesgo (campo nuevo; la IA de riesgos también la propone) · «Enfoque de la auditoría» | chico | Sin dependencias; deja un primer avance para mostrar |
-| **B2 Base visual** | Diagnóstico medido y propuesta con capturas antes/después, que se aprueba antes de aplicarla a todo · tipografía y pesos, texto secundario más oscuro, profundidad en las superficies, color por fase, animaciones de respuesta en los campos · revisar la regla 4 de estilo (movimiento): se mantienen el tope de 300 ms y `prefers-reduced-motion` | grande | Es la crítica más insistente y es global: lo que se construya después nace con el estilo nuevo en vez de rehacerse |
+| **B2 Base visual** ✅ 2026-10-02 | Diagnóstico medido y propuesta con capturas antes/después, que se aprueba antes de aplicarla a todo · tipografía y pesos, texto secundario más oscuro, profundidad en las superficies, color por fase, animaciones de respuesta en los campos · revisar la regla 4 de estilo (movimiento): se mantienen el tope de 300 ms y `prefers-reduced-motion` | grande | Es la crítica más insistente y es global: lo que se construya después nace con el estilo nuevo en vez de rehacerse |
 | **B3 Gráficos y paneles** | Librería de gráficos (hoy no hay ninguna: el mapa de calor está hecho a mano) · 4.3: barras por nivel de riesgo y ciclo · panel gerencial del administrador y panel del proyecto (ideas abajo) | mediano | Usa la paleta de B2; cada bloque siguiente suma su indicador al panel |
 | **B4 Fase 3** | 3.1: preguntas del cuestionario por ciclo, que revisores y socio aprueban o rechazan una por una, con motivo (sin Sí / No / No aplica) · las aprobadas pasan también como contexto a la IA de riesgos, que hoy lee los archivos de 3.1 · 3.2: draw.io embebido, servido desde un Docker propio, guardado por ciclo como PNG que lleva el diagrama adentro (se ve en cualquier lado y se vuelve a editar), con las versiones de siempre | grande | Lo más pedido en lo funcional, y lo que más decisiones necesita |
 | **B5 Notas y tareas por sub-fase** | Nota dirigida a un miembro o a uno mismo, visible solo para quien la manda y quien la recibe · quien la recibe la marca como lista · varias por sub-fase, en una ventana desde el encabezado · aviso en la campana · «Mis tareas» en el panel | mediano | Transversal e independiente; reusa las notificaciones |
@@ -4280,3 +4289,122 @@ aceleración por hardware) y reiniciar Ollama, y comprobar con `ollama ps` que d
 **Para B4:** el canvas de mockups original tenía una pantalla **«Gestión de preguntas CI» (Figura 28)**, retirada en su
 momento porque no tenía backend (`GUIA_FRONTEND.md`). El pedido del cuestionario la revive: es el punto de partida del
 diseño.
+
+### 2026-10-02 — B2 de las observaciones del Dr. Mendoza: el estilo «Marcado» ✅
+
+**Diagnóstico medido** (para no quedar en «está mal en algo»):
+1. **Los campos de solo lectura casi no se leían.** En una sub-fase revisada o aprobada, o en la vista del
+   administrador, PrimeVue los pinta como deshabilitados: texto #657789 sobre #D3DCE5 en claro y #8A9BAD sobre
+   #374656 en oscuro, ~3,2:1. La auditoría de contraste no lo marcaba porque WCAG exime a los controles
+   deshabilitados, pero un revisor —como el doctor— pasa la mayor parte del tiempo leyendo ahí. Lo más probable
+   detrás de «las letras apenas se ven».
+2. **Poca jerarquía («plano»):** tarjetas blancas sobre un fondo casi igual, bordes finos, títulos de tarjeta en
+   peso normal, ayudas de 12 px y casi nada de color fuera de los botones.
+
+**Cómo se eligió.** Dos variantes conmutables en vivo con un selector de desarrollo (A «Nítida», la misma cara más
+pulida; B «Marcada», el cambio se nota), con capturas antes/A/B de tres pantallas y las auditorías de contraste,
+visual y movimiento sobre cada una. El autor eligió **B, «de lejos»**, y pidió ampliarla. El selector y la variante A
+se borraron.
+
+**Qué quedó:**
+- `assets/theme.ts`: campos **rellenos** (fondo gris 50, borde 300), **solo lectura legible** (gris 800 sobre 100 en
+  claro, ~12:1; gris 100 sobre 900 en oscuro), texto de ejemplo un escalón más oscuro, naranja 800 en «Observado».
+- `assets/main.css`: texto a **17 px de base** (`html { font-size: 106.25% }`), `text-xs` a 13 px y la utilidad
+  **`texto-secundario`** (gris 700 / 300), que reemplazó al par `text-surface-600 dark:text-surface-400` en sus 200
+  usos.
+- `assets/estilo-marca.css` (nuevo, sin capa a propósito): velo azul arriba de la página (`.fondo-app`), tarjetas con
+  filo superior azul y sombra, títulos de tarjeta y de sección en azul y negrita, encabezados de tabla en azul, halo
+  al enfocar un campo y la etiqueta en el color de la marca, avisos y tarjetas que entran deslizándose (escalonadas),
+  botones que se hunden, botón principal con volumen.
+- `PageHeader`: título de página grande (26 px), en negrita y en azul; la barra amarilla más gruesa.
+- **Ampliación** (pedido del autor): el encabezado de la sub-fase lleva el **filo en el color de su estado** (gris
+  por iniciar, celeste en proceso, naranja preparado, rojo observado, azul revisado, verde aprobado); los **diálogos**
+  tienen una banda azul en el encabezado; los **estados vacíos** muestran el ícono en un círculo de la marca; la
+  barra de arriba tiene sombra.
+- Dos observaciones del autor durante la revisión: el «SAD-» del inicio de sesión en claro **no se veía** (un `h1`
+  global de la variante lo pintaba de azul sobre el degradado: el título ahora va en `PageHeader`, nunca en un
+  selector de elemento), y en oscuro **el velo y la barra se leían como una pieza** (el mismo azul): la barra pasó a
+  un azul casi negro (`.barra-app`) y el velo arranca más claro debajo.
+
+**Verificado:** 895 tests, tipos y lint en verde; las **cuatro auditorías en cero** sobre las 24 pantallas
+(contraste, visual a 390 y 1440 px en los dos temas, teclado y movimiento — este último marcó una vez un indicador de
+4.2 a mitad de su transición de entrada; en la repetición, cero). Capturas antes/después en
+`%TEMP%\sad-ucb-auditorias\b2\` (fuera del repo).
+
+### 2026-10-02 — B2 ampliado: campos vivos, sin autocompletado y notificaciones con autor
+
+Pedidos del autor tras ver el estilo «Marcado»: que resalten más las etiquetas de los campos, textareas «más
+animados o vivos» (con libertad para proponer), que el navegador no recuerde lo escrito en los campos, bloques blancos
+en notificaciones y ver quién hizo cada acción.
+
+- **Etiquetas:** la utilidad `etiqueta-campo` (`main.css`) reemplazó a la clase repetida en los 20 formularios y 7
+  etiquetas sueltas: un poco más grande, en negrita y en el azul de la marca, con un **marcador** a la izquierda que
+  se vuelve amarillo y crece al entrar al campo (`estilo-marca.css`).
+- **Campos vivos** (`estilo-marca.css`): un **subrayado** de la marca crece desde el centro al enfocar (imagen de
+  fondo: un textarea no admite `::after`); el borde se tiñe al pasar por encima (token `hoverBorderColor`); el campo
+  **vacío** conserva el fondo teñido y el **lleno** pasa a blanco (`p-filled`); un campo con error **tiembla** una vez
+  y su halo es rojo; la casilla que se marca hace un leve rebote; el «+» de «Agregar» gira al pasar por encima.
+- **Contador de caracteres** (`lib/contadorTextareas.ts`, instalado en `main.ts`): al escribir en un textarea aparece
+  en su esquina «1.234 / 5.000»; naranja al 90 % y rojo al llegar. El tope sale del `maxlength` o, si no hay, de
+  `MAX_TEXTO_LARGO`. Elemento propio, fijo y fuera del árbol de Vue; solo visual (`aria-hidden`).
+- **Aviso de cambios sin guardar** (`BarraCambiosSinGuardar`, en `FaseView`): una píldora flotante abajo a la derecha
+  aparece apenas se escribe algo en la sub-fase y guarda **todos** sus formularios con un clic, con el registro de
+  `useCambiosSinGuardar` (que ahora es reactivo: `shallowReactive`).
+- **Sin autocompletado del navegador** (`lib/sinAutocompletado.ts`): todo campo que no declare su `autocomplete` queda
+  en `off` apenas aparece en la página, así el navegador no guarda ni sugiere razones sociales, montos, etc. Se
+  respetan los que lo declaran (correo y contraseñas del inicio de sesión, registro y cambio de contraseña) y nunca se
+  tocan los de tipo `password`. Lo que el navegador ya guardó se borra desde su configuración (en Edge: Privacidad →
+  Borrar datos de exploración → Datos de autorrelleno de formularios).
+- **Notificaciones:** cada una es un **bloque blanco** con sombra (la lista sin fondo se perdía sobre el velo), las no
+  leídas con filo azul, y con **quién hizo la acción**: iniciales en un círculo y el nombre junto a la fecha, también
+  en la tarjeta del panel y en la campana. Backend V44: `notificacion.actor_id`, que pone `NotificacionService` con el
+  usuario de la sesión (sin tocar a quienes notifican); las anteriores muestran la campana, sin autor.
+- `main.css`: transición `subir`; con `prefers-reduced-motion` también se anulan los retrasos de animación.
+
+Tests: `contadorTextareas.spec` (7), `sinAutocompletado.spec` (4), `BarraCambiosSinGuardar.spec` (4),
+`NotificacionesRecientes.spec` (2) y `inicialesDe` (+2). Verificado: 914 tests, tipos y lint en verde; backend
+539/539; en el navegador, el contador, el aviso flotante (en claro y oscuro) y las notificaciones con autor.
+
+### 2026-10-02 — «Maquillaje» antes de volver a mostrar el sistema
+
+Pedido del autor: «que se vea lo más maquillado posible antes de que se lo tengamos que volver a mostrar, y evitar
+casi en su totalidad la posibilidad de que diga lo mismo. Por muy cherrypicking que sea». Son detalles de
+terminación: no cambian qué se puede hacer ni dónde está cada cosa. Los estilos nuevos van al final de
+`estilo-marca.css`, con las mismas reglas (sin selectores de elemento sueltos, movimiento ≤ 300 ms, nada sin fin).
+
+- **Marca propia** (`components/MarcaSad.vue`): un documento con un visto amarillo, en un vidrio translúcido sobre
+  azul o en un cuadro azul (`solida`). Va en la barra de arriba, en el menú del celular, en el inicio de sesión y en
+  la 404; la misma figura es el **ícono de la pestaña** (`public/favicon.svg`, antes un cuadro celeste con «SA»).
+- **Inicio de sesión y registro** (`BlankLayout`): en pantallas anchas, dos mitades: a la izquierda la marca, una
+  frase y tres puntos de lo que hace el sistema (cinco fases, tres firmas, IA con justificación); a la derecha el
+  formulario, con filo amarillo, sombra profunda y dos aros concéntricos detrás. En un celular, como antes.
+- **Panel:** saludo según la hora de Bolivia con el día («Buenas tardes, Ana · viernes, 2 de octubre»,
+  `lib/saludo.ts`); **un indicador por estado** (número grande, ícono y el color de su etiqueta) que lleva a la lista
+  ya filtrada (`/proyectos?estado=EN_REVISION`; la lista lee y mantiene ese parámetro); los proyectos recientes con
+  entidad, período, avance y estado. `api/dashboard.ts` usa el `ProyectoListItem` completo, que es lo que el backend
+  ya mandaba.
+- **Firmas de la sub-fase como pasos** (`EncabezadoFase`): tres círculos unidos por una línea; la firma dada lleva un
+  visto y pinta su tramo, y al aprobarse las tres pasan a verde. Fecha y hora en dos renglones (`formatearHora`, nuevo
+  en `lib/fecha`): en uno, el «p. m.» se partía.
+- **Lista de proyectos:** los avisos del equipo pasaron de una frase por renglón a **etiquetas cortas** («Sin socio»,
+  «Sin revisor», «Sin gerente ni supervisor») con la frase entera al pasar el mouse y para el lector de pantalla
+  (`avisosDelEquipoConRotulo` en `lib/proyectos`); el detalle del proyecto la sigue mostrando entera. Arreglo de paso:
+  los dos filtros se veían **vacíos** (PrimeVue no muestra la opción de valor `null`): ahora dicen «Todos los períodos»
+  y «Todos los estados».
+- **Detalle del proyecto:** el número de cada fase en un cuadro, el código de cada sub-fase en una píldora, los datos
+  del encargo con ícono y el valor más marcado, y un ícono en el título de las tarjetas principales (`titulo-icono`,
+  también en el panel).
+- **En todo el sistema:** tablas como bloques redondeados con sombra (y desplazamiento propio si no entran); avisos
+  flotantes blancos con el filo y el ícono del color del aviso, debajo de la barra (tapaban la campana) y a lo ancho
+  en un celular (se salían por la izquierda); fondo desenfocado detrás de los diálogos; etiquetas de estado con un filo
+  de su color; barras de avance en degradado; botón principal con un brillo arriba; texto seleccionado en amarillo; un
+  pie discreto con el nombre del sistema y de la universidad.
+- **Perfil:** iniciales grandes en el círculo amarillo, nombre y correo arriba; el rol dice «Administrador» o
+  «Usuario» en vez del valor crudo. **Diccionario:** el tipo de entrada en un cuadro de color y el número de cada
+  sección en una píldora. **404:** con la marca, el fondo de la app y una frase que orienta.
+- **Arreglo que encontró la auditoría visual:** en un celular, el texto de cada entrada del diccionario quedaba en una
+  columna de una letra de ancho (los botones no le dejaban lugar). Ahora los botones bajan a su propio renglón.
+
+Tests: `saludo.spec` (4), `formatearHora` (+2) y el rótulo corto de los avisos (+1). Verificado: 921 tests, tipos y
+lint en verde; las **cuatro auditorías en cero** (contraste, visual a 390 y 1440 px en los dos temas, teclado y
+movimiento) y el ensayo de punta a punta **139/139**. Capturas en `%TEMP%\sad-ucb-auditorias\maq\` (fuera del repo).

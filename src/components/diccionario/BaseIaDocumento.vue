@@ -56,14 +56,14 @@ async function onRetirar() {
   >
     <template v-if="incorporar.isPending.value">
       <Tag value="Indexando…" severity="info" icon="pi pi-spin pi-spinner" />
-      <span class="text-xs text-surface-600 dark:text-surface-400">
+      <span class="text-xs texto-secundario">
         Puede tardar unos minutos.
       </span>
     </template>
 
     <template v-else-if="estado">
       <Tag :value="estado.etiqueta" :severity="estado.severidad" icon="pi pi-sparkles" />
-      <span v-if="estado.detalle" class="text-xs text-surface-600 dark:text-surface-400">
+      <span v-if="estado.detalle" class="text-xs texto-secundario">
         {{ estado.detalle }}
       </span>
       <!--

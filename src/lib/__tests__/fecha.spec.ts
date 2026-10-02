@@ -6,6 +6,7 @@ import {
   errorFechaFueraDeRango,
   formatearFecha,
   formatearFechaHora,
+  formatearHora,
   topesDeRango,
 } from '@/lib/fecha'
 
@@ -102,6 +103,19 @@ describe('lib/fecha', () => {
 
     it('devuelve "—" para valores nulos', () => {
       expect(formatearFechaHora(null)).toBe('—')
+    })
+  })
+
+  /** Solo la hora, para las firmas de la sub-fase (2026-10-02): la fecha va en otro renglón. */
+  describe('formatearHora', () => {
+    it('da la hora en zona de Bolivia, sin la fecha', () => {
+      const salida = formatearHora('2026-09-03T15:30:00Z')
+      expect(salida).toMatch(/11:30/)
+      expect(salida).not.toContain('2026')
+    })
+
+    it('devuelve "—" para valores nulos', () => {
+      expect(formatearHora(undefined)).toBe('—')
     })
   })
 

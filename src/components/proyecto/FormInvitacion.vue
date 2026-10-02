@@ -41,7 +41,7 @@ function limpiar() {
 
 defineExpose({ limpiar })
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
@@ -66,7 +66,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <Message v-if="errores.email" severity="error" size="small" variant="simple">
           {{ errores.email }}
         </Message>
-        <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+        <p v-else class="text-xs texto-secundario">
           Debe tener una cuenta ya creada en el sistema.
         </p>
       </div>
@@ -86,7 +86,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <template #option="{ option }">
             <div class="flex items-center justify-between gap-3 w-full">
               <span>{{ option.etiqueta }}</span>
-              <span class="text-xs text-surface-600 dark:text-surface-400">{{ option.grupo }}</span>
+              <span class="text-xs texto-secundario">{{ option.grupo }}</span>
             </div>
           </template>
         </Select>

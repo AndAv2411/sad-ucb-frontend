@@ -69,7 +69,7 @@ async function crear() {
       </p>
 
       <div class="flex flex-col gap-1.5">
-        <label for="nombreCuentaGoogle" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+        <label for="nombreCuentaGoogle" class="etiqueta-campo">
           Nombre completo
         </label>
         <InputText

@@ -63,17 +63,29 @@ async function onDescargar() {
 
 <template>
   <li
-    class="flex items-start gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-3"
+    class="flex flex-wrap items-start gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-3 transition-colors duration-150 hover:border-primary-200 dark:hover:border-primary-800"
   >
-    <i
-      :class="esVideo ? 'pi pi-video' : 'pi pi-file'"
-      class="text-surface-600 dark:text-surface-400 mt-0.5 shrink-0"
+    <!-- El tipo de entrada en un cuadro de color (2026-10-02): azul el documento, violeta el video. -->
+    <span
+      class="grid size-10 shrink-0 place-items-center rounded-lg ring-1"
+      :class="
+        esVideo
+          ? 'bg-violet-50 text-violet-700 ring-violet-100 dark:bg-violet-400/15 dark:text-violet-300 dark:ring-violet-400/20'
+          : 'bg-primary-50 text-primary-700 ring-primary-100 dark:bg-primary-400/15 dark:text-primary-300 dark:ring-primary-400/20'
+      "
       aria-hidden="true"
-    />
+    >
+      <i :class="esVideo ? 'pi pi-video' : 'pi pi-file'" />
+    </span>
 
-    <div class="min-w-0 flex-1">
+    <!--
+      En un celular no entraban el texto y los botones lado a lado: el texto quedaba en una columna de una letra
+      (auditoría visual, 2026-10-02). Con `flex-wrap` y un ancho base para el texto, los botones bajan a su propio
+      renglón cuando no hay lugar.
+    -->
+    <div class="min-w-0 flex-1 basis-48">
       <p class="text-sm font-medium break-words">{{ documento.nombre }}</p>
-      <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+      <p class="text-xs texto-secundario mt-0.5">
         {{ esVideo ? 'Video' : 'Documento' }} · {{ formatearFecha(documento.subidoEn) }}
       </p>
       <template v-if="documento.detalle">
@@ -96,7 +108,7 @@ async function onDescargar() {
       <BaseIaDocumento :documento="documento" :puede-gestionar="puedeGestionarIa" />
     </div>
 
-    <div class="flex items-center gap-1 shrink-0">
+    <div class="ml-auto flex items-center gap-1 shrink-0">
       <template v-if="esVideo">
         <Button
           v-if="incrustable"
@@ -118,7 +130,7 @@ async function onDescargar() {
         >
           <Button label="Abrir" icon="pi pi-external-link" size="small" outlined />
         </a>
-        <span v-else class="text-xs text-surface-600 dark:text-surface-400">Enlace inválido</span>
+        <span v-else class="text-xs texto-secundario">Enlace inválido</span>
       </template>
 
       <Button

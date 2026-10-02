@@ -1,0 +1,772 @@
+/*
+ * Estilo «Marcado» (B2, 2026-10-02).
+ *
+ * Observación del Dr. Mendoza (2026-10-01): «se ve plano, las letras apenas se ven», sin referencias. Se midió qué lo
+ * causaba —campos de solo lectura a ~3,2:1 y poca jerarquía: tarjetas blancas sobre un fondo casi igual, títulos sin
+ * peso, ayudas de 12 px— y se probaron dos variantes con el autor, que eligió esta y pidió ampliarla.
+ *
+ * Lo que va en tokens de PrimeVue está en `theme.ts` (campos rellenos, solo lectura, naranja de «Observado»); el
+ * tamaño de letra y el texto secundario, en `main.css`. Acá queda lo que los tokens no alcanzan.
+ *
+ * **Por qué sin `@layer`.** Estas reglas tienen que ganarle a los estilos de PrimeVue (capa `primevue`) y, en unos
+ * pocos casos documentados, a una utilidad de Tailwind de la plantilla (la etiqueta del campo enfocado, los títulos de
+ * sección). Por eso, **nada de selectores de elemento sueltos**: un `h1 { color }` global pintó de azul oscuro el
+ * «SAD-» blanco del inicio de sesión, que va sobre el degradado azul.
+ *
+ * Movimiento: todo con la escala de `main.css` (tope de 300 ms), y `prefers-reduced-motion` ya lo neutraliza
+ * globalmente.
+ */
+
+/* --- Fondo de la aplicación: un velo azul arriba que se funde con el gris -------------------------------------- */
+.fondo-app {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--p-primary-100) 65%, var(--p-surface-100)) 0, var(--p-surface-100) 420px)
+    no-repeat,
+    var(--p-surface-100);
+}
+/*
+ * En oscuro el velo arranca un poco más claro que la barra, y la barra se oscurece (`.barra-app`): con los dos en el
+ * mismo azul se leían como una sola pieza (observación del autor).
+ */
+.app-dark .fondo-app {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--p-primary-800) 45%, var(--p-surface-950)) 0, var(--p-surface-950) 420px)
+    no-repeat,
+    var(--p-surface-950);
+}
+.barra-app {
+  background: var(--p-primary-700);
+  box-shadow: 0 2px 10px -2px rgb(6 37 57 / 0.45);
+}
+.app-dark .barra-app {
+  background: color-mix(in srgb, var(--p-primary-950) 50%, #000);
+  box-shadow: 0 2px 12px -2px rgb(0 0 0 / 0.7);
+}
+
+/* --- Tarjetas: filo superior de la marca y sombra con presencia ------------------------------------------------- */
+.p-card {
+  border: 1px solid var(--p-surface-200);
+  border-top: 3px solid var(--p-primary-color);
+  box-shadow:
+    0 2px 4px rgb(5 68 112 / 0.06),
+    0 10px 24px -8px rgb(5 68 112 / 0.18);
+  animation: marca-entrar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+.app-dark .p-card {
+  border-color: var(--p-surface-800);
+  border-top-color: var(--p-primary-color);
+  box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.65);
+}
+/* Entran escalonadas al cargar la pantalla. */
+.p-card:nth-of-type(2) {
+  animation-delay: 40ms;
+}
+.p-card:nth-of-type(3) {
+  animation-delay: 80ms;
+}
+.p-card:nth-of-type(n + 4) {
+  animation-delay: 120ms;
+}
+.p-card-title {
+  font-weight: 700;
+  color: var(--p-primary-800);
+  letter-spacing: -0.01em;
+}
+.app-dark .p-card-title {
+  color: var(--p-primary-200);
+}
+/* Los títulos de sección dentro de una tarjeta («Modelo de riesgo de auditoría», «Equipo del encargo»…). */
+.p-card h3 {
+  font-weight: 700;
+  color: var(--p-primary-800);
+}
+.app-dark .p-card h3 {
+  color: var(--p-primary-200);
+}
+
+/*
+ * El encabezado de la sub-fase lleva el filo en el color de su estado, el mismo del `<Tag>`: de un vistazo se sabe en
+ * qué punto está, sin leer la etiqueta.
+ */
+.encabezado-fase {
+  --color-estado: var(--p-surface-400);
+  border-top-color: var(--color-estado) !important;
+}
+.encabezado-fase.estado-EN_PROCESO {
+  --color-estado: var(--p-sky-500);
+}
+.encabezado-fase.estado-PREPARADO {
+  --color-estado: var(--p-orange-500);
+}
+.encabezado-fase.estado-OBSERVADO {
+  --color-estado: var(--p-red-500);
+}
+.encabezado-fase.estado-REVISADO {
+  --color-estado: var(--p-primary-800);
+}
+.app-dark .encabezado-fase.estado-REVISADO {
+  --color-estado: var(--p-primary-300);
+}
+.encabezado-fase.estado-APROBADO {
+  --color-estado: var(--p-green-600);
+}
+.encabezado-fase {
+  border-top-width: 5px;
+}
+
+/* --- Tablas: encabezado en el azul de la marca ---------------------------------------------------------------- */
+:is(.p-datatable-thead > tr > th, table thead th) {
+  background: var(--p-primary-50);
+  color: var(--p-primary-900);
+  font-weight: 700;
+}
+.app-dark :is(.p-datatable-thead > tr > th, table thead th) {
+  background: color-mix(in srgb, var(--p-primary-400) 14%, transparent);
+  color: var(--p-primary-100);
+}
+:is(.p-datatable-tbody > tr, table tbody tr) {
+  transition: background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+:is(.p-datatable-tbody > tr, table tbody tr):hover {
+  background: color-mix(in srgb, var(--p-primary-color) 7%, transparent);
+}
+
+/* --- Diálogos: una banda de la marca en el encabezado ------------------------------------------------------- */
+.p-dialog-header {
+  background: var(--p-primary-50);
+  border-bottom: 1px solid var(--p-primary-100);
+  border-radius: var(--p-dialog-border-radius) var(--p-dialog-border-radius) 0 0;
+}
+.p-dialog-title {
+  color: var(--p-primary-900);
+  font-weight: 700;
+}
+.app-dark .p-dialog-header {
+  background: color-mix(in srgb, var(--p-primary-400) 10%, var(--p-surface-900));
+  border-bottom-color: var(--p-surface-700);
+}
+.app-dark .p-dialog-title {
+  color: var(--p-primary-100);
+}
+/* El contenido del diálogo necesita aire tras la banda. */
+.p-dialog-header + .p-dialog-content {
+  padding-top: 1rem;
+}
+
+/* --- Campos ------------------------------------------------------------------------------------------------- */
+:is(.p-inputtext, .p-textarea, .p-select, .p-multiselect, .p-datepicker-input, .p-inputnumber-input) {
+  transition:
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    box-shadow var(--movimiento-normal) var(--movimiento-curva),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-size var(--movimiento-lento) var(--movimiento-curva);
+}
+
+/*
+ * B2 ampliado (2026-10-02, pedido del autor: «textareas más animados o vivos»).
+ *
+ * Un subrayado de la marca crece desde el centro al entrar a un campo. Es una imagen de fondo (un degradado de un solo
+ * color), porque un textarea no admite `::after`; por eso el fondo de foco de arriba va como `background-color`.
+ */
+:is(.p-inputtext, .p-textarea, .p-inputnumber-input, .p-datepicker-input):not(:disabled),
+.p-select:not(.p-disabled) {
+  background-image: linear-gradient(var(--p-primary-color), var(--p-primary-color));
+  background-repeat: no-repeat;
+  background-position: 50% 100%;
+  background-size: 0% 2px;
+}
+:is(.p-inputtext, .p-textarea, .p-inputnumber-input, .p-datepicker-input):not(:disabled):focus,
+.p-select.p-focus {
+  background-size: 100% 2px;
+}
+/*
+ * Lleno o vacío se distingue a simple vista: el vacío conserva el fondo teñido, que invita a llenarlo, y el que ya
+ * tiene contenido pasa a blanco, como una hoja escrita. PrimeVue marca el lleno con `p-filled`.
+ */
+:is(.p-inputtext, .p-textarea).p-filled:not(:disabled),
+.p-select.p-inputwrapper-filled:not(.p-disabled) {
+  background-color: var(--p-surface-0);
+}
+.app-dark :is(.p-inputtext, .p-textarea).p-filled:not(:disabled),
+.app-dark .p-select.p-inputwrapper-filled:not(.p-disabled) {
+  background-color: var(--p-surface-900);
+}
+/* Lugar abajo a la derecha para el contador de caracteres (`lib/contadorTextareas.ts`). */
+.p-textarea:not(:disabled) {
+  padding-bottom: 1.6rem;
+}
+
+/* Un campo con error tiembla una vez al marcarse, y su halo es rojo. */
+@keyframes marca-sacudir {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+:is(.p-inputtext, .p-textarea, .p-select, .p-datepicker, .p-inputnumber).p-invalid {
+  animation: marca-sacudir var(--movimiento-lento) var(--movimiento-curva);
+}
+:is(.p-inputtext, .p-textarea).p-invalid:focus,
+.p-select.p-invalid.p-focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-red-500) 20%, transparent);
+  background-image: linear-gradient(var(--p-red-600), var(--p-red-600));
+}
+
+/* --- Etiquetas de campo: un marcador de la marca que se enciende al entrar ----------------------------------- */
+.etiqueta-campo::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 0.9em;
+  margin-right: 0.45rem;
+  vertical-align: -0.1em;
+  border-radius: 2px;
+  background: var(--p-primary-300);
+  transition:
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.app-dark .etiqueta-campo::before {
+  background: var(--p-primary-600);
+}
+/* El amarillo marca «acá estás», como la franja del título de la página. */
+.flex.flex-col:focus-within > .etiqueta-campo::before {
+  background: var(--color-amarillo-400);
+  transform: scaleY(1.35);
+}
+
+/* --- Contador de caracteres de los textareas (`lib/contadorTextareas.ts`) ------------------------------------- */
+.contador-texto {
+  position: fixed;
+  z-index: 2000;
+  transform: translate(calc(-100% - 10px), calc(-100% - 7px));
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  /* Anclado a la derecha de la pantalla, el navegador le da poco ancho: sin esto se partía en dos líneas. */
+  white-space: nowrap;
+  color: var(--p-surface-700);
+  background: color-mix(in srgb, var(--p-surface-100) 92%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity var(--movimiento-rapido) var(--movimiento-curva-suave),
+    color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.contador-texto.visible {
+  opacity: 1;
+}
+.contador-texto[data-nivel='cerca'] {
+  color: var(--p-orange-800);
+  background: var(--p-orange-50);
+}
+.contador-texto[data-nivel='lleno'] {
+  color: var(--p-red-700);
+  background: var(--p-red-50);
+}
+.app-dark .contador-texto {
+  color: var(--p-surface-200);
+  background: color-mix(in srgb, var(--p-surface-800) 92%, transparent);
+}
+.app-dark .contador-texto[data-nivel='cerca'] {
+  color: var(--p-orange-300);
+  background: color-mix(in srgb, var(--p-orange-500) 18%, var(--p-surface-900));
+}
+.app-dark .contador-texto[data-nivel='lleno'] {
+  color: var(--p-red-300);
+  background: color-mix(in srgb, var(--p-red-500) 18%, var(--p-surface-900));
+}
+
+/* --- Pequeñas respuestas ----------------------------------------------------------------------------------- */
+/* La casilla que se marca hace un leve rebote. */
+@keyframes marca-rebote {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.p-checkbox-checked .p-checkbox-box {
+  animation: marca-rebote var(--movimiento-normal) var(--movimiento-curva);
+}
+/* El «+» de los botones de agregar gira un cuarto de vuelta al pasar por encima. */
+.p-button .pi-plus {
+  transition: transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.p-button:not(:disabled):hover .pi-plus {
+  transform: rotate(90deg);
+}
+/* Al entrar, el campo se aclara y lo rodea un halo de la marca. */
+:is(.p-inputtext, .p-textarea, .p-multiselect, .p-datepicker-input, .p-inputnumber-input):not(:disabled):focus,
+.p-select.p-focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-primary-color) 18%, transparent);
+}
+:is(.p-inputtext, .p-textarea, .p-datepicker-input, .p-inputnumber-input):not(:disabled):focus,
+.p-select.p-focus {
+  background-color: var(--p-surface-0);
+}
+.app-dark :is(.p-inputtext, .p-textarea, .p-datepicker-input, .p-inputnumber-input):not(:disabled):focus,
+.app-dark .p-select.p-focus {
+  background-color: var(--p-surface-900);
+}
+/* Un campo de solo lectura se lee como contenido: su borde no tiene que gritar «campo». */
+:is(.p-inputtext, .p-textarea, .p-select, .p-inputnumber-input, .p-datepicker-input):disabled,
+.p-select.p-disabled {
+  border-color: var(--p-surface-200);
+  opacity: 1;
+}
+.app-dark :is(.p-inputtext, .p-textarea, .p-select, .p-inputnumber-input, .p-datepicker-input):disabled,
+.app-dark .p-select.p-disabled {
+  border-color: var(--p-surface-800);
+}
+/* La etiqueta del campo que se está llenando toma el color de la marca: dice dónde está uno. */
+.flex.flex-col:focus-within > :is(label, .etiqueta-campo) {
+  color: var(--p-primary-color);
+  transition: color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+
+/* --- Avisos y botones ------------------------------------------------------------------------------------------- */
+@keyframes marca-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.p-message {
+  animation: marca-entrar var(--movimiento-normal) var(--movimiento-curva);
+}
+.p-button {
+  transition:
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    box-shadow var(--movimiento-normal) var(--movimiento-curva),
+    transform var(--movimiento-rapido) var(--movimiento-curva);
+}
+.p-button:not(:disabled):active {
+  transform: scale(0.98);
+}
+/* El botón principal tiene volumen y sube apenas al pasar por encima. */
+.p-button:not(.p-button-outlined):not(.p-button-text):not(.p-button-secondary):not(.p-button-link) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 2px 6px -1px color-mix(in srgb, var(--p-primary-color) 45%, transparent);
+}
+.p-button:not(.p-button-outlined):not(.p-button-text):not(.p-button-link):not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+/*
+ * ================================================================================================================
+ * «Maquillaje» (2026-10-02). Pedido del autor antes de volver a mostrar el sistema: «que se vea lo más maquillado
+ * posible […] por muy cherrypicking que sea». Lo que sigue son detalles de terminación; ninguno cambia qué se puede
+ * hacer ni dónde está cada cosa. Mismas reglas que arriba: sin selectores de elemento sueltos, movimiento con la
+ * escala de `main.css` (tope de 300 ms) y nada que se repita sin fin.
+ * ================================================================================================================
+ */
+
+/* --- Texto seleccionado: el amarillo de la marca ---------------------------------------------------------------- */
+::selection {
+  background: var(--color-amarillo-200);
+  color: var(--p-primary-950);
+}
+.app-dark ::selection {
+  background: color-mix(in srgb, var(--color-amarillo-400) 45%, transparent);
+  color: var(--p-surface-0);
+}
+
+/* --- Inicio de sesión y registro: la tarjeta con el filo amarillo y sombra profunda sobre el azul ------------------ */
+.acceso .p-card,
+.app-dark .acceso .p-card {
+  border-top-color: var(--color-amarillo-400);
+  box-shadow:
+    0 30px 60px -24px rgb(0 0 0 / 0.55),
+    0 8px 18px -8px rgb(0 0 0 / 0.25);
+}
+
+/* --- Panel: un indicador por estado del proyecto (DashboardView) ------------------------------------------------- */
+.indicador {
+  --color-indicador: var(--p-surface-400);
+  --color-indicador-texto: var(--p-surface-700);
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--p-surface-200);
+  border-left: 4px solid var(--color-indicador);
+  background: var(--p-surface-0);
+  color: inherit;
+  text-decoration: none;
+  box-shadow:
+    0 2px 4px rgb(5 68 112 / 0.06),
+    0 10px 24px -10px rgb(5 68 112 / 0.2);
+  transition:
+    transform var(--movimiento-normal) var(--movimiento-curva),
+    box-shadow var(--movimiento-normal) var(--movimiento-curva);
+  animation: marca-entrar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+.indicador:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 4px 8px rgb(5 68 112 / 0.08),
+    0 16px 30px -12px rgb(5 68 112 / 0.3);
+}
+.indicador:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+.indicador-icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  font-size: 1.15rem;
+  color: var(--color-indicador-texto);
+  background: color-mix(in srgb, var(--color-indicador) 16%, transparent);
+}
+.indicador-flecha {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--p-surface-500);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--movimiento-rapido) var(--movimiento-curva-suave),
+    transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.indicador:hover .indicador-flecha,
+.indicador:focus-visible .indicador-flecha {
+  opacity: 1;
+  transform: none;
+}
+/* Los mismos colores que la etiqueta de cada estado. */
+.indicador-celeste {
+  --color-indicador: var(--p-sky-500);
+  --color-indicador-texto: var(--p-sky-800);
+}
+.indicador-naranja {
+  --color-indicador: var(--p-orange-500);
+  --color-indicador-texto: var(--p-orange-800);
+}
+.indicador-verde {
+  --color-indicador: var(--p-green-600);
+  --color-indicador-texto: var(--p-green-800);
+}
+.app-dark .indicador {
+  --color-indicador-texto: var(--p-surface-200);
+  border-color: var(--p-surface-800);
+  border-left-color: var(--color-indicador);
+  background: var(--p-surface-900);
+  box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.65);
+}
+.app-dark .indicador-celeste {
+  --color-indicador: var(--p-sky-400);
+  --color-indicador-texto: var(--p-sky-300);
+}
+.app-dark .indicador-naranja {
+  --color-indicador: var(--p-orange-400);
+  --color-indicador-texto: var(--p-orange-300);
+}
+.app-dark .indicador-verde {
+  --color-indicador: var(--p-green-400);
+  --color-indicador-texto: var(--p-green-300);
+}
+/* En un celular van de a dos: el ícono se achica y la flecha se va, para que entre el nombre del estado. */
+@media (max-width: 639px) {
+  .indicador {
+    gap: 0.6rem;
+    padding: 0.8rem;
+  }
+  .indicador-icono {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1rem;
+  }
+  .indicador-flecha {
+    display: none;
+  }
+}
+
+/* --- Las tres firmas de la sub-fase, como pasos (EncabezadoFase) ------------------------------------------------- */
+.firma-punto {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--p-surface-700);
+  background: var(--p-surface-100);
+  border: 2px solid var(--p-surface-300);
+  transition:
+    background-color var(--movimiento-normal) var(--movimiento-curva-suave),
+    border-color var(--movimiento-normal) var(--movimiento-curva-suave),
+    color var(--movimiento-normal) var(--movimiento-curva-suave);
+}
+.firma-punto .pi {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+/* El tramo que llega a cada firma, desde el centro de la anterior. */
+.firma-linea {
+  position: absolute;
+  top: calc(0.875rem - 1px);
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--p-surface-300);
+  transition: background-color var(--movimiento-normal) var(--movimiento-curva-suave);
+}
+.firma-dada .firma-punto {
+  color: var(--p-surface-0);
+  background: var(--p-primary-700);
+  border-color: var(--p-primary-700);
+}
+.firma-dada .firma-linea {
+  background: var(--p-primary-700);
+}
+.firmas-aprobadas .firma-punto {
+  background: var(--p-green-700);
+  border-color: var(--p-green-700);
+}
+.firmas-aprobadas .firma-linea {
+  background: var(--p-green-700);
+}
+.app-dark .firma-punto {
+  color: var(--p-surface-200);
+  background: var(--p-surface-800);
+  border-color: var(--p-surface-600);
+}
+.app-dark .firma-linea {
+  background: var(--p-surface-700);
+}
+/* En oscuro el visto va en oscuro: blanco sobre el celeste 400 no llegaba a 3:1. */
+.app-dark .firma-dada .firma-punto {
+  color: var(--p-surface-950);
+  background: var(--p-primary-400);
+  border-color: var(--p-primary-400);
+}
+.app-dark .firma-dada .firma-linea {
+  background: var(--p-primary-400);
+}
+.app-dark .firmas-aprobadas .firma-punto {
+  background: var(--p-green-400);
+  border-color: var(--p-green-400);
+}
+.app-dark .firmas-aprobadas .firma-linea {
+  background: var(--p-green-400);
+}
+
+/* --- Detalle del proyecto: el número de cada fase en un cuadro, y los datos del encargo más marcados ------------- */
+.numero-fase {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--p-primary-800);
+  background: var(--p-primary-50);
+  box-shadow: inset 0 0 0 1px var(--p-primary-100);
+}
+/* El número sale del atributo y no del texto: así el título se sigue leyendo (y copiando) «1. Conocimiento…». */
+.numero-fase::before {
+  content: attr(data-numero);
+}
+.app-dark .numero-fase {
+  color: var(--p-primary-200);
+  background: color-mix(in srgb, var(--p-primary-400) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-primary-400) 25%, transparent);
+}
+.datos-encargo dd {
+  margin-top: 0.2rem;
+  font-size: 0.975rem;
+  font-weight: 600;
+  color: var(--p-surface-900);
+}
+.app-dark .datos-encargo dd {
+  color: var(--p-surface-0);
+}
+
+/* --- Títulos de las tarjetas principales: un ícono en un cuadro de la marca (`<i class="titulo-icono pi …">`) ---- */
+.titulo-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.6rem;
+  vertical-align: -0.4rem;
+  border-radius: 0.6rem;
+  font-size: 0.95rem;
+  color: var(--p-primary-700);
+  background: var(--p-primary-50);
+  box-shadow: inset 0 0 0 1px var(--p-primary-100);
+}
+.app-dark .titulo-icono {
+  color: var(--p-primary-300);
+  background: color-mix(in srgb, var(--p-primary-400) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-primary-400) 25%, transparent);
+}
+
+/* --- Tablas: un bloque con esquinas redondeadas y sombra, como las tarjetas ------------------------------------- */
+.p-datatable {
+  overflow: hidden;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.75rem;
+  background: var(--p-surface-0);
+  box-shadow:
+    0 2px 4px rgb(5 68 112 / 0.05),
+    0 10px 24px -10px rgb(5 68 112 / 0.18);
+}
+/* Si una tabla no entra (un celular), se desplaza dentro de su bloque en vez de quedar cortada por la esquina. */
+.p-datatable-table-container {
+  overflow-x: auto;
+}
+/* Dentro de una tarjeta, la sombra sobra. */
+.p-card .p-datatable {
+  box-shadow: none;
+}
+.app-dark .p-datatable {
+  border-color: var(--p-surface-800);
+  background: var(--p-surface-900);
+  box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.6);
+}
+.app-dark .p-card .p-datatable {
+  box-shadow: none;
+}
+
+/* --- Etiquetas de estado: un filo del propio color, que las recorta sobre cualquier fondo ----------------------- */
+.p-tag {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* --- Barras de avance: un degradado de la rampa de la marca ----------------------------------------------------- */
+.p-progressbar-value {
+  background: linear-gradient(90deg, var(--p-primary-500), var(--p-primary-700));
+}
+.app-dark .p-progressbar-value {
+  background: linear-gradient(90deg, var(--p-primary-300), var(--p-primary-500));
+}
+
+/* --- Diálogos: el fondo se desenfoca un poco, y el diálogo queda adelante sin dudas ------------------------------ */
+.p-overlay-mask {
+  backdrop-filter: blur(3px);
+}
+.p-dialog {
+  box-shadow:
+    0 30px 70px -20px rgb(6 37 57 / 0.45),
+    0 10px 24px -12px rgb(6 37 57 / 0.25);
+}
+.app-dark .p-dialog {
+  box-shadow: 0 30px 70px -20px rgb(0 0 0 / 0.8);
+}
+
+/* Debajo de la barra de arriba: encima tapaban la campana y el menú del usuario. */
+.p-toast.p-toast-top-right {
+  top: calc(3.5rem + 1rem);
+}
+/* En un celular, a lo ancho: con su ancho fijo de 25 rem se salía por la izquierda. */
+@media (max-width: 639px) {
+  .p-toast.p-toast-top-right {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+  }
+}
+
+/*
+ * --- Avisos flotantes (toasts): bloque blanco con el filo del color del aviso -------------------------------------
+ * El de PrimeVue es un vidrio teñido con el título en el color del aviso: el verde 600 sobre verde 50 queda en ~3:1.
+ * Acá el título va en el texto de siempre y el color queda para el filo y el ícono.
+ */
+.p-toast .p-toast-message {
+  --color-toast: var(--p-primary-color);
+  border: 1px solid var(--p-surface-200);
+  border-left: 5px solid var(--color-toast);
+  background: var(--p-surface-0);
+  backdrop-filter: none;
+  box-shadow:
+    0 18px 40px -16px rgb(6 37 57 / 0.4),
+    0 2px 6px rgb(6 37 57 / 0.08);
+}
+.p-toast .p-toast-message-success {
+  --color-toast: var(--p-green-600);
+}
+.p-toast .p-toast-message-info {
+  --color-toast: var(--p-sky-600);
+}
+.p-toast .p-toast-message-warn {
+  --color-toast: var(--p-orange-600);
+}
+.p-toast .p-toast-message-error {
+  --color-toast: var(--p-red-600);
+}
+.p-toast .p-toast-message-icon {
+  color: var(--color-toast);
+}
+.p-toast .p-toast-summary {
+  color: var(--p-surface-900);
+  font-weight: 700;
+}
+.p-toast .p-toast-detail {
+  color: var(--p-surface-700);
+}
+.p-toast .p-toast-close-button {
+  color: var(--p-surface-600);
+}
+.app-dark .p-toast .p-toast-message {
+  border-color: var(--p-surface-700);
+  border-left-color: var(--color-toast);
+  background: var(--p-surface-900);
+  box-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.75);
+}
+.app-dark .p-toast .p-toast-message-success {
+  --color-toast: var(--p-green-400);
+}
+.app-dark .p-toast .p-toast-message-info {
+  --color-toast: var(--p-sky-400);
+}
+.app-dark .p-toast .p-toast-message-warn {
+  --color-toast: var(--p-orange-400);
+}
+.app-dark .p-toast .p-toast-message-error {
+  --color-toast: var(--p-red-400);
+}
+.app-dark .p-toast .p-toast-summary {
+  color: var(--p-surface-0);
+}
+.app-dark .p-toast .p-toast-detail,
+.app-dark .p-toast .p-toast-close-button {
+  color: var(--p-surface-300);
+}

@@ -155,7 +155,7 @@ async function onDescargar(v: Evidencia) {
           <p v-if="v.descripcion" class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line">
             {{ v.descripcion }}
           </p>
-          <p class="text-xs text-surface-600 dark:text-surface-400">
+          <p class="text-xs texto-secundario">
             {{ nombreDe(v.subidoPor) }} · {{ formatearFechaHora(v.subidoEn) }} · {{ formatearBytes(v.tamanoBytes) }}
           </p>
         </div>

@@ -389,7 +389,7 @@ async function onDescargarObservaciones() {
   }
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
@@ -400,15 +400,15 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
     >
       <span>
-        <span class="text-surface-600 dark:text-surface-400">Población:</span>
+        <span class="texto-secundario">Población:</span>
         <strong> {{ poblacion.data.value?.poblacionNombre ?? '—' }}</strong>
       </span>
       <span>
-        <span class="text-surface-600 dark:text-surface-400">Registros:</span>
+        <span class="texto-secundario">Registros:</span>
         <strong class="tabular-nums"> {{ poblacion.data.value?.totalRegistrosPoblacion ?? 0 }}</strong>
       </span>
       <span v-if="tituloTotal" data-testid="total-poblacion">
-        <span class="text-surface-600 dark:text-surface-400">{{ tituloTotal }}:</span>
+        <span class="texto-secundario">{{ tituloTotal }}:</span>
         <strong class="tabular-nums"> {{ formatearMonto(poblacion.data.value?.totalMontoPoblacion ?? 0) }}</strong>
       </span>
     </div>
@@ -424,7 +424,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           :loading="vistaPrevia.isPending.value"
           @click="inputArchivo?.click()"
         />
-        <span v-if="archivo" class="text-sm text-surface-600 dark:text-surface-400">{{ archivo.name }}</span>
+        <span v-if="archivo" class="text-sm texto-secundario">{{ archivo.name }}</span>
       </div>
 
       <Message
@@ -510,7 +510,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <section v-if="filas.length" class="flex flex-col gap-4">
       <div>
         <h3 :class="claseLabel">Vista previa del archivo</h3>
-        <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+        <p class="text-xs texto-secundario mt-0.5">
           Todavía no se importó nada. Indica dónde está la cabecera y qué significa cada columna. Ninguna es
           obligatoria, tampoco el importe, pero hace falta al menos una. Las demás columnas del Excel se guardan igual y
           se ven en la tabla y en el Excel del resultado.
@@ -530,7 +530,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           fluid
           @update:model-value="onCambiarHoja"
         />
-        <p class="text-xs text-surface-600 dark:text-surface-400">
+        <p class="text-xs texto-secundario">
           El archivo tiene {{ hojas.length }} hojas. Elige la que tiene la población; cambiarla vuelve a pedir el
           mapeo de columnas.
         </p>
@@ -545,7 +545,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               :class="f.numeroFilaExcel === mapeo.filaCabecera ? 'bg-primary-50 dark:bg-primary-950/40 font-medium' : ''"
             >
               <td
-                class="px-2 py-1 text-surface-600 dark:text-surface-400 tabular-nums border-r border-surface-200 dark:border-surface-700"
+                class="px-2 py-1 texto-secundario tabular-nums border-r border-surface-200 dark:border-surface-700"
               >
                 {{ f.numeroFilaExcel }}
               </td>
@@ -557,7 +557,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <p class="text-xs text-surface-600 dark:text-surface-400" data-testid="filas-mostradas">
+        <p class="text-xs texto-secundario" data-testid="filas-mostradas">
           Mostrando las filas 1–{{ hastaFila }} de {{ totalFilas }} de la hoja.
         </p>
         <Button
@@ -584,7 +584,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             option-value="valor"
             fluid
           />
-          <p class="text-xs text-surface-600 dark:text-surface-400">
+          <p class="text-xs texto-secundario">
             Los datos empiezan en la fila siguiente.
             <span v-if="hayMasFilas">Si la cabecera está más abajo, carga más filas para poder elegirla.</span>
           </p>
@@ -611,7 +611,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-3">
-        <span v-if="motivoInvalido" class="text-xs text-surface-600 dark:text-surface-400">{{ motivoInvalido }}</span>
+        <span v-if="motivoInvalido" class="text-xs texto-secundario">{{ motivoInvalido }}</span>
         <Button label="Cancelar" text size="small" @click="filas = []" />
         <Button
           label="Importar población"
@@ -643,19 +643,19 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           @click="onDescargarObservaciones"
         />
       </div>
-      <p v-if="!gruposConAlgo.length" class="text-sm text-surface-600 dark:text-surface-400">
+      <p v-if="!gruposConAlgo.length" class="text-sm texto-secundario">
         No hay nada que señalar en los {{ observaciones.data.value.registros }} registros.
       </p>
       <ul v-else class="flex flex-col gap-1 text-sm">
         <li v-for="g in gruposConAlgo" :key="g.clave" :data-testid="`observacion-${g.clave}`">
           <strong class="tabular-nums">{{ g.cantidad }}</strong> · {{ g.titulo }}
-          <span v-if="g.yaEspecificas" class="text-xs text-surface-600 dark:text-surface-400">
+          <span v-if="g.yaEspecificas" class="text-xs texto-secundario">
             ({{ g.yaEspecificas }} ya {{ g.yaEspecificas === 1 ? 'es partida específica' : 'son partidas específicas' }})
           </span>
-          <span class="block text-xs text-surface-600 dark:text-surface-400">{{ g.sugerencia }}</span>
+          <span class="block text-xs texto-secundario">{{ g.sugerencia }}</span>
         </li>
       </ul>
-      <p class="text-xs text-surface-600 dark:text-surface-400">
+      <p class="text-xs texto-secundario">
         <template v-if="observaciones.data.value.materialidadEjecucion != null">
           La materialidad de ejecución es la de 4.1:
           {{ formatearMonto(observaciones.data.value.materialidadEjecucion) }}.
@@ -672,7 +672,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 :class="claseLabel">Partidas específicas</h3>
-          <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+          <p class="text-xs texto-secundario mt-0.5">
             Marca los registros que se examinan sí o sí. Van enteros a la muestra y no vuelven a entrar al sorteo.
           </p>
         </div>
@@ -725,7 +725,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       </DataTable>
     </section>
 
-    <p v-else-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
+    <p v-else-if="!filas.length" class="text-sm texto-secundario py-2">
       Todavía no se cargó ninguna población en este muestreo.
     </p>
   </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { avisosDelEquipo } from '@/lib/proyectos'
+import { avisosDelEquipoConRotulo } from '@/lib/proyectos'
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
 import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Column from 'primevue/column'
@@ -32,6 +32,7 @@ import type { ProyectoListItem } from '@/api/proyectos'
  * ADMINISTRADOR ve todos. Paginado del lado del servidor (Pageable de Spring).
  */
 const router = useRouter()
+const route = useRoute()
 
 const TAMANO = 10
 const pagina = ref(0)
@@ -41,7 +42,21 @@ const pagina = ref(0)
 /** Lo que se ve en el input (inmediato) vs. lo que dispara la petición (demorado). */
 const busqueda = ref('')
 const busquedaDemorada = useDebounce(busqueda, 300)
-const estado = ref<EstadoProyecto | null>(null)
+const estado = ref<EstadoProyecto | null>(estadoDeLaUrl())
+
+/**
+ * Los indicadores del panel llevan acá con el estado en la URL (`?estado=EN_REVISION`, 2026-10-02). Se lee al entrar
+ * y se mantiene al día al cambiar el filtro, para que recargar la página no lo pierda. Un valor que no es un estado
+ * se ignora.
+ */
+function estadoDeLaUrl(): EstadoProyecto | null {
+  const valor = route.query.estado
+  return typeof valor === 'string' && valor in ETIQUETA_ESTADO_PROYECTO ? (valor as EstadoProyecto) : null
+}
+
+watch(estado, (valor) => {
+  void router.replace({ query: { ...route.query, estado: valor ?? undefined } })
+})
 
 const ESTADOS: { valor: EstadoProyecto | null; etiqueta: string }[] = [
   { valor: null, etiqueta: 'Todos los estados' },
@@ -140,7 +155,8 @@ function abrir(proyecto: ProyectoListItem) {
         :options="OPCIONES_PERIODO"
         option-label="etiqueta"
         option-value="valor"
-        class="@md:w-52"
+        placeholder="Todos los períodos"
+        class="@md:w-60"
         aria-label="Filtrar por período"
       />
 
@@ -149,7 +165,8 @@ function abrir(proyecto: ProyectoListItem) {
         :options="ESTADOS"
         option-label="etiqueta"
         option-value="valor"
-        class="@md:w-52"
+        placeholder="Todos los estados"
+        class="@md:w-56"
         aria-label="Filtrar por estado"
       />
 
@@ -162,7 +179,7 @@ function abrir(proyecto: ProyectoListItem) {
         @click="limpiarFiltros"
       />
     </div>
-    <p v-if="busqueda.trim()" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
+    <p v-if="busqueda.trim()" class="text-xs texto-secundario mt-2">
       La búsqueda distingue acentos: prueba escribiéndolos tal como estén guardados.
     </p>
   </div>
@@ -219,18 +236,24 @@ function abrir(proyecto: ProyectoListItem) {
     <Column field="nombre" header="Proyecto">
       <template #body="{ data }">
         <span class="font-medium text-surface-900 dark:text-surface-0">{{ data.nombre }}</span>
-        <!-- Sin revisor o sin socio las sub-fases no se pueden cerrar (auditoría, 2026-09-30). -->
-        <Message
-          v-for="aviso in avisosDelEquipo(data)"
-          :key="aviso"
-          severity="warn"
-          size="small"
-          variant="simple"
-          class="mt-1"
-          data-testid="aviso-equipo"
-        >
-          <i class="pi pi-exclamation-triangle text-xs mr-1" aria-hidden="true" />{{ aviso }}
-        </Message>
+        <!--
+          Sin revisor o sin socio las sub-fases no se pueden cerrar (auditoría, 2026-09-30). Desde el 2026-10-02 va como
+          una etiqueta corta, con la frase entera al pasar el mouse y para el lector de pantalla: la frase repetida en
+          cada fila tapaba la lista. El detalle del proyecto la sigue mostrando entera.
+        -->
+        <div v-if="data.faltaSocio || data.faltaRevisor" class="mt-1.5 flex flex-wrap gap-1.5">
+          <span
+            v-for="a in avisosDelEquipoConRotulo(data)"
+            :key="a.rotulo"
+            v-tooltip.top="a.aviso"
+            class="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 ring-1 ring-orange-200 ring-inset dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-400/30"
+            data-testid="aviso-equipo"
+          >
+            <i class="pi pi-exclamation-triangle text-[0.7rem]" aria-hidden="true" />
+            <span aria-hidden="true">{{ a.rotulo }}</span>
+            <span class="sr-only">{{ a.aviso }}</span>
+          </span>
+        </div>
       </template>
     </Column>
     <Column field="razonSocial" header="Entidad auditada" />
@@ -241,7 +264,7 @@ function abrir(proyecto: ProyectoListItem) {
         </span>
         <!-- Proyectos anteriores al campo: se marcan en vez de dejar la celda
              en blanco, que se lee como un dato que falta por error. -->
-        <span v-else class="text-xs text-surface-600 dark:text-surface-400 italic">Sin período</span>
+        <span v-else class="text-xs texto-secundario italic">Sin período</span>
       </template>
     </Column>
     <!--
@@ -267,7 +290,7 @@ function abrir(proyecto: ProyectoListItem) {
     </Column>
     <Column class="w-12">
       <template #body>
-        <i class="pi pi-chevron-right text-xs text-surface-600 dark:text-surface-400" />
+        <i class="pi pi-chevron-right text-xs texto-secundario" />
       </template>
     </Column>
   </DataTable>

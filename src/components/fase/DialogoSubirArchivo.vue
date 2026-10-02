@@ -66,7 +66,7 @@ function onSubir() {
         <i class="pi pi-file text-surface-600 dark:text-surface-300" aria-hidden="true" />
         <div class="min-w-0">
           <p class="text-sm font-medium break-all" data-test="nombre-archivo">{{ archivo.name }}</p>
-          <p class="text-xs text-surface-600 dark:text-surface-400">{{ formatearBytes(archivo.size) }}</p>
+          <p class="text-xs texto-secundario">{{ formatearBytes(archivo.size) }}</p>
         </div>
       </div>
 
@@ -83,7 +83,7 @@ function onSubir() {
           placeholder="Qué es este documento, por ejemplo: acta de la reunión de inicio con gerencia"
           aria-describedby="descripcionArchivoAyuda"
         />
-        <p id="descripcionArchivoAyuda" class="text-xs text-surface-600 dark:text-surface-400">
+        <p id="descripcionArchivoAyuda" class="text-xs texto-secundario">
           Se muestra junto al archivo en la lista.
           <span v-if="restantes < 100">Quedan {{ restantes }} caracteres.</span>
         </p>

@@ -210,7 +210,7 @@ function onSalir() {
   <Card>
     <template #title>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span>Equipo</span>
+        <span><i class="titulo-icono pi pi-users" aria-hidden="true" />Equipo</span>
         <Button
           v-if="soyMiembro"
           label="Salir del proyecto"
@@ -238,11 +238,11 @@ function onSalir() {
           <div class="min-w-0 flex-1">
             <p class="text-sm font-medium truncate">
               {{ m.nombre }}
-              <span v-if="m.usuarioId === auth.usuario?.id" class="text-surface-600 dark:text-surface-400 font-normal">
+              <span v-if="m.usuarioId === auth.usuario?.id" class="texto-secundario font-normal">
                 (tú)
               </span>
             </p>
-            <p class="text-xs text-surface-600 dark:text-surface-400 truncate">{{ m.email }}</p>
+            <p class="text-xs texto-secundario truncate">{{ m.email }}</p>
           </div>
 
           <div class="flex items-center gap-1 shrink-0">
@@ -291,7 +291,7 @@ function onSalir() {
               <span class="block truncate text-surface-600 dark:text-surface-300">
                 {{ i.usuarioInvitadoEmail }}
               </span>
-              <span class="block truncate text-xs text-surface-600 dark:text-surface-400">
+              <span class="block truncate text-xs texto-secundario">
                 {{ ETIQUETA_ROL_PROYECTO[i.rolPropuesto] }} ·
                 {{ formatearFecha(i.respondidoEn ?? i.creadoEn) }}
               </span>
@@ -320,7 +320,7 @@ function onSalir() {
             </span>
           </li>
         </ul>
-        <p v-if="hayPendientes" class="text-xs text-surface-600 dark:text-surface-400 mt-2">
+        <p v-if="hayPendientes" class="text-xs texto-secundario mt-2">
           Una invitación pendiente la resuelve la persona invitada, aceptándola o rechazándola.
           Desde acá solo se puede cancelar.
         </p>
@@ -339,7 +339,7 @@ function onSalir() {
       <Message v-if="errorRol" severity="error" size="small">{{ errorRol }}</Message>
 
       <div class="flex flex-col gap-1.5">
-        <label for="nuevoRol" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+        <label for="nuevoRol" class="etiqueta-campo">
           Rol en el proyecto
         </label>
         <Select
@@ -354,7 +354,7 @@ function onSalir() {
           <template #option="{ option }">
             <div class="flex flex-col">
               <span>{{ option.etiqueta }}</span>
-              <small v-if="option.motivo" class="text-xs text-surface-600 dark:text-surface-400">
+              <small v-if="option.motivo" class="text-xs texto-secundario">
                 {{ option.motivo }}
               </small>
             </div>
@@ -362,7 +362,7 @@ function onSalir() {
         </Select>
       </div>
 
-      <p class="text-xs text-surface-600 dark:text-surface-400">
+      <p class="text-xs texto-secundario">
         Cualquier miembro prepara las fases. Las revisan el gerente, el supervisor o el socio, y las aprueba el
         socio; todos ellos pueden observarlas.
       </p>

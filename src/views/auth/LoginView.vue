@@ -53,7 +53,7 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
         @submit="onSubmit"
       >
         <div class="flex flex-col gap-1.5">
-          <label for="email" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+          <label for="email" class="etiqueta-campo">
             Correo
           </label>
           <InputText id="email" name="email" type="email" autocomplete="email" size="large" fluid />
@@ -63,7 +63,7 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label for="password" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+          <label for="password" class="etiqueta-campo">
             Contraseña
           </label>
           <Password
@@ -89,7 +89,7 @@ async function onSubmit({ valid, values }: FormSubmitEvent) {
 
         <Button type="submit" label="Entrar" :loading="cargando" size="large" fluid class="mt-1" />
 
-        <p class="text-sm text-center text-surface-600 dark:text-surface-400">
+        <p class="text-sm text-center texto-secundario">
           ¿No tienes cuenta?
           <RouterLink
             :to="{ name: 'registro' }"

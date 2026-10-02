@@ -22,7 +22,7 @@ const { pendiente, entrando, errorGoogle, alRecibirCredencial, alCrearCuenta, al
 
     <p
       v-if="entrando"
-      class="text-sm text-center text-surface-600 dark:text-surface-400"
+      class="text-sm text-center texto-secundario"
       role="status"
     >
       <i class="pi pi-spin pi-spinner mr-1.5" aria-hidden="true" />Verificando con Google…
@@ -33,7 +33,7 @@ const { pendiente, entrando, errorGoogle, alRecibirCredencial, alCrearCuenta, al
       {{ errorGoogle }}
     </Message>
 
-    <div class="flex items-center gap-3 text-xs text-surface-600 dark:text-surface-400" aria-hidden="true">
+    <div class="flex items-center gap-3 text-xs texto-secundario" aria-hidden="true">
       <span class="h-px flex-1 bg-surface-200 dark:bg-surface-700" />
       o con tu correo
       <span class="h-px flex-1 bg-surface-200 dark:bg-surface-700" />

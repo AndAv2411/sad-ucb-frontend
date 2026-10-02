@@ -31,7 +31,7 @@ const descripcion = computed(() => {
       <span class="text-sm font-semibold tabular-nums text-surface-900 dark:text-surface-0">
         {{ p.porcentaje }} %
       </span>
-      <span class="text-xs tabular-nums text-surface-600 dark:text-surface-400">
+      <span class="text-xs tabular-nums texto-secundario">
         {{ p.aprobadas }}/{{ p.total }}
       </span>
     </div>

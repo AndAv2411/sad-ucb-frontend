@@ -47,3 +47,17 @@ export function destinoNotificacion(n: Notificacion) {
   if (n.proyectoId) return { name: 'proyecto-detalle', params: { id: n.proyectoId } } as const
   return null
 }
+
+/**
+ * Las iniciales de un nombre (las dos primeras palabras), para el círculo de quien hizo la acción en una
+ * notificación: «Carlos Andrés Mamani» → «CA». Igual que el avatar del encabezado.
+ */
+export function inicialesDe(nombre: string): string {
+  return nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0] ?? '')
+    .join('')
+    .toUpperCase()
+}

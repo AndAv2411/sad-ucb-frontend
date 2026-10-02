@@ -131,14 +131,14 @@ function confirmarBorrado(hallazgo: Hallazgo) {
   })
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
   <Card>
     <template #title>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span>Hallazgos</span>
+        <span><i class="titulo-icono pi pi-flag" aria-hidden="true" />Hallazgos</span>
         <Button
           v-if="puedeEditar"
           label="Nuevo hallazgo"
@@ -169,7 +169,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           class="rounded-lg border border-surface-200 dark:border-surface-800 p-4"
         >
           <div class="flex items-start justify-between gap-3">
-            <p class="text-xs text-surface-600 dark:text-surface-400">
+            <p class="text-xs texto-secundario">
               {{ nombreDe(hallazgo.creadoPor) }} · {{ formatearFechaHora(hallazgo.creadoEn) }}
             </p>
             <div v-if="puedeEditar" class="flex items-center gap-1 shrink-0 -mt-1.5 -mr-1.5">
@@ -197,7 +197,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
           <dl class="mt-2 flex flex-col gap-2">
             <div v-for="campo in camposLlenos(hallazgo)" :key="campo.clave">
-              <dt class="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wide">
+              <dt class="text-xs font-semibold texto-secundario uppercase tracking-wide">
                 {{ campo.etiqueta }}
               </dt>
               <dd class="text-sm whitespace-pre-line">{{ hallazgo[campo.clave] }}</dd>
@@ -227,7 +227,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           fluid
           :invalid="!!errores[campo.clave]"
         />
-        <small class="text-xs text-surface-600 dark:text-surface-400">{{ campo.ayuda }}</small>
+        <small class="text-xs texto-secundario">{{ campo.ayuda }}</small>
         <Message v-if="errores[campo.clave]" severity="error" size="small" variant="simple">
           {{ errores[campo.clave] }}
         </Message>

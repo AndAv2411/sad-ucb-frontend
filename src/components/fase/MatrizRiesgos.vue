@@ -304,7 +304,7 @@ function confirmarBorrado(riesgo: Riesgo) {
   })
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
@@ -357,7 +357,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             </p>
             <table class="w-full mt-1 text-xs border-collapse" data-testid="tabla-bandas">
               <thead>
-                <tr class="text-left text-surface-600 dark:text-surface-400">
+                <tr class="text-left texto-secundario">
                   <th class="py-1 pr-2 font-medium">Puntuación</th>
                   <th class="py-1 px-2 font-medium">Nivel</th>
                 </tr>
@@ -381,7 +381,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             </p>
             <table class="w-full mt-1 text-xs border-collapse" data-testid="tabla-incorreccion">
               <thead>
-                <tr class="text-left text-surface-600 dark:text-surface-400">
+                <tr class="text-left texto-secundario">
                   <th class="py-1 pr-2 font-medium">Inherente</th>
                   <th
                     v-for="control in NIVELES_RUBRICA"
@@ -413,7 +413,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         </div>
 
         <!-- Solo la norma en que se apoya: el porqué de cada casilla es criterio profesional y no se explica acá. -->
-        <p class="mt-2 text-xs text-surface-600 dark:text-surface-400">Basado en las NIA 315 y 330.</p>
+        <p class="mt-2 text-xs texto-secundario">Basado en las NIA 315 y 330.</p>
       </details>
 
       <EsqueletoTabla v-if="query.isPending.value" :filas="3" />
@@ -442,12 +442,12 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
                 data-testid="marca-ia"
               />
             </div>
-            <span v-if="data.referenciaNia" class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+            <span v-if="data.referenciaNia" class="block text-xs texto-secundario mt-0.5">
               {{ data.referenciaNia }}
             </span>
             <span
               v-if="data.sugeridoPorIa && data.justificacionAceptacion"
-              class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5"
+              class="block text-xs texto-secundario mt-0.5"
               data-testid="justificacion-aceptacion"
             >
               <span class="font-medium">Aceptado porque:</span> {{ data.justificacionAceptacion }}
@@ -457,7 +457,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <Column field="cicloNombre" header="Ciclo" class="w-40">
           <template #body="{ data }">
-            <span :class="data.cicloNombre ? '' : 'text-surface-600 dark:text-surface-400'">
+            <span :class="data.cicloNombre ? '' : 'texto-secundario'">
               {{ data.cicloNombre ?? '—' }}
             </span>
           </template>
@@ -468,7 +468,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             <span v-if="data.impacto && data.probabilidad" class="tabular-nums">
               {{ data.impacto }} × {{ data.probabilidad }}
             </span>
-            <span v-else class="text-surface-600 dark:text-surface-400">Sin evaluar</span>
+            <span v-else class="texto-secundario">Sin evaluar</span>
           </template>
         </Column>
 
@@ -480,7 +480,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               :value="`${data.puntuacion} · ${ETIQUETA_BANDA[bandaDeRiesgo(data.puntuacion)]}`"
               :severity="SEVERIDAD_BANDA[bandaDeRiesgo(data.puntuacion)]"
             />
-            <span v-else class="text-surface-600 dark:text-surface-400">—</span>
+            <span v-else class="texto-secundario">—</span>
           </template>
         </Column>
 
@@ -495,7 +495,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
                 :value="ETIQUETA_NIVEL_RIESGO[data.riesgoIncorreccionMaterial as NivelRiesgo]"
                 :severity="SEVERIDAD_BANDA[data.riesgoIncorreccionMaterial as NivelRiesgo]"
               />
-              <span class="block text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+              <span class="block text-xs texto-secundario mt-0.5">
                 Inherente {{ ETIQUETA_NIVEL_RIESGO[data.riesgoInherente as NivelRiesgo] }} · control
                 {{ ETIQUETA_NIVEL_RIESGO[data.riesgoControl as NivelRiesgo] }}
                 <template v-if="data.riesgoDeteccion">
@@ -503,7 +503,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
                 </template>
               </span>
             </template>
-            <span v-else class="text-surface-600 dark:text-surface-400">
+            <span v-else class="texto-secundario">
               {{ data.riesgoInherente ? 'Falta el riesgo de control' : '—' }}
             </span>
           </template>
@@ -511,7 +511,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
         <Column field="manejoRiesgo" header="Manejo" class="w-32">
           <template #body="{ data }">
-            <span :class="data.manejoRiesgo ? '' : 'text-surface-600 dark:text-surface-400'">
+            <span :class="data.manejoRiesgo ? '' : 'texto-secundario'">
               {{
                 data.manejoRiesgo ? ETIQUETA_MANEJO_RIESGO[data.manejoRiesgo as ManejoRiesgo] : '—'
               }}
@@ -604,7 +604,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <Message v-if="errores.justificacionAceptacion" severity="error" size="small" variant="simple">
           {{ errores.justificacionAceptacion }}
         </Message>
-        <p v-else class="text-xs text-surface-600 dark:text-surface-400">
+        <p v-else class="text-xs texto-secundario">
           Queda guardada con el riesgo y la ve quien revise la sub-fase.
         </p>
       </div>
@@ -705,7 +705,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0">
             Modelo de riesgo de auditoría
           </h3>
-          <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
+          <p class="text-xs texto-secundario mt-0.5">
             El riesgo inherente sale de impacto y probabilidad. El de control es la posibilidad de
             que los controles de la entidad no eviten ni detecten ese riesgo.
           </p>
@@ -720,7 +720,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
                 :value="ETIQUETA_NIVEL_RIESGO[inherente]"
                 :severity="SEVERIDAD_BANDA[inherente]"
               />
-              <span v-else class="text-sm text-surface-600 dark:text-surface-400">
+              <span v-else class="text-sm texto-secundario">
                 Falta puntuar impacto y probabilidad
               </span>
             </div>
@@ -760,7 +760,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             fluid
             @change="deteccionElegidaAMano = true"
           />
-          <p class="text-xs text-surface-600 dark:text-surface-400">
+          <p class="text-xs texto-secundario">
             Cuanto menor sea el riesgo de detección aceptado, más pruebas sustantivas hacen falta.
           </p>
           <Message

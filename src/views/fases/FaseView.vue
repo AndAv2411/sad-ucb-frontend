@@ -16,6 +16,7 @@ import MaterialidadForm from '@/components/fase/MaterialidadForm.vue'
 import MuestreoPanel from '@/components/fase/MuestreoPanel.vue'
 import MpaPanel from '@/components/fase/MpaPanel.vue'
 import NavegacionFases from '@/components/fase/NavegacionFases.vue'
+import BarraCambiosSinGuardar from '@/components/fase/BarraCambiosSinGuardar.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import ProgramaAuditoria from '@/components/fase/ProgramaAuditoria.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
@@ -288,6 +289,9 @@ const subtitulo = computed(() => {
         :fase-id="faseId"
         class="border-t border-surface-200 dark:border-surface-800 pt-4"
       />
+
+      <!-- Aviso flotante mientras haya algo sin guardar en los formularios de la sub-fase (2026-10-02). -->
+      <BarraCambiosSinGuardar v-if="!bloqueado" :registro="formularios" />
     </div>
   </template>
 </template>

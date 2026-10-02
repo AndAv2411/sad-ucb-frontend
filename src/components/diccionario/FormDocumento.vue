@@ -151,7 +151,7 @@ async function guardar() {
   }
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
@@ -199,7 +199,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           :invalid="!!errores.descripcion"
           placeholder="Ej. Plantillas del MPA"
         />
-        <small class="text-xs text-surface-600 dark:text-surface-400">
+        <small class="text-xs texto-secundario">
           Agrupa el listado. Si se repite el mismo texto en varias entradas, salen juntas.
         </small>
         <Message v-if="errores.descripcion" severity="error" size="small" variant="simple">
@@ -209,7 +209,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
 
       <div class="flex flex-col gap-1.5">
         <label for="dicDetalle" :class="claseLabel">
-          Descripción <span class="font-normal text-surface-600 dark:text-surface-400">(opcional)</span>
+          Descripción <span class="font-normal texto-secundario">(opcional)</span>
         </label>
         <Textarea
           id="dicDetalle"
@@ -221,7 +221,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           placeholder="Para qué sirve, en qué sub-fase se usa, qué versión es…"
         />
         <small
-          class="text-xs text-surface-600 dark:text-surface-400 self-end tabular-nums"
+          class="text-xs texto-secundario self-end tabular-nums"
           :class="{ 'text-red-600 dark:text-red-400': form.detalle.length > MAX_DETALLE }"
         >
           {{ form.detalle.length }} / {{ MAX_DETALLE }}
@@ -240,7 +240,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           :invalid="!!errores.url"
           placeholder="https://www.youtube.com/watch?v=…"
         />
-        <small class="text-xs text-surface-600 dark:text-surface-400">
+        <small class="text-xs texto-secundario">
           YouTube, Vimeo y Google Drive se ven dentro del sistema. Otro enlace se abre en una
           pestaña nueva.
         </small>
@@ -280,10 +280,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           />
           <span v-if="archivo" class="text-sm truncate">
             {{ archivo.name }}
-            <span class="text-surface-600 dark:text-surface-400">({{ formatearBytes(archivo.size) }})</span>
+            <span class="texto-secundario">({{ formatearBytes(archivo.size) }})</span>
           </span>
         </div>
-        <small class="text-xs text-surface-600 dark:text-surface-400">PDF, Word o Excel, hasta 25 MB.</small>
+        <small class="text-xs texto-secundario">PDF, Word o Excel, hasta 25 MB.</small>
         <Message v-if="errores.archivo" severity="error" size="small" variant="simple">
           {{ errores.archivo }}
         </Message>

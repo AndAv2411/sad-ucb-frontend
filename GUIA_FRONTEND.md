@@ -191,7 +191,7 @@ o a una sub-fase:
 | Toda la pantalla, al cargar | `GET /dashboard` | `DashboardResponse {proyectosRecientes: ProyectoListItemResponse[], contadoresPorEstado: {"POR_INICIAR": n, "EN_PROCESO": n, "EN_REVISION": n, "TERMINADO": n}, notificacionesNoLeidas: number}`. **Siempre autoscoped al usuario del token** — incluso ADMINISTRADOR ve solo lo suyo acá, no hay vista "global" de todo el sistema. Los contadores son sobre el **total** de proyectos del usuario, no solo los recientes que se listan. |
 | Panel "Proyectos recientes" | mismo `proyectosRecientes` de arriba | `ProyectoListItemResponse {id, nombre, razonSocial, estado, periodo}` — click en un proyecto navega a Figura 17. |
 | Link "Ver todos los proyectos" | navega a Figura 19 | — |
-| Panel "Notificaciones" | `GET /notificaciones?page=0&size=N` (paginado) | `NotificacionResponse {id, mensaje, leido, proyectoId, faseId, creadoEn}`. Click en una notificación no leída → `PATCH /notificaciones/{id}/leer` (sin body) para marcarla. |
+| Panel "Notificaciones" | `GET /notificaciones?page=0&size=N` (paginado) | `NotificacionResponse {id, mensaje, leido, proyectoId, faseId, creadoEn, actorId, actorNombre}`. **[2026-10-02, V44]** `actorId`/`actorNombre`: quién hizo la acción que se avisa (el usuario de la sesión cuando se generó); `null` en las anteriores a esa fecha y en las del propio sistema. Click en una notificación no leída → `PATCH /notificaciones/{id}/leer` (sin body) para marcarla. |
 | Tarjeta de invitación (celeste, con Aceptar/Rechazar) | ver más abajo | **No sale de `GET /notificaciones` directo** — ver nota. |
 | Botón "Nuevo Proyecto" | navega a Figura 16 | — |
 

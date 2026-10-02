@@ -290,7 +290,7 @@ function onBorrar() {
         :invalid="!!errorNuevo"
       />
       <Message v-if="errorNuevo" severity="error" size="small" variant="simple">{{ errorNuevo }}</Message>
-      <p class="text-xs text-surface-600 dark:text-surface-400">
+      <p class="text-xs texto-secundario">
         Uno por población. La población, la ficha y el sorteo se completan después.
       </p>
     </form>

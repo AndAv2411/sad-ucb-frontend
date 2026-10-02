@@ -216,7 +216,7 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 
 type ClaveFecha =
   | 'fechaInicio'

@@ -75,7 +75,7 @@ onBeforeUnmount(() => soltarGoogle(recibir))
     />
     <p
       v-if="estado === 'error'"
-      class="text-xs text-center text-surface-600 dark:text-surface-400"
+      class="text-xs text-center texto-secundario"
       data-testid="boton-google-error"
     >
       No se pudo cargar el botón de Google. Revisa tu conexión, o entra con tu correo y contraseña.

@@ -13,6 +13,8 @@
 @import 'tailwindcss/utilities.css' layer(tailwind-utilities);
 
 @import 'primeicons/primeicons.css';
+/* El estilo «Marcado» (B2, 2026-10-02), sin capa a propósito: ver el encabezado de la hoja. */
+@import './estilo-marca.css';
 
 @plugin 'tailwindcss-primeui';
 
@@ -25,6 +27,11 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /*
+   * Las ayudas y los datos chicos (`text-xs`) pasan de 12 a 13 px (B2, 2026-10-02): «las letras apenas se ven».
+   */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
 
   /*
    * Amarillo UCB (PANTONE 116, #FFCD00 en el 400), el acento de la marca.
@@ -82,6 +89,41 @@ body,
   height: 100%;
 }
 
+/*
+ * Todo el texto un 6 % más grande (17 px de base en vez de 16), sin tocar plantillas: las medidas en `rem` escalan
+ * juntas. Parte del estilo «Marcado» (B2, 2026-10-02); las auditorías visual y de contraste lo midieron a 390 px.
+ */
+html {
+  font-size: 106.25%;
+}
+
+/*
+ * El texto secundario, en un solo lugar (B2, 2026-10-02). Antes era el par `text-surface-600 dark:text-surface-400`,
+ * repetido unas 200 veces; con el estilo «Marcado» sube un escalón de contraste en los dos temas.
+ */
+/*
+ * La etiqueta de un campo, en un solo lugar (B2 ampliado, 2026-10-02: «que resalten más las letras que dicen qué es
+ * cada campo»). Antes cada formulario repetía `text-sm font-medium text-surface-900 dark:text-surface-100`. Ahora es
+ * un poco más grande, en negrita y en el azul de la marca; el marcador de la izquierda y su reacción al foco están en
+ * `estilo-marca.css`.
+ */
+@utility etiqueta-campo {
+  font-size: 0.9375rem;
+  line-height: 1.35rem;
+  font-weight: 600;
+  color: var(--p-primary-900);
+  &:where(.app-dark, .app-dark *) {
+    color: var(--p-surface-0);
+  }
+}
+
+@utility texto-secundario {
+  color: var(--p-surface-700);
+  &:where(.app-dark, .app-dark *) {
+    color: var(--p-surface-300);
+  }
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -110,6 +152,19 @@ body {
 .ruta-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+/* Algo que llega desde abajo y se queda flotando (el aviso de cambios sin guardar, 2026-10-02). */
+.subir-enter-active,
+.subir-leave-active {
+  transition:
+    opacity var(--movimiento-normal) var(--movimiento-curva),
+    transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.subir-enter-from,
+.subir-leave-to {
+  opacity: 0;
+  transform: translateY(12px);
 }
 
 /*
@@ -212,6 +267,8 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* Sin esto, las tarjetas que entran escalonadas (estilo «Marcado») esperarían su turno igual. */
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
@@ -221,7 +278,9 @@ body {
   .ruta-enter-from,
   .ruta-leave-to,
   .lista-enter-from,
-  .lista-leave-to {
+  .lista-leave-to,
+  .subir-enter-from,
+  .subir-leave-to {
     transform: none;
   }
 }

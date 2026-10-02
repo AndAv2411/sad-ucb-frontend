@@ -15,9 +15,13 @@ import { SadUcbPreset } from '@/assets/theme'
 import { vueQueryOptions } from '@/lib/query'
 import { aplicarTemaGuardado } from '@/composables/useTema'
 import { instalarEscapeEnDialogos } from '@/lib/escapeEnDialogos'
+import { instalarContadorEnTextareas } from '@/lib/contadorTextareas'
+import { instalarSinAutocompletado } from '@/lib/sinAutocompletado'
 
 aplicarTemaGuardado()
 instalarEscapeEnDialogos()
+instalarContadorEnTextareas()
+instalarSinAutocompletado()
 
 const app = createApp(App)
 

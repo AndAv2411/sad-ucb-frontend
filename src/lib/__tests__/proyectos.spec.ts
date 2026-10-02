@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   avisosDelEquipo,
+  avisosDelEquipoConRotulo,
   faltantesDelEquipo,
   motivoBloqueoBorrarProyecto,
   motivoBloqueoCambiarRol,
@@ -192,5 +193,20 @@ describe('avisos del equipo (2026-09-30)', () => {
     expect(avisosDelEquipo({ faltaSocio: false, faltaRevisor: true })).toEqual([
       'No tiene gerente ni supervisor: el socio tendrá que revisar y también aprobar sus sub-fases.',
     ])
+  })
+
+  /** En el listado va el rótulo corto, con la frase entera a mano (2026-10-02). */
+  it('cada aviso trae un rótulo corto para el listado', () => {
+    expect(avisosDelEquipoConRotulo({ faltaSocio: true, faltaRevisor: true }).map((a) => a.rotulo)).toEqual([
+      'Sin revisor',
+      'Sin socio',
+    ])
+    expect(avisosDelEquipoConRotulo({ faltaSocio: false, faltaRevisor: true })).toEqual([
+      {
+        rotulo: 'Sin gerente ni supervisor',
+        aviso: 'No tiene gerente ni supervisor: el socio tendrá que revisar y también aprobar sus sub-fases.',
+      },
+    ])
+    expect(avisosDelEquipoConRotulo({ faltaSocio: false, faltaRevisor: false })).toEqual([])
   })
 })

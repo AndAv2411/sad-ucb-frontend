@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { destinoNotificacion, invitacionDeNotificacion } from '@/lib/notificaciones'
+import { destinoNotificacion, inicialesDe, invitacionDeNotificacion } from '@/lib/notificaciones'
 import type { Notificacion } from '@/api/notificaciones'
 import type { Invitacion } from '@/api/invitaciones'
 
@@ -11,6 +11,8 @@ function notificacion(p: Partial<Notificacion> = {}): Notificacion {
     proyectoId: 120,
     faseId: null,
     creadoEn: '2026-09-16T21:07:00.050-04:00',
+    actorId: null,
+    actorNombre: null,
     ...p,
   }
 }
@@ -77,3 +79,16 @@ describe('destinoNotificacion', () => {
     expect(destinoNotificacion(notificacion({ proyectoId: null }))).toBeNull()
   })
 })
+
+/** El círculo de quien hizo la acción en una notificación (V44, 2026-10-02). */
+describe('inicialesDe', () => {
+  it('toma las dos primeras palabras', () => {
+    expect(inicialesDe('Carlos Andrés Mamani Villarroel')).toBe('CA')
+    expect(inicialesDe('  ana   pérez ')).toBe('AP')
+  })
+
+  it('con una sola palabra, una inicial', () => {
+    expect(inicialesDe('Administrador')).toBe('A')
+  })
+})
+

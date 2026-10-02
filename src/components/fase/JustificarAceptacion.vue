@@ -28,7 +28,7 @@ function confirmar() {
     class="flex flex-col gap-1.5 rounded-md border border-primary-200 dark:border-primary-800 bg-primary-50/60 dark:bg-primary-950/40 p-3"
     data-testid="justificar"
   >
-    <label :for="idCampo" class="text-sm font-medium text-surface-900 dark:text-surface-100">
+    <label :for="idCampo" class="etiqueta-campo">
       ¿Por qué aceptas esta sugerencia?
     </label>
     <Textarea
@@ -42,7 +42,7 @@ function confirmar() {
       data-testid="campo-justificacion"
       @keydown.ctrl.enter="confirmar"
     />
-    <p class="text-xs text-surface-600 dark:text-surface-400" aria-live="polite">
+    <p class="text-xs texto-secundario" aria-live="polite">
       <template v-if="faltan">Faltan {{ faltan }} caracteres.</template>
       <template v-else>La justificación queda guardada y la ve quien revise la sub-fase.</template>
     </p>

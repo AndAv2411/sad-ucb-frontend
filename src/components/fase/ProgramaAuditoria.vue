@@ -276,8 +276,8 @@ function confirmarBorrado(p: Procedimiento) {
   })
 }
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
-const claseTenue = 'text-surface-600 dark:text-surface-400'
+const claseLabel = 'etiqueta-campo'
+const claseTenue = 'texto-secundario'
 </script>
 
 <template>

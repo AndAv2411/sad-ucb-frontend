@@ -124,17 +124,17 @@ async function enviar() {
  */
 const ejemploNota = computed(() => `87${separadorDecimal()}5`)
 
-const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+const claseLabel = 'etiqueta-campo'
 </script>
 
 <template>
   <Card>
     <template #title>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <span>Evaluación final</span>
+        <span><i class="titulo-icono pi pi-star" aria-hidden="true" />Evaluación final</span>
         <span
           v-if="filas.length"
-          class="text-xs font-normal text-surface-600 dark:text-surface-400"
+          class="text-xs font-normal texto-secundario"
         >
           {{ evaluados }} de {{ filas.length }} evaluados
         </span>
@@ -146,7 +146,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         {{ mensajeError(evaluaciones.error.value) }}
       </Message>
 
-      <p v-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
+      <p v-if="!filas.length" class="text-sm texto-secundario py-2">
         Todavía no hay otros miembros a los que evaluar.
       </p>
 
@@ -160,7 +160,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium truncate">{{ fila.miembro.nombre }}</p>
-              <p class="text-xs text-surface-600 dark:text-surface-400 truncate">
+              <p class="text-xs texto-secundario truncate">
                 {{ ETIQUETA_ROL_PROYECTO[fila.miembro.rol] }}
               </p>
             </div>
@@ -172,7 +172,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
                 severity="info"
                 class="tabular-nums"
               />
-              <span v-else class="text-xs text-surface-600 dark:text-surface-400">Sin nota</span>
+              <span v-else class="text-xs texto-secundario">Sin nota</span>
               <Button
                 :label="fila.evaluacion ? 'Cambiar' : 'Poner nota'"
                 size="small"
@@ -192,7 +192,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             >
               {{ fila.evaluacion.comentario }}
             </p>
-            <p class="text-xs text-surface-600 dark:text-surface-400 mt-1">
+            <p class="text-xs texto-secundario mt-1">
               {{ nombreDe(fila.evaluacion.evaluadoPor) }} ·
               {{ formatearFechaHora(fila.evaluacion.creadoEn) }}
             </p>
@@ -220,7 +220,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           rechaza el esquema, con el motivo a la vista.
         -->
         <CampoNumero input-id="evaluacionNota" v-model="nota" :invalid="!!errores.nota" />
-        <small class="text-xs text-surface-600 dark:text-surface-400">
+        <small class="text-xs texto-secundario">
           Para los decimales usa {{ separadorDecimal() === ',' ? 'la coma' : 'el punto' }} (ej.
           {{ ejemploNota }}).
         </small>
