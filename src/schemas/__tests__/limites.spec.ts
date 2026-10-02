@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { competidorSchema } from '@/schemas/entornoExterno'
 import { naturalezaEntidadSchema } from '@/schemas/naturalezaEntidad'
 import { miembroEquipoSchema } from '@/schemas/alcanceObjetivo'
-import { sucursalSchema } from '@/schemas/tiempoRecurso'
+import { sucursalSchema, tiempoRecursoSchema } from '@/schemas/tiempoRecurso'
+import { proyectoEditarSchema } from '@/schemas/proyecto'
 import { materialidadSchema } from '@/schemas/materialidad'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
 import * as L from '@/schemas/limites'
@@ -198,3 +199,51 @@ describe('schemas/muestreo', () => {
     expect(configuracionMuestreoSchema.safeParse(muestreo({ nombre: '  ' })).success).toBe(false)
   })
 })
+
+/**
+ * Montos con el tope de su columna `NUMERIC` (revisión de entradas, 2026-10-01): pasarse daba un 500. Límite y
+ * límite + un centavo, como el resto del archivo.
+ */
+describe('montos con el tope de su columna', () => {
+  const proyecto = (horasPresupuestadas: number) => ({
+    nombre: 'P',
+    razonSocial: 'R',
+    fechaInicio: new Date(2026, 0, 1),
+    fechaFin: new Date(2026, 5, 30),
+    horasPresupuestadas,
+    moneda: 'BOB',
+    periodo: '2026-2',
+  })
+  const tiempo = (presupuesto: number) => ({
+    presupuesto,
+    moneda: null,
+    fechaInicio: null,
+    fechaFin: null,
+    fechaTrabajoCampoInicio: null,
+    fechaTrabajoCampoFin: null,
+    fechaReunionCierreGerencia: null,
+    sucursales: [],
+    entregables: [],
+  })
+  const especifica = (saldo: number) => materialidad({ especificas: [{ cuenta: 'Caja', saldo }] })
+
+  it('horas presupuestadas: NUMERIC(8,2)', () => {
+    expect(proyectoEditarSchema.safeParse(proyecto(L.MAX_HORAS_PRESUPUESTADAS)).success).toBe(true)
+    expect(proyectoEditarSchema.safeParse(proyecto(L.MAX_HORAS_PRESUPUESTADAS + 0.01)).success).toBe(false)
+  })
+
+  it('presupuesto de 2.2: NUMERIC(12,2)', () => {
+    expect(tiempoRecursoSchema.safeParse(tiempo(L.MAX_PRESUPUESTO)).success).toBe(true)
+    expect(tiempoRecursoSchema.safeParse(tiempo(L.MAX_PRESUPUESTO + 0.01)).success).toBe(false)
+  })
+
+  it('saldo de una materialidad específica: NUMERIC(16,2)', () => {
+    expect(materialidadSchema.safeParse(especifica(1e13)).success).toBe(true)
+    expect(materialidadSchema.safeParse(especifica(1e15)).success).toBe(false)
+  })
+
+  it('nombre de un ciclo: VARCHAR(150)', () => {
+    expect(L.MAX_NOMBRE_CICLO).toBe(150)
+  })
+})
+

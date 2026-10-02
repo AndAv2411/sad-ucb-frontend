@@ -9,6 +9,7 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import { useEvaluaciones, useGuardarEvaluacion } from '@/composables/useEvaluaciones'
 import { useMiembros } from '@/composables/useProyectos'
+import { useAuthStore } from '@/stores/auth'
 import { evaluacionSchema } from '@/schemas/evaluacion'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -41,12 +42,19 @@ const evaluaciones = useEvaluaciones(() => props.proyectoId)
 const { data: miembros } = useMiembros(toRef(props, 'proyectoId'))
 const guardar = useGuardarEvaluacion(() => props.proyectoId)
 
-/** Una fila por miembro, con su nota si ya la tiene. */
+const auth = useAuthStore()
+
+/**
+ * Una fila por miembro, con su nota si ya la tiene. Sin la persona que evalúa: nadie se pone nota a sí mismo (el
+ * backend lo rechaza desde el 2026-10-01).
+ */
 const filas = computed(() =>
-  (miembros.value ?? []).map((m) => ({
-    miembro: m,
-    evaluacion: evaluaciones.data.value?.find((e) => e.usuarioId === m.usuarioId) ?? null,
-  })),
+  (miembros.value ?? [])
+    .filter((m) => m.usuarioId !== auth.usuario?.id)
+    .map((m) => ({
+      miembro: m,
+      evaluacion: evaluaciones.data.value?.find((e) => e.usuarioId === m.usuarioId) ?? null,
+    })),
 )
 
 const evaluados = computed(() => filas.value.filter((f) => f.evaluacion).length)
@@ -64,7 +72,10 @@ const comentario = ref('')
 const errores = ref<Record<string, string>>({})
 const errorServidor = ref('')
 
-function abrir(fila: { miembro: Miembro; evaluacion: { nota: number; comentario: string | null } | null }) {
+function abrir(fila: {
+  miembro: Miembro
+  evaluacion: { nota: number; comentario: string | null } | null
+}) {
   destinatario.value = fila.miembro
   nota.value = fila.evaluacion?.nota ?? null
   comentario.value = fila.evaluacion?.comentario ?? ''
@@ -121,24 +132,22 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <template #title>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <span>Evaluación final</span>
-        <span v-if="filas.length" class="text-xs font-normal text-surface-600 dark:text-surface-400">
+        <span
+          v-if="filas.length"
+          class="text-xs font-normal text-surface-600 dark:text-surface-400"
+        >
           {{ evaluados }} de {{ filas.length }} evaluados
         </span>
       </div>
     </template>
 
     <template #content>
-      <Message
-        v-if="evaluaciones.isError.value"
-        severity="error"
-        :closable="false"
-        class="mb-3"
-      >
+      <Message v-if="evaluaciones.isError.value" severity="error" :closable="false" class="mb-3">
         {{ mensajeError(evaluaciones.error.value) }}
       </Message>
 
       <p v-if="!filas.length" class="text-sm text-surface-600 dark:text-surface-400 py-2">
-        El proyecto todavía no tiene miembros a los que evaluar.
+        Todavía no hay otros miembros a los que evaluar.
       </p>
 
       <ul v-else class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">
@@ -210,14 +219,10 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           que en un campo de notas es el peor error posible. Fuera de rango lo
           rechaza el esquema, con el motivo a la vista.
         -->
-        <CampoNumero
-          input-id="evaluacionNota"
-          v-model="nota"
-          :invalid="!!errores.nota"
-        />
+        <CampoNumero input-id="evaluacionNota" v-model="nota" :invalid="!!errores.nota" />
         <small class="text-xs text-surface-600 dark:text-surface-400">
-          Para los decimales usa {{ separadorDecimal() === ',' ? 'la coma' : 'el punto' }}
-          (ej. {{ ejemploNota }}).
+          Para los decimales usa {{ separadorDecimal() === ',' ? 'la coma' : 'el punto' }} (ej.
+          {{ ejemploNota }}).
         </small>
         <Message v-if="errores.nota" severity="error" size="small" variant="simple">
           {{ errores.nota }}

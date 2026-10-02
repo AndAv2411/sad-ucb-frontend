@@ -34,9 +34,16 @@ implementaron en seis lotes (detalle en las notas del final, entradas del 2026-0
    observaciones descargables en `.txt`.
 
 Además, el mismo día: **Continuar con Google** (V40), sin límite de dominio, con confirmación antes de crear una
-cuenta y «Definir contraseña» para las cuentas creadas con Google. Falta probar el ingreso real en un navegador.
+cuenta y «Definir contraseña» para las cuentas creadas con Google. Probado en un navegador real el 2026-10-01.
 
-**Sin commitear**: todo lo del 2026-09-30, en los tres repos (último commit del frontend: `26ddabb`).
+**1 de octubre:** población del muestreo desde CSV, las cuatro auditorías automáticas en cero (scripts en
+`scripts/auditorias/`), 2.2 con los datos del proyecto, revisión de entradas (path traversal y topes de columna) y las
+reglas de fechas, ciclos y textos. Detalle en las notas del final.
+
+**Siguiente: las observaciones del Dr. Mendoza del 2026-10-01.** Plan en la sección «Próximo: observaciones del
+Dr. Mendoza», justo antes del plan de sprints.
+
+**Sin commitear**: todo lo del 2026-09-30 y del 2026-10-01, en los tres repos (último commit del frontend: `26ddabb`).
 
 **Las 12 sub-fases tienen pantalla**, y todas menos la 5.1 tienen su contenido propio. Formulario en 1.1, 1.2, 2.1,
 2.2, 4.1, 4.3 y 5.3 (programa de auditoría, con sugerencias de IA); subida de archivos por ciclo en 3.1 y 3.2; los
@@ -69,25 +76,28 @@ proyecto, el diccionario y la bitácora.
 `type-check`, `lint` y el build, **en verde desde el 2026-09-22**, y lo comprueba solo la
 **integración continua** (`.github/workflows/ci.yaml`) en cada push y PR a `main`: lint sin `--fix`,
 tipos, tests y build. Prettier **no** está en la CI: 19 archivos ya estaban sin formatear y no forma
-parte de `npm run lint`. Cuatro auditorías automáticas, todas en cero:
+parte de `npm run lint`. Cuatro auditorías automáticas, **todas en cero el 2026-10-01**, guardadas en
+**`scripts/auditorias/`** (antes vivían en el scratchpad y se perdieron; cómo correrlas, en `pantallas.mjs`).
+`preparar.mjs` arma un proyecto de prueba con el administrador como Socio (pantallas editables y con firmas), un
+muestreo sorteado y una cuenta con contraseña temporal; las cuatro recorren las **24 pantallas** de hoy:
 
-- **Visual** — 21 pantallas × 2 anchos × 2 temas: sin desbordes, sin blancos de clic bajo 24 px, sin
-  texto bajo 11 px, consola limpia (`scratchpad/auditar.mjs`)
-- **Contraste** — los ~1.100 textos de las 21 pantallas en los dos temas, contra WCAG AA. Partió de
-  **464 incumplimientos** y quedó en **0** (`scratchpad/contraste.mjs`)
-- **Teclado** — 123 paradas de tabulación con indicador de foco, y los 5 diálogos atrapando el foco
-  y cerrando con Escape (`scratchpad/teclado.mjs`)
-- **Movimiento** — 13 pantallas **con y sin `prefers-reduced-motion`**: nada queda atascado
-  invisible, ninguna clase de transición se cuelga, ninguna animación pasa de 300 ms
-  (`scratchpad/movimiento.mjs`)
+- **Visual** — 24 pantallas × 2 anchos × 2 temas: sin desbordes, sin blancos de clic bajo 24 px, sin
+  texto bajo 11 px, consola limpia (`auditar.mjs`)
+- **Contraste** — unos 3.000 textos en los dos temas, contra WCAG AA (`contraste.mjs`). El texto sobre el
+  degradado del login no se puede medir con el color de fondo: el script lo lista aparte y se calculó a mano contra
+  los extremos del degradado (mínimo 5,45:1, el amarillo «UCB»)
+- **Teclado** — 285 paradas de tabulación en 13 pantallas con indicador de foco, y 8 diálogos atrapando el
+  foco y cerrando con Escape (`teclado.mjs`)
+- **Movimiento** — las 24 pantallas **con y sin `prefers-reduced-motion`**: nada queda atascado
+  invisible, ninguna clase de transición se cuelga, ninguna animación pasa de 300 ms (`movimiento.mjs`)
 
-> **Las cuatro auditorías cubren 21 pantallas, y desde el 2026-09-21 hay 23:** la **Bitácora**
-> (`/auditoria`) y **Define tu contraseña** (`/definir-password`) son posteriores y no pasaron por
-> ellas. Las dos se verificaron a mano —sin desborde a 375 px, consola limpia, contraste del tema
-> oscuro a ojo— pero **no están medidas**. Si se vuelven a correr los scripts del scratchpad, hay que
-> sumar las dos rutas. Ojo con `/definir-password`: para llegar hace falta una cuenta con la marca
-> `passwordTemporal` puesta, así que el script tiene que restablecerle la contraseña a un usuario
-> descartable antes de navegar.
+Lo que encontró la pasada del 2026-10-01, corregido: el encabezado del proyecto se salía 199 px en el celular
+(`PageHeader` ahora deja bajar las acciones a otra línea); los atajos «Bases habituales» de 4.1 medían 22 px; y con la
+paleta UCB (el fondo de página es el gris 50, no blanco) los botones secundarios, el rojo de «Borrar proyecto» y el
+celeste de «Revisado» quedaban en 4,29:1 — corregidos en `theme.ts`. Más dos grises de 4.1 en oscuro. Dos falsos
+positivos del medidor, también corregidos: el degradado del login y el anillo de foco de los Checkbox (lo dibuja la
+caja vecina, no el `<input>`). **No cubiertas**: las pantallas de una cuenta creada con Google (el aviso de
+contraseña y «Definir contraseña con Google» en el perfil), porque el script no puede obtener un ID token real.
 
 **Guardas automáticas que conviene conocer antes de tocar plantillas**
 (`src/components/__tests__/invariantesDeFormulario.spec.ts`): fallan si aparece un campo sin `id` ni
@@ -215,6 +225,55 @@ son en realidad enum fijo / texto libre respectivamente; los botones de IA van a
 | **Estructura** | Una carpeta por área bajo `views/` y bajo `api/`. Componentes de dominio en `components/<area>/`. |
 
 ---
+
+## Próximo: observaciones del Dr. Mendoza (2026-10-01)
+
+Reunión de revisión del 2026-10-01; el registro se mandó por correo a los docentes. Son trece observaciones y
+ninguna es un defecto. Van en bloques ordenados por dependencia y por lo que más se nota, con el mismo criterio que
+los sprints de abajo: cada bloque deja todo compilando, con tests y verificado contra el backend real. Un commit por
+bloque, para poder volver a cualquiera.
+
+**Antes de empezar:** commitear lo pendiente de los tres repos; pedir a auditoría la base para la IA de 5.1 (lo
+único que depende de afuera, y lo que más puede tardar); responder las decisiones de abajo.
+
+| Bloque | Contenido | Tamaño | Por qué en este lugar |
+|---|---|---|---|
+| **B1 Cambios rápidos** | 4.3: «Estrategia de auditoría» en vez de «de control» (rótulos y prompt de la IA; el campo `estrategiaControl` de la API no cambia) · 4.3: justificación del nivel de riesgo (campo nuevo; la IA de riesgos también la propone) · «Enfoque de la auditoría» | chico | Sin dependencias; deja un primer avance para mostrar |
+| **B2 Base visual** | Diagnóstico medido y propuesta con capturas antes/después, que se aprueba antes de aplicarla a todo · tipografía y pesos, texto secundario más oscuro, profundidad en las superficies, color por fase, animaciones de respuesta en los campos · revisar la regla 4 de estilo (movimiento): se mantienen el tope de 300 ms y `prefers-reduced-motion` | grande | Es la crítica más insistente y es global: lo que se construya después nace con el estilo nuevo en vez de rehacerse |
+| **B3 Gráficos y paneles** | Librería de gráficos (hoy no hay ninguna: el mapa de calor está hecho a mano) · 4.3: barras por nivel de riesgo y ciclo · panel gerencial del administrador y panel del proyecto (ideas abajo) | mediano | Usa la paleta de B2; cada bloque siguiente suma su indicador al panel |
+| **B4 Fase 3** | 3.1: preguntas del cuestionario por ciclo, que revisores y socio aprueban o rechazan una por una, con motivo (sin Sí / No / No aplica) · las aprobadas pasan también como contexto a la IA de riesgos, que hoy lee los archivos de 3.1 · 3.2: draw.io embebido, servido desde un Docker propio, guardado por ciclo como PNG que lleva el diagrama adentro (se ve en cualquier lado y se vuelve a editar), con las versiones de siempre | grande | Lo más pedido en lo funcional, y lo que más decisiones necesita |
+| **B5 Notas y tareas por sub-fase** | Nota dirigida a un miembro o a uno mismo, visible solo para quien la manda y quien la recibe · quien la recibe la marca como lista · varias por sub-fase, en una ventana desde el encabezado · aviso en la campana · «Mis tareas» en el panel | mediano | Transversal e independiente; reusa las notificaciones |
+| **B6 Muestreo 4.2** | Semilla principal y semilla de prueba: el sorteo de prueba no reemplaza la muestra · filtros y orden por columna en la tabla de población, resueltos en el servidor (hay poblaciones de 50.000 registros) | mediano | Aislado; lo más pesado es filtrar y ordenar sobre `datos` (JSONB) |
+| **B7 Fase 5 e IA** | 5.3: ciclo o cuenta, uno de los dos, y el prompt de procedimientos (`sad-ucb-ia/app/procedimientos.py`) · 5.1: formulario de asuntos clave (lo que hace la empresa / lo que dice la norma / lo que hace el auditor) · sugerencias de IA para 5.1 con la base de auditoría | grande | La IA de 5.1 depende de la base externa: va al final para darle tiempo a llegar |
+| **B8 Cierre** | Las cuatro auditorías automáticas, el ensayo de punta a punta con los flujos nuevos, `GUIA_FRONTEND`/`HANDOFF`/`NEXT_STEPS`, correo de avance a los docentes | chico | — |
+
+**Después: tanda C, el manual de usuario.** Va al final a propósito: con el cambio visual de B2, cualquier captura
+tomada antes habría que rehacerla.
+
+**Sobre B2.** El doctor vio el sistema proyectado. Los grises que pasan WCAG AA en un monitor se lavan en un
+proyector, y eso explicaría «las letras apenas se ven» aunque la auditoría de contraste dé cero. Conviene probar la
+propuesta también proyectada.
+
+**Decisiones pendientes.** No bloquean empezar; cada una hace falta en su bloque:
+1. (B1) ¿Dónde va «Enfoque de la auditoría»: en 2.1, junto al objetivo y el alcance, o al cierre de 4.3, después de
+   evaluar los riesgos? ¿Texto libre, o una lista (basado en riesgos / sustantivo / de cumplimiento / combinado) con
+   una descripción?
+2. (B2) ¿Alguna aplicación o sitio cuyo estilo sirva de referencia?
+3. (B4) Cuestionario: ¿preguntas por ciclo? ¿Una rechazada se corrige y vuelve a revisión? ¿Se puede firmar la
+   sub-fase con preguntas pendientes o rechazadas? ¿Siguen los archivos de cuestionario que hoy se suben?
+4. (B6) Semilla principal: ¿una por muestreo, como hoy, o una del proyecto para todos sus muestreos? ¿El sorteo de
+   prueba se guarda o solo se muestra?
+5. (B7) 5.3: ¿la cuenta es texto libre o se elige de una lista, por ejemplo las cuentas de 4.1? ¿Es obligatorio
+   elegir una de las dos?
+6. (B7) 5.1: ¿varios asuntos clave por proyecto, cada uno con los tres campos?
+
+**Ideas para los paneles (B3, a elegir).**
+- Administrador: proyectos por estado y período; avance de las sub-fases de todos los proyectos; en qué sub-fases se
+  concentran las observaciones; días entre «preparado» y la revisión; cuántos riesgos y procedimientos vinieron de
+  la IA; actividad por semana, de la bitácora.
+- Proyecto: avance por fase y firmas pendientes por persona; tareas abiertas por persona (con B5); en 4.3, riesgos
+  por nivel y ciclo, por manejo del riesgo, y propios frente a sugeridos por la IA; en 4.2, qué parte del monto de la
+  población cubre la muestra (diseño de la muestra, no evaluación de resultados).
 
 ## Plan de trabajo (sprints ordenados por dependencia)
 
@@ -4066,7 +4125,7 @@ Verificado: 852 tests, tipos y lint en verde; backend 486/486.
 Verificado: 857 tests, tipos y lint en verde; backend 492/492; ensayo 139/139. En el navegador (proyecto 233, con un
 muestreo de prueba que después se borró): los dos botones de descarga responden 200, mirado en la red.
 
-### 2026-09-30 — PENDIENTE (aprobado por el autor, a retomar cuando avise): compatibilidad de poblaciones en el muestreo
+### 2026-09-30 — (HECHO el 2026-10-01, ver la entrada siguiente) compatibilidad de poblaciones en el muestreo
 
 Probado con 12 planillas contra el backend real (scripts en el scratchpad de la sesión: `poblaciones/generar.py` y
 `probar.py`). **Paso 1, defectos:** números largos en formato General se guardan como «1,23457E+12» (NIT, cuentas);
@@ -4076,3 +4135,113 @@ rechaza el archivo; sin columna de monto, las observaciones marcan todo «sin sa
 combinadas («suelen ser totales»); filas ocultas sin aviso; importar 50.000 filas tarda 52 s (inserts uno a uno).
 **Paso 2, diseño:** guardar todas las columnas originales de cada registro y mostrarlas en la población y en el Excel
 del resultado; usar los nombres de columna del Excel en vez de «Cliente»/«Saldo».
+
+### 2026-10-01 — Muestreo: poblaciones de cualquier tipo (backend V42)
+
+Hecho el plan de la entrada anterior, los dos pasos. Probado contra el backend real con las 12 planillas
+(`poblaciones/generar.py` y `probar.py` en el scratchpad): **todas entran bien**. Inventario con fila TOTAL: 40
+registros y total correcto (antes 41 y el doble); facturas con «US$», N° de 11 cifras y NIT de 13: completos (antes
+rechazo o datos corruptos); activos fijos con descripciones largas: recortadas con aviso; contratos sin monto: sin
+observaciones de ruido; reporte con subtotales, «-» y paréntesis: 6 cuentas y 4 subtotales avisados; celdas
+combinadas: 15 de 15 (antes 5); filas ocultas: avisadas; 50.000 registros: 8 s (antes 52).
+
+Frontend:
+- `api/muestreo`: `ValorCelda`, `EtiquetasPoblacion`, `datos` en cada registro, `columnas`/`etiquetas` en la población y
+  el resultado, y los cuatro avisos nuevos del resumen de importación.
+- `lib/muestreo`: `columnasDeLaPoblacion` (las del Excel o, para poblaciones anteriores, las cuatro de siempre) y
+  `formatearCelda` (importe como monto, enteros sin separador, «—» para un importe vacío).
+- `MuestreoPoblacion` y `MuestreoResultado`: tablas con las columnas del Excel y sus nombres (con desplazamiento
+  horizontal); el total se llama «Total de «<columna>»» y no se muestra sin importe; avisos de totales saltados, filas
+  ocultas, celdas combinadas y valores recortados. El mapeo dice «descripción (cliente, artículo, nombre…)» e «importe
+  (saldo, valor, monto…)».
+
+Verificado: 864 tests, tipos y lint en verde; backend 505/505; ensayo 139/139; en el navegador, la población y la
+muestra de un inventario con sus columnas (Código, Descripción, Unidad, Cantidad, Costo unitario, Valor total).
+
+### 2026-10-01 — Muestreo: población desde un CSV
+
+Pedido del autor («creo que puede servir lo de csv»): muchos sistemas contables exportan CSV y antes había que pasarlo
+por Excel. El backend lo convierte en una hoja (`CsvComoExcel`), así que el contrato no cambia. Frontend:
+`MuestreoPoblacion` acepta `.csv` (selector, validación de la extensión, nombre sugerido sin la extensión, mensaje de
+error y botón «Cargar población (Excel o CSV)»); `MuestreoPoblacionCarga.spec` suma el CSV aceptado y el PDF rechazado.
+
+Verificado: 866 tests, tipos y lint en verde; backend 512/512.
+
+
+### 2026-10-01 — Auditorías automáticas otra vez, y 2.2 con los datos del proyecto
+
+**Auditorías.** Las cuatro, sobre las 24 pantallas de hoy, quedaron en cero; resumen y lo corregido en la sección
+«Calidad medida» de arriba. Los scripts ahora viven en `scripts/auditorias/`.
+
+**Fecha de inicio de hoy en adelante** (pedido del autor). Al crear un proyecto, el inicio no puede ser anterior a hoy
+(`proyectoSchema` y `:min-date="hoy()"`). Al editarlo, y en 2.2, sí se puede **conservar** una fecha anterior que ya
+estaba fijada —la guardada, o la del proyecto—: si no, un encargo que ya empezó no se podría volver a guardar
+(`minimoParaInicio` y `errorInicioAnterior` en `lib/fecha`). El backend no lo valida: depende de la fecha del día y los
+datos de prueba y los tests del backend usan fechas pasadas. El diálogo de edición del proyecto no mostraba el error de
+la fecha de inicio; ahora sí.
+
+**2.2 trae lo del proyecto.** Si la sub-fase nunca se guardó (`version: null`), el inicio, el fin y la moneda salen de
+los datos del encargo, con un aviso. Es una propuesta: no se guarda sola ni cuenta como cambio para el aviso al salir,
+pero **sí se guarda antes de preparar**, para que lo firmado sea lo que se veía (`guardarAlPreparar`, opción nueva de
+`useCambiosSinGuardar`). Las horas presupuestadas no se traen: 2.2 pide un presupuesto en dinero, no horas.
+
+Tests: `RangosDeFecha.spec` (+7: hoy, fecha guardada en el pasado, inicio escrito a mano, los valores del proyecto y
+cuándo no se traen) y `proyecto.spec` (+2). Verificado: 877 tests, tipos y lint en verde; en el navegador, 2.2 con las
+fechas traídas y salir sin tocar nada no pide confirmación.
+
+### 2026-10-01 — Revisión de entradas: casos que no deberían ser posibles
+
+Pedido del autor. Se probaron ~90 casos contra el backend real (scripts `sondeo.mjs` y `sondeo2.mjs`, fuera del repo)
+y después qué deja pasar cada pantalla. Lo más serio era de seguridad: **el nombre de un archivo subido se usaba tal
+cual para armar la ruta en disco**, así que un `../../x.pdf` armado a mano escribía fuera de la carpeta (verificado:
+terminó en `proyecto/256/etc/`). Corregido en el backend, con detalle en su `NEXT_STEPS`.
+
+Alcanzables **desde la pantalla**, corregidos acá:
+- Cuatro **500**: horas del proyecto ≥ 1.000.000, presupuesto de 2.2 ≥ 10.000 millones, saldo de una materialidad
+  específica enorme y nombre de ciclo de más de 150. Topes nuevos en `schemas/limites` (`MAX_HORAS_PRESUPUESTADAS`,
+  `MAX_PRESUPUESTO`, `MAX_SALDO_ESPECIFICO`, `MAX_NOMBRE_CICLO`), en los esquemas y en el campo del ciclo.
+- **Evaluarse a sí mismo**: `PanelEvaluaciones` ya no lista a quien evalúa.
+
+Decisiones que quedan para el autor (no se tocaron):
+- Textos **sin tope en el backend**: descripción, estrategia y comentarios de un riesgo, y los cinco campos de un
+  hallazgo aceptan 100.000 caracteres o más. El frontend los corta en 5000; el backend no (sí lo hace en las fases 1
+  y 2 desde el 2026-09-21).
+- Un hallazgo totalmente vacío se puede crear por API (la pantalla lo impide; está documentado como deliberado).
+- 4.1 por API: rango PIE con el mínimo mayor que el máximo, y una materialidad de desempeño mayor que la global. La
+  pantalla no deja armar ninguno de los dos.
+- Fechas absurdas: un proyecto del año 0001 o que termina en 9999. Ni el backend ni el calendario ponen techo.
+- Dos ciclos que solo difieren en mayúsculas o espacios («Compras» y «compras ») conviven; el mismo nombre exacto sí
+  se rechaza.
+- El contenido de un archivo no se compara con su tipo: un ejecutable declarado como PDF, o HTML declarado como PNG, se
+  aceptan. El riesgo es bajo (las descargas llevan `X-Content-Type-Options: nosniff` y se bajan como Blob), pero se
+  podría verificar la firma de los primeros bytes.
+- La misma cuenta en dos materialidades específicas, el mismo competidor dos veces o la misma aserción repetida se
+  aceptan.
+
+Verificado: 881 tests, tipos y lint en verde (`limites.spec` +4); backend 530/530.
+
+### 2026-10-01 — Revisión de entradas: decisiones del autor aplicadas
+
+Decisiones del autor sobre la lista de pendientes de la revisión de entradas:
+- **Tope de 5000 en el backend** para los textos libres que no lo tenían: descripción, estrategia y comentarios de un
+  riesgo, los cinco campos de un hallazgo, el comentario de una evaluación y el de una observación (`@Size` con
+  `Limites.MAX_TEXTO_LARGO`). El comentario de «Observado» tampoco tenía tope en la pantalla: ahora sí.
+- **Fechas razonables** (`FechasRazonables` en el backend, `PISO_FECHAS`/`techoFechas`/`DURACION_MAXIMA_ANIOS` en
+  `lib/fecha`): ninguna fecha antes del 01/01/2000 ni más de 10 años después de hoy, y un rango —el encargo, el
+  trabajo de campo— dura como mucho 5 años. Se aplica al alta y la edición del proyecto y a las cinco fechas de 2.2.
+  Los calendarios lo muestran (`topesDeRango`) y los esquemas lo validan. Los números son una propuesta, fáciles de
+  cambiar: están en un solo lugar por lado.
+- **Ciclos con el mismo nombre sin importar mayúsculas, tildes ni espacios** («Compras», «compras », «Cómpras»):
+  `NombreComparable` en el backend (409 que nombra al ciclo existente, también al renombrar) y `nombreComparable` /
+  `cicloConElMismoNombre` en `lib/ciclos`, que avisa antes de enviar. El nombre se guarda sin espacios de más.
+  Renombrar un ciclo a una variante de sí mismo está permitido.
+- **Valores fuera de los rangos PIE: se quedan como están**, a propósito: puede haber casos en que se prefiera otro
+  criterio. Lo mismo la materialidad de desempeño respecto de la global.
+
+Siguen abiertos de esa lista: el hallazgo vacío por API, el contenido de un archivo contra su tipo, y las repeticiones
+(cuenta específica, competidor, aserción).
+
+Tests: `RangosDeFecha.spec` (actualizado a los topes nuevos, +1), `fecha.spec` (+3), `ciclos.spec` (+3). Verificado:
+891 tests, tipos y lint en verde; backend 536/536; contra el servidor real, el año 0001, el 9999, un encargo de 6 años,
+« cómpras » junto a «Compras» y un hallazgo de 5001 caracteres responden 400/409.
+

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MONEDAS, ROLES_PROYECTO, proyectoEditarSchema, proyectoSchema } from '@/schemas/proyecto'
 import { ROLES_OPERATIVO, ROLES_REVISOR } from '@/types/domain'
 
@@ -30,9 +30,32 @@ function errorDe(data: unknown, campo: string): string | undefined {
   return r.error.issues.find((i) => i.path[0] === campo)?.message
 }
 
+// "Hoy" fijo antes del inicio de `base`: el alta no acepta un inicio anterior a hoy.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2025, 11, 15, 10, 0))
+})
+afterEach(() => vi.useRealTimers())
+
 describe('schemas/proyecto', () => {
   it('acepta un proyecto válido', () => {
     expect(proyectoSchema.safeParse(base).success).toBe(true)
+  })
+
+  /** Pedido del autor (2026-10-01): lo que se planifica empieza de hoy en adelante. */
+  it('rechaza un inicio anterior a hoy, pero acepta que sea hoy', () => {
+    expect(errorDe({ ...base, fechaInicio: new Date(2025, 11, 14) }, 'fechaInicio')).toBe(
+      'La fecha de inicio no puede ser anterior a hoy',
+    )
+    expect(errorDe({ ...base, fechaInicio: new Date(2025, 11, 15) }, 'fechaInicio')).toBeUndefined()
+  })
+
+  /** Al editar, la regla la aplica el diálogo con la fecha que el proyecto ya tenía (`minimoParaInicio`). */
+  it('la edición no rechaza por sí sola un inicio pasado', () => {
+    const { rolCreador: _, ...edicion } = base
+    expect(
+      proyectoEditarSchema.safeParse({ ...edicion, fechaInicio: new Date(2025, 0, 1) }).success,
+    ).toBe(true)
   })
 
   /**

@@ -76,6 +76,8 @@ beforeEach(() => {
       partidasEspecificas: 3,
       sorteados: 25,
       elementos: [],
+      columnas: null,
+      etiquetas: null,
     }
   })
 })

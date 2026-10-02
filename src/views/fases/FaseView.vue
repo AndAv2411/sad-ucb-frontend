@@ -194,6 +194,7 @@ const subtitulo = computed(() => {
       <TiempoRecursoForm
         v-else-if="contenido.formulario === 'tiempo-recurso'"
         :fase-id="faseId"
+        :proyecto-id="proyectoId"
         :bloqueado="bloqueado"
       />
 

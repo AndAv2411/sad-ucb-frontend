@@ -20,6 +20,12 @@ export interface FormularioRegistrado {
   hayCambios: () => boolean
   /** Guarda sin toast de éxito; `false` si no se pudo (validación, conflicto, red). */
   guardar: () => Promise<boolean>
+  /**
+   * Hay algo en pantalla que no está guardado pero **no** cuenta como cambio para avisar al salir: valores que el
+   * formulario propuso solo (2.2 trae las fechas del proyecto). Se guarda igual antes de preparar, para que lo que se
+   * firma sea lo que se veía.
+   */
+  guardarAlPreparar?: () => boolean
 }
 
 /** Resultado de guardar lo pendiente antes de preparar. */
@@ -42,7 +48,7 @@ export function crearRegistroFormularios(): RegistroFormularios {
     },
     hayCambios: () => [...formularios].some((f) => f.hayCambios()),
     async guardarPendientes() {
-      const pendientes = [...formularios].filter((f) => f.hayCambios())
+      const pendientes = [...formularios].filter((f) => f.hayCambios() || f.guardarAlPreparar?.())
       if (!pendientes.length) return 'sin-cambios'
       // Uno por uno y cortando en el primer fallo: si uno no se pudo guardar,
       // no hay que preparar, y seguir guardando los demás no cambia eso.
@@ -87,7 +93,11 @@ export function proveerFormulariosDeFase(): RegistroFormularios {
  * Se llama **antes** del `watch` de sembrado: ese `watch` es `immediate` y usa
  * `marcarGuardado`.
  */
-export function useCambiosSinGuardar(form: object, guardar: () => Promise<boolean>) {
+export function useCambiosSinGuardar(
+  form: object,
+  guardar: () => Promise<boolean>,
+  opciones: { guardarAlPreparar?: () => boolean } = {},
+) {
   const serializar = () => JSON.stringify(form)
   const instantanea = ref(serializar())
   const hayCambios = computed(() => serializar() !== instantanea.value)
@@ -98,7 +108,11 @@ export function useCambiosSinGuardar(form: object, guardar: () => Promise<boolea
 
   const registro = inject(CLAVE, null)
   if (registro) {
-    const quitar = registro.registrar({ hayCambios: () => hayCambios.value, guardar })
+    const quitar = registro.registrar({
+      hayCambios: () => hayCambios.value,
+      guardar,
+      guardarAlPreparar: opciones.guardarAlPreparar,
+    })
     onBeforeUnmount(quitar)
   }
 

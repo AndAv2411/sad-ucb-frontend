@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest'
-import { aFechaIso, deFechaIso, formatearFecha, formatearFechaHora } from '@/lib/fecha'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  aFechaIso,
+  deFechaIso,
+  errorDuracion,
+  errorFechaFueraDeRango,
+  formatearFecha,
+  formatearFechaHora,
+  topesDeRango,
+} from '@/lib/fecha'
 
 /**
  * Formateo de fechas.
@@ -141,5 +149,47 @@ describe('deFechaIso', () => {
     expect(deFechaIso(undefined)).toBeNull()
     expect(deFechaIso('')).toBeNull()
     expect(deFechaIso('2026-01-01T10:00:00Z')).toBeNull()
+  })
+})
+
+/** Piso, techo y duración máxima (pedido del autor, 2026-10-01). "Hoy" fijo: el techo depende de la fecha. */
+describe('fechas razonables', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 1, 12, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('ninguna fecha antes del 01/01/2000 ni después de diez años desde hoy', () => {
+    expect(errorFechaFueraDeRango(new Date(2000, 0, 1))).toBeNull()
+    expect(errorFechaFueraDeRango(new Date(1999, 11, 31))).toBe(
+      'No puede ser anterior al 01/01/2000',
+    )
+    expect(errorFechaFueraDeRango(new Date(2036, 9, 1))).toBeNull()
+    expect(errorFechaFueraDeRango(new Date(2036, 9, 2))).toBe(
+      'No puede ser posterior al 01/10/2036',
+    )
+    expect(errorFechaFueraDeRango(null)).toBeNull()
+  })
+
+  it('un rango dura hasta cinco años justos', () => {
+    expect(errorDuracion(new Date(2026, 0, 1), new Date(2031, 0, 1))).toBeNull()
+    expect(errorDuracion(new Date(2026, 0, 1), new Date(2031, 0, 2))).toBe(
+      'No puede durar más de 5 años',
+    )
+    expect(errorDuracion(new Date(2026, 0, 1), null)).toBeNull()
+  })
+
+  it('los topes del calendario combinan la otra punta, el piso, el techo y la duración', () => {
+    const t = topesDeRango(new Date(2033, 0, 1), null)
+    expect(t.finMin).toEqual(new Date(2033, 0, 1))
+    // Cinco años después del inicio sería 2038: manda el techo.
+    expect(t.finMax).toEqual(new Date(2036, 9, 1))
+    expect(t.inicioMin).toEqual(new Date(2000, 0, 1))
+
+    const u = topesDeRango(null, new Date(2030, 5, 30), new Date(2026, 9, 1))
+    // Cinco años antes del fin sería 2025: manda el mínimo propio (hoy).
+    expect(u.inicioMin).toEqual(new Date(2026, 9, 1))
+    expect(u.inicioMax).toEqual(new Date(2030, 5, 30))
   })
 })

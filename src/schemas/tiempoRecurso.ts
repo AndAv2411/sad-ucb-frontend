@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { MAX_NOMBRE_SUCURSAL, maximo } from '@/schemas/limites'
+import { MAX_NOMBRE_SUCURSAL, MAX_PRESUPUESTO, maximo } from '@/schemas/limites'
+import { errorDuracion, errorFechaFueraDeRango } from '@/lib/fecha'
 
 /**
  * Sub-fase 2.2 — Tiempo y recursos (Figura 24).
@@ -28,6 +29,7 @@ export const tiempoRecursoSchema = z
     presupuesto: z
       .number({ error: 'Debe ser un número' })
       .min(0, 'No puede ser negativo')
+      .max(MAX_PRESUPUESTO, 'No puede superar 9.999.999.999,99')
       .nullable(),
     moneda: z.enum(['BOB', 'USD']).nullable(),
     fechaInicio: z.date().nullable(),
@@ -52,5 +54,34 @@ export const tiempoRecursoSchema = z
       path: ['fechaTrabajoCampoFin'],
     },
   )
+  // Piso, techo y duración máxima (2026-10-01), iguales que en el backend (`FechasRazonables`).
+  .superRefine((d, ctx) => {
+    const FECHAS = [
+      'fechaInicio',
+      'fechaFin',
+      'fechaTrabajoCampoInicio',
+      'fechaTrabajoCampoFin',
+      'fechaReunionCierreGerencia',
+    ] as const
+    for (const clave of FECHAS) {
+      const error = errorFechaFueraDeRango(d[clave])
+      if (error) ctx.addIssue({ code: 'custom', path: [clave], message: error })
+    }
+    const encargo = errorDuracion(d.fechaInicio, d.fechaFin)
+    if (encargo)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fechaFin'],
+        message: `El encargo ${encargo.toLowerCase()}`,
+      })
+    const campo = errorDuracion(d.fechaTrabajoCampoInicio, d.fechaTrabajoCampoFin)
+    if (campo) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fechaTrabajoCampoFin'],
+        message: `El trabajo de campo ${campo.toLowerCase()}`,
+      })
+    }
+  })
 
 export type TiempoRecursoForm = z.infer<typeof tiempoRecursoSchema>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
@@ -17,7 +17,7 @@ import { invitarAProyecto } from '@/api/invitaciones'
 import { MONEDAS, ROLES_PROYECTO, proyectoSchema } from '@/schemas/proyecto'
 import { mensajeError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
-import { aFechaIso } from '@/lib/fecha'
+import { aFechaIso, hoy, topesDeRango } from '@/lib/fecha'
 import { periodoActual } from '@/lib/periodo'
 import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/domain'
 
@@ -130,6 +130,9 @@ async function onSubmit() {
 }
 
 const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
+
+/** Topes del calendario: de hoy en adelante, cada punta por la otra, techo de diez años y encargo de hasta cinco. */
+const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()))
 </script>
 
 <template>
@@ -194,7 +197,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               show-icon
               icon-display="input"
               fluid
-              :max-date="form.fechaFin ?? undefined"
+              :min-date="topes.inicioMin"
+              :max-date="topes.inicioMax"
               :invalid="!!errores.fechaInicio"
             />
             <Message v-if="errores.fechaInicio" severity="error" size="small" variant="simple">
@@ -211,7 +215,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
               show-icon
               icon-display="input"
               fluid
-              :min-date="form.fechaInicio ?? undefined"
+              :min-date="topes.finMin"
+              :max-date="topes.finMax"
               :invalid="!!errores.fechaFin"
             />
             <Message v-if="errores.fechaFin" severity="error" size="small" variant="simple">

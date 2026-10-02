@@ -449,13 +449,13 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 <td class="py-1 pr-2">{{ base.nombre }}</td>
                 <td
                   class="py-1 px-2 tabular-nums"
-                  :class="form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500'"
+                  :class="form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500 dark:text-surface-400'"
                 >
                   {{ comoPorcentaje(base.pie[0]) }} – {{ comoPorcentaje(base.pie[1]) }}
                 </td>
                 <td
                   class="py-1 px-2 tabular-nums"
-                  :class="!form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500'"
+                  :class="!form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500 dark:text-surface-400'"
                 >
                   {{ comoPorcentaje(base.noPie[0]) }} – {{ comoPorcentaje(base.noPie[1]) }}
                 </td>
@@ -515,7 +515,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                     :label="base.nombre"
                     size="small"
                     text
-                    class="!py-0.5 !px-1.5 !text-xs"
+                    class="!min-h-6 !py-0.5 !px-1.5 !text-xs"
                     :data-testid="`base-${base.clave}`"
                     @click="usarBase(base)"
                   />

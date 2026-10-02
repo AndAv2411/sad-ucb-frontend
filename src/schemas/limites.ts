@@ -77,6 +77,21 @@ export const MAX_POBLACION_NOMBRE = 150
 /** `materialidad_ejecucion` e `incorreccion_esperada` son `NUMERIC(14,2)`: doce cifras enteras. */
 export const MAX_MONTO_MUESTREO = 999_999_999_999.99
 
+/** `proyecto.horas_presupuestadas` es `NUMERIC(8,2)`: seis cifras enteras. Pasarse daba un 500. */
+export const MAX_HORAS_PRESUPUESTADAS = 999_999.99
+
+/** `tiempo_recurso.presupuesto` es `NUMERIC(12,2)`: diez cifras enteras. */
+export const MAX_PRESUPUESTO = 9_999_999_999.99
+
+/**
+ * `materialidad_especifica.saldo` es `NUMERIC(16,2)`: catorce cifras enteras. Con centavos no se puede escribir
+ * exacto en un `number` (pasa de 15 cifras significativas), así que el tope de la UI es el entero.
+ */
+export const MAX_SALDO_ESPECIFICO = 99_999_999_999_999
+
+/** `ciclo_auditoria.nombre` es `VARCHAR(150)`. */
+export const MAX_NOMBRE_CICLO = 150
+
 /** `materialidad_especifica.cuenta` (V30, 2026-09-23): el nombre de la cuenta con materialidad propia. */
 export const MAX_CUENTA_ESPECIFICA = 200
 

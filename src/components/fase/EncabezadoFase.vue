@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_TEXTO_LARGO } from '@/schemas/limites'
 import { computed, ref, toRef } from 'vue'
 import Card from 'primevue/card'
 import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
@@ -94,7 +95,9 @@ const puedeDeshacerRevisionAhora = computed(
   () => permisos.puedeRevisar.value && transiciones.value.deshacerRevision,
 )
 const puedeAprobarAhora = computed(() => permisos.puedeAprobar.value && transiciones.value.aprobar)
-const puedeObservarAhora = computed(() => permisos.puedeObservar.value && transiciones.value.observar)
+const puedeObservarAhora = computed(
+  () => permisos.puedeObservar.value && transiciones.value.observar,
+)
 
 /** "Ana Pérez", o "ti" si no se sabe el nombre: para decir a nombre de quién queda la firma. */
 const miNombre = computed(() => auth.usuario?.nombre ?? 'ti')
@@ -267,7 +270,9 @@ function onAprobar() {
 
 const dialogoObservar = ref(false)
 const comentario = ref('')
-const comentarioInvalido = computed(() => comentario.value.trim().length === 0)
+const comentarioInvalido = computed(
+  () => comentario.value.trim().length === 0 || comentario.value.trim().length > MAX_TEXTO_LARGO,
+)
 
 function abrirObservar() {
   comentario.value = ''
@@ -306,7 +311,9 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
       <AvisoSoloLectura v-if="soloLecturaPorAdministracion" contexto="fase" />
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">Estado de la sub-fase</p>
+          <p class="text-xs uppercase tracking-wide text-surface-600 dark:text-surface-400">
+            Estado de la sub-fase
+          </p>
           <div class="mt-1 flex items-center gap-2">
             <!-- Acá el cambio de estado **es** la noticia: se resalta un
                  instante para que se vea, porque el toast sale lejos de este
@@ -326,10 +333,14 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
         <!-- Las tres firmas, con nombre y fecha: quién hizo cada cosa queda a la vista. -->
         <dl class="grid grid-cols-3 gap-x-5 gap-y-1 text-xs" data-testid="firmas">
           <div v-for="f in firmas" :key="f.clave" :data-testid="`firma-${f.clave}`">
-            <dt class="uppercase tracking-wide text-surface-600 dark:text-surface-400">{{ f.etiqueta }}</dt>
+            <dt class="uppercase tracking-wide text-surface-600 dark:text-surface-400">
+              {{ f.etiqueta }}
+            </dt>
             <dd v-if="f.nombre" class="mt-0.5">
               <span class="font-medium text-surface-900 dark:text-surface-0">{{ f.nombre }}</span>
-              <span class="block text-surface-600 dark:text-surface-400">{{ formatearFechaHora(f.fecha) }}</span>
+              <span class="block text-surface-600 dark:text-surface-400">{{
+                formatearFechaHora(f.fecha)
+              }}</span>
             </dd>
             <dd v-else class="mt-0.5 text-surface-600 dark:text-surface-400">Pendiente</dd>
           </div>
@@ -348,92 +359,93 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
           :disabled="ubicacion === 'arriba'"
           defer
         >
-        <div
-          v-if="!aprobada"
-          class="flex flex-wrap items-center gap-2"
-          :class="{ 'basis-full justify-end': ubicacion === 'arriba' }"
-          data-testid="acciones-fase"
-          :data-ubicacion="ubicacion"
-        >
-          <!-- Por iniciar / Observado -->
-          <Button
-            v-if="transiciones.preparar"
-            label="Preparado"
-            icon="pi pi-check"
-            size="small"
-            :disabled="!puedePrepararAhora"
-            :loading="preparando"
-            @click="onPreparar"
-          />
-
-          <!-- Preparado -->
-          <template v-if="transiciones.revisar">
+          <div
+            v-if="!aprobada"
+            class="flex flex-wrap items-center gap-2"
+            :class="{ 'basis-full justify-end': ubicacion === 'arriba' }"
+            data-testid="acciones-fase"
+            :data-ubicacion="ubicacion"
+          >
+            <!-- Por iniciar / Observado -->
             <Button
-              v-if="puedeRetirarAhora"
-              label="Retirar de revisión"
-              icon="pi pi-undo"
-              severity="secondary"
+              v-if="transiciones.preparar"
+              label="Preparado"
+              icon="pi pi-check"
+              size="small"
+              :disabled="!puedePrepararAhora"
+              :loading="preparando"
+              @click="onPreparar"
+            />
+
+            <!-- Preparado -->
+            <template v-if="transiciones.revisar">
+              <Button
+                v-if="puedeRetirarAhora"
+                label="Retirar de revisión"
+                icon="pi pi-undo"
+                severity="secondary"
+                outlined
+                size="small"
+                :loading="retirar.isPending.value"
+                @click="onRetirar"
+              />
+              <Button
+                label="Revisado"
+                icon="pi pi-check-square"
+                severity="info"
+                size="small"
+                :disabled="!puedeRevisarAhora"
+                :loading="revisar.isPending.value"
+                @click="onRevisar"
+              />
+            </template>
+
+            <!-- Revisado -->
+            <template v-if="transiciones.aprobar">
+              <Button
+                v-if="puedeDeshacerRevisionAhora"
+                label="Deshacer la revisión"
+                icon="pi pi-undo"
+                severity="secondary"
+                outlined
+                size="small"
+                :loading="deshacerRevision.isPending.value"
+                @click="onDeshacerRevision"
+              />
+              <Button
+                label="Aprobado"
+                icon="pi pi-verified"
+                severity="success"
+                size="small"
+                :disabled="!puedeAprobarAhora"
+                :loading="aprobar.isPending.value"
+                @click="onAprobar"
+              />
+            </template>
+
+            <Button
+              v-if="transiciones.observar"
+              label="Observado"
+              icon="pi pi-exclamation-circle"
+              severity="warn"
               outlined
               size="small"
-              :loading="retirar.isPending.value"
-              @click="onRetirar"
+              :disabled="!puedeObservarAhora"
+              @click="abrirObservar"
             />
-            <Button
-              label="Revisado"
-              icon="pi pi-check-square"
-              severity="info"
-              size="small"
-              :disabled="!puedeRevisarAhora"
-              :loading="revisar.isPending.value"
-              @click="onRevisar"
-            />
-          </template>
-
-          <!-- Revisado -->
-          <template v-if="transiciones.aprobar">
-            <Button
-              v-if="puedeDeshacerRevisionAhora"
-              label="Deshacer la revisión"
-              icon="pi pi-undo"
-              severity="secondary"
-              outlined
-              size="small"
-              :loading="deshacerRevision.isPending.value"
-              @click="onDeshacerRevision"
-            />
-            <Button
-              label="Aprobado"
-              icon="pi pi-verified"
-              severity="success"
-              size="small"
-              :disabled="!puedeAprobarAhora"
-              :loading="aprobar.isPending.value"
-              @click="onAprobar"
-            />
-          </template>
-
-          <Button
-            v-if="transiciones.observar"
-            label="Observado"
-            icon="pi pi-exclamation-circle"
-            severity="warn"
-            outlined
-            size="small"
-            :disabled="!puedeObservarAhora"
-            @click="abrirObservar"
-          />
-        </div>
+          </div>
         </Teleport>
       </div>
 
       <Message v-if="aprobada" severity="success" class="mt-4" :closable="false">
-        Aprobada por {{ fase.aprobadoPorNombre ?? 'el socio' }} el {{ formatearFechaHora(fase.aprobadoEn) }} — el
-        contenido queda bloqueado: aprobar es una acción sin vuelta atrás.
+        Aprobada por {{ fase.aprobadoPorNombre ?? 'el socio' }} el
+        {{ formatearFechaHora(fase.aprobadoEn) }} — el contenido queda bloqueado: aprobar es una
+        acción sin vuelta atrás.
       </Message>
 
       <Message v-else-if="revisada" severity="info" class="mt-4" :closable="false">
-        Revisada por {{ fase.revisadoPorNombre ?? 'un revisor' }}: el contenido queda bloqueado mientras espera
-        la aprobación del socio.
+        Revisada por {{ fase.revisadoPorNombre ?? 'un revisor' }}: el contenido queda bloqueado
+        mientras espera la aprobación del socio.
         <template v-if="puedeDeshacerRevisionAhora">
           Si la marcaste por error, puedes deshacer la revisión.
         </template>
@@ -488,6 +500,7 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
       v-model="comentario"
       rows="4"
       fluid
+      :maxlength="MAX_TEXTO_LARGO"
       autofocus
       aria-describedby="ayudaObservacion"
       placeholder="Qué falta o qué hay que corregir…"
@@ -511,7 +524,10 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
     class="w-full max-w-lg mx-4"
   >
     <EsqueletoLista v-if="historial.isPending.value" :filas="3" :con-avatar="false" />
-    <p v-else-if="!historial.data.value?.length" class="text-sm text-surface-600 dark:text-surface-400">
+    <p
+      v-else-if="!historial.data.value?.length"
+      class="text-sm text-surface-600 dark:text-surface-400"
+    >
       Todavía no hay movimientos registrados.
     </p>
     <ul v-else class="flex flex-col gap-3">
@@ -521,11 +537,16 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
         class="border-l-2 border-surface-200 dark:border-surface-700 pl-3"
       >
         <!-- Sin esta línea, retirar una sub-fase observada se leería como una observación del revisor. -->
-        <p v-if="etiquetaVueltaAtras(h)" class="text-xs font-medium text-surface-700 dark:text-surface-200">
+        <p
+          v-if="etiquetaVueltaAtras(h)"
+          class="text-xs font-medium text-surface-700 dark:text-surface-200"
+        >
           <i class="pi pi-undo text-xs mr-1" aria-hidden="true" />{{ etiquetaVueltaAtras(h) }}
         </p>
         <p class="text-sm">
-          <span class="text-surface-600 dark:text-surface-400">{{ etiquetaEstadoFase(h.estadoAnterior) }}</span>
+          <span class="text-surface-600 dark:text-surface-400">{{
+            etiquetaEstadoFase(h.estadoAnterior)
+          }}</span>
           <i class="pi pi-arrow-right text-xs mx-2 text-surface-600 dark:text-surface-400" />
           <span class="font-medium">{{ etiquetaEstadoFase(h.estadoNuevo) }}</span>
         </p>
@@ -533,7 +554,9 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
           {{ h.comentario }}
         </p>
         <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
-          <span v-if="h.usuarioNombre" class="font-medium" data-testid="historial-autor">{{ h.usuarioNombre }}</span>
+          <span v-if="h.usuarioNombre" class="font-medium" data-testid="historial-autor">{{
+            h.usuarioNombre
+          }}</span>
           <template v-if="h.usuarioNombre"> · </template>{{ formatearFechaHora(h.creadoEn) }}
         </p>
       </li>

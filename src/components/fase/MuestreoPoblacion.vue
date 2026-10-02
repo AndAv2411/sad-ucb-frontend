@@ -21,6 +21,8 @@ import {
   filaHeaderDesdeCabecera,
   motivoMapeoInvalido,
   totalColumnas,
+  columnasDeLaPoblacion,
+  formatearCelda,
   type FilaPreview,
 } from '@/lib/muestreo'
 import { nombrePoblacionSchema } from '@/schemas/muestreo'
@@ -123,12 +125,12 @@ const CAMPOS_COLUMNA = computed(() => [
   },
   {
     clave: 'colCliente' as const,
-    etiqueta: 'Columna: cliente o descripción',
+    etiqueta: 'Columna: descripción (cliente, artículo, nombre…)',
     opciones: [{ valor: SIN_COLUMNA, etiqueta: '(no tiene)' }, ...OPCIONES_COLUMNA.value],
   },
   {
     clave: 'colSaldo' as const,
-    etiqueta: 'Columna: saldo',
+    etiqueta: 'Columna: importe (saldo, valor, monto…)',
     opciones: [{ valor: SIN_COLUMNA, etiqueta: '(no tiene)' }, ...OPCIONES_COLUMNA.value],
   },
 ])
@@ -138,7 +140,17 @@ const ultimaImportacion = ref<ResumenImportacion | null>(null)
 
 const hayAvisosImportacion = computed(() => {
   const r = ultimaImportacion.value
-  return !!r && (r.sinSaldo > 0 || r.filasNoDatos.length > 0 || r.saldosNegativos > 0 || r.saldosEnCero > 0)
+  return (
+    !!r &&
+    (r.sinSaldo > 0 ||
+      r.filasNoDatos.length > 0 ||
+      r.saldosNegativos > 0 ||
+      r.saldosEnCero > 0 ||
+      r.filasTotales.length > 0 ||
+      r.filasOcultas.length > 0 ||
+      r.valoresRecortados > 0 ||
+      r.celdasCompletadas > 0)
+  )
 })
 
 // --- Carga a medio hacer -------------------------------------------------------------------------
@@ -205,14 +217,14 @@ async function onArchivoElegido(evento: Event) {
 
   errorArchivo.value = ''
   filas.value = []
-  if (!/\.xls[xm]$/i.test(elegido.name)) {
+  if (!/\.(xls[xm]|csv)$/i.test(elegido.name)) {
     errorArchivo.value =
-      'El archivo debe ser un Excel .xlsx o .xlsm. Si es un .xls de Excel 97-2003, ábrelo en Excel y guárdalo como .xlsx.'
+      'El archivo debe ser un Excel .xlsx o .xlsm, o un CSV. Si es un .xls de Excel 97-2003, ábrelo en Excel y guárdalo como .xlsx.'
     return
   }
   archivo.value = elegido
   retomada.value = false
-  nombrePoblacion.value = elegido.name.replace(/\.xls[xm]$/i, '')
+  nombrePoblacion.value = elegido.name.replace(/\.(xls[xm]|csv)$/i, '')
   ultimaImportacion.value = null
   hojas.value = []
   hoja.value = null
@@ -317,6 +329,18 @@ const seleccionados = ref<Set<number>>(new Set())
 const sincronizado = ref(false)
 
 const elementos = computed(() => poblacion.data.value?.elementos ?? [])
+/**
+ * «Saldo total» en una población anterior a V42; «Valor total: total» con el nombre del Excel; nada si la población no
+ * tiene columna de importe (un muestreo de atributos): un «0,00» ahí diría algo que el Excel no dice.
+ */
+const tituloTotal = computed(() => {
+  const etiquetas = poblacion.data.value?.etiquetas
+  if (!etiquetas) return 'Saldo total'
+  return etiquetas.importe ? `Total de «${etiquetas.importe}»` : null
+})
+const columnasTabla = computed(() =>
+  columnasDeLaPoblacion(poblacion.data.value?.columnas, poblacion.data.value?.etiquetas),
+)
 const marcadosDelServidor = computed(() => elementos.value.filter((e) => e.seleccionado).map((e) => e.id))
 
 function estaMarcado(id: number): boolean {
@@ -383,8 +407,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <span class="text-surface-600 dark:text-surface-400">Registros:</span>
         <strong class="tabular-nums"> {{ poblacion.data.value?.totalRegistrosPoblacion ?? 0 }}</strong>
       </span>
-      <span>
-        <span class="text-surface-600 dark:text-surface-400">Saldo total:</span>
+      <span v-if="tituloTotal" data-testid="total-poblacion">
+        <span class="text-surface-600 dark:text-surface-400">{{ tituloTotal }}:</span>
         <strong class="tabular-nums"> {{ formatearMonto(poblacion.data.value?.totalMontoPoblacion ?? 0) }}</strong>
       </span>
     </div>
@@ -392,9 +416,9 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
     <!-- ---------- Carga del Excel ---------- -->
     <section v-if="!soloLectura" class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-3">
-        <input ref="inputArchivo" type="file" class="hidden" accept=".xlsx,.xlsm" @change="onArchivoElegido" />
+        <input ref="inputArchivo" type="file" class="hidden" accept=".xlsx,.xlsm,.csv" @change="onArchivoElegido" />
         <Button
-          :label="hayPoblacion ? 'Reemplazar población' : 'Cargar población (Excel)'"
+          :label="hayPoblacion ? 'Reemplazar población' : 'Cargar población (Excel o CSV)'"
           icon="pi pi-upload"
           size="small"
           :loading="vistaPrevia.isPending.value"
@@ -438,18 +462,39 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
       >
         <p class="font-medium">Al importar:</p>
         <ul class="list-disc pl-5 mt-1 flex flex-col gap-0.5">
-          <li v-if="ultimaImportacion.sinSaldo">
-            {{ ultimaImportacion.sinSaldo }}
-            {{ ultimaImportacion.sinSaldo === 1 ? 'registro vino' : 'registros vinieron' }} sin saldo: se
-            importaron igual y pueden salir en el sorteo.
+          <li v-if="ultimaImportacion.filasTotales.length" data-testid="aviso-totales">
+            Se saltaron {{ ultimaImportacion.filasTotales.length === 1 ? 'la fila' : 'las filas' }}
+            {{ ultimaImportacion.filasTotales.join(', ') }}: dicen «total» o «subtotal». Si alguna era un registro,
+            agrega una columna que lo identifique (por ejemplo, el código).
           </li>
           <li v-if="ultimaImportacion.filasNoDatos.length">
             Se saltaron {{ ultimaImportacion.filasNoDatos.length === 1 ? 'la fila' : 'las filas' }}
-            {{ ultimaImportacion.filasNoDatos.join(', ') }}: no identifican a ningún registro (suelen ser totales
-            o subtotales).
+            {{ ultimaImportacion.filasNoDatos.join(', ') }}: tienen importe pero nada en las columnas que
+            identifican al registro (suelen ser totales sin rótulo).
+          </li>
+          <li v-if="ultimaImportacion.filasOcultas.length" data-testid="aviso-ocultas">
+            {{ ultimaImportacion.filasOcultas.length === 1 ? 'La fila' : 'Las filas' }}
+            {{ ultimaImportacion.filasOcultas.join(', ') }}
+            {{ ultimaImportacion.filasOcultas.length === 1 ? 'estaba oculta' : 'estaban ocultas' }} (o filtradas) en
+            el Excel y se importaron igual.
+          </li>
+          <li v-if="ultimaImportacion.celdasCompletadas">
+            {{ ultimaImportacion.celdasCompletadas }}
+            {{ ultimaImportacion.celdasCompletadas === 1 ? 'celda combinada se completó' : 'celdas combinadas se completaron' }}
+            con el valor de la celda de arriba, como se ven en Excel.
+          </li>
+          <li v-if="ultimaImportacion.valoresRecortados">
+            {{ ultimaImportacion.valoresRecortados }}
+            {{ ultimaImportacion.valoresRecortados === 1 ? 'código o descripción era' : 'códigos o descripciones eran' }}
+            muy largos para el sorteo y se recortaron; el texto completo queda en la fila original.
+          </li>
+          <li v-if="ultimaImportacion.sinSaldo">
+            {{ ultimaImportacion.sinSaldo }}
+            {{ ultimaImportacion.sinSaldo === 1 ? 'registro vino' : 'registros vinieron' }} sin importe: se
+            importaron igual y pueden salir en el sorteo.
           </li>
           <li v-if="ultimaImportacion.saldosNegativos || ultimaImportacion.saldosEnCero">
-            {{ ultimaImportacion.saldosNegativos }} con saldo negativo y {{ ultimaImportacion.saldosEnCero }} en
+            {{ ultimaImportacion.saldosNegativos }} con importe negativo y {{ ultimaImportacion.saldosEnCero }} en
             cero: se importaron; conviene revisarlos en las observaciones.
           </li>
         </ul>
@@ -467,7 +512,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         <h3 :class="claseLabel">Vista previa del archivo</h3>
         <p class="text-xs text-surface-600 dark:text-surface-400 mt-0.5">
           Todavía no se importó nada. Indica dónde está la cabecera y qué significa cada columna. Ninguna es
-          obligatoria, tampoco el saldo, pero hace falta al menos una.
+          obligatoria, tampoco el importe, pero hace falta al menos una. Las demás columnas del Excel se guardan igual y
+          se ven en la tabla y en el Excel del resultado.
         </p>
       </div>
 
@@ -651,6 +697,7 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
         :loading="poblacion.isFetching.value"
         data-key="id"
         class="text-sm"
+        scrollable
         @page="onPagina"
       >
         <Column header="" class="w-12">
@@ -665,14 +712,15 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
           </template>
         </Column>
         <Column field="posicion" header="Reg." class="w-16" />
-        <Column field="numeroFila" header="N°" class="w-20" />
-        <Column field="codigo" header="Código" class="w-32" />
-        <Column field="cliente" header="Cliente" />
-        <Column header="Saldo" class="w-40">
-          <template #body="{ data }">
-            <span v-if="data.saldo != null" class="tabular-nums">{{ formatearMonto(data.saldo) }}</span>
-            <span v-else class="text-xs text-surface-600 dark:text-surface-400">sin saldo</span>
-          </template>
+        <!-- Las columnas del Excel, con sus nombres (V42); en una población anterior, las cuatro de siempre. -->
+        <Column
+          v-for="col in columnasTabla"
+          :key="col.clave"
+          :header="col.titulo"
+          :header-class="col.esImporte ? 'whitespace-nowrap text-right' : 'whitespace-nowrap'"
+          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap' : ''"
+        >
+          <template #body="{ data }">{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
         </Column>
       </DataTable>
     </section>

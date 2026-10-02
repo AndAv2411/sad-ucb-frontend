@@ -80,6 +80,7 @@ describe('MuestreoPoblacion · observaciones', () => {
     observaciones.value = null
     const w = montar()
     expect(w.text()).toContain('Reg.')
-    expect(w.text()).toContain('sin saldo')
+    // El importe vacío se marca con una raya (desde el 2026-10-01; antes decía «sin saldo»).
+    expect(w.findAll('tbody td').map((td) => td.text())).toContain('—')
   })
 })

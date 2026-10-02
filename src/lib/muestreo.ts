@@ -6,6 +6,9 @@
  * cascada, la tabla de factores de confiabilidad, las bandas de la cátedra).
  */
 
+import type { EtiquetasPoblacion, ValorCelda } from '@/api/muestreo'
+import { formatearMonto, LOCALE_NUMEROS } from '@/lib/formato'
+
 /** Una fila cruda de la vista previa del Excel. */
 export interface FilaPreview {
   numeroFilaExcel: number
@@ -95,4 +98,61 @@ export function registrosDelRango(total: number, desde: number | null, hasta: nu
   const d = desde ?? 1
   const h = Math.min(hasta ?? total, total)
   return Math.max(0, h - d + 1)
+}
+
+// --- Columnas de la población (2026-10-01, V42) -----------------------------------------------------
+
+/**
+ * Una columna de la tabla de población o de la muestra. Con una población importada desde V42 son las del propio
+ * Excel, con sus nombres («Artículo», «Valor total»); con una anterior, las cuatro de siempre.
+ */
+export interface ColumnaPoblacion {
+  clave: string
+  titulo: string
+  esImporte: boolean
+  /** El valor de esta columna en un registro. */
+  valor: (registro: RegistroConDatos) => ValorCelda
+}
+
+/** Lo que tienen en común un registro de la población y uno de la muestra. */
+export interface RegistroConDatos {
+  datos: ValorCelda[] | null
+  codigo: string | null
+  cliente: string | null
+  saldo: number | null
+  numeroFila?: number | null
+  numeroRegistro?: number | null
+}
+
+export function columnasDeLaPoblacion(
+  columnas: string[] | null | undefined,
+  etiquetas: EtiquetasPoblacion | null | undefined,
+): ColumnaPoblacion[] {
+  if (!columnas) {
+    return [
+      { clave: 'numero', titulo: 'N°', esImporte: false, valor: (r) => r.numeroFila ?? r.numeroRegistro ?? null },
+      { clave: 'codigo', titulo: 'Código', esImporte: false, valor: (r) => r.codigo },
+      { clave: 'cliente', titulo: 'Cliente', esImporte: false, valor: (r) => r.cliente },
+      { clave: 'saldo', titulo: 'Saldo', esImporte: true, valor: (r) => r.saldo },
+    ]
+  }
+  return columnas.map((titulo, i) => ({
+    clave: `c${i}`,
+    titulo,
+    esImporte: etiquetas?.indiceImporte === i,
+    valor: (r) => r.datos?.[i] ?? null,
+  }))
+}
+
+/**
+ * Cómo se muestra un valor: el importe como monto (1.234,56); otro número entero, tal cual —un NIT o un código no
+ * llevan separador de miles—; uno con decimales, con coma decimal; el texto, como vino.
+ */
+export function formatearCelda(valor: ValorCelda, esImporte: boolean): string {
+  // Un importe vacío se marca: es un dato que falta, no un cero.
+  if (valor == null || valor === '') return esImporte ? '—' : ''
+  if (typeof valor === 'string') return valor
+  if (esImporte) return formatearMonto(valor)
+  if (Number.isInteger(valor)) return String(valor)
+  return valor.toLocaleString(LOCALE_NUMEROS, { maximumFractionDigits: 6, useGrouping: false })
 }

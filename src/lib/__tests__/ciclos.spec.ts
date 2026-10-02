@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { armarCiclosConEmparejamiento, CONTEXTO_PAR } from '@/lib/ciclos'
+import {
+  armarCiclosConEmparejamiento,
+  cicloConElMismoNombre,
+  CONTEXTO_PAR,
+  nombreComparable,
+} from '@/lib/ciclos'
 import type { CicloAuditoria } from '@/api/ciclos'
 import type { Evidencia } from '@/api/evidencias'
 import type { ContextoEvidencia } from '@/types/domain'
@@ -116,5 +121,28 @@ describe('CONTEXTO_PAR', () => {
   it('empareja cuestionarios con flujogramas en los dos sentidos', () => {
     expect(CONTEXTO_PAR.CUESTIONARIO_CI).toBe('FLUJOGRAMA')
     expect(CONTEXTO_PAR.FLUJOGRAMA).toBe('CUESTIONARIO_CI')
+  })
+})
+
+/** «Compras», «compras » y «Cómpras» son el mismo ciclo (2026-10-01), igual que en el backend. */
+describe('nombres de ciclo', () => {
+  it('compara sin mayúsculas, tildes ni espacios de más', () => {
+    expect(nombreComparable('  Cómpras   y  Págos ')).toBe('compras y pagos')
+    expect(nombreComparable('Nómina')).toBe(nombreComparable('NOMINA'))
+  })
+
+  const ciclos = [
+    { id: 1, proyectoId: 9, nombre: 'Compras', descripcion: null },
+    { id: 2, proyectoId: 9, nombre: 'Ventas', descripcion: null },
+  ] as CicloAuditoria[]
+
+  it('encuentra el ciclo que ya se llama igual, y lo devuelve tal como está escrito', () => {
+    expect(cicloConElMismoNombre(ciclos, 'cómpras ')?.nombre).toBe('Compras')
+    expect(cicloConElMismoNombre(ciclos, 'Inventarios')).toBeUndefined()
+  })
+
+  it('renombrar un ciclo a una variante de sí mismo no choca consigo', () => {
+    expect(cicloConElMismoNombre(ciclos, 'COMPRAS', 1)).toBeUndefined()
+    expect(cicloConElMismoNombre(ciclos, 'compras', 2)?.id).toBe(1)
   })
 })

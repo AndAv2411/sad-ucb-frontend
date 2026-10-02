@@ -11,7 +11,15 @@ import CampoNumero from '@/components/CampoNumero.vue'
 import SelectorPeriodo from '@/components/proyecto/SelectorPeriodo.vue'
 import { MONEDAS, proyectoEditarSchema } from '@/schemas/proyecto'
 import { useActualizarProyecto } from '@/composables/useProyectos'
-import { aFechaIso, deFechaIso } from '@/lib/fecha'
+import {
+  aFechaIso,
+  deFechaIso,
+  errorInicioAnterior,
+  laMasTardia,
+  minimoParaInicio,
+  PISO_FECHAS,
+  topesDeRango,
+} from '@/lib/fecha'
 import { periodoActual } from '@/lib/periodo'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -74,6 +82,12 @@ watch(() => props.proyecto, sembrar, { immediate: true })
 
 const guardando = computed(() => actualizar.isPending.value)
 
+/** De hoy en adelante, salvo la fecha que el proyecto ya tenía: un encargo en curso se tiene que poder editar. */
+const minimoInicio = computed(() =>
+  laMasTardia(minimoParaInicio(deFechaIso(props.proyecto.fechaInicio)), PISO_FECHAS)!,
+)
+const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, minimoInicio.value))
+
 async function guardar() {
   errores.value = {}
   errorServidor.value = null
@@ -84,8 +98,10 @@ async function guardar() {
   })
   if (!r.success) {
     for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
-    return
   }
+  const errorInicio = errorInicioAnterior(form.fechaInicio, minimoInicio.value)
+  if (errorInicio) errores.value.fechaInicio ??= errorInicio
+  if (!r.success || errorInicio) return
 
   try {
     await actualizar.mutateAsync({
@@ -171,9 +187,13 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             show-icon
             icon-display="input"
             fluid
-            :max-date="form.fechaFin ?? undefined"
+            :min-date="topes.inicioMin"
+            :max-date="topes.inicioMax"
             :invalid="!!errores.fechaInicio"
           />
+          <Message v-if="errores.fechaInicio" severity="error" size="small" variant="simple">
+            {{ errores.fechaInicio }}
+          </Message>
         </div>
 
         <div class="flex flex-col gap-1.5">
@@ -185,7 +205,8 @@ const claseLabel = 'text-sm font-medium text-surface-900 dark:text-surface-100'
             show-icon
             icon-display="input"
             fluid
-            :min-date="form.fechaInicio ?? undefined"
+            :min-date="topes.finMin"
+            :max-date="topes.finMax"
             :invalid="!!errores.fechaFin"
           />
           <Message v-if="errores.fechaFin" severity="error" size="small" variant="simple">

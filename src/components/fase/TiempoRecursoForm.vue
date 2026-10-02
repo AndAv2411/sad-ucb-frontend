@@ -10,10 +10,20 @@ import Message from 'primevue/message'
 import CampoNumero from '@/components/CampoNumero.vue'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useTiempoRecurso, useGuardarTiempoRecurso } from '@/composables/useTiempoRecurso'
+import { useProyecto } from '@/composables/useProyectos'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { tiempoRecursoSchema } from '@/schemas/tiempoRecurso'
 import { MONEDAS } from '@/schemas/proyecto'
-import { aFechaIso, deFechaIso } from '@/lib/fecha'
+import {
+  aFechaIso,
+  deFechaIso,
+  errorInicioAnterior,
+  laMasTardia,
+  minimoParaInicio,
+  PISO_FECHAS,
+  techoFechas,
+  topesDeRango,
+} from '@/lib/fecha'
 import { esConflictoDeEdicion, mostrarError, sinErroresDeLista } from '@/lib/errores'
 import { conClave, conClaves, type ConClave } from '@/lib/listaEditable'
 import { toastExito } from '@/lib/toast'
@@ -36,10 +46,18 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
  *
  * Las fechas son `LocalDate` ("YYYY-MM-DD"): se convierten con `deFechaIso` y
  * `aFechaIso`, nunca con `new Date(texto)`, que las correría un día en UTC-4.
+ *
+ * **La primera vez trae lo del proyecto** (2026-10-01): si la sub-fase nunca se guardó, el inicio, el fin y la
+ * moneda salen de los datos del encargo, que ya se cargaron al crearlo. Es una propuesta: no se guarda sola, ni
+ * cuenta como cambio para avisar al salir, pero sí se guarda antes de preparar (`guardarAlPreparar`).
+ *
+ * **El inicio no puede ser anterior a hoy**, salvo una fecha que ya estaba fijada (guardada, o la del proyecto):
+ * ver `minimoParaInicio`.
  */
-const props = defineProps<{ faseId: number; bloqueado?: boolean }>()
+const props = defineProps<{ faseId: number; proyectoId?: number; bloqueado?: boolean }>()
 
 const query = useTiempoRecurso(() => props.faseId)
+const proyecto = useProyecto(() => props.proyectoId ?? 0)
 const guardar = useGuardarTiempoRecurso(() => props.faseId)
 
 const form = reactive({
@@ -66,12 +84,50 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
-const { marcarGuardado } = useCambiosSinGuardar(form, () => guardarFormulario({ silencioso: true }))
+// Antes del watch de sembrado, que es `immediate` y lo usa a través de `traerDelProyecto`.
+const soloLectura = computed(() => props.bloqueado === true)
+
+/** El formulario muestra fechas o moneda traídas del proyecto que todavía no se guardaron. */
+const traidoDelProyecto = ref(false)
+
+const { marcarGuardado } = useCambiosSinGuardar(
+  form,
+  () => guardarFormulario({ silencioso: true }),
+  {
+    guardarAlPreparar: () => traidoDelProyecto.value,
+  },
+)
+
+/** Completa lo vacío con los datos del proyecto, si la sub-fase nunca se guardó. */
+function traerDelProyecto() {
+  const p = proyecto.data.value
+  if (!p || soloLectura.value || query.data.value?.version !== null) return
+  const fechaInicio = deFechaIso(p.fechaInicio)
+  const fechaFin = deFechaIso(p.fechaFin)
+  let trajo = false
+  if (!form.fechaInicio && fechaInicio) {
+    form.fechaInicio = fechaInicio
+    trajo = true
+  }
+  if (!form.fechaFin && fechaFin && (!form.fechaInicio || fechaFin >= form.fechaInicio)) {
+    form.fechaFin = fechaFin
+    trajo = true
+  }
+  if (!form.moneda) {
+    form.moneda = p.moneda
+    trajo = true
+  }
+  if (trajo) {
+    traidoDelProyecto.value = true
+    marcarGuardado()
+  }
+}
 
 watch(
   () => query.data.value,
   (datos) => {
     if (!datos) return
+    traidoDelProyecto.value = false
     versionCargada.value = datos.version
     form.presupuesto = datos.presupuesto
     form.moneda = datos.moneda
@@ -83,11 +139,19 @@ watch(
     form.sucursales = conClaves(datos.sucursales.map((s) => ({ nombreSucursal: s.nombreSucursal })))
     form.entregables = [...datos.entregables]
     marcarGuardado()
+    traerDelProyecto()
   },
   { immediate: true },
 )
+watch(() => proyecto.data.value, traerDelProyecto)
 
-const soloLectura = computed(() => props.bloqueado === true)
+/** De hoy en adelante, salvo una fecha ya fijada: la guardada en la sub-fase o la del proyecto. */
+const minimoInicio = computed(() =>
+  minimoParaInicio(
+    deFechaIso(query.data.value?.fechaInicio),
+    deFechaIso(proyecto.data.value?.fechaInicio),
+  ),
+)
 
 function agregarSucursal() {
   form.sucursales.push(conClave({ nombreSucursal: '' }))
@@ -115,8 +179,10 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     for (const issue of resultado.error.issues) {
       errores.value[issue.path.join('.')] = issue.message
     }
-    return false
   }
+  const errorInicio = errorInicioAnterior(form.fechaInicio, minimoInicio.value)
+  if (errorInicio) errores.value.fechaInicio ??= errorInicio
+  if (!resultado.success || errorInicio) return false
 
   const d = resultado.data
   const body: TiempoRecurso = {
@@ -134,6 +200,7 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
 
   try {
     await guardar.mutateAsync(body)
+    traidoDelProyecto.value = false
     marcarGuardado()
     if (!silencioso) toastExito('Se guardaron el tiempo y los recursos.', 'Guardado')
     return true
@@ -159,7 +226,7 @@ type ClaveFecha =
   | 'fechaReunionCierreGerencia'
 
 /**
- * Las cinco fechas, y qué otra fecha limita a cada una en el calendario.
+ * Las cinco fechas, y cómo se limitan en el calendario.
  *
  * Son dos pares —el encargo y el trabajo de campo— y cada uno se limita a sí
  * mismo en los dos sentidos: elegido el inicio, el calendario del fin no deja
@@ -167,39 +234,44 @@ type ClaveFecha =
  * de ser algo que el usuario escribe y el sistema le rechaza después: no se
  * puede ni elegir.
  *
- * Mover un rango entero hacia adelante obliga a cambiar primero el fin y
- * después el inicio. Es un orden distinto, no un callejón: el fin nunca tiene
- * tope superior.
+ * Desde el 2026-10-01 todas tienen además piso (01/01/2000) y techo (diez años
+ * desde hoy), cada par dura como mucho cinco años, y el inicio del encargo no va
+ * antes de hoy salvo una fecha ya fijada (`topesDeRango`, `minimoInicio`).
  *
  * **No se encadena nada más.** Que el trabajo de campo caiga dentro del
  * encargo, o que la reunión de cierre venga después, parece razonable, pero es
  * una suposición sobre cómo trabaja cada equipo (decisión del usuario,
  * 2026-09-22). El backend valida exactamente estos dos pares y nada más.
  */
-const FECHAS: {
-  id: ClaveFecha
-  etiqueta: string
-  noAntesDe?: ClaveFecha
-  noDespuesDe?: ClaveFecha
-}[] = [
-  { id: 'fechaInicio', etiqueta: 'Inicio de la auditoría', noDespuesDe: 'fechaFin' },
-  { id: 'fechaFin', etiqueta: 'Fin de la auditoría', noAntesDe: 'fechaInicio' },
-  {
-    id: 'fechaTrabajoCampoInicio',
-    etiqueta: 'Inicio del trabajo de campo',
-    noDespuesDe: 'fechaTrabajoCampoFin',
-  },
-  {
-    id: 'fechaTrabajoCampoFin',
-    etiqueta: 'Fin del trabajo de campo',
-    noAntesDe: 'fechaTrabajoCampoInicio',
-  },
+const FECHAS: { id: ClaveFecha; etiqueta: string }[] = [
+  { id: 'fechaInicio', etiqueta: 'Inicio de la auditoría' },
+  { id: 'fechaFin', etiqueta: 'Fin de la auditoría' },
+  { id: 'fechaTrabajoCampoInicio', etiqueta: 'Inicio del trabajo de campo' },
+  { id: 'fechaTrabajoCampoFin', etiqueta: 'Fin del trabajo de campo' },
   { id: 'fechaReunionCierreGerencia', etiqueta: 'Reunión de cierre con gerencia' },
 ]
 
-/** El tope que impone la otra fecha del par, o ninguno mientras esa otra no se haya elegido. */
-function limite(clave: ClaveFecha | undefined): Date | undefined {
-  return clave ? (form[clave] ?? undefined) : undefined
+const topesEncargo = computed(() =>
+  topesDeRango(form.fechaInicio, form.fechaFin, laMasTardia(minimoInicio.value, PISO_FECHAS)),
+)
+const topesCampo = computed(() =>
+  topesDeRango(form.fechaTrabajoCampoInicio, form.fechaTrabajoCampoFin),
+)
+
+/** `[mínimo, máximo]` del calendario de cada fecha. */
+function topes(id: ClaveFecha): [Date | undefined, Date | undefined] {
+  switch (id) {
+    case 'fechaInicio':
+      return [topesEncargo.value.inicioMin, topesEncargo.value.inicioMax]
+    case 'fechaFin':
+      return [topesEncargo.value.finMin, topesEncargo.value.finMax]
+    case 'fechaTrabajoCampoInicio':
+      return [topesCampo.value.inicioMin, topesCampo.value.inicioMax]
+    case 'fechaTrabajoCampoFin':
+      return [topesCampo.value.finMin, topesCampo.value.finMax]
+    case 'fechaReunionCierreGerencia':
+      return [PISO_FECHAS, techoFechas()]
+  }
 }
 
 const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
@@ -233,6 +305,16 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
         </Transition>
 
         <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
+          <Message
+            v-if="traidoDelProyecto"
+            severity="info"
+            size="small"
+            :closable="false"
+            data-testid="traido-del-proyecto"
+          >
+            Las fechas y la moneda vienen de los datos del proyecto. Revísalas: se guardan al pulsar
+            «Guardar».
+          </Message>
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
               <label for="presupuesto" :class="claseLabel">Presupuesto</label>
@@ -272,8 +354,8 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
                 icon-display="input"
                 show-button-bar
                 fluid
-                :min-date="limite(campo.noAntesDe)"
-                :max-date="limite(campo.noDespuesDe)"
+                :min-date="topes(campo.id)[0]"
+                :max-date="topes(campo.id)[1]"
                 :disabled="soloLectura"
                 :invalid="!!errores[campo.id]"
               />

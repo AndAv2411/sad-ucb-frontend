@@ -29,9 +29,11 @@ const SORTEADO: ResultadoMuestreo = {
   partidasEspecificas: 0,
   sorteados: 2,
   elementos: [
-    { id: 1, tipo: 'ALEATORIO', posicion: 5, numeroRegistro: 5, codigo: 'C5', cliente: 'Cliente 5', saldo: 500 },
-    { id: 2, tipo: 'ALEATORIO', posicion: 9, numeroRegistro: 9, codigo: 'C9', cliente: 'Cliente 9', saldo: 900 },
+    { id: 1, tipo: 'ALEATORIO', posicion: 5, numeroRegistro: 5, codigo: 'C5', cliente: 'Cliente 5', saldo: 500, datos: null },
+    { id: 2, tipo: 'ALEATORIO', posicion: 9, numeroRegistro: 9, codigo: 'C9', cliente: 'Cliente 9', saldo: 900, datos: null },
   ],
+  columnas: null,
+  etiquetas: null,
 }
 
 const montar = () => mount(MuestreoResultado, { props: { muestreoId: 7, nombre: 'Cuentas por cobrar' } })
@@ -63,3 +65,27 @@ describe('MuestreoResultado · descarga en Excel', () => {
     expect(mostrarError).toHaveBeenCalledWith(expect.any(Error), 'No se pudo descargar el resultado')
   })
 })
+
+/**
+ * Poblaciones de cualquier tipo (V42, 2026-10-01): la muestra muestra las columnas del Excel con sus nombres, el importe
+ * como monto y los enteros (un NIT, un código) sin separador de miles.
+ */
+describe('MuestreoResultado · columnas del Excel', () => {
+  it('muestra las columnas del Excel con sus nombres y el importe como monto', () => {
+    datos.value = {
+      ...SORTEADO,
+      columnas: ['Código', 'Artículo', 'NIT', 'Valor total'],
+      etiquetas: { numero: null, codigo: 'Código', descripcion: 'Artículo', importe: 'Valor total', indiceImporte: 3 },
+      elementos: [
+        { ...SORTEADO.elementos[0]!, datos: ['INV-1', 'Tornillos', 1234567890123, 30] },
+      ],
+    }
+    const w = montar()
+    const encabezados = w.findAll('th').map((th) => th.text())
+    expect(encabezados).toEqual(expect.arrayContaining(['Código', 'Artículo', 'NIT', 'Valor total']))
+    expect(encabezados).not.toContain('Cliente')
+    const celdas = w.findAll('tbody td').map((td) => td.text())
+    expect(celdas).toEqual(expect.arrayContaining(['Tornillos', '1234567890123', '30,00']))
+  })
+})
+

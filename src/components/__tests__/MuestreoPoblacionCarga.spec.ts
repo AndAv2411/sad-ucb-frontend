@@ -108,8 +108,25 @@ describe('MuestreoPoblacion · elegir el archivo', () => {
     expect(w.text()).toContain('guárdalo como .xlsx')
   })
 
-  it('el selector de archivos ofrece los dos formatos', () => {
-    expect(montar().find('input[type="file"]').attributes('accept')).toBe('.xlsx,.xlsm')
+  /** Muchos sistemas contables exportan CSV; el backend lo convierte en una hoja (2026-10-01). */
+  it('acepta un .csv: el backend lo lee como una hoja', async () => {
+    const w = montar()
+    await elegirArchivo(w, 'mayor.csv')
+
+    expect(vistaPreviaMock).toHaveBeenCalledOnce()
+    expect(w.text()).not.toContain('debe ser un Excel')
+  })
+
+  it('un archivo de otro tipo se rechaza nombrando los formatos válidos', async () => {
+    const w = montar()
+    await elegirArchivo(w, 'cartera.pdf')
+
+    expect(vistaPreviaMock).not.toHaveBeenCalled()
+    expect(w.text()).toContain('o un CSV')
+  })
+
+  it('el selector de archivos ofrece los tres formatos', () => {
+    expect(montar().find('input[type="file"]').attributes('accept')).toBe('.xlsx,.xlsm,.csv')
   })
 })
 

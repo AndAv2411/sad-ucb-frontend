@@ -83,3 +83,89 @@ export function deFechaIso(valor: string | null | undefined): Date | null {
   if (!m) return null
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
 }
+
+/** Hoy a medianoche local: como los `Date` que entrega un `DatePicker`. */
+export function hoy(): Date {
+  const ahora = new Date()
+  return new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate())
+}
+
+/**
+ * El mínimo para la fecha de inicio de un encargo: hoy, porque lo que se planifica empieza de hoy en adelante
+ * (pedido del autor, 2026-10-01). Pero una fecha anterior **que ya estaba fijada** —guardada antes, o traída del
+ * proyecto— se puede conservar: si no, un encargo que empezó la semana pasada no se podría volver a guardar.
+ */
+export function minimoParaInicio(...yaFijadas: (Date | null | undefined)[]): Date {
+  return [hoy(), ...yaFijadas].reduce<Date>((min, d) => (d && d < min ? d : min), hoy())
+}
+
+/** El mensaje si `valor` cae antes de `minimo`; `null` si está bien (o si no hay fecha). */
+export function errorInicioAnterior(valor: Date | null | undefined, minimo: Date): string | null {
+  if (!valor || valor >= minimo) return null
+  return minimo < hoy()
+    ? `La fecha de inicio no puede ser anterior al ${formatearFecha(minimo)}`
+    : 'La fecha de inicio no puede ser anterior a hoy'
+}
+
+/*
+ * Techo y piso de las fechas de un encargo (pedido del autor, 2026-10-01): antes se podía crear un proyecto del año
+ * 0001 o que terminaba en 9999. Los mismos números que `FechasRazonables` del backend; si se cambian, en los dos.
+ */
+export const PISO_FECHAS = new Date(2000, 0, 1)
+export const ANIOS_HACIA_ADELANTE = 10
+export const DURACION_MAXIMA_ANIOS = 5
+
+/** La misma fecha `n` años después (o antes, con `n` negativo). */
+export function sumarAnios(fecha: Date, n: number): Date {
+  return new Date(fecha.getFullYear() + n, fecha.getMonth(), fecha.getDate())
+}
+
+/** La fecha más lejana que se acepta: diez años desde hoy. */
+export function techoFechas(): Date {
+  return sumarAnios(hoy(), ANIOS_HACIA_ADELANTE)
+}
+
+/** El mensaje si `valor` cae fuera de [piso, techo]; `null` si está bien o no hay fecha. */
+export function errorFechaFueraDeRango(valor: Date | null | undefined): string | null {
+  if (!valor) return null
+  if (valor < PISO_FECHAS) return `No puede ser anterior al ${formatearFecha(PISO_FECHAS)}`
+  const techo = techoFechas()
+  if (valor > techo) return `No puede ser posterior al ${formatearFecha(techo)}`
+  return null
+}
+
+/** El mensaje si el rango dura más que el máximo; `null` si está bien o falta una punta. */
+export function errorDuracion(
+  inicio: Date | null | undefined,
+  fin: Date | null | undefined,
+): string | null {
+  if (!inicio || !fin) return null
+  return fin > sumarAnios(inicio, DURACION_MAXIMA_ANIOS)
+    ? `No puede durar más de ${DURACION_MAXIMA_ANIOS} años`
+    : null
+}
+
+/** La más temprana / la más tardía de las fechas dadas, ignorando las vacías. */
+export function laMasTardia(...fechas: (Date | null | undefined)[]): Date | undefined {
+  return fechas.reduce<Date | undefined>((max, d) => (d && (!max || d > max) ? d : max), undefined)
+}
+export function laMasTemprana(...fechas: (Date | null | undefined)[]): Date | undefined {
+  return fechas.reduce<Date | undefined>((min, d) => (d && (!min || d < min) ? d : min), undefined)
+}
+
+/**
+ * Los topes de calendario de un rango de fechas: cada punta limitada por la otra, por el piso y el techo, y por la
+ * duración máxima. `minimoInicio` permite un mínimo propio para el inicio (hoy, en un encargo nuevo).
+ */
+export function topesDeRango(
+  inicio: Date | null | undefined,
+  fin: Date | null | undefined,
+  minimoInicio: Date = PISO_FECHAS,
+) {
+  return {
+    inicioMin: laMasTardia(minimoInicio, fin ? sumarAnios(fin, -DURACION_MAXIMA_ANIOS) : null),
+    inicioMax: laMasTemprana(fin, techoFechas()),
+    finMin: laMasTardia(inicio, PISO_FECHAS),
+    finMax: laMasTemprana(techoFechas(), inicio ? sumarAnios(inicio, DURACION_MAXIMA_ANIOS) : null),
+  }
+}

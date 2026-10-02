@@ -8,7 +8,7 @@ import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import { useResultadoMuestreo } from '@/composables/useMuestreo'
 import { formatearFechaHora } from '@/lib/fecha'
-import { formatearMonto } from '@/lib/formato'
+import { columnasDeLaPoblacion, formatearCelda } from '@/lib/muestreo'
 import { mostrarError } from '@/lib/errores'
 import { descargarResultado } from '@/api/muestreo'
 
@@ -29,6 +29,9 @@ const props = defineProps<{ muestreoId: number; nombre?: string }>()
 const query = useResultadoMuestreo(() => props.muestreoId)
 const resultado = computed(() => query.data.value)
 const elementos = computed(() => resultado.value?.elementos ?? [])
+const columnasTabla = computed(() =>
+  columnasDeLaPoblacion(resultado.value?.columnas, resultado.value?.etiquetas),
+)
 
 const descargando = ref(false)
 
@@ -96,7 +99,7 @@ async function descargar() {
         </p>
       </div>
 
-      <DataTable :value="elementos" size="small" class="text-sm" data-key="id">
+      <DataTable :value="elementos" size="small" class="text-sm" data-key="id" scrollable>
         <Column header="Tipo" class="w-44">
           <template #body="{ data }">
             <Tag
@@ -106,14 +109,15 @@ async function descargar() {
           </template>
         </Column>
         <Column field="posicion" header="Reg." class="w-16" />
-        <Column field="numeroRegistro" header="N°" class="w-20" />
-        <Column field="codigo" header="Código" class="w-32" />
-        <Column field="cliente" header="Cliente" />
-        <Column header="Saldo" class="w-40">
-          <template #body="{ data }">
-            <span v-if="data.saldo != null" class="tabular-nums">{{ formatearMonto(data.saldo) }}</span>
-            <span v-else class="text-xs text-surface-600 dark:text-surface-400">sin saldo</span>
-          </template>
+        <!-- Las columnas del Excel de la población, con sus nombres (V42); en una anterior, las cuatro de siempre. -->
+        <Column
+          v-for="col in columnasTabla"
+          :key="col.clave"
+          :header="col.titulo"
+          :header-class="col.esImporte ? 'whitespace-nowrap text-right' : 'whitespace-nowrap'"
+          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap' : ''"
+        >
+          <template #body="{ data }">{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
         </Column>
       </DataTable>
     </template>

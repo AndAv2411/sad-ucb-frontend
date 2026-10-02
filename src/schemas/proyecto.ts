@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { FORMATO_PERIODO } from '@/lib/periodo'
+import { errorDuracion, errorFechaFueraDeRango, errorInicioAnterior, hoy } from '@/lib/fecha'
+import { MAX_HORAS_PRESUPUESTADAS } from '@/schemas/limites'
 import type { Moneda, RolProyecto } from '@/types/domain'
 
 /**
@@ -46,6 +48,7 @@ const camposComunes = {
   horasPresupuestadas: z
     .number({ error: 'Debe ser un número' })
     .min(0, 'No puede ser negativo')
+    .max(MAX_HORAS_PRESUPUESTADAS, 'No puede superar 999.999,99 horas')
     .nullable(),
   moneda: z.enum(['BOB', 'USD'], { error: 'Selecciona una moneda' }),
 }
@@ -58,6 +61,21 @@ const camposComunes = {
 const periodoValido = z
   .string()
   .regex(FORMATO_PERIODO, 'El período debe tener el formato AAAA-N (por ejemplo, 2026-2)')
+
+/** Piso, techo y duración máxima del encargo (2026-10-01), iguales que en el backend (`FechasRazonables`). */
+function fechasRazonables(d: { fechaInicio: Date; fechaFin: Date }, ctx: z.RefinementCtx) {
+  const inicio = errorFechaFueraDeRango(d.fechaInicio)
+  if (inicio) ctx.addIssue({ code: 'custom', path: ['fechaInicio'], message: inicio })
+  const fin = errorFechaFueraDeRango(d.fechaFin)
+  if (fin) ctx.addIssue({ code: 'custom', path: ['fechaFin'], message: fin })
+  const duracion = errorDuracion(d.fechaInicio, d.fechaFin)
+  if (duracion)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['fechaFin'],
+      message: `El encargo ${duracion.toLowerCase()}`,
+    })
+}
 
 const fechasCoherentes = {
   message: 'La fecha de fin no puede ser anterior a la de inicio',
@@ -74,6 +92,12 @@ export const proyectoSchema = z
     }),
   })
   .refine((d) => d.fechaFin >= d.fechaInicio, fechasCoherentes)
+  .superRefine(fechasRazonables)
+  // Un encargo nuevo se planifica de hoy en adelante (2026-10-01). Al editar no aplica igual: ver EditarProyecto.
+  .refine((d) => !errorInicioAnterior(d.fechaInicio, hoy()), {
+    message: 'La fecha de inicio no puede ser anterior a hoy',
+    path: ['fechaInicio'],
+  })
 
 /**
  * Edición de datos generales. Dos diferencias con el alta, las dos del backend:
@@ -89,6 +113,7 @@ export const proyectoSchema = z
 export const proyectoEditarSchema = z
   .object({ ...camposComunes, periodo: periodoValido.nullable() })
   .refine((d) => d.fechaFin >= d.fechaInicio, fechasCoherentes)
+  .superRefine(fechasRazonables)
 
 export type ProyectoEditarForm = z.infer<typeof proyectoEditarSchema>
 

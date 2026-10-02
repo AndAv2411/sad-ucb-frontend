@@ -31,6 +31,25 @@ Mostrar `detail` al usuario suele ser suficiente — ya viene en español y expl
 
 Y desde la misma fecha, **pasarse del largo de una columna en las fases 1 y 2 devuelve 400 y no 500**: a esos DTO del backend les faltaba `@Size`. El `detail` nombra el campo. Los topes de `src/schemas/limites.ts` siguen haciendo falta —avisan mientras se escribe, no después de pulsar Guardar— pero ya no son la única defensa.
 
+**[2026-10-01] Revisión de entradas.** Se probaron ~90 casos que por contexto no deberían ser posibles. Ahora
+responden **400 nombrando el campo** (antes se aceptaban o daban 500):
+- Montos con el tope de su columna: `horasPresupuestadas` ≤ 999.999,99 (proyecto), `presupuesto` de 2.2 entre 0 y
+  9.999.999.999,99, `saldo` de una materialidad específica ≤ 99.999.999.999.999,99. Nombre de un ciclo ≤ 150 y su
+  descripción ≤ 5000.
+- Un muestreo solo se crea en la 4.2 y un riesgo solo en la 4.3 (el programa ya exigía la 5.3).
+- `filaHeader` de la población empieza en 1.
+- El alta de un proyecto con el mismo miembro dos veces (antes 500).
+- Evaluaciones: solo a miembros del proyecto, y nadie se pone nota a sí mismo (la pantalla ya no se ofrece a sí misma).
+- `POST /evidencias` no acepta los contextos con flujo propio: `POBLACION_MUESTREO`, `MPA_BORRADOR` y `MPA_FINAL`.
+- El nombre de un archivo subido se guarda **solo con su último segmento** (sin carpetas) y recortado a 200
+  caracteres conservando la extensión: un `../../x.pdf` armado a mano escribía fuera de la carpeta de la sub-fase.
+
+**[2026-10-01] Fechas, textos y ciclos.** Las fechas del proyecto y de 2.2 van del 01/01/2000 a diez años desde hoy,
+y un rango no dura más de cinco años: si no, 400 `title: "Fechas inválidas"` con el motivo en `detail`. Los textos
+libres de riesgos, hallazgos, evaluaciones y observaciones tienen tope de 5000 (400 nombrando el campo). Un ciclo cuyo
+nombre solo difiere de otro del proyecto en mayúsculas, tildes o espacios da 409 nombrando al existente; el nombre se
+guarda sin espacios de más.
+
 ### Subida de archivos
 Siempre `multipart/form-data`, nunca JSON con base64. Los campos que no son el archivo van como partes de texto del mismo multipart (no query string), salvo que se indique lo contrario.
 
@@ -362,6 +381,35 @@ El sorteo usa `java.util.Random(semilla)`, cuyo algoritmo fija la especificació
 máquina y versión. Sin duplicados es un Fisher–Yates parcial; con duplicados, extracciones independientes. La
 semilla **reproduce dentro de SAD-UCB, no en IDEA**: la misma semilla en IDEA da otra muestra, porque su generador
 es otro. Lo que se anota en el papel de trabajo es la semilla, el tamaño, el rango y los duplicados.
+
+**[2026-10-01] CSV.** `vista-previa` y `poblacion` aceptan también un **CSV** (separador `;`, `,` o tabulación,
+detectado; UTF-8 con o sin BOM, o Windows-1252; comillas RFC 4180). El backend lo convierte en un libro de una sola hoja
+llamada «CSV», así que el contrato (hojas, filas, mapeo, resumen) no cambia. Los montos se guardan como número; un código
+con ceros adelante («0012»), uno de cuenta («1.1.01») o uno de más de 15 cifras, como texto. La evidencia guarda el CSV
+original (`text/csv`). Un binario que no es Excel ni CSV: 400 «El archivo no es un Excel (.xlsx o .xlsm) ni un CSV.». En
+la pantalla, el selector ofrece `.xlsx,.xlsm,.csv` y el botón dice «Cargar población (Excel o CSV)».
+
+**[2026-10-01, V42] Poblaciones de cualquier tipo.** Se probó el muestreo con inventarios, facturas, activos fijos,
+nóminas, contratos y reportes contables. Cambios de contrato:
+
+- `PoblacionPaginadaResponse` y `ResultadoMuestreoResponse` suman `columnas` (los nombres del encabezado del Excel) y
+  `etiquetas {numero, codigo, descripcion, importe, indiceImporte}` (el nombre de la columna que cumple cada papel, y
+  cuál es el importe). Cada `PoblacionElementoResponse` y `MuestreoElementoResponse` suma `datos`: **la fila completa**
+  del Excel, un valor por columna (número, o texto tal como se ve; `null` si estaba vacía). Las tres cosas vienen en
+  `null` para las poblaciones importadas antes de V42: la pantalla usa entonces las columnas de siempre.
+- La tabla de población y la de la muestra muestran las columnas del Excel con sus nombres (`columnasDeLaPoblacion` en
+  `lib/muestreo`), el importe como monto y los enteros sin separador de miles (un NIT, un código).
+- `PoblacionResumenResponse` suma `filasTotales` (filas que dicen «total»/«subtotal» donde iría la identificación: se
+  saltan), `filasOcultas` (se importan igual), `valoresRecortados` (código o descripción más largos que 50/200, se
+  recortan en vez de rechazar el archivo) y `celdasCompletadas` (celdas combinadas hacia abajo, completadas salvo en el
+  importe). `sinSaldo` es 0 si no se eligió columna de importe.
+- El número de registro admite hasta 18 cifras (`numeroFila` y `numeroRegistro`, BIGINT): un N° de factura de 11 se
+  guardaba como 2147483647. Con decimales se rechaza diciendo que se elija como código.
+- Montos: además de «Bs» y «$», «US$», «USD», «$us» y «BOB»; un «-» solo es cero. Un entero largo en formato General
+  se lee completo (antes «1,23457E+12»).
+- Observaciones: los títulos usan el nombre de la columna del importe («Registros sin «Valor total»», ««Valor total» en
+  cero»); sin columna de importe, las reglas de monto no se aplican. El `.txt` y el Excel del resultado, igual.
+- Importar 50.000 registros: de 52 s a unos 8 (inserción por lotes).
 
 ### Figura 32 — Lista de muestreos y carga de población (4.2, paso 1)
 | Elemento | Endpoint | Notas |

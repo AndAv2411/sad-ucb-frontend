@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  columnasDeLaPoblacion,
+  formatearCelda,
   SEMILLA_MAXIMA,
   SIN_COLUMNA,
   columnaParaApi,
@@ -81,5 +83,33 @@ describe('lib/muestreo', () => {
     expect(registrosDelRango(100, 5, 8)).toBe(4)
     expect(registrosDelRango(100, 90, 200)).toBe(11)
     expect(registrosDelRango(100, 50, 10)).toBe(0)
+  })
+})
+
+/** Poblaciones de cualquier tipo (V42, 2026-10-01). */
+describe('lib/muestreo · columnas de la población', () => {
+  it('formatea el importe como monto, los enteros sin separador y los decimales con coma', () => {
+    expect(formatearCelda(1234.5, true)).toBe('1.234,50')
+    expect(formatearCelda(1234567890123, false)).toBe('1234567890123')
+    expect(formatearCelda(2.5, false)).toBe('2,5')
+    expect(formatearCelda('31/03/2025', false)).toBe('31/03/2025')
+    expect(formatearCelda(null, true)).toBe('—')
+    expect(formatearCelda(null, false)).toBe('')
+  })
+
+  it('usa las columnas del Excel si las hay, y las cuatro de siempre si no', () => {
+    const delExcel = columnasDeLaPoblacion(['Código', 'Valor'], {
+      numero: null,
+      codigo: 'Código',
+      descripcion: null,
+      importe: 'Valor',
+      indiceImporte: 1,
+    })
+    expect(delExcel.map((c) => c.titulo)).toEqual(['Código', 'Valor'])
+    expect(delExcel.map((c) => c.esImporte)).toEqual([false, true])
+    const registro = { datos: ['A-1', 10], codigo: 'A-1', cliente: null, saldo: 10 }
+    expect(delExcel[1]!.valor(registro)).toBe(10)
+
+    expect(columnasDeLaPoblacion(null, null).map((c) => c.titulo)).toEqual(['N°', 'Código', 'Cliente', 'Saldo'])
   })
 })

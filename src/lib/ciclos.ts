@@ -88,3 +88,21 @@ function estadoDe(propias: number, ajenas: number): EstadoCiclo {
   if (ajenas) return 'SOLO_AJENA'
   return 'VACIO'
 }
+
+/**
+ * La forma de un nombre de ciclo para compararlo: sin mayúsculas, tildes ni espacios de más (2026-10-01). Espejo de
+ * `NombreComparable` del backend, que rechaza con 409 un ciclo que solo difiere en eso de otro del proyecto.
+ */
+export function nombreComparable(nombre: string): string {
+  return nombre.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+/** El ciclo del proyecto que ya se llama igual (en ese sentido), sin contar `excepto`; `undefined` si no hay. */
+export function cicloConElMismoNombre(
+  ciclos: readonly CicloAuditoria[],
+  nombre: string,
+  excepto?: number,
+): CicloAuditoria | undefined {
+  const buscado = nombreComparable(nombre)
+  return ciclos.find((c) => c.id !== excepto && nombreComparable(c.nombre) === buscado)
+}

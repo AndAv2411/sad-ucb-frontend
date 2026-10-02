@@ -185,10 +185,26 @@ export const SadUcbPreset = definePreset(Aura, {
               hoverBorderColor: '{green.800}',
               activeBorderColor: '{green.900}',
             },
+            // "Revisado" (V37): el celeste de Aura con blanco encima no llegaba a 4,5:1.
+            info: {
+              background: '{sky.700}',
+              hoverBackground: '{sky.800}',
+              activeBackground: '{sky.900}',
+              borderColor: '{sky.700}',
+              hoverBorderColor: '{sky.800}',
+              activeBorderColor: '{sky.900}',
+            },
           },
-          text: { danger: { color: '{red.600}' }, warn: { color: '{orange.700}' } },
+          // Con la paleta UCB (2026-09-28) el fondo de la página es el gris 50, no blanco, y ahí el gris 500 de
+          // los botones secundarios ("Volver al proyecto", "Cancelar") y el rojo 600 quedaban en 4,29:1.
+          text: {
+            secondary: { color: '{surface.600}' },
+            danger: { color: '{red.700}' },
+            warn: { color: '{orange.700}' },
+          },
           outlined: {
-            danger: { color: '{red.600}' },
+            secondary: { color: '{surface.600}' },
+            danger: { color: '{red.700}' },
             // "Observar" es el otro botón del revisor; con naranja 500 sobre
             // blanco quedaba en 2,80:1.
             warn: { color: '{orange.700}' },

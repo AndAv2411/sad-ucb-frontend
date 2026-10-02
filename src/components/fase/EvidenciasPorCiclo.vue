@@ -7,6 +7,7 @@ import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
+import { MAX_NOMBRE_CICLO, maximo } from '@/schemas/limites'
 import Textarea from 'primevue/textarea'
 import { useConfirm } from 'primevue/useconfirm'
 import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
@@ -25,7 +26,12 @@ import { useIndiceFases } from '@/composables/useFases'
 import { useMiembros } from '@/composables/useProyectos'
 import { useAuthStore } from '@/stores/auth'
 import { esAutorDeEvidencia, mensajeBorrarEvidencia } from '@/lib/evidencias'
-import { armarCiclosConEmparejamiento, CONTEXTO_PAR, type CicloConEstado } from '@/lib/ciclos'
+import {
+  armarCiclosConEmparejamiento,
+  cicloConElMismoNombre,
+  CONTEXTO_PAR,
+  type CicloConEstado,
+} from '@/lib/ciclos'
 import { fasePorCodigo } from '@/lib/fases'
 import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
 import type { CicloAuditoria } from '@/api/ciclos'
@@ -235,6 +241,16 @@ async function guardarCiclo() {
   const nombre = formCiclo.nombre.trim()
   if (!nombre) {
     errorCiclo.value = 'Escribe un nombre para el ciclo.'
+    return
+  }
+  if (nombre.length > MAX_NOMBRE_CICLO) {
+    errorCiclo.value = maximo(MAX_NOMBRE_CICLO)
+    return
+  }
+  // Sin mayúsculas, tildes ni espacios de más: «compras» y «Cómpras» son el mismo ciclo (el backend responde 409).
+  const repetido = cicloConElMismoNombre(ciclos.data.value ?? [], nombre, cicloEnEdicion.value?.id)
+  if (repetido) {
+    errorCiclo.value = `Ya hay un ciclo «${repetido.nombre}» en el proyecto.`
     return
   }
   errorCiclo.value = ''
@@ -452,7 +468,11 @@ const ETIQUETA_ESTADO = computed(() => ({
                     </p>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
-                    <VersionesArchivo :evidencia="archivo" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
+                    <VersionesArchivo
+                      :evidencia="archivo"
+                      :proyecto-id="proyectoId"
+                      :bloqueado="bloqueado"
+                    />
                     <Button
                       icon="pi pi-download"
                       text
@@ -564,7 +584,11 @@ const ETIQUETA_ESTADO = computed(() => ({
                 </p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <VersionesArchivo :evidencia="archivo" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
+                <VersionesArchivo
+                  :evidencia="archivo"
+                  :proyecto-id="proyectoId"
+                  :bloqueado="bloqueado"
+                />
                 <Button
                   icon="pi pi-download"
                   text
@@ -613,6 +637,7 @@ const ETIQUETA_ESTADO = computed(() => ({
           v-model="formCiclo.nombre"
           autofocus
           fluid
+          :maxlength="MAX_NOMBRE_CICLO"
           placeholder="Compras, Ventas, Nómina…"
         />
         <p class="text-xs text-surface-600 dark:text-surface-400">

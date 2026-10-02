@@ -69,6 +69,26 @@ export interface Muestreo extends MuestreoCampos {
   version: string
 }
 
+/**
+ * Un valor de la fila original del Excel (2026-10-01, V42): número (salvo fechas) o texto tal como se ve; `null` si la
+ * celda estaba vacía.
+ */
+export type ValorCelda = number | string | null
+
+/**
+ * Cómo se llaman, en el Excel de la población, las columnas que usa el sistema: «Valor total» donde se decía «Saldo»,
+ * «Artículo» donde se decía «Cliente». `null` la que no se eligió. Toda la etiqueta es `null` en las poblaciones
+ * importadas antes de V42: se usan las de siempre.
+ */
+export interface EtiquetasPoblacion {
+  numero: string | null
+  codigo: string | null
+  descripcion: string | null
+  importe: string | null
+  /** Qué columna de `columnas` es el importe, para darle formato de monto; `null` si no hay. */
+  indiceImporte: number | null
+}
+
 export interface PoblacionElemento {
   id: number
   /** El número de registro (1..N, en el orden del archivo): el del rango y el del sorteo. */
@@ -80,6 +100,8 @@ export interface PoblacionElemento {
   /** Opcional: no todos los registros tienen saldo. */
   saldo: number | null
   seleccionado: boolean
+  /** La fila completa del Excel, una entrada por cada nombre de `columnas` (V42); `null` si se importó antes. */
+  datos: ValorCelda[] | null
 }
 
 export interface PoblacionPaginada {
@@ -90,6 +112,9 @@ export interface PoblacionPaginada {
   poblacionNombre: string | null
   totalRegistrosPoblacion: number | null
   totalMontoPoblacion: number | null
+  /** Los nombres de las columnas del Excel (V42); `null` si la población se importó antes. */
+  columnas: string[] | null
+  etiquetas: EtiquetasPoblacion | null
 }
 
 /** Lo que se sabe del archivo recién importado. Se muestra una vez; el detalle está en las observaciones. */
@@ -101,6 +126,14 @@ export interface ResumenImportacion {
   filasNoDatos: number[]
   saldosNegativos: number
   saldosEnCero: number
+  /** Filas saltadas porque decían «total» o «subtotal» donde iría la identificación (V42). */
+  filasTotales: number[]
+  /** Filas que estaban ocultas (o filtradas) en el Excel y se importaron igual. */
+  filasOcultas: number[]
+  /** Códigos o descripciones más largos que lo que se guarda para el sorteo, recortados (la fila completa queda). */
+  valoresRecortados: number
+  /** Celdas vacías por estar combinadas con la de arriba, completadas con su valor. */
+  celdasCompletadas: number
 }
 
 /** Una regla de las observaciones y cuántos registros la cumplen. */
@@ -131,6 +164,8 @@ export interface ElementoMuestra {
   codigo: string | null
   cliente: string | null
   saldo: number | null
+  /** La fila completa del Excel de este registro (V42); `null` si la población se importó antes. */
+  datos: ValorCelda[] | null
 }
 
 /** El sorteo vigente, con los parámetros que lo reproducen. `elementos` vacío sin sorteo. */
@@ -144,6 +179,8 @@ export interface ResultadoMuestreo {
   partidasEspecificas: number
   sorteados: number
   elementos: ElementoMuestra[]
+  columnas: string[] | null
+  etiquetas: EtiquetasPoblacion | null
 }
 
 export interface HojaExcel {
