@@ -15,6 +15,9 @@ const poblacion = ref<{ totalMontoPoblacion: number | null; totalRegistrosPoblac
 vi.mock('@/composables/useMuestreo', () => ({
   useResultadoMuestreo: () => ({ data: datos, isPending: ref(false), isError: ref(false), refetch: vi.fn<() => void>() }),
   useMuestreo: () => ({ data: poblacion }),
+  // El sorteo de prueba (B6) no es lo que se prueba acá: sin prueba.
+  usePruebaMuestreo: () => ({ data: ref(null) }),
+  useEjecutarPrueba: () => ({ mutateAsync: vi.fn<() => Promise<unknown>>(), isPending: ref(false) }),
 }))
 const descargarResultado = vi.fn<(id: number, nombre: string) => Promise<void>>()
 vi.mock('@/api/muestreo', () => ({

@@ -273,6 +273,7 @@ function onBorrar() {
             :key="`r${seleccionadoId}`"
             :muestreo-id="seleccionadoId"
             :nombre="seleccionado?.nombre"
+            :bloqueado="bloqueado"
           />
         </template>
       </div>

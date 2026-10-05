@@ -382,3 +382,35 @@ export function ejecutarMuestreo(muestreoId: number) {
 export function getResultado(muestreoId: number) {
   return http.get<ResultadoMuestreo>(`/muestreos/${muestreoId}/resultado`).then((r) => r.data)
 }
+
+/**
+ * El sorteo de prueba de un muestreo (B6 del Dr. Mendoza, backend V47): los mismos parámetros que la muestra con otra
+ * semilla —o la principal, para comprobar que se reproduce—, **sin tocar la muestra** ni la versión del muestreo. Se
+ * guarda uno por muestreo, y la siguiente prueba lo reemplaza. `ejecutadoEn` en `null` si no hay (o si un cambio de
+ * parámetros lo dejó sin efecto, como a la muestra).
+ */
+export interface PruebaMuestreo {
+  ejecutadoEn: string | null
+  semilla: number | null
+  semillaPrincipal: number | null
+  /** La prueba se hizo con la semilla principal: con los mismos parámetros, tiene que coincidir entera. */
+  mismaSemilla: boolean
+  tamanoMuestra: number | null
+  partidasEspecificas: number
+  /** Solo los sorteados por la prueba: las partidas específicas son las mismas que en la muestra. */
+  elementos: ElementoMuestra[]
+  /** Cuántos de la prueba están también en la muestra (contando repeticiones); `null` sin muestra. */
+  coincidenConLaMuestra: number | null
+  sorteadosEnLaMuestra: number
+  columnas: string[] | null
+  etiquetas: EtiquetasPoblacion | null
+}
+
+export function getPrueba(muestreoId: number) {
+  return http.get<PruebaMuestreo>(`/muestreos/${muestreoId}/prueba`).then((r) => r.data)
+}
+
+/** Sin semilla, la genera el backend. Mismas validaciones que el sorteo (400) y 409 en una sub-fase revisada o aprobada. */
+export function ejecutarPrueba(muestreoId: number, semilla: number | null) {
+  return http.post<PruebaMuestreo>(`/muestreos/${muestreoId}/prueba`, { semilla }).then((r) => r.data)
+}

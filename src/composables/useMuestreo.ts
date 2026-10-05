@@ -4,9 +4,11 @@ import {
   borrarMuestreo,
   crearMuestreo,
   ejecutarMuestreo,
+  ejecutarPrueba,
   getMuestreo,
   getObservaciones,
   getPoblacion,
+  getPrueba,
   getResultado,
   guardarMuestreo,
   guardarPartidasEspecificas,
@@ -131,6 +133,27 @@ export function useResultadoMuestreo(muestreoId: MaybeRefOrGetter<number>) {
     queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'resultado']),
     queryFn: () => getResultado(toValue(muestreoId)),
     enabled: valido(muestreoId),
+  })
+}
+
+/** El sorteo de prueba guardado (B6). Cuelga de la clave del muestreo: lo que invalida la muestra, lo invalida a él. */
+export function usePruebaMuestreo(muestreoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'prueba']),
+    queryFn: () => getPrueba(toValue(muestreoId)),
+    enabled: valido(muestreoId),
+  })
+}
+
+/**
+ * Probar no cambia la muestra ni el muestreo: se guarda solo la prueba en la caché, sin invalidar lo demás (si se
+ * invalidara el muestreo, el formulario de la configuración se volvería a sembrar sin motivo).
+ */
+export function useEjecutarPrueba(muestreoId: MaybeRefOrGetter<number>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (semilla: number | null) => ejecutarPrueba(toValue(muestreoId), semilla),
+    onSuccess: (prueba) => qc.setQueryData([...CLAVE_MUESTREO, toValue(muestreoId), 'prueba'], prueba),
   })
 }
 

@@ -11,6 +11,7 @@ import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import { useMuestreo, useResultadoMuestreo } from '@/composables/useMuestreo'
 import BarrasApiladas from '@/components/graficos/BarrasApiladas.vue'
+import SorteoDePrueba from '@/components/fase/SorteoDePrueba.vue'
 import { coberturaDeLaMuestra, SERIES_COBERTURA_MUESTRA } from '@/lib/indicadores'
 import { formatearFechaHora } from '@/lib/fecha'
 import {
@@ -43,7 +44,7 @@ import { descargarResultado, type ElementoMuestra } from '@/api/muestreo'
  * tipo y se ordena por columna. Todo en el navegador: la muestra entera ya está en memoria. El importe que se muestra
  * es el **de los registros seleccionados**, un dato del diseño de la muestra (no se evalúa ningún resultado).
  */
-const props = defineProps<{ muestreoId: number; nombre?: string }>()
+const props = defineProps<{ muestreoId: number; nombre?: string; bloqueado?: boolean }>()
 
 const query = useResultadoMuestreo(() => props.muestreoId)
 const resultado = computed(() => query.data.value)
@@ -113,6 +114,10 @@ const cobertura = computed(() => {
     muestreo.data.value?.totalRegistrosPoblacion ?? null,
   )
 })
+/** Los números de registro sorteados en la muestra, para marcar los que coinciden con la prueba (B6). */
+const posicionesSorteadas = computed(() =>
+  elementos.value.filter((e) => e.tipo === 'ALEATORIO').map((e) => e.posicion ?? -1),
+)
 const filasCobertura = computed(() => [cobertura.value.monto, cobertura.value.registros].filter((f) => f != null))
 const enPorcentaje = (p: number | null) => (p == null ? '' : `${Math.round(p * 1000) / 10} %`.replace('.', ','))
 
@@ -154,10 +159,14 @@ async function descargar() {
 
     <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el resultado." />
 
-    <p v-else-if="!resultado?.ejecutadoEn" class="text-sm texto-secundario py-2">
-      Todavía no hay un sorteo vigente para este muestreo. Se hace en el paso anterior; cambiar la población, las
-      partidas específicas o un parámetro deja sin efecto el anterior.
-    </p>
+    <template v-else-if="!resultado?.ejecutadoEn">
+      <p class="text-sm texto-secundario py-2">
+        Todavía no hay un sorteo vigente para este muestreo. Se hace en el paso anterior; cambiar la población, las
+        partidas específicas o un parámetro deja sin efecto el anterior.
+      </p>
+      <!-- La prueba no depende de la muestra: se puede probar antes de sortear (B6). -->
+      <SorteoDePrueba :muestreo-id="muestreoId" :posiciones-muestra="[]" :solo-lectura="bloqueado" />
+    </template>
 
     <template v-else>
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -253,6 +262,9 @@ async function descargar() {
           />
         </div>
       </section>
+
+      <!-- El sorteo de prueba (B6): aparte, con su rótulo, y sin tocar la muestra. -->
+      <SorteoDePrueba :muestreo-id="muestreoId" :posiciones-muestra="posicionesSorteadas" :solo-lectura="bloqueado" />
 
       <!-- Moverse por la muestra: buscar y ver un tipo a la vez. -->
       <div class="barra-poblacion">
