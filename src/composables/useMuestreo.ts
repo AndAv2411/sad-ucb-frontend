@@ -15,6 +15,7 @@ import {
   vistaPreviaPoblacion,
   type ImportarPoblacionArgs,
   type MuestreoGuardar,
+  type VistaPoblacion,
 } from '@/api/muestreo'
 
 /**
@@ -73,11 +74,16 @@ export function useGuardarMuestreo(muestreoId: MaybeRefOrGetter<number>) {
   })
 }
 
-export function usePoblacion(muestreoId: MaybeRefOrGetter<number>, pagina: MaybeRefOrGetter<number>) {
+/**
+ * La población para mostrar: la página y, desde el 2026-10-02, la búsqueda, el filtro y el orden. Mientras llega la
+ * página nueva se sigue viendo la anterior (`placeholderData`), así la tabla no parpadea al escribir.
+ */
+export function usePoblacion(muestreoId: MaybeRefOrGetter<number>, vista: MaybeRefOrGetter<VistaPoblacion>) {
   return useQuery({
-    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'poblacion', toValue(pagina)]),
-    queryFn: () => getPoblacion(toValue(muestreoId), { page: toValue(pagina), size: 20 }),
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'poblacion', { ...toValue(vista) }]),
+    queryFn: () => getPoblacion(toValue(muestreoId), toValue(vista)),
     enabled: valido(muestreoId),
+    placeholderData: (anterior) => anterior,
   })
 }
 

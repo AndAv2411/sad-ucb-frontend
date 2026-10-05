@@ -110,6 +110,8 @@ export interface ColumnaPoblacion {
   clave: string
   titulo: string
   esImporte: boolean
+  /** Si se filtra como número (V45). Decide qué condiciones se ofrecen. */
+  numerica: boolean
   /** El valor de esta columna en un registro. */
   valor: (registro: RegistroConDatos) => ValorCelda
 }
@@ -127,19 +129,28 @@ export interface RegistroConDatos {
 export function columnasDeLaPoblacion(
   columnas: string[] | null | undefined,
   etiquetas: EtiquetasPoblacion | null | undefined,
+  /** Cuáles son numéricas (V45). Sin el dato, solo la del importe. */
+  numericas?: boolean[] | null,
 ): ColumnaPoblacion[] {
   if (!columnas) {
     return [
-      { clave: 'numero', titulo: 'N°', esImporte: false, valor: (r) => r.numeroFila ?? r.numeroRegistro ?? null },
-      { clave: 'codigo', titulo: 'Código', esImporte: false, valor: (r) => r.codigo },
-      { clave: 'cliente', titulo: 'Cliente', esImporte: false, valor: (r) => r.cliente },
-      { clave: 'saldo', titulo: 'Saldo', esImporte: true, valor: (r) => r.saldo },
+      {
+        clave: 'numero',
+        titulo: 'N°',
+        esImporte: false,
+        numerica: true,
+        valor: (r) => r.numeroFila ?? r.numeroRegistro ?? null,
+      },
+      { clave: 'codigo', titulo: 'Código', esImporte: false, numerica: false, valor: (r) => r.codigo },
+      { clave: 'cliente', titulo: 'Cliente', esImporte: false, numerica: false, valor: (r) => r.cliente },
+      { clave: 'saldo', titulo: 'Saldo', esImporte: true, numerica: true, valor: (r) => r.saldo },
     ]
   }
   return columnas.map((titulo, i) => ({
     clave: `c${i}`,
     titulo,
     esImporte: etiquetas?.indiceImporte === i,
+    numerica: numericas?.[i] ?? etiquetas?.indiceImporte === i,
     valor: (r) => r.datos?.[i] ?? null,
   }))
 }
@@ -155,4 +166,44 @@ export function formatearCelda(valor: ValorCelda, esImporte: boolean): string {
   if (esImporte) return formatearMonto(valor)
   if (Number.isInteger(valor)) return String(valor)
   return valor.toLocaleString(LOCALE_NUMEROS, { maximumFractionDigits: 6, useGrouping: false })
+}
+
+/**
+ * La página donde está un número de registro, para «Ir al registro» (2026-10-02): el número de registro va de 1 a N
+ * sin huecos y la población se pagina en ese orden, así que la página sale de una cuenta. `null` si el número no es
+ * de la población.
+ */
+export function paginaDelRegistro(registro: number | null | undefined, total: number, tamano: number): number | null {
+  if (registro == null || !Number.isInteger(registro) || registro < 1 || registro > total || tamano < 1) return null
+  return Math.floor((registro - 1) / tamano)
+}
+
+/** Qué parte de la muestra se ve: toda, solo lo sorteado o solo las partidas específicas (2026-10-02). */
+export type FiltroMuestra = 'TODOS' | 'ALEATORIO' | 'PARTIDA_ESPECIFICA'
+
+/**
+ * Filtra la muestra por tipo y por texto, en el navegador: la muestra entera ya está en memoria (son decenas de
+ * registros, no miles). Un número busca ese registro; un texto, lo que devuelva `textoDe` (el código y la
+ * descripción), sin distinguir mayúsculas.
+ */
+export function filtrarMuestra<E extends { tipo: string; posicion: number | null }>(
+  elementos: E[],
+  filtro: FiltroMuestra,
+  buscar: string,
+  textoDe: (e: E) => string,
+): E[] {
+  const texto = buscar.trim().toLocaleLowerCase('es')
+  return elementos.filter((e) => {
+    if (filtro !== 'TODOS' && e.tipo !== filtro) return false
+    if (!texto) return true
+    return String(e.posicion) === texto || textoDe(e).toLocaleLowerCase('es').includes(texto)
+  })
+}
+
+/** La suma de una columna de importe en unos registros; los vacíos o no numéricos no suman. */
+export function sumaDeImporte<R>(registros: R[], valor: (r: R) => ValorCelda): number {
+  return registros.reduce((total, r) => {
+    const v = valor(r)
+    return typeof v === 'number' && Number.isFinite(v) ? total + v : total
+  }, 0)
 }

@@ -9,6 +9,7 @@ import QueryState from '@/components/QueryState.vue'
 import InvitacionesPendientes from '@/components/InvitacionesPendientes.vue'
 import NotificacionesRecientes from '@/components/NotificacionesRecientes.vue'
 import ProgresoProyecto from '@/components/proyecto/ProgresoProyecto.vue'
+import NumeroAnimado from '@/components/NumeroAnimado.vue'
 import { useDashboard } from '@/composables/useDashboard'
 import {
   ETIQUETA_ESTADO_PROYECTO,
@@ -71,7 +72,7 @@ const INDICADORES: { estado: EstadoProyecto; icono: string; tono: string }[] = [
           <span
             class="block text-3xl leading-none font-extrabold tabular-nums text-surface-900 dark:text-surface-0"
           >
-            {{ data.contadoresPorEstado[ind.estado] ?? 0 }}
+            <NumeroAnimado :valor="data.contadoresPorEstado[ind.estado] ?? 0" />
           </span>
           <span class="mt-1.5 block truncate text-sm font-medium texto-secundario">
             {{ ETIQUETA_ESTADO_PROYECTO[ind.estado] }}

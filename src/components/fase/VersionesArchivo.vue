@@ -5,6 +5,7 @@ import Dialog from 'primevue/dialog'
 import Tag from 'primevue/tag'
 import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
+import IconoArchivo from '@/components/archivos/IconoArchivo.vue'
 import { useNuevaVersionEvidencia, useVersionesEvidencia } from '@/composables/useEvidencias'
 import { useMiembros } from '@/composables/useProyectos'
 import { admiteVersiones, validarArchivoEvidencia } from '@/lib/evidencias'
@@ -139,23 +140,28 @@ async function onDescargar(v: Evidencia) {
     class="w-[min(34rem,92vw)]"
   >
     <EsqueletoLista v-if="versiones.isPending.value" :filas="2" :con-avatar="false" />
-    <ul v-else class="flex flex-col gap-3" data-testid="historial-versiones">
+    <!-- Una línea de tiempo (2026-10-02): el número de cada versión en un círculo, la vigente en verde. -->
+    <ol v-else class="linea-versiones" data-testid="historial-versiones">
       <li
         v-for="v in versiones.data.value"
         :key="v.id"
-        class="flex items-start justify-between gap-3 border-l-2 pl-3"
-        :class="v.reemplazadaEn ? 'border-surface-200 dark:border-surface-700' : 'border-primary'"
+        class="version-item"
+        :class="{ 'version-vigente': !v.reemplazadaEn }"
       >
-        <div class="min-w-0">
-          <p class="text-sm">
-            <span class="font-medium">Versión {{ v.version }}</span>
-            <span v-if="!v.reemplazadaEn" class="text-xs text-primary ml-2">vigente</span>
+        <span class="version-numero" aria-hidden="true">{{ v.version }}</span>
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="font-bold text-surface-900 dark:text-surface-0">Versión {{ v.version }}</span>
+            <Tag v-if="!v.reemplazadaEn" value="Vigente" severity="success" class="text-xs" />
           </p>
-          <p class="text-sm break-all">{{ v.nombreArchivo }}</p>
-          <p v-if="v.descripcion" class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line">
+          <p class="mt-0.5 flex items-center gap-2 text-sm break-all">
+            <IconoArchivo :nombre="v.nombreArchivo" :mime="v.tipoMime" chico />
+            {{ v.nombreArchivo }}
+          </p>
+          <p v-if="v.descripcion" class="mt-1 text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line">
             {{ v.descripcion }}
           </p>
-          <p class="text-xs texto-secundario">
+          <p class="mt-0.5 text-xs texto-secundario">
             {{ nombreDe(v.subidoPor) }} · {{ formatearFechaHora(v.subidoEn) }} · {{ formatearBytes(v.tamanoBytes) }}
           </p>
         </div>
@@ -169,6 +175,6 @@ async function onDescargar(v: Evidencia) {
           @click="onDescargar(v)"
         />
       </li>
-    </ul>
+    </ol>
   </Dialog>
 </template>

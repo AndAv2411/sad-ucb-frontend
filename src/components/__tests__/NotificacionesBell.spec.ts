@@ -10,7 +10,14 @@ import NotificacionesBell from '@/components/NotificacionesBell.vue'
  * ellas, y estando ahí devuelve a la página de la que se vino (pedido del
  * usuario, 2026-09-16), o al panel si no hay una página anterior de la app.
  */
-vi.mock('@/composables/useNotificaciones', () => ({ useContadorNoLeidas: () => ref(3) }))
+/** El aviso de «llegó una nueva» se guarda para dispararlo a mano desde el test (2026-10-02). */
+let avisarLlegada: () => void = () => {}
+vi.mock('@/composables/useNotificaciones', () => ({
+  useContadorNoLeidas: () => ref(3),
+  useAlLlegarNotificacion: (alLlegar: () => void) => {
+    avisarLlegada = alLlegar
+  },
+}))
 
 const Vacio = defineComponent({ render: () => h('div') })
 
@@ -92,5 +99,19 @@ describe('NotificacionesBell', () => {
     await pulsar(w)
 
     expect(router.currentRoute.value.name).toBe('dashboard')
+  })
+
+  /** Cuando llega una notificación nueva la campana se sacude una vez, y la clase se retira al terminar (2026-10-02). */
+  it('se sacude al llegar una notificación nueva', async () => {
+    const { w } = await montarEn('/dashboard')
+    const campana = () => w.get('[data-testid="campana"]')
+    expect(campana().classes()).not.toContain('campana-sonando')
+
+    avisarLlegada()
+    await flushPromises()
+    expect(campana().classes()).toContain('campana-sonando')
+
+    await campana().trigger('animationend')
+    expect(campana().classes()).not.toContain('campana-sonando')
   })
 })

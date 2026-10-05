@@ -94,6 +94,36 @@ describe('api/muestreo', () => {
     expect(del).toHaveBeenCalledWith('/muestreos/7')
   })
 
+  /**
+   * Los filtros por columna (2026-10-02, B6): cada uno viaja como `filtro=columna:modo:valor`, repetido y sin corchetes
+   * —axios, por defecto, manda `filtro[]=…` y Spring no lo reconoce—. El orden, solo si se eligió una columna.
+   */
+  it('la población filtrada y ordenada manda los filtros repetidos y sin corchetes', async () => {
+    await api.getPoblacion(7, {
+      page: 0,
+      size: 50,
+      ordenarPor: 'c5',
+      direccion: 'DESC',
+      filtros: [
+        { columna: 'c5', modo: 'MAYOR_O_IGUAL', valor: '10000' },
+        { columna: 'c1', modo: 'CONTIENE', valor: 'a:b' },
+      ],
+    })
+    expect(get).toHaveBeenLastCalledWith('/muestreos/7/poblacion', {
+      params: {
+        page: 0,
+        size: 50,
+        ordenarPor: 'c5',
+        direccion: 'DESC',
+        filtro: ['c5:MAYOR_O_IGUAL:10000', 'c1:CONTIENE:a:b'],
+      },
+      paramsSerializer: { indexes: null },
+    })
+
+    await api.getPoblacion(7, { page: 1, size: 20, ordenarPor: null, filtros: [] })
+    expect(get).toHaveBeenLastCalledWith('/muestreos/7/poblacion', { params: { page: 1, size: 20 } })
+  })
+
   it('las observaciones se descargan en .txt con el header de sesión (vía Blob)', async () => {
     await api.descargarObservaciones(7, 'cartera')
     expect(descargarArchivo).toHaveBeenCalledWith('/muestreos/7/observaciones.txt', 'observaciones-cartera.txt')

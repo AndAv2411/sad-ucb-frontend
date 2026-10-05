@@ -16,6 +16,8 @@ vi.mock('@/api/muestreo', () => ({
 }))
 const mostrarError = vi.fn<(e: unknown, titulo?: string) => void>()
 vi.mock('@/lib/errores', () => ({ mostrarError: (e: unknown, t?: string) => mostrarError(e, t) }))
+const toastExito = vi.fn<(detalle: string, titulo?: string) => void>()
+vi.mock('@/lib/toast', () => ({ toastExito: (d: string, t?: string) => toastExito(d, t) }))
 
 const MuestreoResultado = (await import('@/components/fase/MuestreoResultado.vue')).default
 
@@ -89,3 +91,45 @@ describe('MuestreoResultado · columnas del Excel', () => {
   })
 })
 
+/** Moverse por la muestra (2026-10-02): ver un tipo a la vez, buscar y copiar la semilla. */
+describe('MuestreoResultado · moverse por la muestra', () => {
+  const CON_PARTIDA: ResultadoMuestreo = {
+    ...SORTEADO,
+    partidasEspecificas: 1,
+    elementos: [
+      { id: 3, tipo: 'PARTIDA_ESPECIFICA', posicion: 2, numeroRegistro: 2, codigo: 'C2', cliente: 'Cliente 2', saldo: 200, datos: null },
+      ...SORTEADO.elementos,
+    ],
+  }
+  const filas = (w: ReturnType<typeof montar>) => w.findAll('tbody tr').filter((tr) => tr.findAll('td').length > 1)
+
+  it('filtra por tipo y dice cuántos se ven', async () => {
+    datos.value = CON_PARTIDA
+    const w = montar()
+    expect(filas(w)).toHaveLength(3)
+
+    const partidas = w.findAll('[data-testid="filtro-muestra"]').find((b) => b.text().includes('Partidas específicas'))!
+    expect(partidas.text()).toContain('1')
+    await partidas.trigger('click')
+    expect(filas(w)).toHaveLength(1)
+    expect(w.find('[data-testid="resumen-muestra"]').text()).toBe('1 de 3 registros')
+  })
+
+  it('un número busca ese registro', async () => {
+    datos.value = CON_PARTIDA
+    const w = montar()
+    await w.find('[data-testid="buscar-muestra"]').setValue('9')
+    expect(filas(w)).toHaveLength(1)
+    expect(filas(w)[0]!.text()).toContain('Cliente 9')
+  })
+
+  it('copia la semilla', async () => {
+    const writeText = vi.fn<(t: string) => Promise<void>>().mockResolvedValue()
+    Object.assign(navigator, { clipboard: { writeText } })
+    const w = montar()
+    await w.find('[data-testid="copiar-semilla"]').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('4242')
+    expect(toastExito).toHaveBeenCalled()
+  })
+})

@@ -65,8 +65,8 @@ function crearRouter(): Router {
   })
 }
 
-/** `NotificacionesBell` dispara queries y no aporta nada a lo que se prueba acá. */
-const stubs = { NotificacionesBell: true }
+/** `NotificacionesBell` y `BusquedaRapida` disparan queries y no aportan nada a lo que se prueba acá. */
+const stubs = { NotificacionesBell: true, BusquedaRapida: true }
 
 beforeEach(() => {
   setActivePinia(createPinia())

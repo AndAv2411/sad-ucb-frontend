@@ -19,6 +19,7 @@ import PanelEvaluaciones from '@/components/proyecto/PanelEvaluaciones.vue'
 import { useMiembros, useProyecto, useRolEnProyecto } from '@/composables/useProyectos'
 import { avisosDelEquipo, faltantesDelEquipo } from '@/lib/proyectos'
 import { useIndiceFases } from '@/composables/useFases'
+import AnilloAvance from '@/components/proyecto/AnilloAvance.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatearFecha } from '@/lib/fecha'
 import { recordarPendientes } from '@/api/proyectos'
@@ -205,6 +206,12 @@ async function onRecordar() {
             <ErrorDeCarga v-else-if="indice.isError.value" :consulta="indice" />
 
             <div v-else class="flex flex-col gap-6 mt-1">
+              <!-- El avance del proyecto de un vistazo (2026-10-02). -->
+              <AnilloAvance
+                v-if="todasLasFases?.length"
+                :fases="todasLasFases"
+                class="border-b border-surface-200 pb-5 dark:border-surface-800"
+              />
               <section v-for="grupo in indice.data.value" :key="grupo.fasePadre">
                 <div class="flex items-center justify-between gap-3 mb-2">
                   <!--

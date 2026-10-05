@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import OverlayBadge from 'primevue/overlaybadge'
-import { useContadorNoLeidas } from '@/composables/useNotificaciones'
+import { useAlLlegarNotificacion, useContadorNoLeidas } from '@/composables/useNotificaciones'
 
 const route = useRoute()
 const router = useRouter()
 const noLeidas = useContadorNoLeidas()
+
+/** La campana se sacude una vez cuando llega una notificación nueva (2026-10-02). */
+const sonando = ref(false)
+useAlLlegarNotificacion(() => {
+  sonando.value = true
+})
 
 /**
  * La campana abre y cierra las notificaciones, como un panel: estando ya en la
@@ -85,9 +91,14 @@ function alternar() {
         severity="danger"
         class="flex"
       >
-        <i class="pi pi-bell" />
+        <i
+          class="pi pi-bell"
+          :class="{ 'campana-sonando': sonando }"
+          data-testid="campana"
+          @animationend="sonando = false"
+        />
       </OverlayBadge>
-      <i v-else class="pi pi-bell" />
+      <i v-else class="pi pi-bell" data-testid="campana" />
     </Transition>
   </Button>
 </template>

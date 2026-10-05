@@ -199,12 +199,14 @@ const DIALOGOS = [
   ['observar sub-fase', `/proyectos/${P}/fases/${F['1.1']}`, 'Observado'],
   ['nuevo muestreo', `/proyectos/${P}/fases/${F['4.2']}`, 'Nuevo muestreo'],
   ['nuevo procedimiento', `/proyectos/${P}/fases/${F['5.3']}`, 'Agregar procedimiento'],
+  // El botón de la barra se nombra por su aria-label (2026-10-02): de ahí que se busque también por él.
+  ['búsqueda rápida', '/dashboard', 'Búsqueda rápida (Ctrl+K)'],
 ]
 
 for (const [nombre, ruta, textoBoton] of DIALOGOS) {
   await preparar(ruta)
   const abierto = await ev(`(() => {
-    const b = [...document.querySelectorAll('button')].find(x => (x.innerText||'').trim() === ${JSON.stringify(textoBoton)})
+    const b = [...document.querySelectorAll('button')].find(x => (x.innerText||'').trim() === ${JSON.stringify(textoBoton)} || x.getAttribute('aria-label') === ${JSON.stringify(textoBoton)})
     if (!b) return false
     b.click(); return true
   })()`)
@@ -236,7 +238,7 @@ for (const [nombre, ruta, textoBoton] of DIALOGOS) {
     if (escDesdeSelect) {
       // Reabrir para seguir con el resto de las comprobaciones.
       await ev(`(() => {
-        const b = [...document.querySelectorAll('button')].find(x => (x.innerText||'').trim() === ${JSON.stringify(textoBoton)})
+        const b = [...document.querySelectorAll('button')].find(x => (x.innerText||'').trim() === ${JSON.stringify(textoBoton)} || x.getAttribute('aria-label') === ${JSON.stringify(textoBoton)})
         if (b) b.click(); return true
       })()`)
       await sleep(1000)

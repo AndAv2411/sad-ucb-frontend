@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { listarNotificaciones, marcarLeida, type Notificacion } from '@/api/notificaciones'
@@ -26,6 +26,25 @@ export function useNotificaciones(query: PageQuery = {}) {
 export function useContadorNoLeidas() {
   const q = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
   return computed(() => q.data.value?.notificacionesNoLeidas ?? 0)
+}
+
+/**
+ * Avisa cuando llega una notificación nueva (2026-10-02): la campana se sacude. Cuenta como «nueva» que el contador
+ * **del servidor** suba respecto de su lectura anterior; la primera lectura no cuenta —si no, se sacudiría en cada
+ * carga de página— ni tampoco que baje al leer una.
+ */
+export function useAlLlegarNotificacion(alLlegar: () => void) {
+  const q = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard })
+  let anterior: number | null = null
+  watch(
+    () => q.data.value?.notificacionesNoLeidas,
+    (n) => {
+      if (n == null) return
+      if (anterior != null && n > anterior) alLlegar()
+      anterior = n
+    },
+    { immediate: true },
+  )
 }
 
 export function useMarcarLeida() {

@@ -60,3 +60,6 @@ __screenshots__/
 # Viven fuera del repo (Documentos/SAD-UCB-credenciales); el Client ID va en las variables de entorno.
 OAuth.json
 client_secret*.json
+
+.claude
+CLAUDE.md

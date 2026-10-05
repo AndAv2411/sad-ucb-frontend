@@ -1,6 +1,5 @@
 import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
 import { descargarArchivo } from '@/api/descargas'
-import type { PageQuery } from '@/types/api'
 import type { TipoElementoMuestra } from '@/types/domain'
 import type { FilaPreview, MapeoColumnas } from '@/lib/muestreo'
 
@@ -115,6 +114,53 @@ export interface PoblacionPaginada {
   /** Los nombres de las columnas del Excel (V42); `null` si la población se importó antes. */
   columnas: string[] | null
   etiquetas: EtiquetasPoblacion | null
+  /** Cuántas partidas específicas hay guardadas en toda la población, con o sin filtro (2026-10-02). */
+  partidasEspecificas: number
+  /**
+   * Cuáles de `columnas` son numéricas (V45): al menos un número y ningún texto. Decide qué condiciones se ofrecen al
+   * filtrar cada una. `null` en las poblaciones anteriores a V42.
+   */
+  columnasNumericas: boolean[] | null
+}
+
+/**
+ * Cómo se compara una columna al filtrarla (backend `ModoFiltroPoblacion`, 2026-10-02). Los de texto valen en cualquier
+ * columna y comparan sin distinguir mayúsculas; los numéricos, solo en las numéricas. `IGUAL` vale en las dos.
+ */
+export type ModoFiltro =
+  | 'CONTIENE'
+  | 'EMPIEZA'
+  | 'NO_CONTIENE'
+  | 'IGUAL'
+  | 'MAYOR'
+  | 'MAYOR_O_IGUAL'
+  | 'MENOR'
+  | 'MENOR_O_IGUAL'
+
+/**
+ * Un filtro de una columna. `columna` es la clave: `posicion` (el n.º de registro), `c0`, `c1`… (las del Excel) o, en
+ * una población anterior a V42, `numero`, `codigo`, `cliente` o `saldo`. `valor` va como texto; un número, con punto
+ * decimal.
+ */
+export interface FiltroColumna {
+  columna: string
+  modo: ModoFiltro
+  valor: string
+}
+
+/** Qué parte de la población se pide y cómo (2026-10-02, B6). */
+export interface VistaPoblacion {
+  page: number
+  size: number
+  /** En el código y la descripción; si es un número, también el registro con ese número. */
+  buscar?: string
+  /** Solo las partidas específicas **guardadas**. */
+  soloPartidas?: boolean
+  /** La clave de la columna por la que se ordena; sin ella, por número de registro. */
+  ordenarPor?: string | null
+  direccion?: 'ASC' | 'DESC'
+  /** Se combinan todos con Y: dos sobre la misma columna arman un rango. */
+  filtros?: FiltroColumna[]
 }
 
 /** Lo que se sabe del archivo recién importado. Se muestra una vez; el detalle está en las observaciones. */
@@ -272,10 +318,25 @@ export function importarPoblacion(muestreoId: number, args: ImportarPoblacionArg
     .then((r) => r.data)
 }
 
-export function getPoblacion(muestreoId: number, query: PageQuery = {}) {
+/**
+ * Los filtros van solo si están puestos: sin ellos, la misma petición de siempre. Cada filtro viaja como
+ * `filtro=columna:modo:valor`, repetido una vez por filtro y **sin corchetes** (`indexes: null`): axios, por defecto,
+ * manda `filtro[]=…`, y Spring no lo reconoce como el parámetro `filtro`.
+ */
+export function getPoblacion(muestreoId: number, vista: Partial<VistaPoblacion> = {}) {
+  const buscar = vista.buscar?.trim()
+  const filtros = vista.filtros ?? []
   return http
     .get<PoblacionPaginada>(`/muestreos/${muestreoId}/poblacion`, {
-      params: { page: query.page ?? 0, size: query.size ?? 20 },
+      params: {
+        page: vista.page ?? 0,
+        size: vista.size ?? 20,
+        ...(buscar ? { buscar } : {}),
+        ...(vista.soloPartidas ? { soloPartidas: true } : {}),
+        ...(vista.ordenarPor ? { ordenarPor: vista.ordenarPor, direccion: vista.direccion ?? 'ASC' } : {}),
+        ...(filtros.length ? { filtro: filtros.map((f) => `${f.columna}:${f.modo}:${f.valor}`) } : {}),
+      },
+      ...(filtros.length ? { paramsSerializer: { indexes: null } } : {}),
     })
     .then((r) => r.data)
 }

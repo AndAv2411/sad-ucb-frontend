@@ -158,3 +158,55 @@ function contarFragmentos(n: number | null): string | null {
   if (n == null) return null
   return n === 1 ? '1 fragmento' : `${n.toLocaleString('es')} fragmentos`
 }
+
+// --- Vista de biblioteca (2026-10-02) ---------------------------------------
+
+/** Qué se muestra: todo, un tipo, o solo lo que consulta la IA. */
+export type VistaDiccionario = 'TODO' | 'DOCUMENTO' | 'VIDEO' | 'IA'
+
+/**
+ * ¿La IA consulta hoy este documento? Sí si está indexado, y también si falló una reindexación pero conserva los
+ * fragmentos anteriores (ver `estadoIaVisible`): la IA sigue usando esa versión.
+ */
+export function usadoPorIa(doc: Pick<DocumentoDiccionario, 'estadoIa' | 'fragmentosIa'>): boolean {
+  return doc.estadoIa === 'INDEXADO' || (doc.estadoIa === 'ERROR' && doc.fragmentosIa != null)
+}
+
+/** Cuántos hay en cada vista, para mostrarlo en el filtro. */
+export function contarPorVista(documentos: DocumentoDiccionario[]): Record<VistaDiccionario, number> {
+  return {
+    TODO: documentos.length,
+    DOCUMENTO: documentos.filter((d) => d.categoria === 'DOCUMENTO').length,
+    VIDEO: documentos.filter((d) => d.categoria === 'VIDEO').length,
+    IA: documentos.filter(usadoPorIa).length,
+  }
+}
+
+/**
+ * Filtra por vista y por texto. El texto se busca en el nombre, la sección y el detalle, sin distinguir mayúsculas:
+ * quien escribe «plantilla» espera encontrar la sección entera, y el detalle dice dónde se usa cada entrada («4.3»).
+ */
+export function filtrarDiccionario(
+  documentos: DocumentoDiccionario[],
+  vista: VistaDiccionario,
+  texto: string,
+): DocumentoDiccionario[] {
+  const buscado = texto.trim().toLocaleLowerCase('es')
+  return documentos.filter((d) => {
+    if (vista === 'DOCUMENTO' && d.categoria !== 'DOCUMENTO') return false
+    if (vista === 'VIDEO' && d.categoria !== 'VIDEO') return false
+    if (vista === 'IA' && !usadoPorIa(d)) return false
+    if (!buscado) return true
+    return `${d.nombre} ${d.descripcion ?? ''} ${d.detalle ?? ''}`.toLocaleLowerCase('es').includes(buscado)
+  })
+}
+
+/** De qué sitio es un video, para la portada. `null` si no se reconoce. */
+export function proveedorDeVideo(url: string | null | undefined): string | null {
+  if (!esEnlaceSeguro(url)) return null
+  const host = new URL(url as string).hostname.replace(/^(www\.|m\.)/, '')
+  if (host === 'youtu.be' || host === 'youtube.com' || host === 'youtube-nocookie.com') return 'YouTube'
+  if (host === 'vimeo.com') return 'Vimeo'
+  if (host === 'drive.google.com') return 'Google Drive'
+  return null
+}

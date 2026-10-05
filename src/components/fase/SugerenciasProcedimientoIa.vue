@@ -4,7 +4,7 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
-import ProgressBar from 'primevue/progressbar'
+import EsperaIa from '@/components/fase/EsperaIa.vue'
 import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
 import { useCrearProcedimiento } from '@/composables/useProgramaAuditoria'
 import {
@@ -171,17 +171,13 @@ defineExpose({ marcarAceptada })
         y lo que aceptes queda marcado como «IA» en el programa.
       </Message>
 
-      <div v-if="consultando" class="flex flex-col gap-2 py-4" data-testid="consultando">
-        <ProgressBar mode="indeterminate" style="height: 4px" />
-        <p class="text-sm text-surface-700 dark:text-surface-300">
-          Buscando en las NIA cómo responder a los riesgos de la matriz…
-          <span class="tabular-nums">{{ segundos }} s</span>
-        </p>
-        <p class="text-xs texto-secundario">
-          El modelo corre en este equipo y suele tardar entre uno y dos minutos. Puedes cerrar esta
-          ventana: la consulta sigue y el resultado te espera al volver.
-        </p>
-      </div>
+      <EsperaIa
+        v-if="consultando"
+        tarea="Buscando cómo responder a los riesgos de la matriz con procedimientos."
+        :segundos="segundos"
+        estimado="entre uno y dos minutos"
+        data-testid="consultando"
+      />
 
       <template v-else-if="error && !resultado">
         <Message severity="error" data-testid="error-consulta">

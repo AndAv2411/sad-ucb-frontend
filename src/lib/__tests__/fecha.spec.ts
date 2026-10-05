@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   aFechaIso,
   deFechaIso,
+  duracionEntre,
   errorDuracion,
   errorFechaFueraDeRango,
   formatearFecha,
@@ -87,6 +88,18 @@ describe('lib/fecha', () => {
     it('ida y vuelta con aFechaIso conserva el día', () => {
       const iso = aFechaIso(new Date(2026, 0, 1))
       expect(formatearFecha(iso)).toBe('01/01/2026')
+    })
+
+    /**
+     * REGRESIÓN (integración continua, 2026-10-02): un `Date` es una fecha de calendario (medianoche local, como la
+     * del DatePicker) y se muestra tal cual. Antes se pasaba por la zona de Bolivia y, con el reloj en UTC, el
+     * 01/01/2000 salía como 31/12/1999. En la máquina del autor pasaba igual, porque ya está en hora boliviana: para
+     * verlo fallar hay que correr la suite con `TZ=UTC`.
+     */
+    it('un Date se muestra con su día de calendario, en cualquier zona', () => {
+      expect(formatearFecha(new Date(2000, 0, 1))).toBe('01/01/2000')
+      expect(formatearFecha(new Date(2025, 11, 31))).toBe('31/12/2025')
+      expect(formatearFecha(new Date(Number.NaN))).toBe('—')
     })
   })
 
@@ -205,5 +218,25 @@ describe('fechas razonables', () => {
     // Cinco años antes del fin sería 2025: manda el mínimo propio (hoy).
     expect(u.inicioMin).toEqual(new Date(2026, 9, 1))
     expect(u.inicioMax).toEqual(new Date(2030, 5, 30))
+  })
+})
+
+/** La duración del encargo en el resumen de «Nuevo proyecto» (2026-10-04), contando los dos días. */
+describe('duracionEntre', () => {
+  const d = (a: number, m: number, dia: number) => new Date(a, m - 1, dia)
+
+  it('en meses y años, con los días que sobran', () => {
+    expect(duracionEntre(d(2026, 3, 1), d(2026, 11, 30))).toBe('9 meses')
+    expect(duracionEntre(d(2026, 1, 1), d(2026, 12, 31))).toBe('1 año')
+    expect(duracionEntre(d(2026, 1, 1), d(2027, 2, 28))).toBe('1 año y 2 meses')
+    expect(duracionEntre(d(2026, 3, 1), d(2026, 4, 15))).toBe('1 mes y 15 días')
+    expect(duracionEntre(d(2026, 1, 1), d(2027, 2, 14))).toBe('1 año, 1 mes y 14 días')
+  })
+
+  it('menos de un mes, en días; sin fechas o al revés, nada', () => {
+    expect(duracionEntre(d(2026, 3, 1), d(2026, 3, 1))).toBe('1 día')
+    expect(duracionEntre(d(2026, 3, 1), d(2026, 3, 20))).toBe('20 días')
+    expect(duracionEntre(null, d(2026, 3, 1))).toBeNull()
+    expect(duracionEntre(d(2026, 3, 2), d(2026, 3, 1))).toBeNull()
   })
 })

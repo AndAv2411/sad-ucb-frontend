@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
+import CampoNumero from '@/components/CampoNumero.vue'
+import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
+import IconoArchivo from '@/components/archivos/IconoArchivo.vue'
+import IconField from 'primevue/iconfield'
+import InputIcon from 'primevue/inputicon'
 import Message from 'primevue/message'
-import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
+import DataTable, { type DataTablePageEvent, type DataTableSortEvent } from 'primevue/datatable'
 import Column from 'primevue/column'
 import Checkbox from 'primevue/checkbox'
 import {
@@ -23,18 +28,30 @@ import {
   totalColumnas,
   columnasDeLaPoblacion,
   formatearCelda,
+  paginaDelRegistro,
   type FilaPreview,
 } from '@/lib/muestreo'
+import { partirPorCoincidencia } from '@/lib/resaltado'
+import { columnasFiltrables, textoDelFiltro, textoDelOrden } from '@/lib/filtrosPoblacion'
+import EditorFiltrosPoblacion from '@/components/fase/EditorFiltrosPoblacion.vue'
+import { useDebounce } from '@/composables/useDebounce'
+import { prefiereMenosMovimiento } from '@/lib/animacion'
 import { nombrePoblacionSchema } from '@/schemas/muestreo'
 import { mensajeError, mostrarError } from '@/lib/errores'
-import { descargarObservaciones, type HojaExcel, type ResumenImportacion } from '@/api/muestreo'
+import {
+  descargarObservaciones,
+  type HojaExcel,
+  type FiltroColumna,
+  type PoblacionElemento,
+  type ResumenImportacion,
+} from '@/api/muestreo'
 import { toastExito } from '@/lib/toast'
 import {
   descartarBorradorPoblacion,
   guardarBorradorPoblacion,
   leerBorradorPoblacion,
 } from '@/lib/borradoresPoblacion'
-import { formatearMonto } from '@/lib/formato'
+import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
 
 /**
  * Paso 1 de un muestreo (4.2): importar la población desde un Excel y marcar las partidas
@@ -58,20 +75,139 @@ const props = defineProps<{ faseId: number; muestreoId: number; bloqueado?: bool
 const soloLectura = computed(() => props.bloqueado === true)
 
 const pagina = ref(0)
+/** Filas por página: 20, 50 o 100, a elección (2026-10-02). */
+const tamano = ref(20)
+
+/*
+ * Moverse por la población (2026-10-02, pedido del autor, y B6 del Dr. Mendoza: «filtrar y ordenar la población»).
+ * La búsqueda, el filtro y el orden los hace el servidor: una población puede tener decenas de miles de registros y
+ * acá llega una página. Solo cambian la vista: el sorteo siempre usa el número de registro.
+ */
+const buscar = ref('')
+const buscarDemorado = useDebounce(buscar, 300)
+const soloPartidas = ref(false)
+/** La columna por la que se ordena (clic en su encabezado); sin ella, por número de registro. */
+const ordenarPor = ref<string | null>(null)
+const direccion = ref<'ASC' | 'DESC'>('ASC')
+/** Los filtros por columna aplicados (B6): los arma `EditorFiltrosPoblacion`. */
+const filtrosColumna = ref<FiltroColumna[]>([])
+const editorFiltrosAbierto = ref(false)
+
 const poblacion = usePoblacion(
   () => props.muestreoId,
-  () => pagina.value,
+  () => ({
+    page: pagina.value,
+    size: tamano.value,
+    buscar: buscarDemorado.value,
+    soloPartidas: soloPartidas.value,
+    ordenarPor: ordenarPor.value,
+    direccion: direccion.value,
+    filtros: filtrosColumna.value,
+  }),
+)
+
+const hayFiltrosPoblacion = computed(
+  () =>
+    buscar.value.trim() !== '' ||
+    soloPartidas.value ||
+    ordenarPor.value !== null ||
+    filtrosColumna.value.length > 0,
+)
+/** Si lo que se ve es una parte de la población: para decir «X de Y registros coinciden». */
+const vistaRecortada = computed(
+  () => buscar.value.trim() !== '' || soloPartidas.value || filtrosColumna.value.length > 0,
+)
+
+/** «Ir al registro» deja los filtros limpios a propósito: el `watch` de abajo no tiene que volver a la página 1. */
+let saltandoAlRegistro = false
+watch([buscar, soloPartidas, ordenarPor, direccion, filtrosColumna], () => {
+  if (saltandoAlRegistro) {
+    saltandoAlRegistro = false
+    return
+  }
+  pagina.value = 0
+  registroBuscado.value = null
+})
+
+function limpiarFiltrosPoblacion() {
+  buscar.value = ''
+  soloPartidas.value = false
+  ordenarPor.value = null
+  direccion.value = 'ASC'
+  filtrosColumna.value = []
+  editorFiltrosAbierto.value = false
+}
+
+/** Clic en un encabezado: ordena por esa columna; el tercero (`removable-sort`) vuelve al número de registro. */
+function onOrden(evento: DataTableSortEvent) {
+  ordenarPor.value = typeof evento.sortField === 'string' && evento.sortOrder ? evento.sortField : null
+  direccion.value = evento.sortOrder === -1 ? 'DESC' : 'ASC'
+}
+
+function aplicarFiltrosColumna(filtros: FiltroColumna[]) {
+  filtrosColumna.value = filtros
+  editorFiltrosAbierto.value = false
+}
+
+function quitarFiltroColumna(indice: number) {
+  filtrosColumna.value = filtrosColumna.value.filter((_, i) => i !== indice)
+}
+
+// --- Ir a un registro ---------------------------------------------------------------------------------------------
+
+const registroParaIr = ref<number | null>(null)
+/** El registro al que se saltó: su fila queda resaltada. */
+const registroBuscado = ref<number | null>(null)
+const errorIr = ref('')
+
+/**
+ * Salta a la página del registro, en su contexto —con los de antes y los de después— en vez de filtrar: el número de
+ * registro va de 1 a N sin huecos, así que la página sale de una cuenta (`paginaDelRegistro`).
+ */
+function irAlRegistro() {
+  errorIr.value = ''
+  const total = poblacion.data.value?.totalRegistrosPoblacion ?? 0
+  const destino = paginaDelRegistro(registroParaIr.value, total, tamano.value)
+  if (destino == null) {
+    errorIr.value = `La población va del registro 1 al ${total.toLocaleString(LOCALE_NUMEROS)}.`
+    return
+  }
+  if (hayFiltrosPoblacion.value) {
+    saltandoAlRegistro = true
+    limpiarFiltrosPoblacion()
+  }
+  pagina.value = destino
+  registroBuscado.value = registroParaIr.value
+}
+
+/** Cuando llega la página del registro buscado, su fila se trae a la vista. */
+watch(
+  () => poblacion.data.value,
+  async () => {
+    if (registroBuscado.value == null) return
+    await nextTick()
+    document
+      .querySelector('[data-testid="tabla-poblacion"] .fila-buscada')
+      ?.scrollIntoView({ block: 'center', behavior: prefiereMenosMovimiento() ? 'auto' : 'smooth' })
+  },
 )
 const vistaPrevia = useVistaPreviaPoblacion(() => props.faseId)
 const importar = useImportarPoblacion(() => props.muestreoId)
 const guardarPartidas = useGuardarPartidasEspecificas(() => props.muestreoId)
 
-const hayPoblacion = computed(() => (poblacion.data.value?.totalElementos ?? 0) > 0)
+/**
+ * Si hay población cargada. Con el total de toda la población y no con el de la página: con un filtro que no encuentra
+ * nada, la tabla queda vacía pero la población sigue ahí (y con ella las observaciones y el filtro para deshacerlo).
+ */
+const hayPoblacion = computed(() => {
+  const d = poblacion.data.value
+  if (!d) return false
+  return (d.totalRegistrosPoblacion ?? 0) > 0 || d.totalElementos > 0 || hayFiltrosPoblacion.value
+})
 const observaciones = useObservaciones(() => props.muestreoId, hayPoblacion)
 
 // --- Carga y mapeo ------------------------------------------------------------------------------
 
-const inputArchivo = ref<HTMLInputElement | null>(null)
 const archivo = ref<File | null>(null)
 const filas = ref<FilaPreview[]>([])
 const hojas = ref<HojaExcel[]>([])
@@ -209,12 +345,8 @@ const motivoInvalido = computed(() => {
   return motivoMapeoInvalido(mapeo)
 })
 
-async function onArchivoElegido(evento: Event) {
-  const input = evento.target as HTMLInputElement
-  const elegido = input.files?.[0]
-  input.value = ''
-  if (!elegido) return
-
+/** Lo elegido o lo soltado en la zona de subida (2026-10-02). Lo soltado no pasa por el `accept`: se valida acá. */
+async function recibirArchivoPoblacion(elegido: File) {
   errorArchivo.value = ''
   filas.value = []
   if (!/\.(xls[xm]|csv)$/i.test(elegido.name)) {
@@ -339,8 +471,14 @@ const tituloTotal = computed(() => {
   return etiquetas.importe ? `Total de «${etiquetas.importe}»` : null
 })
 const columnasTabla = computed(() =>
-  columnasDeLaPoblacion(poblacion.data.value?.columnas, poblacion.data.value?.etiquetas),
+  columnasDeLaPoblacion(
+    poblacion.data.value?.columnas,
+    poblacion.data.value?.etiquetas,
+    poblacion.data.value?.columnasNumericas,
+  ),
 )
+/** Las que se ofrecen para filtrar: el número de registro y las de la tabla, cada una con su tipo (V45). */
+const columnasParaFiltrar = computed(() => columnasFiltrables(columnasTabla.value))
 const marcadosDelServidor = computed(() => elementos.value.filter((e) => e.seleccionado).map((e) => e.id))
 
 function estaMarcado(id: number): boolean {
@@ -371,6 +509,26 @@ async function onGuardarPartidas() {
 
 function onPagina(evento: DataTablePageEvent) {
   pagina.value = evento.page
+  tamano.value = evento.rows
+}
+
+/** Las columnas donde busca el servidor (código y descripción): solo ahí se resalta lo encontrado. */
+function esColumnaBuscable(clave: string, titulo: string): boolean {
+  const etiquetas = poblacion.data.value?.etiquetas
+  if (!etiquetas) return clave === 'codigo' || clave === 'cliente'
+  return titulo === etiquetas.codigo || titulo === etiquetas.descripcion
+}
+
+function tramosDeCelda(texto: string) {
+  return partirPorCoincidencia(texto, buscarDemorado.value)
+}
+
+/** Cada fila: resaltada si es partida específica, y más todavía si es la que se fue a buscar. */
+function claseDeFila(fila: PoblacionElemento) {
+  return {
+    'fila-partida': estaMarcado(fila.id),
+    'fila-buscada': fila.posicion === registroBuscado.value,
+  }
 }
 
 // --- Observaciones ------------------------------------------------------------------------------
@@ -415,16 +573,18 @@ const claseLabel = 'etiqueta-campo'
 
     <!-- ---------- Carga del Excel ---------- -->
     <section v-if="!soloLectura" class="flex flex-col gap-3">
-      <div class="flex flex-wrap items-center gap-3">
-        <input ref="inputArchivo" type="file" class="hidden" accept=".xlsx,.xlsm,.csv" @change="onArchivoElegido" />
-        <Button
-          :label="hayPoblacion ? 'Reemplazar población' : 'Cargar población (Excel o CSV)'"
-          icon="pi pi-upload"
-          size="small"
-          :loading="vistaPrevia.isPending.value"
-          @click="inputArchivo?.click()"
-        />
-        <span v-if="archivo" class="text-sm texto-secundario">{{ archivo.name }}</span>
+      <!-- Se arrastra o se elige (2026-10-02); primero hay una vista previa: nada se guarda hasta importar. -->
+      <ZonaSubida
+        accept=".xlsx,.xlsm,.csv"
+        :texto="hayPoblacion ? 'Para reemplazar la población, arrastra otro Excel o CSV acá' : 'Arrastra el Excel o CSV de la población acá'"
+        detalle="Excel .xlsx o .xlsm, o CSV. Primero se ve una vista previa: nada se guarda hasta importar."
+        :cargando="vistaPrevia.isPending.value"
+        :compacta="hayPoblacion"
+        @elegir="recibirArchivoPoblacion"
+      />
+      <div v-if="archivo" class="flex items-center gap-2 text-sm">
+        <IconoArchivo :nombre="archivo.name" chico />
+        <span class="font-semibold break-all">{{ archivo.name }}</span>
       </div>
 
       <Message
@@ -687,19 +847,166 @@ const claseLabel = 'etiqueta-campo'
         />
       </div>
 
+      <!--
+        Moverse por la población (2026-10-02): buscar, ir a un registro, ver solo las partidas específicas y ordenar
+        por importe. Todo lo hace el servidor; solo cambia la vista, nunca el sorteo.
+      -->
+      <div class="barra-poblacion" data-testid="barra-poblacion">
+        <div class="flex flex-wrap items-start gap-3">
+          <IconField class="min-w-0 grow basis-64">
+            <InputIcon class="pi pi-search" />
+            <InputText
+              v-model="buscar"
+              placeholder="Buscar por N° de registro, código o descripción"
+              fluid
+              aria-label="Buscar en la población"
+              data-testid="buscar-poblacion"
+            />
+          </IconField>
+
+          <form class="flex items-start gap-2" @submit.prevent="irAlRegistro">
+            <div class="flex w-40 flex-col gap-1">
+              <CampoNumero
+                v-model="registroParaIr"
+                input-id="irAlRegistro"
+                :max-fraction-digits="0"
+                placeholder="N° de registro"
+                aria-label="Número de registro al que ir"
+                :invalid="!!errorIr"
+                data-testid="ir-registro"
+              />
+              <small v-if="errorIr" class="text-xs text-red-700 dark:text-red-400" data-testid="error-ir">
+                {{ errorIr }}
+              </small>
+            </div>
+            <Button type="submit" label="Ir" icon="pi pi-arrow-right" icon-pos="right" outlined />
+          </form>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="filtro-pildora"
+            :aria-pressed="soloPartidas"
+            data-testid="solo-partidas"
+            @click="soloPartidas = !soloPartidas"
+          >
+            <i class="pi pi-star" aria-hidden="true" />
+            Solo partidas específicas
+            <span class="filtro-conteo">{{ poblacion.data.value?.partidasEspecificas ?? 0 }}</span>
+          </button>
+          <button
+            type="button"
+            class="filtro-pildora"
+            :aria-pressed="editorFiltrosAbierto || filtrosColumna.length > 0"
+            :aria-expanded="editorFiltrosAbierto"
+            aria-controls="editor-filtros-poblacion"
+            data-testid="abrir-filtros"
+            @click="editorFiltrosAbierto = !editorFiltrosAbierto"
+          >
+            <i class="pi pi-filter" aria-hidden="true" />
+            Filtrar por columna
+            <span v-if="filtrosColumna.length" class="filtro-conteo">{{ filtrosColumna.length }}</span>
+          </button>
+          <span v-if="soloPartidas && sincronizado" class="text-xs texto-secundario">
+            Muestra las ya guardadas: guarda la selección para ver los cambios.
+          </span>
+          <Button
+            v-if="hayFiltrosPoblacion"
+            label="Limpiar"
+            icon="pi pi-times"
+            text
+            size="small"
+            severity="secondary"
+            @click="limpiarFiltrosPoblacion"
+          />
+          <span class="ml-auto text-sm texto-secundario tabular-nums" data-testid="resumen-vista">
+            <template v-if="vistaRecortada">
+              {{ (poblacion.data.value?.totalElementos ?? 0).toLocaleString(LOCALE_NUMEROS) }} de
+              {{ (poblacion.data.value?.totalRegistrosPoblacion ?? 0).toLocaleString(LOCALE_NUMEROS) }} registros
+              coinciden
+            </template>
+            <template v-else>
+              {{ (poblacion.data.value?.totalElementos ?? 0).toLocaleString(LOCALE_NUMEROS) }} registros
+            </template>
+          </span>
+        </div>
+
+        <!-- Lo aplicado, a la vista: cada filtro y el orden en una etiqueta que se quita con un clic. -->
+        <ul
+          v-if="filtrosColumna.length || ordenarPor"
+          class="mt-3 flex flex-wrap items-center gap-2"
+          aria-label="Filtros y orden aplicados"
+        >
+          <li v-for="(f, i) in filtrosColumna" :key="`${f.columna}-${f.modo}-${f.valor}`" class="chip-filtro" data-testid="chip-filtro">
+            <i class="pi pi-filter text-xs" aria-hidden="true" />
+            {{ textoDelFiltro(f, columnasParaFiltrar) }}
+            <button
+              type="button"
+              class="chip-quitar"
+              :aria-label="`Quitar el filtro ${textoDelFiltro(f, columnasParaFiltrar)}`"
+              @click="quitarFiltroColumna(i)"
+            >
+              <i class="pi pi-times" aria-hidden="true" />
+            </button>
+          </li>
+          <li v-if="ordenarPor" class="chip-filtro chip-orden" data-testid="chip-orden">
+            <i :class="direccion === 'DESC' ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'" class="text-xs" aria-hidden="true" />
+            {{ textoDelOrden(ordenarPor, direccion, columnasParaFiltrar) }}
+            <button
+              type="button"
+              class="chip-quitar"
+              aria-label="Volver al orden por número de registro"
+              @click="ordenarPor = null"
+            >
+              <i class="pi pi-times" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+
+        <Transition name="aparecer">
+          <EditorFiltrosPoblacion
+            v-if="editorFiltrosAbierto"
+            id="editor-filtros-poblacion"
+            class="mt-3"
+            :columnas="columnasParaFiltrar"
+            :filtros="filtrosColumna"
+            @aplicar="aplicarFiltrosColumna"
+            @cerrar="editorFiltrosAbierto = false"
+          />
+        </Transition>
+      </div>
+
       <DataTable
         :value="elementos"
         lazy
         paginator
-        :rows="20"
-        :first="pagina * 20"
+        :rows="tamano"
+        :rows-per-page-options="[20, 50, 100]"
+        :first="pagina * tamano"
         :total-records="poblacion.data.value?.totalElementos ?? 0"
         :loading="poblacion.isFetching.value"
+        paginator-template="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+        current-page-report-template="{first}–{last} de {totalRecords}"
+        :row-class="claseDeFila"
+        :sort-field="ordenarPor ?? undefined"
+        :sort-order="ordenarPor ? (direccion === 'DESC' ? -1 : 1) : undefined"
+        removable-sort
         data-key="id"
-        class="text-sm"
+        class="tabla-poblacion text-sm"
+        striped-rows
         scrollable
+        scroll-height="36rem"
+        data-testid="tabla-poblacion"
         @page="onPagina"
+        @sort="onOrden"
       >
+        <template #empty>
+          <div class="py-6 text-center text-sm texto-secundario">
+            Ningún registro coincide.
+            <Button label="Limpiar filtros" text size="small" @click="limpiarFiltrosPoblacion" />
+          </div>
+        </template>
         <Column header="" class="w-12">
           <template #body="{ data }">
             <Checkbox
@@ -711,16 +1018,31 @@ const claseLabel = 'etiqueta-campo'
             />
           </template>
         </Column>
-        <Column field="posicion" header="Reg." class="w-16" />
+        <Column header="Reg." class="w-24" sortable sort-field="posicion">
+          <template #body="{ data }">
+            <span class="registro-pildora">{{ data.posicion }}</span>
+          </template>
+        </Column>
         <!-- Las columnas del Excel, con sus nombres (V42); en una población anterior, las cuatro de siempre. -->
         <Column
           v-for="col in columnasTabla"
           :key="col.clave"
           :header="col.titulo"
+          sortable
+          :sort-field="col.clave"
           :header-class="col.esImporte ? 'whitespace-nowrap text-right' : 'whitespace-nowrap'"
-          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap' : ''"
+          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap font-semibold' : ''"
         >
-          <template #body="{ data }">{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
+          <template #body="{ data }">
+            <template v-if="!col.esImporte && buscarDemorado.trim() && esColumnaBuscable(col.clave, col.titulo)">
+              <!-- clave-por-posicion: los tramos son de solo lectura y se recalculan enteros con cada búsqueda. -->
+              <template v-for="(t, i) in tramosDeCelda(formatearCelda(col.valor(data), false))" :key="i">
+                <mark v-if="t.coincide" class="resaltado">{{ t.texto }}</mark>
+                <template v-else>{{ t.texto }}</template>
+              </template>
+            </template>
+            <template v-else>{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
+          </template>
         </Column>
       </DataTable>
     </section>

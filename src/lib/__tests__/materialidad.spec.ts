@@ -14,6 +14,7 @@ import {
   rangoDeBase,
   rangoSugeridoDistinto,
   calcularMaterialidadEspecifica,
+  posicionEnCriterio,
 } from '@/lib/materialidad'
 
 /**
@@ -349,5 +350,23 @@ describe('calcularMaterialidadEspecifica', () => {
   it('crece con el saldo', () => {
     expect(beba(18506163.26)!).toBeGreaterThan(beba(10255048.79)!)
     expect(beba(10255048.79)!).toBeGreaterThan(beba(4099500.29)!)
+  })
+})
+
+/** La barra del criterio min–max de la pantalla (2026-10-02). */
+describe('posicionEnCriterio', () => {
+  it('ubica el valor dentro del rango, de 0 a 1', () => {
+    expect(posicionEnCriterio(15000, 10000, 20000)).toEqual({ posicion: 0.5, dentro: true })
+    expect(posicionEnCriterio(10000, 10000, 20000)).toEqual({ posicion: 0, dentro: true })
+  })
+
+  it('fuera del rango queda pegado al borde y lo dice', () => {
+    expect(posicionEnCriterio(25000, 10000, 20000)).toEqual({ posicion: 1, dentro: false })
+    expect(posicionEnCriterio(5000, 10000, 20000)).toEqual({ posicion: 0, dentro: false })
+  })
+
+  it('sin los tres números, o sin ancho, no hay barra', () => {
+    expect(posicionEnCriterio(null, 1, 2)).toBeNull()
+    expect(posicionEnCriterio(1, 2, 2)).toBeNull()
   })
 })

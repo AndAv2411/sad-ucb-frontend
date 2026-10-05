@@ -4,7 +4,7 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
-import ProgressBar from 'primevue/progressbar'
+import EsperaIa from '@/components/fase/EsperaIa.vue'
 import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
 import { useCrearRiesgo } from '@/composables/useRiesgos'
 import { sugerirRiesgos } from '@/api/riesgos'
@@ -185,17 +185,13 @@ function puntuacion(s: SugerenciaRiesgo) {
         queda marcado como «IA» en la matriz.
       </Message>
 
-      <div v-if="consultando" class="flex flex-col gap-2 py-4" data-testid="consultando">
-        <ProgressBar mode="indeterminate" style="height: 4px" />
-        <p class="text-sm text-surface-700 dark:text-surface-300">
-          Leyendo el perfil de la entidad y los cuestionarios, y buscando en las NIA…
-          <span class="tabular-nums">{{ segundos }} s</span>
-        </p>
-        <p class="text-xs texto-secundario">
-          El modelo corre en este equipo y suele tardar alrededor de un minuto. Puedes cerrar esta
-          ventana: la consulta sigue y el resultado te espera al volver.
-        </p>
-      </div>
+      <EsperaIa
+        v-if="consultando"
+        tarea="Leyendo el perfil de la entidad y los cuestionarios para proponer riesgos."
+        :segundos="segundos"
+        estimado="alrededor de un minuto"
+        data-testid="consultando"
+      />
 
       <template v-else-if="error && !resultado">
         <Message severity="error" data-testid="error-consulta">

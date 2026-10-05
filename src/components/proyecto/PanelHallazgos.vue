@@ -19,6 +19,8 @@ import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
 import type { Hallazgo } from '@/api/hallazgos'
+import { completitudDe, numerosDeHallazgo, titularDe } from '@/lib/hallazgos'
+import { inicialesDe } from '@/lib/notificaciones'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 
@@ -51,6 +53,17 @@ function nombreDe(usuarioId: number): string {
 }
 
 const filas = computed(() => query.data.value ?? [])
+/** «Hallazgo N° 2»: por orden de creación, estable aunque se borre o edite otro. */
+const numeros = computed(() => numerosDeHallazgo(filas.value))
+
+/** El ícono de cada atributo, el mismo en todas las fichas. */
+const ICONOS_ATRIBUTO: Record<keyof HallazgoForm, string> = {
+  condicion: 'pi pi-eye',
+  criterio: 'pi pi-book',
+  causa: 'pi pi-question-circle',
+  efecto: 'pi pi-bolt',
+  recomendacion: 'pi pi-lightbulb',
+}
 const guardando = computed(() => crear.isPending.value || actualizar.isPending.value)
 
 /** Campos con contenido de un hallazgo: los vacíos no se dibujan. */
@@ -138,7 +151,15 @@ const claseLabel = 'etiqueta-campo'
   <Card>
     <template #title>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span><i class="titulo-icono pi pi-flag" aria-hidden="true" />Hallazgos</span>
+        <span>
+          <i class="titulo-icono pi pi-flag" aria-hidden="true" />Hallazgos
+          <span
+            v-if="filas.length"
+            class="ml-1 rounded-full bg-surface-100 px-2 align-middle text-sm font-semibold tabular-nums text-surface-700 dark:bg-surface-800 dark:text-surface-200"
+          >
+            {{ filas.length }}
+          </span>
+        </span>
         <Button
           v-if="puedeEditar"
           label="Nuevo hallazgo"
@@ -162,17 +183,24 @@ const claseLabel = 'etiqueta-campo'
         compacto
       />
 
-      <ul v-else class="flex flex-col gap-3 mt-1">
-        <li
-          v-for="hallazgo in filas"
-          :key="hallazgo.id"
-          class="rounded-lg border border-surface-200 dark:border-surface-800 p-4"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <p class="text-xs texto-secundario">
-              {{ nombreDe(hallazgo.creadoPor) }} · {{ formatearFechaHora(hallazgo.creadoEn) }}
-            </p>
-            <div v-if="puedeEditar" class="flex items-center gap-1 shrink-0 -mt-1.5 -mr-1.5">
+      <!--
+        Cada hallazgo como una ficha (2026-10-02, pedido del autor): número y titular arriba, cuántos de los cinco
+        atributos tiene, y los atributos en pares —lo que es frente a lo que debería ser, la causa frente al efecto—,
+        con la recomendación destacada al final. Los vacíos no se dibujan; la barrita dice cuáles faltan.
+      -->
+      <ul v-else class="flex flex-col gap-4 mt-1">
+        <li v-for="hallazgo in filas" :key="hallazgo.id" class="ficha-hallazgo" data-testid="hallazgo">
+          <div class="flex items-start gap-3">
+            <span class="numero-hallazgo" aria-hidden="true">{{ numeros.get(hallazgo.id) }}</span>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold uppercase tracking-wide texto-secundario">
+                Hallazgo N° {{ numeros.get(hallazgo.id) }}
+              </p>
+              <p class="mt-0.5 font-bold leading-snug break-words text-surface-900 dark:text-surface-0">
+                {{ titularDe(hallazgo) }}
+              </p>
+            </div>
+            <div v-if="puedeEditar" class="flex items-center gap-1 shrink-0 -mt-1 -mr-1.5">
               <Button
                 icon="pi pi-pencil"
                 text
@@ -195,14 +223,51 @@ const claseLabel = 'etiqueta-campo'
             </div>
           </div>
 
-          <dl class="mt-2 flex flex-col gap-2">
-            <div v-for="campo in camposLlenos(hallazgo)" :key="campo.clave">
-              <dt class="text-xs font-semibold texto-secundario uppercase tracking-wide">
-                {{ campo.etiqueta }}
+          <!-- Cuántos de los cinco atributos tiene: un segmento por atributo, en su color. -->
+          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div
+              class="flex gap-1"
+              role="img"
+              :aria-label="`${completitudDe(hallazgo).llenos} de 5 atributos completos`"
+            >
+              <span
+                v-for="campo in CAMPOS_HALLAZGO"
+                :key="campo.clave"
+                class="segmento-hallazgo"
+                :class="[`atributo-${campo.clave}`, { lleno: !!hallazgo[campo.clave]?.trim() }]"
+              />
+            </div>
+            <span class="text-xs texto-secundario" data-testid="completitud">
+              {{ completitudDe(hallazgo).llenos }} de 5 atributos
+              <template v-if="completitudDe(hallazgo).faltan.length">
+                · falta {{ completitudDe(hallazgo).faltan.join(', ').toLocaleLowerCase('es') }}
+              </template>
+            </span>
+          </div>
+
+          <dl class="mt-4 grid gap-3 md:grid-cols-2">
+            <div
+              v-for="campo in camposLlenos(hallazgo)"
+              :key="campo.clave"
+              class="atributo-hallazgo"
+              :class="[`atributo-${campo.clave}`, { 'md:col-span-2': campo.clave === 'recomendacion' }]"
+            >
+              <dt class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
+                <i :class="ICONOS_ATRIBUTO[campo.clave]" aria-hidden="true" />{{ campo.etiqueta }}
               </dt>
-              <dd class="text-sm whitespace-pre-line">{{ hallazgo[campo.clave] }}</dd>
+              <dd class="mt-1 text-sm whitespace-pre-line break-words text-surface-800 dark:text-surface-100">
+                {{ hallazgo[campo.clave] }}
+              </dd>
             </div>
           </dl>
+
+          <p class="mt-4 flex items-center gap-2 border-t border-surface-200 pt-3 text-xs texto-secundario dark:border-surface-800">
+            <span class="iniciales-autor" aria-hidden="true">{{ inicialesDe(nombreDe(hallazgo.creadoPor)) }}</span>
+            <span>
+              <span class="font-semibold text-surface-800 dark:text-surface-100">{{ nombreDe(hallazgo.creadoPor) }}</span>
+              · {{ formatearFechaHora(hallazgo.creadoEn) }}
+            </span>
+          </p>
         </li>
       </ul>
     </template>

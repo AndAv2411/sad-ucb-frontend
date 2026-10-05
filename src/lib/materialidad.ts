@@ -279,3 +279,18 @@ export function calcularMaterialidadEspecifica(
   if (!(base > 0) || saldo < 0) return null
   return redondearMonto(desempeno * Math.sqrt(saldo / base))
 }
+
+/**
+ * Dónde cae un valor dentro del criterio mínimo–máximo, para la barra de la pantalla (2026-10-02, pedido del autor:
+ * «la pantalla de cálculo de materialidad más linda a la vista»). `posicion` va de 0 a 1 —fuera del rango, pegada al
+ * borde que se pasó—; `null` si falta alguno de los tres números o el rango no tiene ancho.
+ */
+export function posicionEnCriterio(
+  valor: number | null,
+  minimo: number | null,
+  maximo: number | null,
+): { posicion: number; dentro: boolean } | null {
+  if (valor == null || minimo == null || maximo == null || maximo <= minimo) return null
+  const posicion = (valor - minimo) / (maximo - minimo)
+  return { posicion: Math.min(1, Math.max(0, posicion)), dentro: posicion >= 0 && posicion <= 1 }
+}

@@ -59,6 +59,8 @@ function inventario(conImporte: boolean): PoblacionPaginada {
       importe: conImporte ? 'Valor total' : null,
       indiceImporte: conImporte ? 4 : null,
     },
+    partidasEspecificas: 0,
+    columnasNumericas: null,
   }
 }
 

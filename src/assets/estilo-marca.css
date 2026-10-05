@@ -770,3 +770,2289 @@
 .app-dark .p-toast .p-toast-close-button {
   color: var(--p-surface-300);
 }
+
+/*
+ * --- Diccionario como biblioteca (DiccionarioView y TarjetaDocumento, 2026-10-02) ---------------------------------
+ * Pedido del autor: «el diccionario sí se podría ver mucho mejor, aun si tienes que reestructurarlo por completo».
+ */
+.panel-diccionario {
+  padding: 1rem 1.1rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--p-surface-200);
+  background: var(--p-surface-0);
+  box-shadow:
+    0 2px 4px rgb(5 68 112 / 0.06),
+    0 10px 24px -10px rgb(5 68 112 / 0.18);
+}
+.app-dark .panel-diccionario {
+  border-color: var(--p-surface-800);
+  background: var(--p-surface-900);
+  box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.6);
+}
+
+/* El filtro por tipo: píldoras con su conteo; la elegida, en el azul de la marca. */
+.filtro-pildora {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--p-surface-300);
+  background: var(--p-surface-0);
+  color: var(--p-surface-800);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    transform var(--movimiento-rapido) var(--movimiento-curva);
+}
+.filtro-pildora:hover {
+  border-color: var(--p-primary-300);
+  background: var(--p-primary-50);
+}
+.filtro-pildora:active {
+  transform: scale(0.97);
+}
+.filtro-pildora:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+.filtro-pildora[aria-pressed='true'] {
+  border-color: var(--p-primary-700);
+  background: var(--p-primary-700);
+  color: var(--p-surface-0);
+}
+.filtro-conteo {
+  min-width: 1.6rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: var(--p-surface-100);
+  color: var(--p-surface-700);
+}
+.filtro-pildora[aria-pressed='true'] .filtro-conteo {
+  background: rgb(255 255 255 / 0.2);
+  color: var(--p-surface-0);
+}
+/* «Los usa la IA» lleva el destello en amarillo cuando está elegido: es la marca de la IA en todo el sistema. */
+.filtro-ia[aria-pressed='true'] .pi {
+  color: var(--color-amarillo-400);
+}
+.app-dark .filtro-pildora {
+  border-color: var(--p-surface-700);
+  background: var(--p-surface-900);
+  color: var(--p-surface-100);
+}
+.app-dark .filtro-pildora:hover {
+  border-color: var(--p-primary-600);
+  background: color-mix(in srgb, var(--p-primary-400) 10%, var(--p-surface-900));
+}
+.app-dark .filtro-pildora[aria-pressed='true'] {
+  border-color: var(--p-primary-400);
+  background: var(--p-primary-400);
+  color: var(--p-surface-950);
+}
+.app-dark .filtro-conteo {
+  background: var(--p-surface-800);
+  color: var(--p-surface-200);
+}
+.app-dark .filtro-pildora[aria-pressed='true'] .filtro-conteo {
+  background: rgb(0 0 0 / 0.18);
+  color: var(--p-surface-950);
+}
+.app-dark .filtro-ia[aria-pressed='true'] .pi {
+  color: var(--p-surface-950);
+}
+
+/* El título de cada sección: al saltar desde «Ir a», que no quede pegado al borde. */
+.seccion-diccionario {
+  scroll-margin-top: 1rem;
+}
+.seccion-diccionario:focus {
+  outline: none;
+}
+
+/* Cada entrada: una tarjeta que se levanta al pasar por encima. */
+.tarjeta-diccionario {
+  --tono-diccionario: var(--p-primary-700);
+  --fondo-tono-diccionario: var(--p-primary-50);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  border: 1px solid var(--p-surface-200);
+  border-top: 3px solid var(--tono-diccionario);
+  background: var(--p-surface-0);
+  box-shadow:
+    0 2px 4px rgb(5 68 112 / 0.05),
+    0 8px 20px -10px rgb(5 68 112 / 0.18);
+  transition:
+    transform var(--movimiento-normal) var(--movimiento-curva),
+    box-shadow var(--movimiento-normal) var(--movimiento-curva),
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+  animation: marca-entrar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+.tarjeta-diccionario:hover {
+  transform: translateY(-2px);
+  border-color: var(--p-primary-200);
+  border-top-color: var(--tono-diccionario);
+  box-shadow:
+    0 4px 8px rgb(5 68 112 / 0.08),
+    0 18px 32px -14px rgb(5 68 112 / 0.32);
+}
+.tarjeta-diccionario.es-video {
+  --tono-diccionario: var(--p-violet-600);
+  --fondo-tono-diccionario: var(--p-violet-50);
+}
+.icono-diccionario {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.65rem;
+  color: var(--tono-diccionario);
+  background: var(--fondo-tono-diccionario);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tono-diccionario) 18%, transparent);
+}
+.pie-diccionario {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  border-top: 1px solid var(--p-surface-200);
+  background: color-mix(in srgb, var(--p-surface-100) 55%, var(--p-surface-0));
+}
+.app-dark .tarjeta-diccionario {
+  --tono-diccionario: var(--p-primary-400);
+  --fondo-tono-diccionario: color-mix(in srgb, var(--p-primary-400) 15%, transparent);
+  border-color: var(--p-surface-800);
+  border-top-color: var(--tono-diccionario);
+  background: var(--p-surface-900);
+  box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.6);
+}
+.app-dark .tarjeta-diccionario.es-video {
+  --tono-diccionario: var(--p-violet-400);
+  --fondo-tono-diccionario: color-mix(in srgb, var(--p-violet-400) 15%, transparent);
+}
+.app-dark .tarjeta-diccionario:hover {
+  border-color: var(--p-primary-800);
+  border-top-color: var(--tono-diccionario);
+}
+.app-dark .pie-diccionario {
+  border-top-color: var(--p-surface-800);
+  background: color-mix(in srgb, var(--p-surface-950) 40%, var(--p-surface-900));
+}
+
+/* Lo buscado, resaltado en el nombre con el amarillo de la marca. */
+.resaltado {
+  padding: 0 0.1em;
+  border-radius: 0.2em;
+  background: var(--color-amarillo-200);
+  color: var(--p-primary-950);
+}
+.app-dark .resaltado {
+  background: color-mix(in srgb, var(--color-amarillo-400) 35%, transparent);
+  color: var(--p-surface-0);
+}
+
+/* La portada de un video: degradado violeta → azul de la marca y un botón de reproducir que crece al pasar. */
+.portada-video {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  border: 0;
+  cursor: pointer;
+  background:
+    radial-gradient(circle at 25% 20%, rgb(255 255 255 / 0.18), transparent 45%),
+    linear-gradient(135deg, var(--p-violet-600), var(--p-primary-800));
+}
+.portada-video:focus-visible {
+  outline: 3px solid var(--color-amarillo-400);
+  outline-offset: -3px;
+}
+.portada-play {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 999px;
+  font-size: 1.25rem;
+  color: var(--p-violet-700);
+  background: var(--p-surface-0);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.5);
+  transition: transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.portada-play .pi {
+  margin-left: 0.15rem;
+}
+.portada-video:hover .portada-play,
+.portada-video:focus-visible .portada-play {
+  transform: scale(1.12);
+}
+.portada-proveedor {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.6rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--p-surface-0);
+  background: rgb(0 0 0 / 0.35);
+}
+
+/*
+ * --- Cambio de tema con revelado circular (`useTema`, 2026-10-02) -----------------------------------------------
+ * El navegador anima entre la foto del tema viejo y la del nuevo; el círculo lo pone `useTema` con `animate()`. Acá
+ * se apaga el fundido que trae por defecto, que si no se sumaría al círculo.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* --- La campana se sacude cuando llega una notificación nueva (`NotificacionesBell`) --------------------------- */
+@keyframes campana-sonar {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(16deg);
+  }
+  45% {
+    transform: rotate(-13deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+  85% {
+    transform: rotate(-4deg);
+  }
+}
+.campana-sonando {
+  display: inline-block;
+  transform-origin: 50% 10%;
+  animation: campana-sonar var(--movimiento-lento) var(--movimiento-curva);
+}
+
+/* --- La espera de una consulta a la IA (`EsperaIa`, 2026-10-02) ------------------------------------------------- */
+.espera-ia {
+  padding: 1rem 1.1rem;
+  border-radius: 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--p-violet-500) 25%, var(--p-surface-200));
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--p-violet-500) 10%, transparent), transparent 55%),
+    var(--p-surface-0);
+}
+.espera-ia-icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.8rem;
+  font-size: 1.15rem;
+  color: var(--color-amarillo-300);
+  background: linear-gradient(135deg, var(--p-violet-600), var(--p-primary-700));
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--p-violet-600) 70%, transparent);
+}
+.espera-ia-tiempo {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-violet-800);
+  background: var(--p-violet-50);
+}
+/* La barra en el degradado de la IA. */
+.espera-ia .p-progressbar-value {
+  background: linear-gradient(90deg, var(--p-violet-500), var(--p-primary-500));
+}
+.app-dark .espera-ia {
+  border-color: color-mix(in srgb, var(--p-violet-400) 30%, var(--p-surface-800));
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--p-violet-400) 14%, transparent), transparent 55%),
+    var(--p-surface-900);
+}
+.app-dark .espera-ia-tiempo {
+  color: var(--p-violet-200);
+  background: color-mix(in srgb, var(--p-violet-400) 18%, transparent);
+}
+
+/* --- El anillo de avance del proyecto (`AnilloAvance`, 2026-10-02) ----------------------------------------------- */
+/* Los colores de cada estado: los mismos del filo del encabezado de la sub-fase. */
+.tramo-APROBADO {
+  --color-tramo: var(--p-green-600);
+}
+.tramo-REVISADO {
+  --color-tramo: var(--p-primary-800);
+}
+.tramo-PREPARADO {
+  --color-tramo: var(--p-orange-500);
+}
+.tramo-OBSERVADO {
+  --color-tramo: var(--p-red-500);
+}
+.tramo-EN_PROCESO {
+  --color-tramo: var(--p-sky-500);
+}
+.tramo-POR_INICIAR {
+  --color-tramo: var(--p-surface-300);
+}
+.app-dark .tramo-REVISADO {
+  --color-tramo: var(--p-primary-300);
+}
+.app-dark .tramo-POR_INICIAR {
+  --color-tramo: var(--p-surface-600);
+}
+.anillo-fondo {
+  stroke: var(--p-surface-100);
+}
+.app-dark .anillo-fondo {
+  stroke: var(--p-surface-800);
+}
+/* Cada tramo se dibuja desde cero al aparecer: un keyframe solo con `from` anima hasta el valor propio del tramo. */
+@keyframes anillo-dibujar {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.anillo-tramo {
+  stroke: var(--color-tramo);
+  stroke-linecap: butt;
+  animation: anillo-dibujar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+.punto-tramo {
+  flex-shrink: 0;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--color-tramo);
+}
+
+/* --- Búsqueda rápida (`BusquedaRapida`, Ctrl+K, 2026-10-02) ------------------------------------------------------ */
+/* Una tecla, como en un teclado: para los atajos que se muestran. */
+.tecla {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: 0 0.35rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--p-surface-300);
+  border-bottom-width: 2px;
+  background: var(--p-surface-0);
+  color: var(--p-surface-700);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+}
+.app-dark .tecla {
+  border-color: var(--p-surface-600);
+  background: var(--p-surface-800);
+  color: var(--p-surface-200);
+}
+/* La del botón de la barra azul. */
+.tecla.tecla-oscura,
+.app-dark .tecla.tecla-oscura {
+  border-color: rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.12);
+  color: var(--p-surface-0);
+}
+/* Sin la banda azul del encabezado: el título queda chico, la protagonista es la búsqueda. */
+.busqueda-rapida .p-dialog-header {
+  padding-bottom: 0.25rem;
+  background: transparent;
+  border-bottom: 0;
+}
+.busqueda-rapida .p-dialog-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--p-surface-700);
+}
+.app-dark .busqueda-rapida .p-dialog-header {
+  background: transparent;
+}
+.app-dark .busqueda-rapida .p-dialog-title {
+  color: var(--p-surface-300);
+}
+.busqueda-rapida .p-dialog-header + .p-dialog-content {
+  padding-top: 0.5rem;
+}
+.busqueda-rapida :focus-within > input:focus-visible {
+  outline: none;
+}
+.busqueda-rapida :has(> input[role='combobox']:focus) {
+  border-color: var(--p-primary-color);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-primary-color) 18%, transparent);
+}
+.opcion-rapida {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  color: var(--p-surface-900);
+}
+.opcion-rapida[aria-selected='true'] {
+  background: var(--p-primary-50);
+  box-shadow: inset 3px 0 0 var(--p-primary-color);
+}
+.opcion-rapida-icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--p-primary-700);
+  background: var(--p-primary-50);
+  box-shadow: inset 0 0 0 1px var(--p-primary-100);
+}
+.opcion-rapida[aria-selected='true'] .opcion-rapida-icono {
+  color: var(--p-surface-0);
+  background: var(--p-primary-700);
+  box-shadow: none;
+}
+.app-dark .opcion-rapida {
+  color: var(--p-surface-0);
+}
+.app-dark .opcion-rapida[aria-selected='true'] {
+  background: color-mix(in srgb, var(--p-primary-400) 14%, transparent);
+}
+.app-dark .opcion-rapida-icono {
+  color: var(--p-primary-300);
+  background: color-mix(in srgb, var(--p-primary-400) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-primary-400) 25%, transparent);
+}
+.app-dark .opcion-rapida[aria-selected='true'] .opcion-rapida-icono {
+  color: var(--p-surface-950);
+  background: var(--p-primary-400);
+}
+
+/* --- La población del muestreo (`MuestreoPoblacion`, 2026-10-02) ------------------------------------------------- */
+.barra-poblacion {
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--p-surface-200);
+  background: color-mix(in srgb, var(--p-primary-50) 45%, var(--p-surface-0));
+}
+.app-dark .barra-poblacion {
+  border-color: var(--p-surface-800);
+  background: color-mix(in srgb, var(--p-primary-400) 6%, var(--p-surface-900));
+}
+/* El número de registro, en una píldora: es la referencia del sorteo. */
+.registro-pildora {
+  display: inline-block;
+  min-width: 2.25rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-primary-800);
+  background: var(--p-primary-50);
+  box-shadow: inset 0 0 0 1px var(--p-primary-100);
+}
+.app-dark .registro-pildora {
+  color: var(--p-primary-200);
+  background: color-mix(in srgb, var(--p-primary-400) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-primary-400) 25%, transparent);
+}
+/* Una partida específica se ve marcada en la tabla: un filo amarillo a la izquierda y un fondo apenas teñido. */
+.tabla-poblacion .p-datatable-tbody > tr.fila-partida > td {
+  background: color-mix(in srgb, var(--color-amarillo-100) 55%, transparent);
+}
+.tabla-poblacion .p-datatable-tbody > tr.fila-partida > td:first-child {
+  box-shadow: inset 4px 0 0 var(--color-amarillo-500);
+}
+.app-dark .tabla-poblacion .p-datatable-tbody > tr.fila-partida > td {
+  background: color-mix(in srgb, var(--color-amarillo-400) 10%, transparent);
+}
+/* El registro al que se fue con «Ir»: azul, y un destello al llegar. */
+.tabla-poblacion .p-datatable-tbody > tr.fila-buscada > td {
+  background: color-mix(in srgb, var(--p-primary-color) 9%, var(--p-surface-0));
+  animation: destacar var(--movimiento-lento) var(--movimiento-curva-suave);
+}
+.tabla-poblacion .p-datatable-tbody > tr.fila-buscada > td:first-child {
+  box-shadow: inset 4px 0 0 var(--p-primary-color);
+}
+/* El encabezado queda fijo al desplazarse dentro de la tabla. */
+.tabla-poblacion .p-datatable-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+/* Un encabezado de columna alineado a la derecha (importes): PrimeVue lo envuelve en un flex que lo dejaba a la izquierda. */
+th.text-right .p-datatable-column-header-content {
+  justify-content: flex-end;
+}
+.app-dark .tabla-poblacion .p-datatable-tbody > tr.fila-buscada > td {
+  background: color-mix(in srgb, var(--p-primary-color) 16%, var(--p-surface-900));
+}
+
+/* --- El resultado del muestreo: los parámetros en fichas (`MuestreoResultado`, 2026-10-02) ---------------------- */
+.ficha-resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--p-surface-200);
+  background: var(--p-surface-0);
+}
+.ficha-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--p-surface-700);
+}
+.ficha-titulo .pi {
+  font-size: 0.75rem;
+  color: var(--p-primary-600);
+}
+.ficha-valor {
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-surface-900);
+}
+/* La semilla es lo que reproduce el sorteo: va con el filo amarillo, como lo que «hay que anotar». */
+.ficha-semilla {
+  border-left: 4px solid var(--color-amarillo-400);
+}
+.app-dark .ficha-resultado {
+  border-color: var(--p-surface-800);
+  background: var(--p-surface-900);
+}
+.app-dark .ficha-semilla {
+  border-left-color: var(--color-amarillo-400);
+}
+.app-dark .ficha-titulo {
+  color: var(--p-surface-300);
+}
+.app-dark .ficha-titulo .pi {
+  color: var(--p-primary-300);
+}
+.app-dark .ficha-valor {
+  color: var(--p-surface-0);
+}
+
+/* --- Los hallazgos guardados (`PanelHallazgos`, 2026-10-02) ---------------------------------------------------- */
+.ficha-hallazgo {
+  padding: 1rem 1.1rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--p-surface-200);
+  border-left: 4px solid var(--p-primary-color);
+  background: var(--p-surface-0);
+  transition:
+    box-shadow var(--movimiento-normal) var(--movimiento-curva),
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+  animation: marca-entrar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+.ficha-hallazgo:hover {
+  box-shadow: 0 10px 24px -14px rgb(5 68 112 / 0.35);
+}
+.app-dark .ficha-hallazgo {
+  border-color: var(--p-surface-800);
+  border-left-color: var(--p-primary-color);
+  background: var(--p-surface-900);
+}
+.numero-hallazgo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.65rem;
+  font-weight: 800;
+  color: var(--p-surface-0);
+  background: var(--p-primary-700);
+}
+.app-dark .numero-hallazgo {
+  color: var(--p-surface-950);
+  background: var(--p-primary-400);
+}
+
+/* El color de cada atributo: el mismo en su bloque y en su segmento de la barrita. */
+.atributo-condicion {
+  --color-atributo: var(--p-sky-700);
+  --fondo-atributo: var(--p-sky-50);
+}
+.atributo-criterio {
+  --color-atributo: var(--p-primary-700);
+  --fondo-atributo: var(--p-primary-50);
+}
+.atributo-causa {
+  --color-atributo: var(--p-orange-700);
+  --fondo-atributo: var(--p-orange-50);
+}
+.atributo-efecto {
+  --color-atributo: var(--p-red-700);
+  --fondo-atributo: var(--p-red-50);
+}
+.atributo-recomendacion {
+  --color-atributo: var(--p-green-700);
+  --fondo-atributo: var(--p-green-50);
+}
+.app-dark .atributo-condicion {
+  --color-atributo: var(--p-sky-300);
+  --fondo-atributo: color-mix(in srgb, var(--p-sky-400) 10%, transparent);
+}
+.app-dark .atributo-criterio {
+  --color-atributo: var(--p-primary-300);
+  --fondo-atributo: color-mix(in srgb, var(--p-primary-400) 10%, transparent);
+}
+.app-dark .atributo-causa {
+  --color-atributo: var(--p-orange-300);
+  --fondo-atributo: color-mix(in srgb, var(--p-orange-400) 10%, transparent);
+}
+.app-dark .atributo-efecto {
+  --color-atributo: var(--p-red-300);
+  --fondo-atributo: color-mix(in srgb, var(--p-red-400) 10%, transparent);
+}
+.app-dark .atributo-recomendacion {
+  --color-atributo: var(--p-green-300);
+  --fondo-atributo: color-mix(in srgb, var(--p-green-400) 10%, transparent);
+}
+.atributo-hallazgo {
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.6rem;
+  border-left: 3px solid var(--color-atributo);
+  background: var(--fondo-atributo);
+}
+.atributo-hallazgo dt {
+  color: var(--color-atributo);
+}
+.segmento-hallazgo {
+  width: 1.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--p-surface-200);
+}
+.segmento-hallazgo.lleno {
+  background: var(--color-atributo);
+}
+.app-dark .segmento-hallazgo {
+  background: var(--p-surface-700);
+}
+.app-dark .segmento-hallazgo.lleno {
+  background: var(--color-atributo);
+}
+.iniciales-autor {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--p-primary-800);
+  background: var(--color-amarillo-400);
+}
+
+/* --- Filtros por columna de la población: etiquetas de lo aplicado y el editor (2026-10-02, B6) ------------------- */
+.chip-filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.25rem 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--p-primary-800);
+  background: var(--p-primary-50);
+  box-shadow: inset 0 0 0 1px var(--p-primary-200);
+  animation: marca-entrar var(--movimiento-normal) var(--movimiento-curva);
+}
+.chip-orden {
+  color: var(--p-surface-800);
+  background: var(--p-surface-100);
+  box-shadow: inset 0 0 0 1px var(--p-surface-300);
+}
+.chip-quitar {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.chip-quitar .pi {
+  font-size: 0.7rem;
+}
+.chip-quitar:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.chip-quitar:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 1px;
+}
+.app-dark .chip-filtro {
+  color: var(--p-primary-100);
+  background: color-mix(in srgb, var(--p-primary-400) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-primary-400) 35%, transparent);
+}
+.app-dark .chip-orden {
+  color: var(--p-surface-100);
+  background: var(--p-surface-800);
+  box-shadow: inset 0 0 0 1px var(--p-surface-600);
+}
+.panel-filtros {
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px dashed var(--p-primary-300);
+  background: var(--p-surface-0);
+}
+.app-dark .panel-filtros {
+  border-color: var(--p-primary-700);
+  background: var(--p-surface-900);
+}
+
+/*
+ * --- Archivos cargados: ícono por tipo, fila de archivo y zona de subida (2026-10-02) ----------------------------
+ * Pedido del autor: «mejorar el aspecto de todas las pantallas que involucran subida y gestión de archivos».
+ */
+.icono-archivo {
+  --color-familia: var(--p-surface-600);
+  --fondo-familia: var(--p-surface-100);
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.75rem;
+  border-radius: 0.55rem;
+  font-size: 1.15rem;
+  color: var(--color-familia);
+  background: var(--fondo-familia);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-familia) 22%, transparent);
+}
+.icono-archivo-grande {
+  width: 3.25rem;
+  height: 3.6rem;
+  font-size: 1.5rem;
+}
+.icono-archivo-chico {
+  width: 1.5rem;
+  height: 1.6rem;
+  border-radius: 0.35rem;
+  font-size: 0.8rem;
+}
+/* La extensión, en una etiqueta del color del tipo que asoma por abajo. */
+.icono-archivo-ext {
+  position: absolute;
+  bottom: -0.35rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  /* 11 px, el mínimo del proyecto para cualquier texto (auditoría visual). */
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1rem;
+  letter-spacing: 0.02em;
+  color: var(--p-surface-0);
+  background: var(--color-familia);
+}
+.familia-pdf {
+  --color-familia: var(--p-red-700);
+  --fondo-familia: var(--p-red-50);
+}
+.familia-word {
+  --color-familia: var(--p-blue-700);
+  --fondo-familia: var(--p-blue-50);
+}
+.familia-excel {
+  --color-familia: var(--p-green-700);
+  --fondo-familia: var(--p-green-50);
+}
+.familia-imagen {
+  --color-familia: var(--p-violet-700);
+  --fondo-familia: var(--p-violet-50);
+}
+.app-dark .icono-archivo {
+  --color-familia: var(--p-surface-300);
+  --fondo-familia: var(--p-surface-800);
+}
+.app-dark .familia-pdf {
+  --color-familia: var(--p-red-300);
+  --fondo-familia: color-mix(in srgb, var(--p-red-400) 14%, transparent);
+}
+.app-dark .familia-word {
+  --color-familia: var(--p-blue-300);
+  --fondo-familia: color-mix(in srgb, var(--p-blue-400) 14%, transparent);
+}
+.app-dark .familia-excel {
+  --color-familia: var(--p-green-300);
+  --fondo-familia: color-mix(in srgb, var(--p-green-400) 14%, transparent);
+}
+.app-dark .familia-imagen {
+  --color-familia: var(--p-violet-300);
+  --fondo-familia: color-mix(in srgb, var(--p-violet-400) 14%, transparent);
+}
+/* En oscuro la etiqueta de la extensión va con texto oscuro: blanco sobre un 300 no se lee. */
+.app-dark .icono-archivo-ext {
+  color: var(--p-surface-950);
+}
+
+.archivo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--p-surface-200);
+  background: var(--p-surface-0);
+  transition:
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    box-shadow var(--movimiento-normal) var(--movimiento-curva);
+  animation: marca-entrar var(--movimiento-normal) var(--movimiento-curva);
+}
+.archivo-item:hover {
+  border-color: var(--p-primary-200);
+  box-shadow: 0 8px 20px -14px rgb(5 68 112 / 0.4);
+}
+.app-dark .archivo-item {
+  border-color: var(--p-surface-800);
+  background: var(--p-surface-900);
+}
+.app-dark .archivo-item:hover {
+  border-color: var(--p-primary-800);
+}
+
+.zona-subida {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 1.1rem 1.2rem;
+  border-radius: 0.875rem;
+  border: 2px dashed var(--p-primary-200);
+  background: color-mix(in srgb, var(--p-primary-50) 55%, var(--p-surface-0));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.zona-subida:hover:not(:disabled) {
+  border-color: var(--p-primary-400);
+  background: var(--p-primary-50);
+}
+.zona-subida:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+/* Deshabilitada, en gris y sin atenuar con `opacity`, que hundiría el contraste del texto (regla de estilo 2). */
+.zona-subida:disabled {
+  cursor: not-allowed;
+  border-color: var(--p-surface-300);
+  background: var(--p-surface-100);
+}
+/* Algo arrastrado encima: la zona se ilumina y crece apenas, para decir «suéltalo acá». */
+.zona-subida.zona-encima {
+  border-style: solid;
+  border-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-color) 10%, var(--p-surface-0));
+  transform: scale(1.01);
+}
+.zona-icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  font-size: 1.25rem;
+  color: var(--p-primary-700);
+  background: var(--p-surface-0);
+  box-shadow: 0 4px 12px -6px rgb(5 68 112 / 0.45);
+  transition: transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.zona-subida:hover:not(:disabled) .zona-icono,
+.zona-subida.zona-encima .zona-icono {
+  transform: translateY(-2px);
+}
+.zona-enlace {
+  color: var(--p-primary-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.zona-compacta {
+  padding: 0.65rem 0.85rem;
+  gap: 0.7rem;
+}
+.zona-compacta .zona-icono {
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 1rem;
+}
+.app-dark .zona-subida {
+  border-color: color-mix(in srgb, var(--p-primary-400) 40%, transparent);
+  background: color-mix(in srgb, var(--p-primary-400) 6%, var(--p-surface-900));
+}
+.app-dark .zona-subida:hover:not(:disabled) {
+  border-color: var(--p-primary-400);
+  background: color-mix(in srgb, var(--p-primary-400) 10%, var(--p-surface-900));
+}
+.app-dark .zona-subida.zona-encima {
+  border-color: var(--p-primary-400);
+  background: color-mix(in srgb, var(--p-primary-400) 16%, var(--p-surface-900));
+}
+.app-dark .zona-icono {
+  color: var(--p-primary-300);
+  background: var(--p-surface-800);
+}
+.app-dark .zona-enlace {
+  color: var(--p-primary-300);
+}
+/* El archivo elegido en el diálogo de subida: listo para subir, con su ícono grande. */
+.archivo-elegido {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--p-surface-200);
+  background: color-mix(in srgb, var(--p-primary-50) 50%, var(--p-surface-0));
+}
+.app-dark .archivo-elegido {
+  border-color: var(--p-surface-700);
+  background: color-mix(in srgb, var(--p-primary-400) 7%, var(--p-surface-900));
+}
+/* El historial de versiones de un archivo, como línea de tiempo (`VersionesArchivo`). */
+.linea-versiones {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.version-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+/* La línea que une los círculos, de una versión a la siguiente. */
+.version-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(1rem - 1px);
+  top: 2.1rem;
+  bottom: -1rem;
+  width: 2px;
+  background: var(--p-surface-200);
+}
+.version-numero {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--p-surface-700);
+  background: var(--p-surface-100);
+  border: 2px solid var(--p-surface-300);
+}
+.version-vigente .version-numero {
+  color: var(--p-surface-0);
+  background: var(--p-green-700);
+  border-color: var(--p-green-700);
+}
+.app-dark .version-item:not(:last-child)::after {
+  background: var(--p-surface-700);
+}
+.app-dark .version-numero {
+  color: var(--p-surface-200);
+  background: var(--p-surface-800);
+  border-color: var(--p-surface-600);
+}
+.app-dark .version-vigente .version-numero {
+  color: var(--p-surface-950);
+  background: var(--p-green-400);
+  border-color: var(--p-green-400);
+}
+/* Cada ciclo de 3.1 y 3.2, con el filo del color de su estado: completo en verde, a medias en naranja. */
+.ficha-ciclo {
+  --color-ciclo: var(--p-surface-300);
+  padding: 1rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--p-surface-200);
+  border-left: 4px solid var(--color-ciclo);
+  background: var(--p-surface-0);
+}
+.ficha-ciclo.ciclo-COMPLETO {
+  --color-ciclo: var(--p-green-600);
+}
+.ficha-ciclo.ciclo-SOLO_PROPIA,
+.ficha-ciclo.ciclo-SOLO_AJENA {
+  --color-ciclo: var(--p-orange-500);
+}
+.app-dark .ficha-ciclo {
+  --color-ciclo: var(--p-surface-600);
+  border-color: var(--p-surface-800);
+  border-left-color: var(--color-ciclo);
+  background: var(--p-surface-900);
+}
+.app-dark .ficha-ciclo.ciclo-COMPLETO {
+  --color-ciclo: var(--p-green-400);
+}
+.app-dark .ficha-ciclo.ciclo-SOLO_PROPIA,
+.app-dark .ficha-ciclo.ciclo-SOLO_AJENA {
+  --color-ciclo: var(--p-orange-400);
+}
+
+/*
+ * --- Cálculo de materialidad (`MaterialidadForm`, 2026-10-02) ---------------------------------------------------
+ * Pedido del autor: «la pantalla de cálculo de materialidad más linda a la vista». Solo presentación: ningún cálculo
+ * cambia.
+ */
+.ficha-materialidad {
+  --color-ficha: var(--p-primary-700);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--p-surface-200);
+  border-top: 3px solid var(--color-ficha);
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--color-ficha) 9%, transparent), transparent 60%),
+    var(--p-surface-0);
+}
+.ficha-desempeno {
+  --color-ficha: var(--p-sky-600);
+}
+.ficha-especifica {
+  --color-ficha: var(--p-violet-600);
+}
+.ficha-materialidad .ficha-titulo .pi {
+  color: var(--color-ficha);
+}
+.ficha-cifra {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-surface-900);
+  overflow-wrap: anywhere;
+}
+/* Qué parte de la global es la de desempeño. */
+.ficha-proporcion {
+  display: block;
+  height: 0.35rem;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: var(--p-surface-200);
+  overflow: hidden;
+}
+.ficha-proporcion > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-ficha);
+  transition: width var(--movimiento-lento) var(--movimiento-curva);
+}
+.app-dark .ficha-materialidad {
+  --color-ficha: var(--p-primary-400);
+  border-color: var(--p-surface-800);
+  border-top-color: var(--color-ficha);
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--color-ficha) 12%, transparent), transparent 60%),
+    var(--p-surface-900);
+}
+.app-dark .ficha-desempeno {
+  --color-ficha: var(--p-sky-400);
+}
+.app-dark .ficha-especifica {
+  --color-ficha: var(--p-violet-400);
+}
+.app-dark .ficha-cifra {
+  color: var(--p-surface-0);
+}
+.app-dark .ficha-proporcion {
+  background: var(--p-surface-700);
+}
+
+/*
+ * Las rúbricas plegables (4.1 y 4.3): un recuadro con su resumen; en la de 4.1, la columna y la fila que aplican,
+ * resaltadas. La flecha y el resumen, más abajo («Desplegables con la flecha de la pantalla»).
+ */
+.rubrica-plegable {
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--p-surface-200);
+  background: color-mix(in srgb, var(--p-primary-50) 40%, var(--p-surface-0));
+}
+.rubrica-materialidad .columna-activa {
+  color: var(--p-primary-800);
+  background: var(--p-primary-100);
+}
+.rubrica-materialidad .fila-activa td {
+  background: color-mix(in srgb, var(--color-amarillo-100) 70%, transparent);
+}
+.app-dark .rubrica-plegable {
+  border-color: var(--p-surface-800);
+  background: color-mix(in srgb, var(--p-primary-400) 5%, var(--p-surface-900));
+}
+.app-dark .rubrica-materialidad .columna-activa {
+  color: var(--p-primary-100);
+  background: color-mix(in srgb, var(--p-primary-400) 22%, transparent);
+}
+.app-dark .rubrica-materialidad .fila-activa td {
+  background: color-mix(in srgb, var(--color-amarillo-400) 12%, transparent);
+}
+
+/* Cada paso con su número en un cuadro, como las fases del proyecto. */
+.paso-materialidad {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--p-primary-800);
+}
+.app-dark .paso-materialidad {
+  color: var(--p-primary-200);
+}
+
+/* «Empresa PIE»: la opción que decide la columna, en un recuadro que se marca. */
+.opcion-pie {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--p-surface-200);
+  transition:
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.opcion-pie.opcion-marcada {
+  border-color: var(--p-primary-300);
+  background: var(--p-primary-50);
+}
+.app-dark .opcion-pie {
+  border-color: var(--p-surface-700);
+}
+.app-dark .opcion-pie.opcion-marcada {
+  border-color: var(--p-primary-600);
+  background: color-mix(in srgb, var(--p-primary-400) 10%, transparent);
+}
+
+/* Las bases habituales, en píldoras; la que coincide con lo escrito, marcada. */
+.base-pildora {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--p-primary-200);
+  background: var(--p-surface-0);
+  color: var(--p-primary-800);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.base-pildora:hover {
+  background: var(--p-primary-50);
+}
+.base-pildora:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+.base-pildora[aria-pressed='true'] {
+  border-color: var(--p-primary-700);
+  background: var(--p-primary-700);
+  color: var(--p-surface-0);
+}
+.app-dark .base-pildora {
+  border-color: var(--p-primary-700);
+  background: var(--p-surface-900);
+  color: var(--p-primary-200);
+}
+.app-dark .base-pildora[aria-pressed='true'] {
+  border-color: var(--p-primary-400);
+  background: var(--p-primary-400);
+  color: var(--p-surface-950);
+}
+
+/* El valor calculado, destacado, con su fórmula al lado. */
+.resultado-materialidad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--p-primary-100);
+  border-left: 4px solid var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-50) 60%, var(--p-surface-0));
+}
+.resultado-cifra {
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-primary-900);
+}
+.formula-materialidad {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--p-surface-700);
+  background: var(--p-surface-0);
+  box-shadow: inset 0 0 0 1px var(--p-surface-200);
+}
+.app-dark .resultado-materialidad {
+  border-color: var(--p-surface-700);
+  border-left-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-400) 8%, var(--p-surface-900));
+}
+.app-dark .resultado-cifra {
+  color: var(--p-primary-100);
+}
+.app-dark .formula-materialidad {
+  color: var(--p-surface-200);
+  background: var(--p-surface-800);
+  box-shadow: inset 0 0 0 1px var(--p-surface-700);
+}
+
+/* El criterio mínimo–máximo como una pista, con la marca donde cae el valor (`BarraCriterio`). */
+.barra-criterio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.barra-criterio-pista {
+  position: relative;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--p-primary-200), var(--p-primary-400));
+}
+.barra-criterio-marca {
+  position: absolute;
+  top: 50%;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: var(--p-surface-0);
+  border: 3px solid var(--p-primary-800);
+  box-shadow: 0 2px 6px rgb(5 68 112 / 0.35);
+  transition: left var(--movimiento-lento) var(--movimiento-curva);
+}
+.barra-criterio-marca.fuera-del-criterio {
+  border-color: var(--p-orange-600);
+}
+.app-dark .barra-criterio-pista {
+  background: linear-gradient(90deg, var(--p-primary-800), var(--p-primary-500));
+}
+.app-dark .barra-criterio-marca {
+  background: var(--p-surface-950);
+  border-color: var(--p-primary-300);
+}
+.app-dark .barra-criterio-marca.fuera-del-criterio {
+  border-color: var(--p-orange-400);
+}
+
+/* Cada cuenta con materialidad específica, en una ficha; su monto en una píldora. */
+.fila-especifica {
+  padding: 0.6rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--p-surface-200);
+  background: var(--p-surface-0);
+}
+.monto-especifica {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--p-violet-800);
+  background: var(--p-violet-50);
+}
+.app-dark .fila-especifica {
+  border-color: var(--p-surface-800);
+  background: var(--p-surface-900);
+}
+.app-dark .monto-especifica {
+  color: var(--p-violet-200);
+  background: color-mix(in srgb, var(--p-violet-400) 16%, transparent);
+}
+
+/* --- Nuevo proyecto: el resumen del costado (`ProyectoNuevoView`, 2026-10-04) ----------------------------------- */
+.dato-resumen {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem 0.9rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.dato-resumen dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--p-surface-700);
+}
+.dato-resumen dt .pi {
+  font-size: 0.75rem;
+  color: var(--p-primary-600);
+}
+.dato-resumen dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--p-surface-900);
+  overflow-wrap: anywhere;
+}
+.duracion-resumen {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--p-primary-800);
+  background: var(--p-primary-50);
+}
+.app-dark .dato-resumen dt {
+  color: var(--p-surface-300);
+}
+.app-dark .dato-resumen dt .pi {
+  color: var(--p-primary-300);
+}
+.app-dark .dato-resumen dd {
+  color: var(--p-surface-0);
+}
+.app-dark .duracion-resumen {
+  color: var(--p-primary-100);
+  background: color-mix(in srgb, var(--p-primary-400) 18%, transparent);
+}
+
+/* --- Fichas de texto por apartados (1.1 a 2.2: `ApartadoFicha`, `IndiceFicha`, `CronogramaEncargo`, 2026-10-04) --- */
+.ficha-con-indice {
+  display: grid;
+  gap: 1.25rem;
+}
+@media (min-width: 1024px) {
+  .ficha-con-indice {
+    grid-template-columns: minmax(0, 1fr) 15.5rem;
+    align-items: start;
+  }
+}
+
+.apartado-ficha {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  scroll-margin-top: 1rem;
+  padding: 0.9rem 0.9rem 1rem;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--p-primary-50) 45%, var(--p-surface-0));
+  transition:
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    box-shadow var(--movimiento-normal) var(--movimiento-curva),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+/* El filo izquierdo: gris mientras falta, de la marca cuando ya tiene contenido, amarillo donde se está escribiendo. */
+.apartado-ficha::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 1rem;
+  bottom: 1rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--p-surface-300);
+  transition: background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.apartado-completo::before {
+  background: var(--p-primary-500);
+}
+/* Sin estado (la 2.2), el filo es de la marca y nada más: en gris diría «falta» sin que nadie lo esté midiendo. */
+.apartado-sin-estado::before {
+  background: var(--p-primary-300);
+}
+.apartado-ficha:focus-within {
+  border-color: var(--p-primary-200);
+  background-color: var(--p-surface-0);
+  box-shadow:
+    0 2px 4px rgb(5 68 112 / 0.05),
+    0 14px 30px -16px rgb(5 68 112 / 0.4);
+}
+.apartado-ficha:focus-within::before {
+  background: var(--color-amarillo-400);
+}
+
+.apartado-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.85rem;
+}
+/* El texto cede su renglón a las acciones solo si le quedarían menos de 10 rem: en un celular, el botón baja. */
+.apartado-texto {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.apartado-acciones {
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-top: -0.2rem;
+}
+.apartado-icono {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  font-size: 1.05rem;
+  color: var(--p-primary-700);
+  background: var(--p-primary-100);
+  box-shadow: inset 0 0 0 1px var(--p-primary-200);
+  transition:
+    color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    transform var(--movimiento-normal) var(--movimiento-curva);
+}
+/* Con contenido, el ícono se rellena: de lejos se ve qué apartados ya están escritos. */
+.apartado-completo .apartado-icono {
+  color: var(--p-surface-0);
+  background: linear-gradient(135deg, var(--p-primary-500), var(--p-primary-700));
+  box-shadow: 0 4px 10px -4px rgb(5 68 112 / 0.55);
+}
+.apartado-ficha:focus-within .apartado-icono {
+  transform: scale(1.06) rotate(-4deg);
+}
+.apartado-titulo {
+  font-size: 1rem;
+  line-height: 1.35rem;
+  font-weight: 700;
+  color: var(--p-primary-800);
+}
+.apartado-ayuda {
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.apartado-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.apartado-estado .pi {
+  font-size: 0.6875rem;
+}
+.estado-completo {
+  color: var(--p-green-800);
+  background: var(--p-green-50);
+  box-shadow: inset 0 0 0 1px var(--p-green-200);
+  animation: marca-rebote var(--movimiento-normal) var(--movimiento-curva);
+}
+.estado-pendiente {
+  color: var(--p-surface-700);
+  background: var(--p-surface-100);
+}
+/* El cuerpo va al fondo del recuadro: en una pareja lado a lado, los dos cuadros de texto empiezan a la misma altura. */
+.apartado-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.85rem;
+}
+@media (min-width: 640px) {
+  .apartado-ficha {
+    padding: 1rem 1.1rem 1.1rem;
+  }
+  .apartado-cuerpo {
+    padding-left: 3.35rem;
+  }
+}
+/* El apartado principal (el objetivo de 2.1): un poco más grande, con un brillo amarillo de la marca. */
+.apartado-destacado,
+.apartado-destacado:focus-within {
+  border-color: var(--p-primary-200);
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--color-amarillo-300) 24%, transparent), transparent 55%),
+    linear-gradient(135deg, var(--p-primary-50), var(--p-surface-0) 70%);
+}
+.apartado-destacado .apartado-icono {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.3rem;
+}
+.apartado-destacado .apartado-titulo {
+  font-size: 1.125rem;
+}
+.apartado-destacado .p-textarea {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+@media (min-width: 640px) {
+  .apartado-destacado .apartado-cuerpo {
+    padding-left: 3.85rem;
+  }
+}
+.app-dark .apartado-ficha {
+  border-color: var(--p-surface-800);
+  background: color-mix(in srgb, var(--p-primary-400) 5%, var(--p-surface-900));
+}
+.app-dark .apartado-ficha::before {
+  background: var(--p-surface-600);
+}
+.app-dark .apartado-completo::before {
+  background: var(--p-primary-400);
+}
+.app-dark .apartado-sin-estado::before {
+  background: var(--p-primary-700);
+}
+.app-dark .apartado-ficha:focus-within {
+  border-color: color-mix(in srgb, var(--p-primary-400) 45%, var(--p-surface-800));
+  background-color: var(--p-surface-900);
+  box-shadow: 0 14px 30px -14px rgb(0 0 0 / 0.7);
+}
+.app-dark .apartado-ficha:focus-within::before {
+  background: var(--color-amarillo-400);
+}
+.app-dark .apartado-icono {
+  color: var(--p-primary-300);
+  background: color-mix(in srgb, var(--p-primary-400) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-primary-400) 25%, transparent);
+}
+.app-dark .apartado-completo .apartado-icono {
+  color: var(--p-surface-0);
+  background: linear-gradient(135deg, var(--p-primary-500), var(--p-primary-700));
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.6);
+}
+.app-dark .apartado-titulo {
+  color: var(--p-primary-200);
+}
+.app-dark .estado-completo {
+  color: var(--p-green-300);
+  background: color-mix(in srgb, var(--p-green-500) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-green-400) 30%, transparent);
+}
+.app-dark .estado-pendiente {
+  color: var(--p-surface-300);
+  background: var(--p-surface-800);
+}
+.app-dark .apartado-destacado,
+.app-dark .apartado-destacado:focus-within {
+  border-color: color-mix(in srgb, var(--p-primary-400) 35%, var(--p-surface-800));
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--color-amarillo-400) 10%, transparent), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--p-primary-400) 12%, var(--p-surface-900)), var(--p-surface-900) 70%);
+}
+
+/* Los números de una lista (competidores, objetivos, sucursales), en un círculo de la marca. */
+.numero-lista {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-primary-800);
+  background: var(--p-primary-100);
+}
+.app-dark .numero-lista {
+  color: var(--p-primary-100);
+  background: color-mix(in srgb, var(--p-primary-400) 22%, transparent);
+}
+/* Las iniciales de cada integrante del equipo del encargo (2.1). */
+.avatar-integrante {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--p-surface-0);
+  background: linear-gradient(135deg, var(--p-primary-500), var(--p-primary-800));
+  box-shadow: 0 0 0 2px var(--p-surface-0), 0 0 0 3px var(--p-primary-200);
+}
+.app-dark .avatar-integrante {
+  box-shadow: 0 0 0 2px var(--p-surface-900), 0 0 0 3px color-mix(in srgb, var(--p-primary-400) 40%, transparent);
+}
+
+/* El índice de la ficha, al costado en una pantalla ancha. */
+.indice-ficha {
+  padding: 1rem;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.9rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p-primary-50) 70%, var(--p-surface-0)), var(--p-surface-0));
+}
+.indice-anillo {
+  stroke: var(--p-primary-600);
+  transition:
+    stroke-dasharray var(--movimiento-lento) var(--movimiento-curva),
+    stroke var(--movimiento-rapido) var(--movimiento-curva-suave);
+  animation: anillo-dibujar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+.anillo-lleno .indice-anillo {
+  stroke: var(--p-green-600);
+}
+.indice-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.6rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--p-surface-800);
+  cursor: pointer;
+  transition:
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.indice-item:hover {
+  color: var(--p-primary-900);
+  background: var(--p-primary-50);
+}
+.indice-item:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 1px;
+}
+.indice-activo {
+  font-weight: 600;
+  color: var(--p-primary-900);
+  background: var(--p-primary-100);
+  box-shadow: inset 3px 0 0 var(--color-amarillo-400);
+}
+.indice-marca {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--p-primary-700);
+  background: var(--p-primary-100);
+  transition:
+    color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.indice-completo .indice-marca {
+  color: var(--p-surface-0);
+  background: var(--p-green-600);
+}
+.indice-activo.indice-pendiente .indice-marca {
+  background: var(--p-surface-0);
+}
+.indice-compacto {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--p-primary-50) 55%, var(--p-surface-0));
+}
+.indice-segmentos {
+  display: flex;
+  gap: 4px;
+  margin-top: 0.5rem;
+}
+.indice-segmento {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--p-surface-200);
+  transition: background-color var(--movimiento-normal) var(--movimiento-curva-suave);
+}
+.segmento-completo {
+  background: linear-gradient(90deg, var(--p-primary-500), var(--p-primary-600));
+}
+/* El que se está redactando, en amarillo y con un brillo que lo recorre. */
+.segmento-redactando {
+  background: linear-gradient(90deg, var(--color-amarillo-400) 0 40%, var(--color-amarillo-200) 50%, var(--color-amarillo-400) 60% 100%);
+  background-size: 250% 100%;
+  animation: segmento-brillo var(--movimiento-lento) linear infinite;
+}
+@keyframes segmento-brillo {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.app-dark .indice-ficha,
+.app-dark .indice-compacto {
+  border-color: var(--p-surface-800);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p-primary-400) 8%, var(--p-surface-900)), var(--p-surface-900));
+}
+.app-dark .indice-anillo {
+  stroke: var(--p-primary-400);
+}
+.app-dark .anillo-lleno .indice-anillo {
+  stroke: var(--p-green-400);
+}
+.app-dark .indice-item {
+  color: var(--p-surface-200);
+}
+.app-dark .indice-item:hover {
+  color: var(--p-surface-0);
+  background: color-mix(in srgb, var(--p-primary-400) 12%, transparent);
+}
+.app-dark .indice-activo {
+  color: var(--p-surface-0);
+  background: color-mix(in srgb, var(--p-primary-400) 20%, transparent);
+}
+.app-dark .indice-marca {
+  color: var(--p-primary-200);
+  background: color-mix(in srgb, var(--p-primary-400) 18%, transparent);
+}
+.app-dark .indice-completo .indice-marca {
+  color: var(--p-surface-950);
+  background: var(--p-green-400);
+}
+.app-dark .indice-segmento {
+  background: var(--p-surface-700);
+}
+.app-dark .segmento-completo {
+  background: linear-gradient(90deg, var(--p-primary-400), var(--p-primary-300));
+}
+
+/* El cronograma de 2.2: una fila por periodo, la barra en el medio y la duración a la derecha. */
+.cronograma-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.75rem;
+}
+.cronograma-etiqueta {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--p-surface-800);
+}
+.cronograma-detalle {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-primary-800);
+}
+.cronograma-pista,
+.escala-pista {
+  position: relative;
+  grid-column: 1 / -1;
+  order: 3;
+}
+.cronograma-pista {
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-100);
+}
+.pista-vacia {
+  background: repeating-linear-gradient(-45deg, var(--p-surface-100) 0 6px, transparent 6px 12px);
+  box-shadow: inset 0 0 0 1px var(--p-surface-200);
+}
+.pista-mes {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--p-surface-300);
+}
+@keyframes cronograma-crecer {
+  from {
+    transform: scaleX(0);
+  }
+}
+.cronograma-barra {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 6px;
+  border-radius: 999px;
+  transform-origin: left center;
+  animation: cronograma-crecer var(--movimiento-lento) var(--movimiento-curva) both;
+  transition:
+    left var(--movimiento-normal) var(--movimiento-curva),
+    width var(--movimiento-normal) var(--movimiento-curva);
+}
+.barra-encargo {
+  background: linear-gradient(90deg, var(--p-primary-500), var(--p-primary-700));
+  box-shadow: 0 2px 6px -2px rgb(5 68 112 / 0.5);
+}
+.barra-campo {
+  background: linear-gradient(90deg, var(--color-amarillo-300), var(--color-amarillo-500));
+  box-shadow: inset 0 0 0 1px var(--color-amarillo-600);
+}
+.cronograma-hito {
+  position: absolute;
+  top: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 3px;
+  background: var(--p-primary-800);
+  box-shadow: 0 0 0 2px var(--p-surface-0);
+  transform: translate(-50%, -50%) rotate(45deg);
+  transition: left var(--movimiento-normal) var(--movimiento-curva);
+}
+.escala-pista {
+  height: 1rem;
+}
+.escala-mes {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  color: var(--p-surface-700);
+}
+.cronograma-escala > .cronograma-etiqueta,
+.cronograma-escala > .cronograma-detalle {
+  display: none;
+}
+@media (min-width: 640px) {
+  .cronograma-fila {
+    grid-template-columns: 9rem minmax(0, 1fr) 7.5rem;
+  }
+  .cronograma-pista,
+  .escala-pista {
+    grid-column: auto;
+    order: 0;
+  }
+  .cronograma-escala > .cronograma-etiqueta,
+  .cronograma-escala > .cronograma-detalle {
+    display: block;
+  }
+}
+.app-dark .cronograma-etiqueta {
+  color: var(--p-surface-100);
+}
+.app-dark .cronograma-detalle {
+  color: var(--p-primary-200);
+}
+.app-dark .cronograma-pista {
+  background: var(--p-surface-800);
+}
+.app-dark .pista-vacia {
+  background: repeating-linear-gradient(-45deg, var(--p-surface-800) 0 6px, transparent 6px 12px);
+  box-shadow: inset 0 0 0 1px var(--p-surface-700);
+}
+.app-dark .pista-mes {
+  background: var(--p-surface-600);
+}
+.app-dark .barra-encargo {
+  background: linear-gradient(90deg, var(--p-primary-400), var(--p-primary-600));
+}
+.app-dark .cronograma-hito {
+  background: var(--p-primary-200);
+  box-shadow: 0 0 0 2px var(--p-surface-900);
+}
+.app-dark .escala-mes {
+  color: var(--p-surface-300);
+}
+
+/* Los entregables de 2.2: cada casilla es una tarjeta entera que se marca (el rótulo la cubre con su `::after`). */
+.opcion-entregable {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.75rem;
+  background: var(--p-surface-0);
+  transition:
+    border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    box-shadow var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.opcion-entregable:not(.entregable-deshabilitado):hover {
+  border-color: var(--p-primary-300);
+}
+.entregable-elegido {
+  border-color: var(--p-primary-500);
+  background: color-mix(in srgb, var(--p-primary-50) 75%, var(--p-surface-0));
+  box-shadow: inset 0 0 0 1px var(--p-primary-500);
+}
+.opcion-entregable-icono {
+  font-size: 1rem;
+  color: var(--p-primary-600);
+}
+.opcion-entregable-rotulo {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--p-surface-800);
+  cursor: pointer;
+}
+.opcion-entregable-rotulo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.entregable-deshabilitado .opcion-entregable-rotulo {
+  cursor: default;
+}
+.app-dark .opcion-entregable {
+  border-color: var(--p-surface-700);
+  background: var(--p-surface-900);
+}
+.app-dark .entregable-elegido {
+  border-color: var(--p-primary-400);
+  background: color-mix(in srgb, var(--p-primary-400) 12%, var(--p-surface-900));
+  box-shadow: inset 0 0 0 1px var(--p-primary-400);
+}
+.app-dark .opcion-entregable-icono {
+  color: var(--p-primary-300);
+}
+.app-dark .opcion-entregable-rotulo {
+  color: var(--p-surface-100);
+}
+
+/* --- Desplegables con la flecha de la pantalla (las rúbricas de 4.1 y 4.3): gira al abrir ----------------------- */
+.rubrica-plegable summary {
+  list-style: none;
+  margin: -0.3rem -0.45rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.55rem;
+  transition: background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.rubrica-plegable summary::-webkit-details-marker {
+  display: none;
+}
+.rubrica-plegable summary:hover {
+  background: color-mix(in srgb, var(--p-primary-100) 70%, transparent);
+}
+.rubrica-plegable summary:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+.rubrica-plegable[open] summary {
+  margin-bottom: 0.25rem;
+}
+.chevron-desplegable {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--p-primary-700);
+  background: var(--p-primary-100);
+}
+.chevron-desplegable .pi {
+  transition: transform var(--movimiento-normal) var(--movimiento-curva);
+}
+details[open] > summary .chevron-desplegable .pi {
+  transform: rotate(90deg);
+}
+.app-dark .rubrica-plegable summary:hover {
+  background: color-mix(in srgb, var(--p-primary-400) 12%, transparent);
+}
+.app-dark .chevron-desplegable {
+  color: var(--p-primary-200);
+  background: color-mix(in srgb, var(--p-primary-400) 20%, transparent);
+}
+
+/* Los niveles de la rúbrica de 4.3, en los colores de la matriz: se lee de un vistazo dónde sube el riesgo. */
+.banda-pildora {
+  display: inline-block;
+  padding: 0 0.4rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.banda-BAJO {
+  color: var(--p-green-800);
+  background: var(--p-green-100);
+}
+.banda-MODERADO {
+  color: var(--p-amber-900);
+  background: var(--p-amber-100);
+}
+.banda-ALTO {
+  color: var(--p-red-800);
+  background: var(--p-red-100);
+}
+.app-dark .banda-BAJO {
+  color: var(--p-green-200);
+  background: color-mix(in srgb, var(--p-green-500) 20%, transparent);
+}
+.app-dark .banda-MODERADO {
+  color: var(--p-amber-200);
+  background: color-mix(in srgb, var(--p-amber-500) 20%, transparent);
+}
+.app-dark .banda-ALTO {
+  color: var(--p-red-200);
+  background: color-mix(in srgb, var(--p-red-500) 22%, transparent);
+}
+
+/* --- Los tres estados de un apartado, y la celebración al completarlo (`ApartadoFicha`, 2026-10-04) ------------- */
+.estado-redactando {
+  color: var(--color-amarillo-900);
+  background: var(--color-amarillo-100);
+  box-shadow: inset 0 0 0 1px var(--color-amarillo-300);
+}
+.app-dark .estado-redactando {
+  color: var(--color-amarillo-200);
+  background: color-mix(in srgb, var(--color-amarillo-400) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amarillo-400) 30%, transparent);
+}
+/* En redacción, el filo es de la marca: el amarillo queda para «acá estás escribiendo» (`:focus-within`). */
+.apartado-redactando::before {
+  background: var(--p-primary-300);
+}
+.app-dark .apartado-redactando::before {
+  background: var(--p-primary-700);
+}
+/* Tres puntos que suben y bajan en ola, como «está escribiendo…». */
+.puntos-redactando {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.puntos-redactando > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: punto-saltar var(--movimiento-lento) var(--movimiento-curva-suave) infinite alternate;
+}
+.puntos-redactando > span:nth-child(2) {
+  animation-delay: 100ms;
+}
+.puntos-redactando > span:nth-child(3) {
+  animation-delay: 200ms;
+}
+@keyframes punto-saltar {
+  from {
+    transform: translateY(1.5px);
+  }
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+/* La marca de «Completo» se dibuja de un trazo. */
+.marca-completo {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  animation: marca-dibujar var(--movimiento-lento) var(--movimiento-curva) both;
+}
+@keyframes marca-dibujar {
+  from {
+    stroke-dashoffset: 12;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/*
+ * La celebración, al completar un apartado por primera vez: un destello verde alrededor del recuadro, el ícono que
+ * salta y ocho chispas que salen de él. 600 ms, la excepción documentada al techo de 300 ms (ver `ApartadoFicha`).
+ */
+@keyframes apartado-destello {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--p-green-500) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+@keyframes icono-celebrar {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.25) rotate(-10deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* Las chispas se ven enteras casi todo el viaje y se apagan al final, no a lo largo. */
+@keyframes chispa-volar {
+  0% {
+    transform: rotate(var(--angulo)) translateX(0.5rem) scale(0.7);
+    opacity: 0;
+  }
+  12%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--angulo)) translateX(3.4rem) scale(0.35);
+    opacity: 0;
+  }
+}
+.apartado-celebra {
+  animation: apartado-destello 600ms var(--movimiento-curva);
+}
+.apartado-celebra .apartado-icono {
+  animation: icono-celebrar 450ms var(--movimiento-curva);
+}
+.apartado-chispas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.chispa {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 999px;
+  background: var(--color-amarillo-400);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-amarillo-400) 70%, transparent);
+  animation: chispa-volar 600ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.chispa:nth-child(3n + 2) {
+  background: var(--p-primary-400);
+}
+.chispa:nth-child(3n) {
+  background: var(--p-green-500);
+}
+
+/* En el índice: el que se redacta, con su lápiz en amarillo; y el anillo lleno, con una marca en el centro. */
+.indice-redactando .indice-marca {
+  color: var(--color-amarillo-900);
+  background: var(--color-amarillo-200);
+}
+.app-dark .indice-redactando .indice-marca {
+  color: var(--color-amarillo-100);
+  background: color-mix(in srgb, var(--color-amarillo-400) 25%, transparent);
+}
+.indice-anillo-listo {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--p-green-700);
+  animation: marca-rebote var(--movimiento-normal) var(--movimiento-curva);
+}
+.app-dark .indice-anillo-listo {
+  color: var(--p-green-400);
+}
+
+/*
+ * El pie del apartado (2026-10-04, marcas de V46): quién lo marcó completo y cuándo, o el aviso de que cambió desde
+ * entonces, con el botón para marcarlo o reabrirlo a la derecha.
+ */
+.apartado-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--p-surface-200);
+}
+.apartado-pie > .p-button {
+  margin-left: auto;
+}
+.apartado-firma {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--p-surface-700);
+}
+.apartado-firma .pi {
+  font-size: 0.875rem;
+  color: var(--p-green-700);
+}
+.apartado-firma strong {
+  font-weight: 600;
+  color: var(--p-surface-900);
+}
+.pie-cambiado .apartado-firma {
+  color: var(--color-amarillo-900);
+}
+.pie-cambiado .apartado-firma .pi {
+  color: var(--color-amarillo-800);
+}
+.app-dark .apartado-pie {
+  border-top-color: var(--p-surface-700);
+}
+.app-dark .apartado-firma {
+  color: var(--p-surface-300);
+}
+.app-dark .apartado-firma .pi {
+  color: var(--p-green-400);
+}
+.app-dark .apartado-firma strong {
+  color: var(--p-surface-0);
+}
+.app-dark .pie-cambiado .apartado-firma {
+  color: var(--color-amarillo-200);
+}
+.app-dark .pie-cambiado .apartado-firma .pi {
+  color: var(--color-amarillo-300);
+}

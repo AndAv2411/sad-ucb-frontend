@@ -271,6 +271,18 @@ Reemplaza el agregado directo como forma recomendada de sumar gente a un proyect
 
 Todas estas pantallas comparten el encabezado Preparado/Revisado de la sección 1 — no se repite acá.
 
+**[2026-10-04, V46] Marcas de «Completo» de los apartados (1.1, 1.2 y 2.1).** Cada campo y cada lista de estas tres
+fichas es un «apartado» que una persona marca como completo con un botón; la pantalla no lo deduce.
+
+| Acción | Endpoint | Notas |
+|---|---|---|
+| Al cargar la ficha | `GET /fases/{id}/apartados` | `MarcaApartado[] {clave, huella, marcadoPor, marcadoPorNombre, marcadoEn}`. Lista vacía si no hay marcas. |
+| «Marcar como completo» / «Marcar de nuevo» | `PUT /fases/{id}/apartados/{clave}` | Body `{huella}`: hexadecimal de hasta 64, la calcula el frontend (`huellaDe(contenidoDe(partes))` en `lib/ficha`, FNV-1a de 8 caracteres). Reemplaza la marca si ya había. `clave` es el nombre del campo del DTO (`sectorEconomico`, `competidores`, `objetivosEspecificos`, `equipo`…; lista en `ApartadosDeFicha` del backend): otra da 400. 409 si la sub-fase está revisada o aprobada. Pasa una sub-fase «Por iniciar» a «En proceso». El frontend guarda el formulario antes, si tiene cambios: lo marcado es lo guardado. |
+| «Reabrir» | `DELETE /fases/{id}/apartados/{clave}` | 204, también si no estaba marcado. |
+
+Un apartado está **completo** si tiene contenido y una marca cuya `huella` coincide con la del contenido actual; si no
+coincide, está «En redacción» y la pantalla avisa «Cambió desde que X lo marcó completo».
+
 ### Figura 21 — Entorno externo (1.1)
 | Campo | Endpoint | Notas |
 |---|---|---|
@@ -424,7 +436,7 @@ nóminas, contratos y reportes contables. Cambios de contrato:
 ### Figura 32b — Población importada, observaciones y partidas específicas (4.2, paso 1)
 | Elemento | Endpoint | Notas |
 |---|---|---|
-| Tabla de la población | `GET /muestreos/{id}/poblacion?page=0&size=N` | `PoblacionPaginadaResponse {elementos, pagina, totalPaginas, totalElementos, poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion}`. `PoblacionElementoResponse {id, posicion, numeroFila, codigo, cliente, saldo (puede ser null), seleccionado}`, ordenada por `posicion`. |
+| Tabla de la población | `GET /muestreos/{id}/poblacion?page=0&size=N[&buscar=][&soloPartidas=true][&ordenarPor=&direccion=][&filtro=…]` | **[2026-10-02, B6, V45]** `buscar`: en el código y la descripción, sin mayúsculas, y si es un número también el registro con esa `posicion` (los `%` y `_` se buscan literales). `soloPartidas=true`: solo las partidas específicas **guardadas**. `ordenarPor`: la clave de una columna —`posicion`, `numero`, `codigo`, `cliente`, `saldo`, o `c0`, `c1`… las del Excel— y `direccion` `ASC` (por defecto) o `DESC`; las celdas vacías van al final en los dos sentidos. `filtro` (repetible, **sin corchetes**: `filtro=a&filtro=b`): `columna:modo:valor`, con modo `CONTIENE`, `EMPIEZA`, `NO_CONTIENE` o `IGUAL` en cualquier columna (texto, sin mayúsculas) y `MAYOR`, `MAYOR_O_IGUAL`, `MENOR` o `MENOR_O_IGUAL` en las numéricas; se combinan con Y (dos sobre la misma columna arman un rango), hasta 10. Una columna o un modo que no corresponden, un número que no es número o un `direccion` desconocido: 400 con el motivo. Solo cambian la vista: el sorteo siempre usa la `posicion`. `PoblacionPaginadaResponse {elementos, pagina, totalPaginas, totalElementos, poblacionNombre, totalRegistrosPoblacion, totalMontoPoblacion, columnas, etiquetas, partidasEspecificas, columnasNumericas}` — `totalElementos` es el de lo filtrado, `totalRegistrosPoblacion` el de toda la población, `partidasEspecificas` cuántas hay guardadas, `columnasNumericas` cuáles de `columnas` son numéricas (al menos un número y ningún texto; `null` antes de V42). `PoblacionElementoResponse {id, posicion, numeroFila, codigo, cliente, saldo (puede ser null), seleccionado, datos}`. |
 | Tarjeta "Observaciones" | `GET /muestreos/{id}/observaciones` | Reemplaza a `/muestreo/revision`. `ObservacionesResponse {materialidadEjecucion, registros, grupos: [{clave, titulo, sugerencia, cantidad, yaEspecificas}], importesSinCentavos}`. Claves: `SOBRE_MATERIALIDAD` (saldo ≥ la materialidad de **desempeño de 4.1**, redondeada si la hay o si no la calculada; el grupo no aparece si 4.1 no la tiene y `materialidadEjecucion` viene `null`), `SIN_SALDO`, `NEGATIVO`, `CERO`, `CODIGO_REPETIDO`. Vienen todos los grupos aplicables, también con `cantidad` 0 (la pantalla muestra solo los que tienen algo); `yaEspecificas` cuenta los que ya están marcados. `importesSinCentavos` es un recuento, no un grupo. **Señala, no marca.** |
 | Botón "Descargar detalle (.txt)" | `GET /muestreos/{id}/observaciones.txt` | `text/plain; charset=UTF-8`, `Content-Disposition: attachment`: el mismo resumen **con cada registro listado** (reg., código, cliente, saldo en «Bs 1.234,56» o «US$» según la moneda del proyecto). Con `Authorization`, así que se descarga como Blob. Pedido de auditoría: *observaciones como documento descargable*. |
 | Checkbox "Partida específica" por fila → guardar | `POST /muestreos/{id}/partidas-especificas` | Body `{poblacionElementoIds: [...]}`, **reemplazo completo del conjunto**. 204. Deja sin efecto el sorteo vigente: cambia qué registros pueden salir. |

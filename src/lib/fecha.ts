@@ -42,13 +42,32 @@ function aDate(valor: string | number | Date | null | undefined): Date | null {
 /** `LocalDate` del backend: "2026-01-01", sin hora ni zona. */
 const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/
 
-/** "03/09/2026". Los `LocalDate` se muestran tal cual, sin convertir de zona. */
+/** Dos dígitos: 3 → "03". */
+const dos = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * "03/09/2026". Los `LocalDate` se muestran tal cual, sin convertir de zona.
+ *
+ * Un `Date` también es una **fecha de calendario**: en este sistema todos son
+ * medianoche local (los que entrega un `DatePicker`, `hoy()`, el piso y el
+ * techo de las fechas), así que se muestran con sus componentes locales.
+ * Pasarlos por la zona de Bolivia, como a un instante, restaba un día en
+ * cualquier navegador al este de La Paz: con el reloj en UTC, el piso
+ * `new Date(2000, 0, 1)` salía como «31/12/1999» (falló así en la integración
+ * continua el 2026-10-02, que corre en UTC). Los instantes llegan como texto
+ * ISO del backend y esos sí se convierten.
+ */
 export function formatearFecha(valor: string | number | Date | null | undefined): string {
   if (typeof valor === 'string') {
     const m = SOLO_FECHA.exec(valor)
     // Se arma la salida con los componentes del string en vez de pasar por
     // Date: así el resultado no depende de la zona del navegador.
     if (m) return `${m[3]}/${m[2]}/${m[1]}`
+  }
+  if (valor instanceof Date) {
+    return Number.isNaN(valor.getTime())
+      ? '—'
+      : `${dos(valor.getDate())}/${dos(valor.getMonth() + 1)}/${valor.getFullYear()}`
   }
   const d = aDate(valor)
   return d ? fmtFecha.format(d) : '—'
@@ -179,4 +198,28 @@ export function topesDeRango(
     finMin: laMasTardia(inicio, PISO_FECHAS),
     finMax: laMasTemprana(techoFechas(), inicio ? sumarAnios(inicio, DURACION_MAXIMA_ANIOS) : null),
   }
+}
+
+/**
+ * Cuánto dura un encargo, contando los dos días (2026-10-04, el resumen de «Nuevo proyecto»): del 01/03 al 30/11 son
+ * «9 meses»; lo que sobra de un mes se dice en días, y un encargo de menos de un mes, solo en días. `null` si falta una
+ * fecha o el fin es anterior al inicio.
+ */
+export function duracionEntre(inicio: Date | null | undefined, fin: Date | null | undefined): string | null {
+  if (!inicio || !fin || fin < inicio) return null
+  const finInclusivo = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() + 1)
+  let meses = (finInclusivo.getFullYear() - inicio.getFullYear()) * 12 + finInclusivo.getMonth() - inicio.getMonth()
+  if (finInclusivo.getDate() < inicio.getDate()) meses--
+  const desde = new Date(inicio.getFullYear(), inicio.getMonth() + meses, inicio.getDate())
+  const dias = Math.round((finInclusivo.getTime() - desde.getTime()) / 86_400_000)
+  const enDias = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`
+  if (meses < 1) return enDias(dias)
+  const anios = Math.floor(meses / 12)
+  const resto = meses % 12
+  const partes = [
+    anios ? `${anios} ${anios === 1 ? 'año' : 'años'}` : '',
+    resto ? `${resto} ${resto === 1 ? 'mes' : 'meses'}` : '',
+    dias ? enDias(dias) : '',
+  ].filter(Boolean)
+  return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}` : partes[0]!
 }

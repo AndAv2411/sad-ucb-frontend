@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterView, RouterLink, useRouter } from 'vue-router'
 import Menu from 'primevue/menu'
 import Button from 'primevue/button'
@@ -13,6 +13,7 @@ import { useTema } from '@/composables/useTema'
 import NotificacionesBell from '@/components/NotificacionesBell.vue'
 import AvisoPasswordGoogle from '@/components/perfil/AvisoPasswordGoogle.vue'
 import MarcaSad from '@/components/MarcaSad.vue'
+import BusquedaRapida from '@/components/BusquedaRapida.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -33,6 +34,17 @@ const nav = computed(() => {
 })
 
 const drawerAbierto = ref(false)
+
+/** Búsqueda rápida (2026-10-02): Ctrl+K, o ⌘K en Mac, desde cualquier pantalla. */
+const busquedaAbierta = ref(false)
+function alPulsarTecla(evento: KeyboardEvent) {
+  if ((evento.ctrlKey || evento.metaKey) && !evento.altKey && evento.key.toLowerCase() === 'k') {
+    evento.preventDefault()
+    busquedaAbierta.value = !busquedaAbierta.value
+  }
+}
+onMounted(() => document.addEventListener('keydown', alPulsarTecla))
+onBeforeUnmount(() => document.removeEventListener('keydown', alPulsarTecla))
 
 /**
  * Cerrar sesión pide confirmación: es fácil apuntarle sin querer al estar
@@ -101,7 +113,7 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
     <header
       class="h-14 flex items-center justify-between px-3 sm:px-4 border-b-[3px] border-amarillo-400 barra-app relative z-10"
     >
-      <div class="flex items-center gap-4">
+      <div class="flex min-w-0 items-center gap-2 sm:gap-4">
         <Button
           class="md:hidden"
           :class="claseBotonCabecera"
@@ -119,7 +131,7 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
         >
           <!-- La marca (2026-10-02). El texto va en su propio <span>: suelto, el flex separaría «SAD-» de «UCB». -->
           <MarcaSad class="size-7" />
-          <span>SAD-<span class="text-amarillo-400">UCB</span></span>
+          <span class="whitespace-nowrap">SAD-<span class="text-amarillo-400">UCB</span></span>
         </RouterLink>
         <nav class="hidden md:flex items-center gap-1">
           <RouterLink
@@ -134,7 +146,30 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
         </nav>
       </div>
 
-      <div class="flex items-center gap-1 sm:gap-2">
+      <div class="flex shrink-0 items-center gap-0.5 sm:gap-2">
+        <!-- En pantallas anchas, un campo de mentira que dice el atajo; en un celular, solo la lupa. -->
+        <button
+          type="button"
+          class="hidden lg:flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-sm text-white/85 ring-1 ring-white/15 transition-colors duration-150 hover:bg-white/15 hover:text-white"
+          aria-label="Búsqueda rápida (Ctrl+K)"
+          data-testid="abrir-busqueda"
+          @click="busquedaAbierta = true"
+        >
+          <i class="pi pi-search text-xs" aria-hidden="true" />
+          <span class="mr-4">Buscar…</span>
+          <kbd class="tecla tecla-oscura">Ctrl K</kbd>
+        </button>
+        <Button
+          class="lg:hidden"
+          :class="claseBotonCabecera"
+          text
+          rounded
+          severity="secondary"
+          aria-label="Búsqueda rápida"
+          @click="busquedaAbierta = true"
+        >
+          <i class="pi pi-search" />
+        </Button>
         <NotificacionesBell :class="claseBotonCabecera" />
         <Button
           :class="claseBotonCabecera"
@@ -181,6 +216,8 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
         </Menu>
       </div>
     </header>
+
+    <BusquedaRapida v-model:visible="busquedaAbierta" />
 
     <Drawer v-model:visible="drawerAbierto" class="!w-64">
       <template #header>

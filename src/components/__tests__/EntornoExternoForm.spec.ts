@@ -40,6 +40,15 @@ vi.mock('@/composables/useEntornoExterno', () => ({
   useGuardarEntornoExterno: () => ({ mutateAsync: guardarEntorno, isPending: ref(false) }),
 }))
 
+// Las marcas de «Completo» (V46) no son lo que se prueba acá: sin ninguna.
+vi.mock('@/composables/useMarcasApartados', () => ({
+  useMarcasApartados: () => ({ data: ref([]), isPending: ref(false) }),
+  useCambiarMarcaApartado: () => ({
+    marcar: { mutateAsync: vi.fn<() => Promise<unknown>>() },
+    desmarcar: { mutateAsync: vi.fn<() => Promise<void>>() },
+  }),
+}))
+
 const EntornoExternoForm = (await import('@/components/fase/EntornoExternoForm.vue')).default
 
 describe('EntornoExternoForm', () => {
@@ -54,11 +63,12 @@ describe('EntornoExternoForm', () => {
   /**
    * Cada ayuda nombra al otro marco: es lo que resuelve la confusión que motivó
    * separarlos, así que forma parte del comportamiento, no de la decoración.
+   * Desde el 2026-10-04 las ayudas son de una frase, pero esto se conserva.
    */
   it('cada marco explica qué NO va en él', () => {
     const w = mount(EntornoExternoForm, { props: { faseId: 1 } })
-    expect(w.text()).toContain('no van acá, van en «Marco normativo»')
-    expect(w.text()).toContain('no van acá, van en «Marco regulatorio»')
+    expect(w.text()).toContain('normas contables y de auditoría van en «Marco normativo»')
+    expect(w.text()).toContain('leyes del sector van en «Marco regulatorio»')
   })
 
   it('manda cada campo en su propia clave', async () => {

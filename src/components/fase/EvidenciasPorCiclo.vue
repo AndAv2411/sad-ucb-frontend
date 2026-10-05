@@ -15,6 +15,8 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
 import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
+import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
+import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
 import {
   useCiclos,
   useCrearCiclo,
@@ -37,7 +39,6 @@ import { descargarEvidencia, type Evidencia } from '@/api/evidencias'
 import type { CicloAuditoria } from '@/api/ciclos'
 import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
-import { formatearFechaHora } from '@/lib/fecha'
 import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA } from '@/types/domain'
 
@@ -125,7 +126,6 @@ const cargando = computed(() => ciclos.isPending.value || propias.isPending.valu
 
 const subir = useSubirEvidencia()
 const borrar = useBorrarEvidencia()
-const inputArchivo = ref<HTMLInputElement | null>(null)
 const errorArchivo = ref('')
 const accept = MIME_EVIDENCIA.join(',')
 
@@ -138,18 +138,12 @@ const cicloDestino = ref<number | null>(null)
 /** El archivo elegido y ya validado, esperando la descripción (2026-09-22). `null` = diálogo cerrado. */
 const archivoPendiente = ref<File | null>(null)
 
-function elegirArchivo(cicloId: number) {
-  errorArchivo.value = ''
+/**
+ * Lo elegido o lo soltado en la zona de subida de un ciclo (2026-10-02): cada ciclo tiene la suya, así que el destino
+ * llega con el archivo. Se valida acá, porque lo que se suelta no pasa por el `accept` del selector.
+ */
+function recibirArchivo(cicloId: number, archivo: File) {
   cicloDestino.value = cicloId
-  inputArchivo.value?.click()
-}
-
-async function onArchivoElegido(evento: Event) {
-  const input = evento.target as HTMLInputElement
-  const archivo = input.files?.[0]
-  input.value = '' // permite volver a elegir el mismo archivo
-  if (!archivo || cicloDestino.value == null) return
-
   errorArchivo.value = ''
   if (archivo.size > MAX_EVIDENCIA_BYTES) {
     errorArchivo.value = `El archivo pesa ${formatearBytes(archivo.size)}. El máximo es 25 MB.`
@@ -304,7 +298,7 @@ const ETIQUETA_ESTADO = computed(() => ({
   <Card>
     <template #title>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span>{{ textos.titulo }}</span>
+        <span><i class="titulo-icono pi pi-paperclip" aria-hidden="true" />{{ textos.titulo }}</span>
         <Button
           v-if="!bloqueado"
           label="Nuevo ciclo"
@@ -360,9 +354,7 @@ const ETIQUETA_ESTADO = computed(() => ({
           <template v-else>
             No hay ciclos de auditoría todavía. Crea uno para organizar estos archivos.
           </template>
-          <span class="block text-xs mt-0.5"
-            >PDF, imagen, Word o Excel. Hasta 25 MB por archivo.</span
-          >
+
         </p>
 
         <Message v-if="bloqueado" severity="info" :closable="false" size="small">
@@ -373,28 +365,20 @@ const ETIQUETA_ESTADO = computed(() => ({
           {{ errorArchivo }}
         </Message>
 
-        <input
-          ref="inputArchivo"
-          type="file"
-          class="hidden"
-          tabindex="-1"
-          aria-hidden="true"
-          :accept="accept"
-          @change="onArchivoElegido"
-        />
-
         <section
           v-for="c in resumen.ciclos"
           :key="c.ciclo.id"
           :aria-labelledby="`ciclo-${c.ciclo.id}`"
-          class="@container rounded-lg border border-surface-200 dark:border-surface-700 p-4 flex flex-col gap-3"
+          class="ficha-ciclo @container flex flex-col gap-3"
+          :class="`ciclo-${c.estado}`"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2 min-w-0">
               <h3
                 :id="`ciclo-${c.ciclo.id}`"
-                class="text-sm font-semibold text-surface-900 dark:text-surface-0 truncate"
+                class="flex items-center gap-2 font-bold text-surface-900 dark:text-surface-0 truncate"
               >
+                <i class="pi pi-sitemap text-sm text-primary-700 dark:text-primary-300" aria-hidden="true" />
                 {{ c.ciclo.nombre }}
               </h3>
               <!-- El estado va en palabras, no solo en color. -->
@@ -446,28 +430,17 @@ const ETIQUETA_ESTADO = computed(() => ({
               </h4>
 
               <ul v-if="c.propias.length" class="flex flex-col gap-2">
-                <li
+                <ArchivoItem
                   v-for="archivo in c.propias"
                   :key="archivo.id"
-                  class="flex items-start justify-between gap-2"
+                  :nombre="archivo.nombreArchivo"
+                  :mime="archivo.tipoMime"
+                  :descripcion="archivo.descripcion"
+                  :tamano-bytes="archivo.tamanoBytes"
+                  :autor="nombreDe(archivo.subidoPor)"
+                  :fecha="archivo.subidoEn"
                 >
-                  <div class="min-w-0">
-                    <p class="text-sm break-all" :title="archivo.nombreArchivo">
-                      {{ archivo.nombreArchivo }}
-                    </p>
-                    <p
-                      v-if="archivo.descripcion"
-                      class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line"
-                    >
-                      {{ archivo.descripcion }}
-                    </p>
-                    <p class="text-xs texto-secundario">
-                      {{ formatearBytes(archivo.tamanoBytes) }} ·
-                      {{ nombreDe(archivo.subidoPor) }} ·
-                      {{ formatearFechaHora(archivo.subidoEn) }}
-                    </p>
-                  </div>
-                  <div class="flex items-center gap-1 shrink-0">
+                  <template #acciones>
                     <VersionesArchivo
                       :evidencia="archivo"
                       :proyecto-id="proyectoId"
@@ -493,24 +466,24 @@ const ETIQUETA_ESTADO = computed(() => ({
                       v-tooltip.top="'Eliminar'"
                       @click="onBorrarArchivo(archivo)"
                     />
-                  </div>
-                </li>
+                  </template>
+                </ArchivoItem>
               </ul>
 
-              <p v-else class="text-sm texto-secundario">
+              <p v-else-if="bloqueado" class="text-sm texto-secundario">
                 Todavía no se subió nada en este ciclo.
               </p>
 
-              <div v-if="!bloqueado">
-                <Button
-                  :label="textos.subir"
-                  icon="pi pi-upload"
-                  size="small"
-                  :loading="subir.isPending.value && cicloDestino === c.ciclo.id"
-                  :aria-label="`${textos.subir} al ciclo ${c.ciclo.nombre}`"
-                  @click="elegirArchivo(c.ciclo.id)"
-                />
-              </div>
+              <ZonaSubida
+                v-if="!bloqueado"
+                :accept="accept"
+                :texto="c.propias.length ? 'Arrastra otro archivo acá' : `Arrastra ${textos.propio.toLowerCase()} acá`"
+                detalle="PDF, imagen, Word o Excel. Hasta 25 MB."
+                :cargando="subir.isPending.value && cicloDestino === c.ciclo.id"
+                :etiqueta-accesible="`${textos.subir} al ciclo ${c.ciclo.nombre}`"
+                compacta
+                @elegir="(archivo: File) => recibirArchivo(c.ciclo.id, archivo)"
+              />
             </div>
 
             <!-- Lo de la otra sub-fase, para saber si el ciclo ya está completo. Solo lectura. -->
@@ -542,7 +515,7 @@ const ETIQUETA_ESTADO = computed(() => ({
               <RouterLink
                 v-if="fasePar"
                 :to="{ name: 'fase', params: { id: proyectoId, faseId: fasePar.id } }"
-                class="text-sm text-primary-600 dark:text-primary-400 hover:underline self-start"
+                class="inline-block py-1 -my-1 text-sm text-primary-600 dark:text-primary-400 hover:underline self-start"
               >
                 Ver en {{ textos.codigoPar }} {{ textos.nombrePar }}
               </RouterLink>
@@ -567,23 +540,17 @@ const ETIQUETA_ESTADO = computed(() => ({
             los necesitas emparejados, vuelve a subirlos dentro de un ciclo y elimina estos.
           </p>
           <ul class="flex flex-col gap-2">
-            <li
+            <ArchivoItem
               v-for="archivo in resumen.sinCiclo"
               :key="archivo.id"
-              class="flex items-start justify-between gap-2"
+              :nombre="archivo.nombreArchivo"
+              :mime="archivo.tipoMime"
+              :descripcion="archivo.descripcion"
+              :tamano-bytes="archivo.tamanoBytes"
+              :autor="nombreDe(archivo.subidoPor)"
+              :fecha="archivo.subidoEn"
             >
-              <div class="min-w-0">
-                <p class="text-sm break-all" :title="archivo.nombreArchivo">
-                  {{ archivo.nombreArchivo }}
-                </p>
-                <p
-                  v-if="archivo.descripcion"
-                  class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line"
-                >
-                  {{ archivo.descripcion }}
-                </p>
-              </div>
-              <div class="flex items-center gap-1 shrink-0">
+              <template #acciones>
                 <VersionesArchivo
                   :evidencia="archivo"
                   :proyecto-id="proyectoId"
@@ -607,8 +574,8 @@ const ETIQUETA_ESTADO = computed(() => ({
                   :aria-label="`Eliminar ${archivo.nombreArchivo}`"
                   @click="onBorrarArchivo(archivo)"
                 />
-              </div>
-            </li>
+              </template>
+            </ArchivoItem>
           </ul>
         </section>
       </div>

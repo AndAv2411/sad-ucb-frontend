@@ -6,6 +6,7 @@ import InputText from 'primevue/inputtext'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import CampoNumero from '@/components/CampoNumero.vue'
+import BarraCriterio from '@/components/fase/BarraCriterio.vue'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useDebounce } from '@/composables/useDebounce'
 import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
@@ -170,6 +171,20 @@ const difDesempeno = computed(() =>
 const desempenoParaEspecificas = computed(() =>
   baseDeDesempeno(form.valorDesempenoRedondeado, desempenoCalculado.value),
 )
+
+/*
+ * El resumen de arriba (2026-10-02, pedido del autor: «la pantalla de cálculo de materialidad más linda a la vista»):
+ * las tres cifras que salen de la pantalla, en vivo. La global y la de desempeño son las que manda cada regla —la
+ * redondeada si la hay, y si no la calculada—, así el resumen dice lo mismo que los cálculos de abajo.
+ */
+const globalVigente = computed(() => baseDeDesempeno(form.valorRedondeado, calculado.value))
+const cuentasConMonto = computed(() => form.especificas.filter((f) => especificaDe(f) != null).length)
+/** Qué parte de la global es la de desempeño, para la barrita de su ficha (de 0 a 1). */
+const proporcionDesempeno = computed(() => {
+  const g = globalVigente.value
+  const d = desempenoParaEspecificas.value
+  return g && d != null && g > 0 ? Math.min(1, Math.max(0, d / g)) : null
+})
 
 /** El monto de cada cuenta, en vivo. `null` mientras falte el desempeño o la base. */
 function especificaDe(fila: FilaEspecifica): number | null {
@@ -393,7 +408,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
 
 <template>
   <Card>
-    <template #title>Cálculo de materialidad</template>
+    <template #title><i class="titulo-icono pi pi-calculator" aria-hidden="true" />Cálculo de materialidad</template>
     <template #content>
       <EsqueletoFormulario v-if="query.isPending.value" :campos="3" />
 
@@ -417,24 +432,57 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           resalta según el checkbox "Empresa PIE" y la fila según el punto de referencia escrito, así que
           abrirla mientras se llena sigue diciendo algo.
         -->
-        <details class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 mt-2">
-          <summary class="text-xs font-medium cursor-pointer text-surface-700 dark:text-surface-300">
+        <!-- Las tres cifras que salen de la pantalla, en vivo (2026-10-02). -->
+        <section class="grid gap-3 sm:grid-cols-3" aria-label="Resumen de la materialidad" data-testid="resumen-materialidad">
+          <div class="ficha-materialidad ficha-global">
+            <span class="ficha-titulo"><i class="pi pi-globe" aria-hidden="true" />Materialidad global</span>
+            <strong class="ficha-cifra">{{ monto(globalVigente) }}</strong>
+            <span class="text-xs texto-secundario">
+              <template v-if="form.valorRedondeado != null">Redondeada · calculada {{ monto(calculado) }}</template>
+              <template v-else-if="calculado != null && form.porcentajeSeleccionado != null">
+                {{ comoPorcentaje(form.porcentajeSeleccionado) }} de {{ form.puntoReferencia || 'la base' }}
+              </template>
+              <template v-else>Falta el valor base o el %</template>
+            </span>
+          </div>
+          <div class="ficha-materialidad ficha-desempeno">
+            <span class="ficha-titulo"><i class="pi pi-bullseye" aria-hidden="true" />De desempeño</span>
+            <strong class="ficha-cifra">{{ monto(desempenoParaEspecificas) }}</strong>
+            <span class="text-xs texto-secundario">
+              <template v-if="proporcionDesempeno != null">
+                {{ comoPorcentaje(Math.round(proporcionDesempeno * 10000) / 100) }} de la global
+              </template>
+              <template v-else>Falta la global o el % de desempeño</template>
+            </span>
+            <span class="ficha-proporcion" aria-hidden="true">
+              <span :style="{ width: `${(proporcionDesempeno ?? 0) * 100}%` }" />
+            </span>
+          </div>
+          <div class="ficha-materialidad ficha-especifica">
+            <span class="ficha-titulo"><i class="pi pi-list" aria-hidden="true" />Específicas por cuenta</span>
+            <strong class="ficha-cifra">{{ cuentasConMonto }}</strong>
+            <span class="text-xs texto-secundario">
+              {{ cuentasConMonto === 1 ? 'cuenta con materialidad propia' : 'cuentas con materialidad propia' }}
+            </span>
+          </div>
+        </section>
+
+        <details class="rubrica-plegable rubrica-materialidad mt-4">
+          <!-- La flecha la pone la pantalla: con `flex`, el resumen pierde el triángulo del navegador (2026-10-04). -->
+          <summary class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary-800 dark:text-primary-200">
+            <span class="chevron-desplegable" aria-hidden="true"><i class="pi pi-chevron-right" /></span>
+            <i class="pi pi-table" aria-hidden="true" />
             Rangos de referencia por base
+            <span class="hidden text-xs font-normal texto-secundario sm:inline">— de dónde salen los porcentajes</span>
           </summary>
           <table class="w-full mt-2 text-xs border-collapse" data-testid="tabla-rangos">
             <thead>
               <tr class="text-left texto-secundario">
                 <th class="py-1 pr-2 font-medium">Base</th>
-                <th
-                  class="py-1 px-2 font-medium"
-                  :class="{ 'text-primary-600 dark:text-primary-400': form.empresaPie }"
-                >
+                <th class="py-1 px-2 font-medium" :class="{ 'columna-activa': form.empresaPie }">
                   PIE o listada
                 </th>
-                <th
-                  class="py-1 px-2 font-medium"
-                  :class="{ 'text-primary-600 dark:text-primary-400': !form.empresaPie }"
-                >
+                <th class="py-1 px-2 font-medium" :class="{ 'columna-activa': !form.empresaPie }">
                   No PIE
                 </th>
               </tr>
@@ -444,18 +492,18 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 v-for="base in BASES_REFERENCIA"
                 :key="base.clave"
                 class="border-t border-surface-200 dark:border-surface-700"
-                :class="{ 'font-semibold': baseDetectada?.clave === base.clave }"
+                :class="{ 'font-semibold fila-activa': baseDetectada?.clave === base.clave }"
               >
                 <td class="py-1 pr-2">{{ base.nombre }}</td>
                 <td
                   class="py-1 px-2 tabular-nums"
-                  :class="form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500 dark:text-surface-400'"
+                  :class="form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'texto-secundario'"
                 >
                   {{ comoPorcentaje(base.pie[0]) }} – {{ comoPorcentaje(base.pie[1]) }}
                 </td>
                 <td
                   class="py-1 px-2 tabular-nums"
-                  :class="!form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500 dark:text-surface-400'"
+                  :class="!form.empresaPie ? 'text-surface-900 dark:text-surface-100' : 'texto-secundario'"
                 >
                   {{ comoPorcentaje(base.noPie[0]) }} – {{ comoPorcentaje(base.noPie[1]) }}
                 </td>
@@ -471,9 +519,9 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
         <form class="flex flex-col gap-6 mt-2" @submit.prevent="guardarFormulario()">
           <!-- ---------- Paso 1: materialidad global ---------- -->
           <section class="flex flex-col gap-4">
-            <h3 class="text-sm font-semibold">Materialidad global</h3>
+            <h3 class="paso-materialidad"><span class="numero-fase" data-numero="1" aria-hidden="true" />Materialidad global</h3>
 
-            <div class="flex items-center gap-2">
+            <div class="opcion-pie" :class="{ 'opcion-marcada': form.empresaPie }">
               <Checkbox
                 v-model="form.empresaPie"
                 input-id="empresaPie"
@@ -507,18 +555,19 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                   {{ errores.puntoReferencia }}
                 </Message>
                 <!-- Atajos a las cuatro bases de la tabla: escriben el nombre y traen su rango. -->
-                <div v-if="!soloLectura" class="flex flex-wrap items-center gap-1" data-testid="bases">
+                <div v-if="!soloLectura" class="flex flex-wrap items-center gap-1.5" data-testid="bases">
                   <span class="text-xs texto-secundario">Bases habituales:</span>
-                  <Button
+                  <button
                     v-for="base in BASES_REFERENCIA"
                     :key="base.clave"
-                    :label="base.nombre"
-                    size="small"
-                    text
-                    class="!min-h-6 !py-0.5 !px-1.5 !text-xs"
+                    type="button"
+                    class="base-pildora"
+                    :aria-pressed="baseDetectada?.clave === base.clave"
                     :data-testid="`base-${base.clave}`"
                     @click="usarBase(base)"
-                  />
+                  >
+                    {{ base.nombre }}
+                  </button>
                 </div>
               </div>
 
@@ -623,15 +672,19 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               El número calculado a la vista ANTES de pedir el redondeo: es lo
               que el auditor está confirmando o ajustando.
             -->
-            <div class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 flex flex-col gap-1">
-              <p class="text-sm">
-                Valor calculado:
-                <strong class="tabular-nums">{{ monto(calculado) }}</strong>
-                <span class="texto-secundario"> = valor base × % seleccionado</span>
-              </p>
-              <p v-if="criterioMin != null || criterioMax != null" class="text-xs texto-secundario">
-                Criterio min–max: {{ monto(criterioMin) }} — {{ monto(criterioMax) }}
-              </p>
+            <div class="resultado-materialidad">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span class="text-sm font-semibold text-surface-800 dark:text-surface-100">Valor calculado</span>
+                <span class="formula-materialidad">valor base × % seleccionado</span>
+              </div>
+              <strong class="resultado-cifra">{{ monto(calculado) }}</strong>
+              <BarraCriterio
+                :minimo="criterioMin"
+                :maximo="criterioMax"
+                :valor="form.valorRedondeado ?? calculado"
+                :etiqueta="form.valorRedondeado != null ? 'redondeo' : 'valor calculado'"
+                :formato="monto"
+              />
             </div>
 
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
@@ -682,7 +735,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
           <section
             class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5"
           >
-            <h3 class="text-sm font-semibold">Materialidad de desempeño</h3>
+            <h3 class="paso-materialidad"><span class="numero-fase" data-numero="2" aria-hidden="true" />Materialidad de desempeño</h3>
             <p class="text-xs texto-secundario -mt-2">
               Se calcula sobre la materialidad global <strong>ya redondeada</strong>; si no la
               redondeaste, sobre el valor calculado.
@@ -748,11 +801,12 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               </Message>
             </div>
 
-            <div class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3">
-              <p class="text-sm">
-                Valor calculado:
-                <strong class="tabular-nums">{{ monto(desempenoCalculado) }}</strong>
-              </p>
+            <div class="resultado-materialidad">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span class="text-sm font-semibold text-surface-800 dark:text-surface-100">Valor calculado</span>
+                <span class="formula-materialidad">materialidad global × % desempeño</span>
+              </div>
+              <strong class="resultado-cifra">{{ monto(desempenoCalculado) }}</strong>
             </div>
 
             <div class="flex flex-col gap-1.5 sm:max-w-xs">
@@ -794,7 +848,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             el auditor —ingresos o total del activo— porque los dos casos usan una distinta.
           -->
           <section class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5">
-            <h3 class="text-sm font-semibold">Materialidad específica por cuenta</h3>
+            <h3 class="paso-materialidad"><span class="numero-fase" data-numero="3" aria-hidden="true" />Materialidad específica por cuenta</h3>
             <p class="text-xs texto-secundario -mt-2">
               Para las cuentas que llevan una materialidad propia. Se calcula
               <strong>materialidad de desempeño × √(saldo de la cuenta ÷ base)</strong>.
@@ -834,7 +888,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <div
                 v-for="(fila, i) in form.especificas"
                 :key="fila.claveLocal"
-                class="grid gap-2 sm:grid-cols-[1.6fr_1fr_1fr_auto_auto] items-start"
+                class="fila-especifica grid gap-2 sm:grid-cols-[1.6fr_1fr_1fr_auto_auto] items-start"
               >
                 <div class="flex flex-col gap-1">
                   <InputText
@@ -882,7 +936,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 />
 
                 <p
-                  class="text-sm tabular-nums self-center px-1"
+                  class="monto-especifica self-center"
                   :data-testid="`especifica-${i}`"
                 >
                   {{ monto(especificaDe(fila)) }}

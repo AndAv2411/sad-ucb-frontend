@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   avisosDelEquipo,
   avisosDelEquipoConRotulo,
+  tramosDeAvance,
   faltantesDelEquipo,
   motivoBloqueoBorrarProyecto,
   motivoBloqueoCambiarRol,
@@ -208,5 +209,25 @@ describe('avisos del equipo (2026-09-30)', () => {
       },
     ])
     expect(avisosDelEquipoConRotulo({ faltaSocio: false, faltaRevisor: false })).toEqual([])
+  })
+})
+
+/** El anillo de avance del detalle del proyecto (2026-10-02). */
+describe('tramosDeAvance', () => {
+  it('cuenta por estado, de lo más avanzado a lo que falta empezar, sin los vacíos', () => {
+    const fases = [
+      { estado: null },
+      { estado: 'APROBADO' as const },
+      { estado: 'EN_PROCESO' as const },
+      { estado: null },
+      { estado: 'OBSERVADO' as const },
+    ]
+    expect(tramosDeAvance(fases)).toEqual([
+      { estado: 'APROBADO', etiqueta: 'Aprobado', cantidad: 1 },
+      { estado: 'OBSERVADO', etiqueta: 'Observado', cantidad: 1 },
+      { estado: 'EN_PROCESO', etiqueta: 'En proceso', cantidad: 1 },
+      { estado: null, etiqueta: 'Por iniciar', cantidad: 2 },
+    ])
+    expect(tramosDeAvance([])).toEqual([])
   })
 })

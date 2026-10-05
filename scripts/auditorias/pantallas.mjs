@@ -9,7 +9,8 @@
  *
  * Las 24 pantallas, para las cuatro auditorías. Tercer campo: qué sesión usa (`false` sin sesión, `true` el
  * administrador, `'temporal'` la cuenta con contraseña temporal). Cuarto, opcional: JS a correr después de cargar
- * (en 4.2, abrir el muestreo para ver la muestra con las columnas del Excel).
+ * (en 4.2, abrir el muestreo para ver la muestra con las columnas del Excel; en 4.1 y 4.3, desplegar la rúbrica, que
+ * arranca plegada y si no, no se mide).
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -27,6 +28,10 @@ const fase = (c) => `/proyectos/${P}/fases/${F[c]}`
 export const ABRIR_MUESTREO = `(() => {
   const b = document.querySelector('[data-testid="muestreo"]'); if (b) b.click(); return !!b })()`
 
+/** Las rúbricas plegables de 4.1 y 4.3 (2026-10-04: los niveles de 4.3 llevan color, y hay que medirlo). */
+export const ABRIR_RUBRICAS = `(() => {
+  const d = document.querySelectorAll('details.rubrica-plegable'); d.forEach((x) => (x.open = true)); return d.length })()`
+
 export const PANTALLAS = [
   ['login', '/auth/login', false],
   ['registro', '/auth/registro', false],
@@ -41,9 +46,9 @@ export const PANTALLAS = [
   ['f2.2-tiempo', fase('2.2'), true],
   ['f3.1-cuestionarios', fase('3.1'), true],
   ['f3.2-flujogramas', fase('3.2'), true],
-  ['f4.1-materialidad', fase('4.1'), true],
+  ['f4.1-materialidad', fase('4.1'), true, ABRIR_RUBRICAS],
   ['f4.2-muestreo', fase('4.2'), true, ABRIR_MUESTREO],
-  ['f4.3-riesgos', fase('4.3'), true],
+  ['f4.3-riesgos', fase('4.3'), true, ABRIR_RUBRICAS],
   ['f5.1-asuntos-clave', fase('5.1'), true],
   ['f5.2-mpa', fase('5.2'), true],
   ['f5.3-programa', fase('5.3'), true],

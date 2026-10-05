@@ -6,6 +6,7 @@ import {
   formatearFactor,
   formatearFraccionComoPorcentaje,
   bloquearSignoMenos,
+  formatearDuracion,
   LOCALE_NUMEROS,
 } from '@/lib/formato'
 
@@ -164,5 +165,20 @@ describe('formatearFactor', () => {
 
   it('un dato que falta se ve como raya', () => {
     expect(formatearFactor(null)).toBe('—')
+  })
+})
+
+/** El cronómetro de la espera de la IA (2026-10-02). */
+describe('formatearDuracion', () => {
+  it('en segundos por debajo del minuto, y en minutos:segundos desde ahí', () => {
+    expect(formatearDuracion(0)).toBe('0 s')
+    expect(formatearDuracion(42.9)).toBe('42 s')
+    expect(formatearDuracion(60)).toBe('1:00')
+    expect(formatearDuracion(125)).toBe('2:05')
+  })
+
+  it('lo negativo o no numérico cuenta como cero', () => {
+    expect(formatearDuracion(-3)).toBe('0 s')
+    expect(formatearDuracion(Number.NaN)).toBe('0 s')
   })
 })

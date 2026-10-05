@@ -4,13 +4,25 @@ import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Tag from 'primevue/tag'
+import InputText from 'primevue/inputtext'
+import IconField from 'primevue/iconfield'
+import InputIcon from 'primevue/inputicon'
 import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import { useResultadoMuestreo } from '@/composables/useMuestreo'
 import { formatearFechaHora } from '@/lib/fecha'
-import { columnasDeLaPoblacion, formatearCelda } from '@/lib/muestreo'
+import {
+  columnasDeLaPoblacion,
+  filtrarMuestra,
+  formatearCelda,
+  sumaDeImporte,
+  type FiltroMuestra,
+} from '@/lib/muestreo'
+import { partirPorCoincidencia } from '@/lib/resaltado'
+import { formatearMonto } from '@/lib/formato'
 import { mostrarError } from '@/lib/errores'
-import { descargarResultado } from '@/api/muestreo'
+import { toastExito } from '@/lib/toast'
+import { descargarResultado, type ElementoMuestra } from '@/api/muestreo'
 
 /**
  * Paso 3 de un muestreo (4.2): la muestra, **con los parámetros que la reproducen**.
@@ -23,6 +35,11 @@ import { descargarResultado } from '@/api/muestreo'
  *
  * Se descarga en Excel (2026-09-30) como papel de trabajo: la muestra con sus parámetros y las firmas de la 4.2, la
  * ficha de la prueba y la población con lo que salió marcado. Lo arma el backend al vuelo, siempre del sorteo vigente.
+ *
+ * Desde el 2026-10-02 (pedido del autor: «que sea más fácil moverse y que se vea mejor») los parámetros van en fichas,
+ * la semilla se copia con un clic, y la tabla se busca por número de registro, código o descripción, se filtra por
+ * tipo y se ordena por columna. Todo en el navegador: la muestra entera ya está en memoria. El importe que se muestra
+ * es el **de los registros seleccionados**, un dato del diseño de la muestra (no se evalúa ningún resultado).
  */
 const props = defineProps<{ muestreoId: number; nombre?: string }>()
 
@@ -32,6 +49,67 @@ const elementos = computed(() => resultado.value?.elementos ?? [])
 const columnasTabla = computed(() =>
   columnasDeLaPoblacion(resultado.value?.columnas, resultado.value?.etiquetas),
 )
+const columnaImporte = computed(() => columnasTabla.value.find((c) => c.esImporte) ?? null)
+
+// --- Buscar y filtrar -----------------------------------------------------------------------------------------------
+
+const buscar = ref('')
+const filtro = ref<FiltroMuestra>('TODOS')
+
+/** Las columnas donde se busca (código y descripción): solo ahí se resalta lo encontrado. */
+const columnasBuscables = computed(() => {
+  const etiquetas = resultado.value?.etiquetas
+  return columnasTabla.value.filter((c) =>
+    etiquetas ? c.titulo === etiquetas.codigo || c.titulo === etiquetas.descripcion : c.clave === 'codigo' || c.clave === 'cliente',
+  )
+})
+function textoBuscable(e: ElementoMuestra): string {
+  return columnasBuscables.value.map((c) => formatearCelda(c.valor(e), false)).join(' ')
+}
+
+const visibles = computed(() => filtrarMuestra(elementos.value, filtro.value, buscar.value, textoBuscable))
+
+/** Cada fila lleva su importe como número aparte, para ordenar por él (el de la columna puede ser texto). */
+const filas = computed(() =>
+  visibles.value.map((e) => {
+    const v = columnaImporte.value?.valor(e)
+    return { ...e, importeOrden: typeof v === 'number' ? v : null }
+  }),
+)
+
+const FILTROS: { valor: FiltroMuestra; etiqueta: string; icono: string }[] = [
+  { valor: 'TODOS', etiqueta: 'Toda la muestra', icono: 'pi pi-list' },
+  { valor: 'ALEATORIO', etiqueta: 'Sorteados', icono: 'pi pi-sync' },
+  { valor: 'PARTIDA_ESPECIFICA', etiqueta: 'Partidas específicas', icono: 'pi pi-star' },
+]
+const conteos = computed<Record<FiltroMuestra, number>>(() => ({
+  TODOS: elementos.value.length,
+  ALEATORIO: elementos.value.filter((e) => e.tipo === 'ALEATORIO').length,
+  PARTIDA_ESPECIFICA: elementos.value.filter((e) => e.tipo === 'PARTIDA_ESPECIFICA').length,
+}))
+
+const importeDeLaMuestra = computed(() => {
+  const col = columnaImporte.value
+  return col ? sumaDeImporte(elementos.value, col.valor) : null
+})
+
+function esBuscable(clave: string): boolean {
+  return columnasBuscables.value.some((c) => c.clave === clave)
+}
+
+// --- Acciones -------------------------------------------------------------------------------------------------------
+
+/** La semilla va al papel de trabajo: se copia con un clic en vez de transcribirla. */
+async function copiarSemilla() {
+  const semilla = resultado.value?.semilla
+  if (semilla == null) return
+  try {
+    await navigator.clipboard.writeText(String(semilla))
+    toastExito(`Semilla ${semilla} copiada.`, 'Copiada')
+  } catch (e) {
+    mostrarError(e, 'No se pudo copiar la semilla')
+  }
+}
 
 const descargando = ref(false)
 
@@ -59,7 +137,10 @@ async function descargar() {
     </p>
 
     <template v-else>
-      <div class="flex justify-end">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm texto-secundario">
+          Sorteado el <strong class="text-surface-900 dark:text-surface-0">{{ formatearFechaHora(resultado.ejecutadoEn) }}</strong>
+        </p>
         <Button
           label="Descargar en Excel"
           icon="pi pi-file-excel"
@@ -72,52 +153,132 @@ async function descargar() {
         />
       </div>
 
-      <div
-        class="rounded-lg bg-surface-100 dark:bg-surface-800 p-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3"
-        data-testid="parametros-resultado"
-      >
-        <div>
-          <span class="block text-xs texto-secundario">Semilla</span>
-          <strong class="tabular-nums" data-testid="semilla">{{ resultado.semilla }}</strong>
-        </div>
-        <div>
-          <span class="block text-xs texto-secundario">Tamaño</span>
-          <strong class="tabular-nums">{{ resultado.tamanoMuestra }}</strong>
-          <span class="text-xs texto-secundario">
-            · {{ resultado.permitirDuplicados ? 'con duplicados' : 'sin duplicados' }}
+      <!-- Lo que reproduce el sorteo, en fichas: es lo que va al papel de trabajo. -->
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="parametros-resultado">
+        <div class="ficha-resultado ficha-semilla">
+          <span class="ficha-titulo"><i class="pi pi-key" aria-hidden="true" />Semilla</span>
+          <span class="flex items-center gap-1">
+            <strong class="ficha-valor" data-testid="semilla">{{ resultado.semilla }}</strong>
+            <Button
+              icon="pi pi-copy"
+              text
+              rounded
+              size="small"
+              severity="secondary"
+              aria-label="Copiar la semilla"
+              v-tooltip.top="'Copiar'"
+              data-testid="copiar-semilla"
+              @click="copiarSemilla"
+            />
           </span>
         </div>
-        <div>
-          <span class="block text-xs texto-secundario">Registros</span>
-          <strong class="tabular-nums">del {{ resultado.registroDesde }} al {{ resultado.registroHasta }}</strong>
+        <div class="ficha-resultado">
+          <span class="ficha-titulo"><i class="pi pi-sliders-h" aria-hidden="true" />Tamaño</span>
+          <strong class="ficha-valor">{{ resultado.tamanoMuestra }}</strong>
+          <span class="text-xs texto-secundario">
+            {{ resultado.permitirDuplicados ? 'con duplicados' : 'sin duplicados' }}
+          </span>
         </div>
-        <p class="sm:col-span-3 text-xs texto-secundario">
-          Sorteado el {{ formatearFechaHora(resultado.ejecutadoEn) }}: {{ resultado.sorteados }} por sorteo{{
-            resultado.partidasEspecificas ? ` y ${resultado.partidasEspecificas} partidas específicas` : ''
-          }}. Con la misma población, las mismas partidas específicas y estos parámetros, el sorteo da exactamente
-          estos registros.
-        </p>
+        <div class="ficha-resultado">
+          <span class="ficha-titulo"><i class="pi pi-arrows-h" aria-hidden="true" />Registros</span>
+          <strong class="ficha-valor">del {{ resultado.registroDesde }} al {{ resultado.registroHasta }}</strong>
+        </div>
+        <div v-if="importeDeLaMuestra != null" class="ficha-resultado" data-testid="importe-muestra">
+          <span class="ficha-titulo"><i class="pi pi-wallet" aria-hidden="true" />Importe seleccionado</span>
+          <strong class="ficha-valor">{{ formatearMonto(importeDeLaMuestra) }}</strong>
+          <span class="text-xs texto-secundario">de «{{ columnaImporte?.titulo }}»</span>
+        </div>
+      </div>
+      <p class="text-xs texto-secundario">
+        {{ resultado.sorteados }} por sorteo{{
+          resultado.partidasEspecificas ? ` y ${resultado.partidasEspecificas} partidas específicas` : ''
+        }}. Con la misma población, las mismas partidas específicas y estos parámetros, el sorteo da exactamente estos
+        registros.
+      </p>
+
+      <!-- Moverse por la muestra: buscar y ver un tipo a la vez. -->
+      <div class="barra-poblacion">
+        <IconField>
+          <InputIcon class="pi pi-search" />
+          <InputText
+            v-model="buscar"
+            placeholder="Buscar por N° de registro, código o descripción"
+            fluid
+            aria-label="Buscar en la muestra"
+            data-testid="buscar-muestra"
+          />
+        </IconField>
+        <div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Mostrar">
+          <button
+            v-for="f in FILTROS"
+            :key="f.valor"
+            type="button"
+            class="filtro-pildora"
+            :aria-pressed="filtro === f.valor"
+            data-testid="filtro-muestra"
+            @click="filtro = f.valor"
+          >
+            <i :class="f.icono" aria-hidden="true" />
+            {{ f.etiqueta }}
+            <span class="filtro-conteo">{{ conteos[f.valor] }}</span>
+          </button>
+          <span class="ml-auto text-sm texto-secundario tabular-nums" data-testid="resumen-muestra">
+            {{ visibles.length }} de {{ elementos.length }} registros
+          </span>
+        </div>
       </div>
 
-      <DataTable :value="elementos" size="small" class="text-sm" data-key="id" scrollable>
+      <DataTable
+        :value="filas"
+        size="small"
+        class="tabla-poblacion text-sm"
+        data-key="id"
+        striped-rows
+        scrollable
+        scroll-height="32rem"
+        :row-class="(e: ElementoMuestra) => ({ 'fila-partida': e.tipo === 'PARTIDA_ESPECIFICA' })"
+        removable-sort
+      >
+        <template #empty>
+          <div class="py-6 text-center text-sm texto-secundario">Ningún registro de la muestra coincide.</div>
+        </template>
         <Column header="Tipo" class="w-44">
           <template #body="{ data }">
             <Tag
               :value="data.tipo === 'PARTIDA_ESPECIFICA' ? 'Partida específica' : 'Sorteado'"
               :severity="data.tipo === 'PARTIDA_ESPECIFICA' ? 'warn' : 'info'"
+              :icon="data.tipo === 'PARTIDA_ESPECIFICA' ? 'pi pi-star' : 'pi pi-sync'"
             />
           </template>
         </Column>
-        <Column field="posicion" header="Reg." class="w-16" />
+        <Column field="posicion" header="Reg." class="w-20" sortable>
+          <template #body="{ data }">
+            <span class="registro-pildora">{{ data.posicion }}</span>
+          </template>
+        </Column>
         <!-- Las columnas del Excel de la población, con sus nombres (V42); en una anterior, las cuatro de siempre. -->
         <Column
           v-for="col in columnasTabla"
           :key="col.clave"
           :header="col.titulo"
+          :sortable="col.esImporte"
+          :sort-field="col.esImporte ? 'importeOrden' : undefined"
           :header-class="col.esImporte ? 'whitespace-nowrap text-right' : 'whitespace-nowrap'"
-          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap' : ''"
+          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap font-semibold' : ''"
         >
-          <template #body="{ data }">{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
+          <template #body="{ data }">
+            <template v-if="buscar.trim() && esBuscable(col.clave)">
+              <!-- clave-por-posicion: los tramos son de solo lectura y se recalculan enteros con cada búsqueda. -->
+              <template
+                v-for="(t, i) in partirPorCoincidencia(formatearCelda(col.valor(data), false), buscar)"
+                :key="i"
+              >
+                <mark v-if="t.coincide" class="resaltado">{{ t.texto }}</mark>
+                <template v-else>{{ t.texto }}</template>
+              </template>
+            </template>
+            <template v-else>{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
+          </template>
         </Column>
       </DataTable>
     </template>

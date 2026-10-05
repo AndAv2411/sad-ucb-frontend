@@ -17,6 +17,7 @@ import { MONEDAS } from '@/schemas/proyecto'
 import {
   aFechaIso,
   deFechaIso,
+  duracionEntre,
   errorInicioAnterior,
   laMasTardia,
   minimoParaInicio,
@@ -32,6 +33,10 @@ import type { TiempoRecurso } from '@/api/tiempoRecurso'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import ApartadoFicha from '@/components/ficha/ApartadoFicha.vue'
+import CronogramaEncargo from '@/components/fase/CronogramaEncargo.vue'
+import { idApartado } from '@/lib/ficha'
+import type { PeriodoCronograma } from '@/lib/cronograma'
 
 /**
  * Sub-fase 2.2 — Tiempo y recursos (Figura 24).
@@ -275,11 +280,37 @@ function topes(id: ClaveFecha): [Date | undefined, Date | undefined] {
 }
 
 const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
+
+/*
+ * La presentación por apartados (2026-10-04, pedido del autor: «que se vea más llamativo», «tal vez la 2.2 no tanto»):
+ * sin índice ni estados, como la 1.1 a la 2.1, pero con lo que esta ficha tiene de propio —cuánto dura cada rango, y
+ * un cronograma con las fechas elegidas—, y los entregables como tarjetas que se marcan.
+ */
+const ICONO_ENTREGABLE: Record<TipoEntregable, string> = {
+  DICTAMEN: 'pi pi-verified',
+  CARTA_CONTROL_INTERNO: 'pi pi-envelope',
+  INFORME_FISCAL: 'pi pi-receipt',
+}
+const duracionEncargo = computed(() => duracionEntre(form.fechaInicio, form.fechaFin))
+const duracionCampo = computed(() => duracionEntre(form.fechaTrabajoCampoInicio, form.fechaTrabajoCampoFin))
+const periodosCronograma = computed<PeriodoCronograma[]>(() => [
+  { clave: 'encargo', etiqueta: 'Encargo', inicio: form.fechaInicio, fin: form.fechaFin },
+  {
+    clave: 'campo',
+    etiqueta: 'Trabajo de campo',
+    inicio: form.fechaTrabajoCampoInicio,
+    fin: form.fechaTrabajoCampoFin,
+  },
+  { clave: 'reunion', etiqueta: 'Reunión de cierre', inicio: form.fechaReunionCierreGerencia, hito: true },
+])
+/** Los dos pares de fechas, cada uno en su apartado; la reunión de cierre va sola, con el título como rótulo. */
+const FECHAS_ENCARGO = FECHAS.slice(0, 2)
+const FECHAS_CAMPO = FECHAS.slice(2, 4)
 </script>
 
 <template>
   <Card>
-    <template #title>Tiempo y recursos</template>
+    <template #title><i class="titulo-icono pi pi-clock" aria-hidden="true" />Tiempo y recursos</template>
     <template #content>
       <EsqueletoFormulario v-if="query.isPending.value" :campos="2" con-lista />
 
@@ -304,7 +335,7 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
           />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
+        <form class="flex flex-col gap-4 mt-2" @submit.prevent="guardarFormulario()">
           <Message
             v-if="traidoDelProyecto"
             severity="info"
@@ -315,136 +346,250 @@ const ENTREGABLES = Object.keys(ETIQUETA_ENTREGABLE) as TipoEntregable[]
             Las fechas y la moneda vienen de los datos del proyecto. Revísalas: se guardan al pulsar
             «Guardar».
           </Message>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-1.5">
-              <label for="presupuesto" :class="claseLabel">Presupuesto</label>
-              <CampoNumero
-                input-id="presupuesto"
-                v-model="form.presupuesto"
-                placeholder="Opcional"
-                :disabled="soloLectura"
-              />
-              <Message v-if="errores.presupuesto" severity="error" size="small" variant="simple">
-                {{ errores.presupuesto }}
-              </Message>
-            </div>
 
-            <div class="flex flex-col gap-1.5">
-              <label for="monedaTR" :class="claseLabel">Moneda</label>
-              <Select
-                input-id="monedaTR"
-                v-model="form.moneda"
-                :options="MONEDAS"
-                option-label="etiqueta"
-                option-value="valor"
-                placeholder="Sin especificar"
-                show-clear
-                fluid
-                :disabled="soloLectura"
-              />
-            </div>
+          <div class="grid gap-4 xl:grid-cols-2">
+            <ApartadoFicha
+              :id="idApartado('presupuesto')"
+              icono="pi pi-wallet"
+              titulo="Presupuesto y moneda"
+              ayuda="Lo presupuestado para el encargo."
+            >
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="presupuesto" :class="claseLabel">Presupuesto</label>
+                  <CampoNumero
+                    input-id="presupuesto"
+                    v-model="form.presupuesto"
+                    placeholder="Opcional"
+                    :disabled="soloLectura"
+                  />
+                  <Message v-if="errores.presupuesto" severity="error" size="small" variant="simple">
+                    {{ errores.presupuesto }}
+                  </Message>
+                </div>
 
-            <div v-for="campo in FECHAS" :key="campo.id" class="flex flex-col gap-1.5">
-              <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
+                <div class="flex flex-col gap-1.5">
+                  <label for="monedaTR" :class="claseLabel">Moneda</label>
+                  <Select
+                    input-id="monedaTR"
+                    v-model="form.moneda"
+                    :options="MONEDAS"
+                    option-label="etiqueta"
+                    option-value="valor"
+                    placeholder="Sin especificar"
+                    show-clear
+                    fluid
+                    :disabled="soloLectura"
+                  />
+                </div>
+              </div>
+            </ApartadoFicha>
+
+            <ApartadoFicha
+              :id="idApartado('encargo')"
+              icono="pi pi-calendar"
+              titulo="Fechas del encargo"
+              ayuda="Cuándo empieza y termina la auditoría."
+            >
+              <template v-if="duracionEncargo" #acciones>
+                <span class="duracion-resumen">{{ duracionEncargo }}</span>
+              </template>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div v-for="campo in FECHAS_ENCARGO" :key="campo.id" class="flex flex-col gap-1.5">
+                    <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
+                    <DatePicker
+                      :input-id="campo.id"
+                      v-model="form[campo.id]"
+                      date-format="dd/mm/yy"
+                      show-icon
+                      icon-display="input"
+                      show-button-bar
+                      fluid
+                      :min-date="topes(campo.id)[0]"
+                      :max-date="topes(campo.id)[1]"
+                      :disabled="soloLectura"
+                      :invalid="!!errores[campo.id]"
+                    />
+                    <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                      {{ errores[campo.id] }}
+                    </Message>
+                  </div>
+                </div>
+            </ApartadoFicha>
+
+            <ApartadoFicha
+              :id="idApartado('campo')"
+              icono="pi pi-map"
+              titulo="Trabajo de campo"
+              ayuda="Cuándo el equipo trabaja con la entidad."
+            >
+              <template v-if="duracionCampo" #acciones>
+                <span class="duracion-resumen">{{ duracionCampo }}</span>
+              </template>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div v-for="campo in FECHAS_CAMPO" :key="campo.id" class="flex flex-col gap-1.5">
+                    <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
+                    <DatePicker
+                      :input-id="campo.id"
+                      v-model="form[campo.id]"
+                      date-format="dd/mm/yy"
+                      show-icon
+                      icon-display="input"
+                      show-button-bar
+                      fluid
+                      :min-date="topes(campo.id)[0]"
+                      :max-date="topes(campo.id)[1]"
+                      :disabled="soloLectura"
+                      :invalid="!!errores[campo.id]"
+                    />
+                    <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                      {{ errores[campo.id] }}
+                    </Message>
+                  </div>
+                </div>
+            </ApartadoFicha>
+
+            <ApartadoFicha
+              :id="idApartado('reunion')"
+              icono="pi pi-comments"
+              titulo="Reunión de cierre con gerencia"
+              para="fechaReunionCierreGerencia"
+              ayuda="Cuándo se presentan los resultados a la gerencia."
+            >
               <DatePicker
-                :input-id="campo.id"
-                v-model="form[campo.id]"
+                input-id="fechaReunionCierreGerencia"
+                v-model="form.fechaReunionCierreGerencia"
                 date-format="dd/mm/yy"
                 show-icon
                 icon-display="input"
                 show-button-bar
                 fluid
-                :min-date="topes(campo.id)[0]"
-                :max-date="topes(campo.id)[1]"
+                :min-date="topes('fechaReunionCierreGerencia')[0]"
+                :max-date="topes('fechaReunionCierreGerencia')[1]"
                 :disabled="soloLectura"
-                :invalid="!!errores[campo.id]"
+                :invalid="!!errores.fechaReunionCierreGerencia"
               />
-              <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
-                {{ errores[campo.id] }}
+              <Message
+                v-if="errores.fechaReunionCierreGerencia"
+                severity="error"
+                size="small"
+                variant="simple"
+              >
+                {{ errores.fechaReunionCierreGerencia }}
               </Message>
-            </div>
+            </ApartadoFicha>
           </div>
 
-          <section class="flex flex-col gap-3">
-            <h3 :class="claseLabel">Sucursales a visitar</h3>
+          <ApartadoFicha
+            :id="idApartado('cronograma')"
+            icono="pi pi-calendar-clock"
+            titulo="Cronograma"
+            ayuda="Las fechas de arriba, en una línea de tiempo."
+          >
+            <CronogramaEncargo :periodos="periodosCronograma" />
+          </ApartadoFicha>
 
-            <EstadoVacio
-              v-if="!form.sucursales.length"
+          <!-- `items-start`: la lista de sucursales crece, y las tarjetas de entregables no tienen por qué bajar con ella. -->
+          <div class="grid gap-4 xl:grid-cols-2 xl:items-start">
+            <ApartadoFicha
+              :id="idApartado('sucursales')"
               icono="pi pi-map-marker"
-              titulo="No se registraron sucursales"
-              detalle="Si la entidad opera en más de una ubicación, listalas acá: condicionan el tiempo y los recursos del encargo."
-              compacto
-            />
-
-            <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-2">
-              <div
-                v-for="(sucursal, i) in form.sucursales"
-                :key="sucursal.claveLocal"
-                class="flex items-start gap-2"
-              >
-                <div class="flex flex-col gap-1 flex-1">
-                  <InputText
-                    v-model="sucursal.nombreSucursal"
-                    placeholder="Nombre de la sucursal"
-                    fluid
-                    :disabled="soloLectura"
-                    :invalid="!!errores[`sucursales.${i}.nombreSucursal`]"
-                    :aria-label="`Sucursal ${i + 1}`"
-                  />
-                  <Message
-                    v-if="errores[`sucursales.${i}.nombreSucursal`]"
-                    severity="error"
-                    size="small"
-                    variant="simple"
-                  >
-                    {{ errores[`sucursales.${i}.nombreSucursal`] }}
-                  </Message>
-                </div>
-                <Button
-                  v-if="!soloLectura"
-                  type="button"
-                  icon="pi pi-trash"
-                  text
-                  rounded
-                  severity="danger"
-                  :aria-label="`Quitar sucursal ${i + 1}`"
-                  @click="quitarSucursal(i)"
-                />
-              </div>
-            </TransitionGroup>
-
-            <div v-if="!soloLectura">
-              <Button
-                type="button"
-                label="Agregar sucursal"
-                icon="pi pi-plus"
-                text
-                size="small"
-                @click="agregarSucursal"
+              titulo="Sucursales a visitar"
+              ayuda="Las ubicaciones de la entidad que el equipo visitará."
+            >
+              <EstadoVacio
+                v-if="!form.sucursales.length"
+                icono="pi pi-map-marker"
+                titulo="No se registraron sucursales"
+                detalle="Si la entidad opera en más de una ubicación, agrégalas."
+                compacto
               />
-            </div>
-          </section>
 
-          <!--
-          Casillas y no una lista libre: el backend acepta solo estos tres
-          valores y rechaza repetidos con un 400. Así el duplicado no existe.
-        -->
-          <section class="flex flex-col gap-2">
-            <h3 :class="claseLabel">Entregables comprometidos</h3>
-            <div class="flex flex-col gap-2">
-              <div v-for="tipo in ENTREGABLES" :key="tipo" class="flex items-center gap-2">
-                <Checkbox
-                  v-model="form.entregables"
-                  :input-id="`entregable-${tipo}`"
-                  :value="tipo"
-                  :disabled="soloLectura"
+              <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-2">
+                <div
+                  v-for="(sucursal, i) in form.sucursales"
+                  :key="sucursal.claveLocal"
+                  class="flex items-start gap-2"
+                >
+                  <span class="numero-lista mt-1.5" aria-hidden="true">{{ i + 1 }}</span>
+                  <div class="flex flex-col gap-1 flex-1">
+                    <InputText
+                      v-model="sucursal.nombreSucursal"
+                      placeholder="Nombre de la sucursal"
+                      fluid
+                      :disabled="soloLectura"
+                      :invalid="!!errores[`sucursales.${i}.nombreSucursal`]"
+                      :aria-label="`Sucursal ${i + 1}`"
+                    />
+                    <Message
+                      v-if="errores[`sucursales.${i}.nombreSucursal`]"
+                      severity="error"
+                      size="small"
+                      variant="simple"
+                    >
+                      {{ errores[`sucursales.${i}.nombreSucursal`] }}
+                    </Message>
+                  </div>
+                  <Button
+                    v-if="!soloLectura"
+                    type="button"
+                    icon="pi pi-trash"
+                    text
+                    rounded
+                    severity="danger"
+                    :aria-label="`Quitar sucursal ${i + 1}`"
+                    @click="quitarSucursal(i)"
+                  />
+                </div>
+              </TransitionGroup>
+
+              <div v-if="!soloLectura" class="mt-1">
+                <Button
+                  type="button"
+                  label="Agregar sucursal"
+                  icon="pi pi-plus"
+                  text
+                  size="small"
+                  @click="agregarSucursal"
                 />
-                <label :for="`entregable-${tipo}`" class="text-sm">
-                  {{ ETIQUETA_ENTREGABLE[tipo] }}
-                </label>
               </div>
-            </div>
-          </section>
+            </ApartadoFicha>
+
+            <!--
+              Casillas y no una lista libre: el backend acepta solo estos tres
+              valores y rechaza repetidos con un 400. Así el duplicado no existe.
+              Cada casilla es una tarjeta entera que se marca: el rótulo la cubre.
+            -->
+            <ApartadoFicha
+              :id="idApartado('entregables')"
+              icono="pi pi-file-check"
+              titulo="Entregables comprometidos"
+              ayuda="Lo que se entrega al terminar el encargo."
+            >
+              <div class="grid gap-2 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
+                <div
+                  v-for="tipo in ENTREGABLES"
+                  :key="tipo"
+                  class="opcion-entregable"
+                  :class="{
+                    'entregable-elegido': form.entregables.includes(tipo),
+                    'entregable-deshabilitado': soloLectura,
+                  }"
+                >
+                  <Checkbox
+                    v-model="form.entregables"
+                    :input-id="`entregable-${tipo}`"
+                    :value="tipo"
+                    :disabled="soloLectura"
+                  />
+                  <i :class="ICONO_ENTREGABLE[tipo]" class="opcion-entregable-icono" aria-hidden="true" />
+                  <label :for="`entregable-${tipo}`" class="opcion-entregable-rotulo">
+                    {{ ETIQUETA_ENTREGABLE[tipo] }}
+                  </label>
+                </div>
+              </div>
+            </ApartadoFicha>
+          </div>
 
           <div v-if="!soloLectura" class="flex justify-end">
             <Button

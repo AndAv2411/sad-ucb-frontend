@@ -97,3 +97,13 @@ export function formatearFactor(factor: number | null | undefined): string {
   if (factor == null || !Number.isFinite(factor)) return '—'
   return factor.toLocaleString(LOCALE_NUMEROS, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
+
+/**
+ * Un tiempo transcurrido, para la espera de la IA (2026-10-02): «42 s» por debajo del minuto y «1:05» desde ahí.
+ * Negativo o no numérico cuenta como cero.
+ */
+export function formatearDuracion(segundos: number): string {
+  const s = Number.isFinite(segundos) ? Math.max(0, Math.floor(segundos)) : 0
+  if (s < 60) return `${s} s`
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}

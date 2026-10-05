@@ -48,8 +48,12 @@ autor, backend V44) y un «maquillaje» final antes de volver a mostrar el siste
 dos mitades, indicadores en el panel, firmas como pasos…). Detalle en las notas del final. **Siguiente: B3, gráficos
 y paneles.**
 
-**Commits:** B1 commiteado (frontend `4d78d38`, backend `a6809f2`, IA `efd57b0`). **B2 entero está sin commitear**:
-frontend (estilo «Marcado», ampliación y maquillaje) y backend (V44, notificaciones con autor).
+**Commits:** B1 y B2 commiteados (B2 en el frontend: `fc9f022`). **Sin commitear:** la tanda de la noche del
+2026-10-02 —en el frontend: diccionario como biblioteca, animaciones, búsqueda rápida con Ctrl+K, el arreglo de fechas
+que hizo fallar la integración continua, la población y la muestra de 4.2 recorribles, hallazgos en fichas y
+confirmaciones más angostas, pantallas de archivos y materialidad; en el backend: la población filtrable y
+ordenable (V45)— y la del 2026-10-04 —nuevo proyecto en dos columnas, las fichas de texto de 1.1 a 2.2 por
+apartados, las rúbricas de 4.1 y 4.3 con su flecha—. Detalle en las últimas notas.
 
 **Las 12 sub-fases tienen pantalla**, y todas menos la 5.1 tienen su contenido propio. Formulario en 1.1, 1.2, 2.1,
 2.2, 4.1, 4.3 y 5.3 (programa de auditoría, con sugerencias de IA); subida de archivos por ciclo en 3.1 y 3.2; los
@@ -258,7 +262,7 @@ bloque, para poder volver a cualquiera.
 | **B3 Gráficos y paneles** | Librería de gráficos (hoy no hay ninguna: el mapa de calor está hecho a mano) · 4.3: barras por nivel de riesgo y ciclo · panel gerencial del administrador y panel del proyecto (ideas abajo) | mediano | Usa la paleta de B2; cada bloque siguiente suma su indicador al panel |
 | **B4 Fase 3** | 3.1: preguntas del cuestionario por ciclo, que revisores y socio aprueban o rechazan una por una, con motivo (sin Sí / No / No aplica) · las aprobadas pasan también como contexto a la IA de riesgos, que hoy lee los archivos de 3.1 · 3.2: draw.io embebido, servido desde un Docker propio, guardado por ciclo como PNG que lleva el diagrama adentro (se ve en cualquier lado y se vuelve a editar), con las versiones de siempre | grande | Lo más pedido en lo funcional, y lo que más decisiones necesita |
 | **B5 Notas y tareas por sub-fase** | Nota dirigida a un miembro o a uno mismo, visible solo para quien la manda y quien la recibe · quien la recibe la marca como lista · varias por sub-fase, en una ventana desde el encabezado · aviso en la campana · «Mis tareas» en el panel | mediano | Transversal e independiente; reusa las notificaciones |
-| **B6 Muestreo 4.2** | Semilla principal y semilla de prueba: el sorteo de prueba no reemplaza la muestra · filtros y orden por columna en la tabla de población, resueltos en el servidor (hay poblaciones de 50.000 registros) | mediano | Aislado; lo más pesado es filtrar y ordenar sobre `datos` (JSONB) |
+| **B6 Muestreo 4.2** | Semilla principal y semilla de prueba: el sorteo de prueba no reemplaza la muestra · ~~filtros y orden por columna en la tabla de población, resueltos en el servidor~~ **hecho el 2026-10-02**: orden por cualquier columna (clic en el encabezado) y filtros por columna —de texto y numéricos, combinables, rangos— más búsqueda, «Ir al registro» y solo partidas específicas (backend V45) | mediano | Queda la semilla de prueba |
 | **B7 Fase 5 e IA** | 5.3: ciclo o cuenta, uno de los dos, y el prompt de procedimientos (`sad-ucb-ia/app/procedimientos.py`) · 5.1: formulario de asuntos clave (lo que hace la empresa / lo que dice la norma / lo que hace el auditor) · sugerencias de IA para 5.1 con la base de auditoría | grande | La IA de 5.1 depende de la base externa: va al final para darle tiempo a llegar |
 | **B8 Cierre** | Las cuatro auditorías automáticas, el ensayo de punta a punta con los flujos nuevos, `GUIA_FRONTEND`/`HANDOFF`/`NEXT_STEPS`, correo de avance a los docentes | chico | — |
 
@@ -4408,3 +4412,219 @@ terminación: no cambian qué se puede hacer ni dónde está cada cosa. Los esti
 Tests: `saludo.spec` (4), `formatearHora` (+2) y el rótulo corto de los avisos (+1). Verificado: 921 tests, tipos y
 lint en verde; las **cuatro auditorías en cero** (contraste, visual a 390 y 1440 px en los dos temas, teclado y
 movimiento) y el ensayo de punta a punta **139/139**. Capturas en `%TEMP%\sad-ucb-auditorias\maq\` (fuera del repo).
+
+### 2026-10-02 (noche) — Diccionario como biblioteca, animaciones, búsqueda rápida y un arreglo de la CI
+
+Pedidos del autor: «funciones/animaciones/alertas/transiciones/figuras que se vean llamativas […] aunque sean de otras
+librerías de Vue, siempre que sean compatibles», y «el diccionario sí se podría ver mucho mejor, aun si tienes que
+reestructurarlo por completo».
+
+**Arreglo: la integración continua falló** en `fecha.spec` («No puede ser anterior al 31/12/1999» en vez de
+«01/01/2000»). `formatearFecha` pasaba **todo** `Date` por la zona de Bolivia, como a un instante; pero los `Date` del
+sistema son fechas de calendario (medianoche local: el `DatePicker`, `hoy()`, el piso y el techo de las fechas). La CI
+corre en UTC, donde esa medianoche son las 20:00 del día anterior en La Paz; en la máquina del autor pasaba porque ya
+está en hora boliviana. Ahora un `Date` se muestra con sus componentes locales; los instantes siguen llegando como texto
+ISO y se siguen convirtiendo. El defecto afectaba a cualquier navegador al este de La Paz. **Para ver la suite como la
+ve la CI: `TZ=UTC npx vitest run`** (se corrió así y con La Paz, Tokio y Los Ángeles).
+
+- **Diccionario rediseñado** (`DiccionarioView`, `TarjetaDocumento`): bloque de búsqueda con filtros en píldoras con
+  conteo (Todo · Documentos · Videos · Los usa la IA; los conteos siguen a la búsqueda), accesos «Ir a» cada sección y
+  las entradas como **tarjetas en cuadrícula** (1/2/3 columnas) con ícono por tipo, lo buscado **resaltado** en
+  amarillo (sin `v-html`: `partirPorCoincidencia`), acciones en un pie y, en los videos, una **portada** propia
+  (degradado violeta→azul con el botón de reproducir y el sitio de origen; no se pide nada a YouTube). Ahora se trae el
+  catálogo entero y se filtra en el cliente (`filtrarDiccionario`, `contarPorVista`, `usadoPorIa`,
+  `proveedorDeVideo`).
+- **Confeti al aprobar una sub-fase** (`lib/celebrar.ts`, librería `canvas-confetti`, cargada recién al usarse, con
+  los colores de la UCB). Es la firma final y sin vuelta atrás: el único momento que se celebra.
+- **Cambio de tema con revelado circular** (`useTema`): el tema nuevo se abre como un círculo desde el botón del sol y
+  la luna (View Transitions API, 300 ms). Sin soporte o con `prefers-reduced-motion`, cambio directo.
+- **La campana se sacude** cuando el contador del servidor sube respecto de su lectura anterior
+  (`useAlLlegarNotificacion`); no en la primera carga ni al leer.
+- **Números que cuentan** (`NumeroAnimado`, `lib/animacion.ts`) en los indicadores del panel y en el anillo del
+  proyecto. El valor final va en texto oculto para el lector de pantalla.
+- **Anillo de avance** del proyecto (`AnilloAvance`, arriba de las fases en el detalle): un tramo por estado de
+  sub-fase en los colores del filo de cada una, el % aprobado en el centro y la leyenda en píldoras
+  (`tramosDeAvance` en `lib/proyectos`).
+- **Espera de la IA** (`EsperaIa`, en las dos ventanas de sugerencias): ícono de la IA, cronómetro en «42 s» / «1:05»
+  (`formatearDuracion`) y lo que el sistema hace de verdad en cada consulta —enmascarar el contexto, buscar en las
+  normas del diccionario, redactar—, sin un avance inventado.
+- **Búsqueda rápida con Ctrl+K** (⌘K en Mac; también el botón «Buscar…» de la barra, o la lupa en un celular):
+  `BusquedaRapida` salta a una página o a un proyecto (`GET /proyectos?q=`; sin texto, los recientes), con flechas,
+  Enter y Escape. Es un combobox según WAI-ARIA (`aria-activedescendant`); la prueba de invariantes de formulario
+  admite esa única excepción a «nada clicable fuera del teclado» (las opciones no llevan foco propio a propósito), y
+  la auditoría de teclado ahora también revisa esta ventana.
+
+**Excepciones al techo de 300 ms, a propósito y documentadas:** el confeti y los números que cuentan (700 ms). Los dos
+son decorativos, no bloquean nada y no aparecen con `prefers-reduced-motion`.
+
+`npm audit` (2 altas, avisadas al instalar la librería del confeti): `brace-expansion` (vía ESLint) y `undici` (vía
+jsdom), solo de desarrollo, no llegan al build. Arregladas con `npm audit fix` dentro de los rangos permitidos.
+
+Tests nuevos: `diccionarioVista.spec` (5), `animacion.spec` (2), `busquedaRapida.spec` (3), `tramosDeAvance` (+1),
+`formatearDuracion` (+2), `formatearHora`/`formatearFecha` con `Date` (+1) y la campana que se sacude (+1).
+
+### 2026-10-02 (noche, 2) — Población y muestra fáciles de recorrer, hallazgos en fichas, confirmaciones más angostas
+
+Pedidos del autor: «mejorar la vista de la población seleccionada en el muestreo, que sea más fácil moverse en este,
+agregando tal vez buscar por número de registro, y que se vea mejor»; «tunear un poquito la forma en que se presentan
+los hallazgos ya guardados»; y que los «¿Seguro que quieres…?» no ocupen todo el ancho en computador.
+
+- **Población del muestreo** (`MuestreoPoblacion`, paso 1 de 4.2): una barra con **búsqueda** (n.º de registro,
+  código o descripción, con lo encontrado resaltado), **«Ir al registro N»** —salta a la página donde está, en su
+  contexto, y trae la fila a la vista con un filo azul; la página sale de una cuenta porque el n.º va de 1 a N sin
+  huecos (`paginaDelRegistro`)—, **solo partidas específicas** (con su conteo) y **orden por importe**. Lo hace el
+  backend (nuevo: `buscar`, `soloPartidas`, `orden` en `GET /muestreos/{id}/poblacion`, y `partidasEspecificas` en
+  la respuesta). La tabla: 20/50/100 por página, «1–20 de 40», encabezado fijo al desplazarse, filas alternadas, el
+  n.º de registro en una píldora y las partidas específicas con un filo amarillo. Es parte de **B6** («filtros y orden
+  en la población»); queda filtrar por cualquier columna del Excel, si se pide.
+- **Resultado del sorteo** (`MuestreoResultado`, paso 3): los parámetros en fichas —la **semilla con un botón para
+  copiarla** al papel de trabajo, el tamaño, el rango y el **importe de los registros seleccionados** (diseño de la
+  muestra, no evaluación de resultados)—, búsqueda, filtro por tipo (toda la muestra / sorteados / partidas
+  específicas, con conteos) y orden por n.º de registro o importe. En el navegador: la muestra ya está entera en
+  memoria (`filtrarMuestra`, `sumaDeImporte`).
+- **Hallazgos** (`PanelHallazgos`): cada uno es una ficha con su **número** (por orden de creación, estable al borrar
+  otro), un **titular** (la primera línea de la condición), una barrita con cuántos de los **cinco atributos** tiene y
+  cuáles faltan, y los atributos en pares con su ícono y color —condición y criterio («lo que es» frente a «lo que
+  debería ser»), causa y efecto— y la recomendación destacada al final (`lib/hallazgos.ts`).
+- **Confirmaciones** (`App.vue`): 30 rem de ancho en computador y 94 % en un celular. Antes un mensaje largo las
+  estiraba hasta los bordes.
+- La utilidad para resaltar coincidencias pasó a `lib/resaltado.ts` (la usan el diccionario y las dos tablas); la
+  píldora de filtro con conteo pasó a llamarse `filtro-pildora`. En la barra del celular, «SAD-UCB» ya no se parte en
+  dos con la lupa nueva.
+
+Backend: `OrdenPoblacion`, `PoblacionElementoRepository.buscar` (sin parámetros nulos, que PostgreSQL no sabe tipar;
+`LIKE` con `ESCAPE '!'`) y 5 tests nuevos en `MuestreoControllerTest`. Frontend: `MuestreoPoblacionNavegacion.spec`
+(3), `MuestreoResultado.spec` (+3), `hallazgos.spec` (4), `paginaDelRegistro`, `filtrarMuestra` y `sumaDeImporte`.
+Verificado: frontend 951 tests (en hora de La Paz y en UTC), tipos, lint y build; backend 544 tests.
+
+### 2026-10-02 (noche, 3) — Orden y filtros por cualquier columna de la población (B6)
+
+Pedido del autor: «el sorting y filtros en la población importada en muestreo». Es el resto del punto de B6 del Dr.
+Mendoza («filtrar y ordenar la población»); la búsqueda y «Ir al registro» ya estaban.
+
+- **Orden** (`MuestreoPoblacion`): clic en cualquier encabezado —el n.º de registro o cualquier columna del Excel—
+  ordena en el servidor; el segundo invierte y el tercero vuelve al n.º de registro (`removable-sort`). Las columnas
+  numéricas se ordenan como números y las de texto como texto; las celdas vacías van al final. El selector «Importe: de
+  mayor a menor» de la tanda anterior se quitó: el encabezado lo cubre para todas las columnas.
+- **Filtros por columna** (`EditorFiltrosPoblacion`, botón «Filtrar por columna»): una fila por condición —columna,
+  condición, valor—, todas combinadas con Y, hasta 10. En una columna numérica, mayor o igual, menor o igual, igual,
+  mayor o menor, con un número (dos sobre la misma columna arman un rango, el caso típico de un estrato de importes); en
+  una de texto, contiene, empieza con, es igual o no contiene. Se aplican con «Aplicar» (o Enter), no tecla por tecla, y
+  una fila a medio llenar se avisa en vez de aplicarse en silencio.
+- **Lo aplicado, a la vista:** cada filtro y el orden en una etiqueta («Valor total ≥ 100.000», «Descripción contiene
+  «artículo 3»», «Valor total, de mayor a menor») que se quita con un clic; «Limpiar» deshace todo, y «X de Y registros
+  coinciden» cuenta lo filtrado. «Ir al registro» limpia los filtros antes de saltar.
+- **Qué columnas son numéricas:** lo dice el backend (`columnasNumericas`, V45) y no la pantalla, que solo ve una
+  página. `columnasDeLaPoblacion` lleva `numerica`; reglas de la pantalla en `lib/filtrosPoblacion.ts`.
+- `getPoblacion` manda cada filtro como `filtro=columna:modo:valor` repetido y sin corchetes (`paramsSerializer:
+  { indexes: null }`, solo cuando hay filtros): con los corchetes de axios, Spring no reconoce el parámetro.
+
+Tests: `filtrosPoblacion.spec` (5), `EditorFiltrosPoblacion.spec` (5), `MuestreoPoblacionNavegacion.spec` (+2) y la
+serialización en `api/muestreo.spec` (+1). Verificado en el navegador, manejado como un usuario (clics y teclado
+reales): «Valor total ≥ 100.000» y «Descripción contiene «artículo 3»», ordenado por «Valor total» de mayor a menor,
+dejan los registros 32, 31 y 30 de 40. Frontend 964 tests (en hora de La Paz y en UTC), tipos, lint y build; backend
+553 tests.
+
+### 2026-10-04 — Pantallas de archivos y cálculo de materialidad, más lindas
+
+Pedidos del autor: «mejorar un poco el aspecto de todas las pantallas que involucran subida y gestión de archivos
+cargados, como “documentos de respaldo” o “estados financieros”» y, si se podía, «la pantalla de cálculo de
+materialidad más linda a la vista». Solo presentación: no cambia qué se puede hacer ni ningún cálculo.
+
+**Archivos** — tres piezas nuevas en `components/archivos/`, usadas en todas las pantallas que cargan archivos:
+- `IconoArchivo`: el ícono por tipo —rojo PDF, azul Word, verde Excel, violeta imagen— con la extensión en una
+  etiqueta (`lib/archivos.ts`: `tipoDeArchivo` por la extensión o, si no, por el MIME).
+- `ZonaSubida`: una zona para **arrastrar y soltar** o pulsar y elegir, que dice qué se acepta y cuánto puede pesar.
+  Es un `<button>` (teclado como antes) y solo entrega el archivo: lo que se suelta pasa por la misma validación que lo
+  que se elige, en cada pantalla (`recibirArchivo`).
+- `ArchivoItem`: la fila de un archivo —ícono, nombre, descripción y «tamaño · quién · cuándo»— con las acciones en un
+  slot.
+
+Dónde: `SubidaEvidencias` (los documentos de respaldo de las 12 sub-fases, los estados financieros de 4.1, el análisis
+de riesgo de 4.3 y los programas de 5.3; con el número de archivos y «2 archivos · 109 KB» en el título),
+`EvidenciasPorCiclo` (3.1 y 3.2: una zona por ciclo y el filo del ciclo en el color de su estado),
+`DialogoSubirArchivo` (el archivo elegido con su ícono grande y su tipo), `VersionesArchivo` (el historial como línea
+de tiempo, la vigente en verde), `MpaPanel` (las versiones finales de 5.2), la carga de la población de 4.2 y el alta
+del diccionario.
+
+**Materialidad** (`MaterialidadForm`):
+- Arriba, un **resumen en vivo** con las tres cifras que salen de la pantalla: la global (la redondeada si la hay, y
+  si no la calculada, la misma regla de los cálculos), la de desempeño con qué parte de la global es y una barrita, y
+  cuántas cuentas tienen materialidad específica.
+- Los tres pasos **numerados**, como las fases del proyecto; «Empresa PIE» en un recuadro que se marca; las bases
+  habituales en **píldoras**, con la que coincide con lo escrito marcada; en la tabla de rangos, la columna y la fila
+  que aplican resaltadas.
+- El **valor calculado** destacado, con su fórmula al lado y el **criterio mínimo–máximo como una barra** con la marca
+  donde cae el redondeo (naranja y pegada al borde si queda fuera; `BarraCriterio`, `posicionEnCriterio` en
+  `lib/materialidad`); el monto de cada cuenta específica en una píldora.
+
+Tests: `archivos.spec` (4), `ZonaSubida.spec` (4) y `posicionEnCriterio` (+3). Verificado en el navegador en los dos
+temas, también **soltando un archivo de verdad** en la zona (abre el diálogo de subida con el archivo). Frontend
+977 tests (en hora de La Paz y en UTC), tipos, lint y build.
+
+**Nuevo proyecto** (`ProyectoNuevoView`, pedido del autor: «que ocupe mejor el espacio libre en computadores»): era
+una columna de 48 rem que dejaba vacía la mitad de la pantalla. En una pantalla ancha ahora son dos columnas: a la
+izquierda los datos del encargo y el equipo; a la derecha, fijos al desplazarse, el período académico y **«Así
+queda»**, un resumen en vivo del proyecto (nombre, entidad, período, fechas con su duración —`duracionEntre` en
+`lib/fecha`, «9 meses», «1 año y 2 meses»—, horas, moneda, rol, equipo), la lista de lo obligatorio que falta y el
+botón «Crear proyecto» siempre a la vista. En un celular, una columna como antes; el rótulo «Tu rol en este proyecto»
+ya no se aprieta contra su ayuda.
+
+**Arreglos que encontraron las auditorías** al medir estas pantallas con contenido (el proyecto de prueba ahora lleva
+archivos, un ciclo, hallazgos y una materialidad completa): la columna que no aplica en la tabla de rangos de la
+materialidad quedaba en 4,42:1 sobre el fondo nuevo (pasó a `texto-secundario`); la extensión del ícono de archivo
+medía 9,4 px (ahora 11, el mínimo); y el enlace «Ver en 3.2 Flujogramas» de cada ciclo medía 21 px de alto —venía de
+antes, pero el proyecto de prueba no tenía ciclos y nunca se había medido— (ahora 24 px de blanco de clic).
+
+### 2026-10-04 (tarde) — Las fichas de texto de 1.1 a 2.2, por apartados
+
+Pedido del autor: «que las pantallas que solo tienen campos de texto se vean más llamativas» —es donde el Dr. Mendoza
+dijo que se veía «muy plano»—, la 2.2 con un toque más liviano. Antes eran una etiqueta, un cuadro y una ayuda debajo,
+todos iguales y uno tras otro, a lo ancho de la pantalla.
+
+- **Cada campo es un apartado** (`components/ficha/ApartadoFicha`): un recuadro con su ícono, el título (que sigue
+  siendo el `<label>` del campo), la ayuda **antes** del cuadro y su estado. El ícono se rellena cuando el apartado
+  tiene contenido; el filo izquierdo es gris, de la marca o amarillo (donde se está escribiendo).
+- **Completo lo marca una persona, con un botón** («Marcar como completo» al pie de cada apartado). Hubo dos
+  intentos antes, los dos rechazados por el autor: con la primera letra, y al salir del campo —«puede pasar que lo
+  quieran cambiar luego, y se olviden porque el sistema lo marca como completado»—. Los estados son «Por completar»
+  (vacío), **«En redacción»** (con texto y sin marcar; tres puntos que se mueven mientras el foco está adentro) y
+  «Completo». La marca se guarda en el backend (**V46**, `/fases/{id}/apartados`) con **quién y cuándo** —el pie lo
+  dice: «Marcado completo por Ana Quispe · 04/10/2026, 21:01»— y con una **huella del contenido** (`huellaDe` en
+  `lib/ficha`): si alguien lo cambia después, vuelve solo a «En redacción», con el aviso «Cambió desde que Ana
+  Quispe lo marcó completo» y el botón «Marcar de nuevo». «Reabrir» quita la marca. Marcar **guarda antes** el
+  formulario si tiene cambios: lo marcado es lo guardado. Todo está en `useFichaPorApartados`.
+- **Al marcarlo, lo celebra**: un destello verde alrededor, el ícono que salta, ocho chispas y la marca de «Completo»
+  que se dibuja (600 ms, la misma excepción documentada que el confeti de aprobar). **Al marcar el último apartado,
+  confeti desde el anillo del índice** (`celebrarDesde` en `lib/celebrar`, más chico que el de aprobar). Cargar una
+  ficha ya completa no celebra nada.
+- **Un índice al costado** en pantallas anchas (`IndiceFicha`): un anillo con «4 de 6 apartados completos» y la lista
+  de apartados —elegir uno lleva a su campo con el foco puesto—, fijo al desplazarse. En un celular, una barra de
+  avance por segmentos arriba del formulario.
+- En una pantalla ancha, las **parejas lado a lado**: los dos marcos de 1.1 (los que se confunden), propiedad y
+  clientes en 1.2, alcance y enfoque en 2.1. El **objetivo principal** de 2.1 va destacado; los objetivos, las
+  sucursales y los competidores llevan su número en un círculo, y el equipo del encargo, las iniciales de cada uno.
+- **2.2** (sin estados ni índice): presupuesto, fechas del encargo, trabajo de campo y reunión de cierre en
+  apartados, cada rango con **su duración** («7 meses y 29 días»); un **cronograma** que dibuja el encargo y el
+  trabajo de campo como barras y la reunión como una marca, sobre una regla de meses (`CronogramaEncargo`,
+  `lib/cronograma`; solo muestra, no valida que encajen: decisión del 2026-09-22); los **entregables** como tarjetas
+  que se marcan.
+- **Ayudas más breves y sin ejemplos** (pedido del autor): una frase cada una. Los dos marcos de 1.1 siguen
+  nombrándose entre sí, que es lo que evita confundirlos.
+
+**Las rúbricas de 4.1 y 4.3, con flecha.** La de 4.1 había perdido el triángulo del navegador al pasar a `flex`; ahora
+las dos llevan una flecha en un círculo que gira al abrir (`rubrica-plegable`, `chevron-desplegable`). La de 4.3
+pasó al mismo recuadro, con los niveles Bajo / Moderado / Alto en píldoras de los colores de la matriz; en un
+celular, sus tablas se desplazan dentro del recuadro. Las auditorías ahora **abren** las dos rúbricas
+(`ABRIR_RUBRICAS` en `pantallas.mjs`): plegadas no se medían, y así salió el desborde de 51 px de la tabla de 4.3 en
+un celular, ya arreglado.
+
+**Un 500 del backend que salió de paso:** volver a guardar la 2.2 con los mismos entregables marcados fallaba (el
+reemplazo de la lista chocaba con su restricción única; detalle en el `NEXT_STEPS.md` del backend). Cualquiera que
+guardara la 2.2 dos veces lo habría visto. Arreglado con su test de regresión.
+
+Tests nuevos: `ficha.spec` (7), `cronograma.spec` (5), `FichasPorApartados.spec` (16: escribir y salir no completa,
+marcar guarda antes, la huella de lo escrito, cambiar lo vuelve a «En redacción» con el aviso, volver al texto
+marcado lo completa otra vez, reabrir, bloqueada sin botones, la celebración que se va sola). Backend V46 con 9
+tests y la regresión de la 2.2: **563**. Las auditorías corren con el proyecto de prueba lleno (el script
+`fichas_prueba` de la carpeta temporal carga 2.1, 2.2 y tres marcas: dos vigentes y una que ya no coincide).

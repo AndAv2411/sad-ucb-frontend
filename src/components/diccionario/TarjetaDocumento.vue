@@ -5,7 +5,8 @@ import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 import BaseIaDocumento from '@/components/diccionario/BaseIaDocumento.vue'
 import { descargarDocumento, type DocumentoDiccionario } from '@/api/diccionario'
-import { esEnlaceSeguro, urlIncrustable } from '@/lib/diccionario'
+import { esEnlaceSeguro, proveedorDeVideo, urlIncrustable } from '@/lib/diccionario'
+import { partirPorCoincidencia } from '@/lib/resaltado'
 import { mostrarError } from '@/lib/errores'
 import { formatearFecha } from '@/lib/fecha'
 
@@ -18,12 +19,20 @@ import { formatearFecha } from '@/lib/fecha'
  *
  * Debajo del nombre va el lugar del documento en la base de la IA
  * (`BaseIaDocumento`): el estado y, para el ADMINISTRADOR, las acciones.
+ *
+ * Desde el 2026-10-02 es una **tarjeta** de la cuadrícula del diccionario: el
+ * video lleva una portada con el botón de reproducir, lo buscado se resalta en
+ * el nombre y las acciones van en un pie. La portada no se pide a YouTube a
+ * propósito (es un degradado propio): igual que el reproductor sin cookies, nada
+ * sale hacia el proveedor hasta que alguien le da play.
  */
 const props = defineProps<{
   documento: DocumentoDiccionario
   puedeBorrar: boolean
   puedeEditar?: boolean
   puedeGestionarIa: boolean
+  /** Lo que se está buscando, para resaltarlo en el nombre. */
+  resaltar?: string
 }>()
 const emit = defineEmits<{
   borrar: [documento: DocumentoDiccionario]
@@ -46,6 +55,9 @@ const enlaceExterno = computed(() =>
   esVideo.value && esEnlaceSeguro(props.documento.url) ? props.documento.url : null,
 )
 
+const proveedor = computed(() => (esVideo.value ? proveedorDeVideo(props.documento.url) : null))
+const tramosNombre = computed(() => partirPorCoincidencia(props.documento.nombre, props.resaltar ?? ''))
+
 const reproduciendo = ref(false)
 const descargando = ref(false)
 
@@ -62,36 +74,43 @@ async function onDescargar() {
 </script>
 
 <template>
-  <li
-    class="flex flex-wrap items-start gap-3 rounded-lg border border-surface-200 dark:border-surface-800 p-3 transition-colors duration-150 hover:border-primary-200 dark:hover:border-primary-800"
-  >
-    <!-- El tipo de entrada en un cuadro de color (2026-10-02): azul el documento, violeta el video. -->
-    <span
-      class="grid size-10 shrink-0 place-items-center rounded-lg ring-1"
-      :class="
-        esVideo
-          ? 'bg-violet-50 text-violet-700 ring-violet-100 dark:bg-violet-400/15 dark:text-violet-300 dark:ring-violet-400/20'
-          : 'bg-primary-50 text-primary-700 ring-primary-100 dark:bg-primary-400/15 dark:text-primary-300 dark:ring-primary-400/20'
-      "
-      aria-hidden="true"
+  <li class="tarjeta-diccionario" :class="esVideo ? 'es-video' : 'es-documento'">
+    <!-- Portada del video: un degradado propio con el botón de reproducir (nada se pide al proveedor). -->
+    <button
+      v-if="esVideo && incrustable"
+      type="button"
+      class="portada-video"
+      :aria-label="`Ver el video ${documento.nombre}`"
+      @click="reproduciendo = true"
     >
-      <i :class="esVideo ? 'pi pi-video' : 'pi pi-file'" />
-    </span>
+      <span class="portada-play" aria-hidden="true"><i class="pi pi-play" /></span>
+      <span v-if="proveedor" class="portada-proveedor">{{ proveedor }}</span>
+    </button>
 
-    <!--
-      En un celular no entraban el texto y los botones lado a lado: el texto quedaba en una columna de una letra
-      (auditoría visual, 2026-10-02). Con `flex-wrap` y un ancho base para el texto, los botones bajan a su propio
-      renglón cuando no hay lugar.
-    -->
-    <div class="min-w-0 flex-1 basis-48">
-      <p class="text-sm font-medium break-words">{{ documento.nombre }}</p>
-      <p class="text-xs texto-secundario mt-0.5">
-        {{ esVideo ? 'Video' : 'Documento' }} · {{ formatearFecha(documento.subidoEn) }}
-      </p>
+    <div class="flex flex-1 flex-col gap-2 p-4">
+      <div class="flex items-start gap-3">
+        <!-- El tipo de entrada en un cuadro de color: azul el documento, violeta el video. -->
+        <span class="icono-diccionario" aria-hidden="true">
+          <i :class="esVideo ? 'pi pi-video' : 'pi pi-file'" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold leading-snug break-words text-surface-900 dark:text-surface-0">
+            <!-- clave-por-posicion: los tramos son de solo lectura y se recalculan enteros con cada búsqueda. -->
+            <template v-for="(t, i) in tramosNombre" :key="i">
+              <mark v-if="t.coincide" class="resaltado">{{ t.texto }}</mark>
+              <template v-else>{{ t.texto }}</template>
+            </template>
+          </p>
+          <p class="mt-0.5 text-xs texto-secundario">
+            {{ esVideo ? 'Video' : 'Documento' }} · {{ formatearFecha(documento.subidoEn) }}
+          </p>
+        </div>
+      </div>
+
       <template v-if="documento.detalle">
         <p
           data-testid="detalle"
-          class="text-sm text-surface-700 dark:text-surface-300 mt-1.5 whitespace-pre-line break-words"
+          class="text-sm text-surface-700 dark:text-surface-300 whitespace-pre-line break-words"
           :class="{ 'line-clamp-3': detalleLargo && !detalleAbierto }"
         >
           {{ documento.detalle }}
@@ -101,14 +120,15 @@ async function onDescargar() {
           :label="detalleAbierto ? 'Ver menos' : 'Ver más'"
           text
           size="small"
-          class="!px-0 !py-0.5"
+          class="self-start !px-0 !py-0.5"
           @click="detalleAbierto = !detalleAbierto"
         />
       </template>
       <BaseIaDocumento :documento="documento" :puede-gestionar="puedeGestionarIa" />
     </div>
 
-    <div class="ml-auto flex items-center gap-1 shrink-0">
+    <!-- Las acciones, en el pie: la principal a la izquierda y las de administración a la derecha. -->
+    <div class="pie-diccionario">
       <template v-if="esVideo">
         <Button
           v-if="incrustable"
@@ -142,6 +162,8 @@ async function onDescargar() {
         :loading="descargando"
         @click="onDescargar"
       />
+
+      <span class="flex-1" />
 
       <Button
         v-if="puedeEditar"

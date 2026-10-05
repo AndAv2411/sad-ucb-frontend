@@ -5,8 +5,6 @@ import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
 import { useConfirm } from 'primevue/useconfirm'
 import { useMpa, useSubirMpaFinal } from '@/composables/useMpa'
 import { useEvidencias, useBorrarEvidencia } from '@/composables/useEvidencias'
@@ -22,6 +20,8 @@ import { formatearBytes } from '@/lib/formato'
 import { MAX_EVIDENCIA_BYTES, MIME_EVIDENCIA } from '@/types/domain'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
+import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
 
 /**
  * Sub-fase 5.2 — Memorándum de Planificación de Auditoría (Figura 31).
@@ -92,21 +92,14 @@ async function onDescargarBorrador() {
 
 // --- Versión final --------------------------------------------------------
 
-const inputArchivo = ref<HTMLInputElement | null>(null)
 const errorArchivo = ref('')
 const accept = MIME_EVIDENCIA.join(',')
 
-function elegirArchivo() {
-  errorArchivo.value = ''
-  inputArchivo.value?.click()
-}
-
-async function onArchivoElegido(evento: Event) {
-  const input = evento.target as HTMLInputElement
-  const archivo = input.files?.[0]
-  input.value = '' // permite volver a elegir el mismo archivo
-  if (!archivo) return
-
+/**
+ * Lo elegido o lo soltado en la zona de subida (2026-10-02): se valida acá, porque lo que se suelta no pasa por el
+ * `accept` del selector.
+ */
+async function recibirArchivo(archivo: File) {
   errorArchivo.value = ''
   if (archivo.size > MAX_EVIDENCIA_BYTES) {
     errorArchivo.value = `El archivo pesa ${formatearBytes(archivo.size)}. El máximo es 25 MB.`
@@ -239,22 +232,15 @@ function onBorrar(evidencia: Evidencia) {
             {{ errorArchivo }}
           </Message>
 
-          <div v-if="editable">
-            <input
-              ref="inputArchivo"
-              type="file"
-              class="hidden"
-              :accept="accept"
-              @change="onArchivoElegido"
-            />
-            <Button
-              :label="versiones.data.value?.length ? 'Subir otra versión' : 'Subir versión final'"
-              icon="pi pi-upload"
-              size="small"
-              :loading="subir.isPending.value"
-              @click="elegirArchivo"
-            />
-          </div>
+          <ZonaSubida
+            v-if="editable"
+            :accept="accept"
+            :texto="versiones.data.value?.length ? 'Arrastra otra versión acá' : 'Arrastra la versión final acá'"
+            detalle="El documento revisado y firmado: Word o PDF, hasta 25 MB."
+            :cargando="subir.isPending.value"
+            :compacta="!!versiones.data.value?.length"
+            @elegir="recibirArchivo"
+          />
 
           <EsqueletoTabla v-if="versiones.isPending.value" :filas="2" :con-cabecera="false" />
 
@@ -266,56 +252,41 @@ function onBorrar(evidencia: Evidencia) {
             compacto
           />
 
-          <DataTable
-            v-else
-            :value="versiones.data.value"
-            data-key="id"
-            class="text-sm mt-2"
-            size="small"
-          >
-            <Column field="nombreArchivo" header="Archivo">
-              <template #body="{ data }">
-                <span class="break-all">{{ data.nombreArchivo }}</span>
+          <ul v-else class="mt-2 flex flex-col gap-2" data-testid="versiones-mpa">
+            <ArchivoItem
+              v-for="version in versiones.data.value"
+              :key="version.id"
+              :nombre="version.nombreArchivo"
+              :mime="version.tipoMime"
+              :descripcion="version.descripcion"
+              :tamano-bytes="version.tamanoBytes"
+              :autor="nombreDe(version.subidoPor)"
+              :fecha="version.subidoEn"
+            >
+              <template #acciones>
+                <Button
+                  icon="pi pi-download"
+                  text
+                  rounded
+                  size="small"
+                  aria-label="Descargar versión"
+                  v-tooltip.top="'Descargar'"
+                  @click="onDescargar(version)"
+                />
+                <Button
+                  v-if="editable && esAutorDeEvidencia(version, auth.usuario?.id)"
+                  icon="pi pi-trash"
+                  text
+                  rounded
+                  size="small"
+                  severity="danger"
+                  aria-label="Eliminar versión"
+                  v-tooltip.top="'Eliminar'"
+                  @click="onBorrar(version)"
+                />
               </template>
-            </Column>
-            <Column header="Tamaño" class="w-28">
-              <template #body="{ data }">{{ formatearBytes(data.tamanoBytes) }}</template>
-            </Column>
-            <Column header="Subido por" class="w-52">
-              <template #body="{ data }">
-                {{ nombreDe(data.subidoPor) }}
-                <span class="block text-xs texto-secundario">
-                  {{ formatearFechaHora(data.subidoEn) }}
-                </span>
-              </template>
-            </Column>
-            <Column header="Acciones" class="w-28">
-              <template #body="{ data }">
-                <div class="flex items-center gap-1">
-                  <Button
-                    icon="pi pi-download"
-                    text
-                    rounded
-                    size="small"
-                    aria-label="Descargar versión"
-                    v-tooltip.top="'Descargar'"
-                    @click="onDescargar(data)"
-                  />
-                  <Button
-                    v-if="editable && esAutorDeEvidencia(data, auth.usuario?.id)"
-                    icon="pi pi-trash"
-                    text
-                    rounded
-                    size="small"
-                    severity="danger"
-                    aria-label="Eliminar versión"
-                    v-tooltip.top="'Eliminar'"
-                    @click="onBorrar(data)"
-                  />
-                </div>
-              </template>
-            </Column>
-          </DataTable>
+            </ArchivoItem>
+          </ul>
         </section>
       </div>
     </template>

@@ -30,5 +30,10 @@ watch(
   <TopProgressBar />
   <RouterView />
   <Toast position="top-right" />
-  <ConfirmDialog />
+  <!--
+    Ancho fijo en computador (pedido del autor, 2026-10-02): sin él, un mensaje largo estiraba el «¿Seguro que quieres…?»
+    hasta los bordes de la pantalla y había que recorrer la línea entera con la vista. En un celular, casi todo el ancho,
+    como se veía antes.
+  -->
+  <ConfirmDialog :style="{ width: '30rem' }" :breakpoints="{ '640px': '94vw' }" />
 </template>

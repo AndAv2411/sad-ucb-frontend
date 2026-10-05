@@ -12,6 +12,8 @@ import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearBytes } from '@/lib/formato'
 import type { DocumentoDiccionario } from '@/api/diccionario'
+import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
+import IconoArchivo from '@/components/archivos/IconoArchivo.vue'
 import { MAX_EVIDENCIA_BYTES, MIME_DICCIONARIO, type CategoriaDiccionario } from '@/types/domain'
 
 /**
@@ -53,7 +55,6 @@ const form = reactive({
   url: '',
 })
 const archivo = ref<File | null>(null)
-const inputArchivo = ref<HTMLInputElement | null>(null)
 const errores = ref<Record<string, string>>({})
 const errorServidor = ref('')
 
@@ -86,12 +87,8 @@ watch(esVideo, (video) => {
   delete errores.value.url
 })
 
-function onArchivoElegido(evento: Event) {
-  const input = evento.target as HTMLInputElement
-  const elegido = input.files?.[0] ?? null
-  input.value = ''
-  if (!elegido) return
-
+/** Lo elegido o lo soltado en la zona de subida (2026-10-02). Lo soltado no pasa por el `accept`: se valida acá. */
+function recibirArchivo(elegido: File) {
   delete errores.value.archivo
   if (elegido.size > MAX_EVIDENCIA_BYTES) {
     errores.value.archivo = `El archivo pesa ${formatearBytes(elegido.size)}. El máximo es 25 MB.`
@@ -262,28 +259,21 @@ const claseLabel = 'etiqueta-campo'
 
       <div v-else class="flex flex-col gap-1.5">
         <span :class="claseLabel">Archivo</span>
-        <input
-          ref="inputArchivo"
-          type="file"
-          class="hidden"
-          :accept="accept"
-          @change="onArchivoElegido"
-        />
-        <div class="flex items-center gap-2">
-          <Button
-            type="button"
-            label="Elegir archivo"
-            icon="pi pi-paperclip"
-            size="small"
-            outlined
-            @click="inputArchivo?.click()"
-          />
-          <span v-if="archivo" class="text-sm truncate">
-            {{ archivo.name }}
-            <span class="texto-secundario">({{ formatearBytes(archivo.size) }})</span>
-          </span>
+        <!-- Se arrastra o se elige (2026-10-02); el elegido se ve con el ícono de su tipo. -->
+        <div v-if="archivo" class="archivo-elegido">
+          <IconoArchivo :nombre="archivo.name" :mime="archivo.type" />
+          <div class="min-w-0">
+            <p class="font-semibold break-all text-surface-900 dark:text-surface-0">{{ archivo.name }}</p>
+            <p class="text-xs texto-secundario">{{ formatearBytes(archivo.size) }}</p>
+          </div>
         </div>
-        <small class="text-xs texto-secundario">PDF, Word o Excel, hasta 25 MB.</small>
+        <ZonaSubida
+          :accept="accept"
+          :texto="archivo ? 'Para cambiarlo, arrastra otro acá' : 'Arrastra el documento acá'"
+          detalle="PDF, Word o Excel, hasta 25 MB."
+          :compacta="!!archivo"
+          @elegir="recibirArchivo"
+        />
         <Message v-if="errores.archivo" severity="error" size="small" variant="simple">
           {{ errores.archivo }}
         </Message>

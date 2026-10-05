@@ -4,6 +4,8 @@ import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
 import { formatearBytes } from '@/lib/formato'
+import { tipoDeArchivo } from '@/lib/archivos'
+import IconoArchivo from '@/components/archivos/IconoArchivo.vue'
 import { MAX_DESCRIPCION_EVIDENCIA } from '@/schemas/limites'
 
 /**
@@ -46,6 +48,8 @@ const visible = computed({
 })
 
 const restantes = computed(() => MAX_DESCRIPCION_EVIDENCIA - descripcion.value.length)
+/** «Documento PDF»: qué se va a subir, junto al tamaño. */
+const tipo = computed(() => (archivo.value ? tipoDeArchivo(archivo.value.name, archivo.value.type).descripcion : ''))
 
 function onSubir() {
   emit('subir', descripcion.value.trim())
@@ -62,16 +66,18 @@ function onSubir() {
   >
     <form v-if="archivo" class="flex flex-col gap-4 pt-1" @submit.prevent="onSubir">
       <p v-if="aviso" class="text-sm text-surface-600 dark:text-surface-300" data-test="aviso">{{ aviso }}</p>
-      <div class="flex items-center gap-3 rounded-lg bg-surface-100 dark:bg-surface-800 px-3 py-2">
-        <i class="pi pi-file text-surface-600 dark:text-surface-300" aria-hidden="true" />
+      <!-- El archivo elegido, con el ícono de su tipo (2026-10-02). -->
+      <div class="archivo-elegido">
+        <IconoArchivo :nombre="archivo.name" :mime="archivo.type" grande />
         <div class="min-w-0">
-          <p class="text-sm font-medium break-all" data-test="nombre-archivo">{{ archivo.name }}</p>
-          <p class="text-xs texto-secundario">{{ formatearBytes(archivo.size) }}</p>
+          <p class="font-semibold break-all text-surface-900 dark:text-surface-0" data-test="nombre-archivo">{{ archivo.name }}</p>
+          <p class="text-xs texto-secundario">{{ tipo }} · {{ formatearBytes(archivo.size) }}</p>
         </div>
+        <i class="pi pi-check-circle ml-auto text-lg text-green-700 dark:text-green-400" aria-hidden="true" />
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <label for="descripcionArchivo" class="text-sm font-medium">Descripción (opcional)</label>
+        <label for="descripcionArchivo" class="etiqueta-campo">Descripción (opcional)</label>
         <Textarea
           id="descripcionArchivo"
           v-model="descripcion"

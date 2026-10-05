@@ -222,6 +222,14 @@ describe('invariantes de formulario en todo src/', () => {
       for (const m of texto.matchAll(/<(div|li|span|tr|td)\b([^>]*)>/gs)) {
         const attrs = m[2] ?? ''
         if (!/@click|v-on:click/.test(attrs)) continue
+        // La única excepción, la del patrón WAI-ARIA del combobox (búsqueda rápida, 2026-10-02): sus opciones no llevan
+        // foco propio a propósito; el foco se queda en el campo y la opción se elige con las flechas y Enter, anunciada
+        // por `aria-activedescendant`. Vale solo si el mismo archivo tiene ese campo.
+        const opcionDeCombobox =
+          /(^|\s)role\s*=\s*"option"/.test(attrs) &&
+          texto.includes('role="combobox"') &&
+          texto.includes('aria-activedescendant')
+        if (opcionDeCombobox) continue
         const completo =
           /(^|\s):?role\s*=/.test(attrs) &&
           /(^|\s):?tabindex\s*=/.test(attrs) &&

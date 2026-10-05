@@ -345,14 +345,19 @@ const claseLabel = 'etiqueta-campo'
         control, y el de detección es el inverso del anterior. Es lo que vuelve defendible cada nivel ante
         quien revisa la sub-fase.
       -->
-      <details class="rounded-lg border border-surface-200 dark:border-surface-700 p-3 mb-4">
-        <summary class="text-xs font-medium cursor-pointer text-surface-700 dark:text-surface-300">
+      <!-- El mismo recuadro y la misma flecha que la rúbrica de 4.1 (2026-10-04, pedido del autor). -->
+      <details class="rubrica-plegable mb-4">
+        <summary class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-primary-800 dark:text-primary-200">
+          <span class="chevron-desplegable" aria-hidden="true"><i class="pi pi-chevron-right" /></span>
+          <i class="pi pi-table" aria-hidden="true" />
           De dónde salen los niveles de riesgo
+          <span class="hidden text-xs font-normal texto-secundario sm:inline">— impacto × probabilidad, e inherente × control</span>
         </summary>
 
-        <div class="grid gap-4 mt-2 sm:grid-cols-2">
-          <div>
-            <p class="text-xs font-medium text-surface-700 dark:text-surface-300">
+        <!-- `min-w-0` y desplazamiento propio: en un celular, la tabla de cuatro columnas no estira la pantalla. -->
+        <div class="grid gap-4 mt-3 sm:grid-cols-2">
+          <div class="min-w-0 overflow-x-auto">
+            <p class="text-xs font-semibold text-surface-800 dark:text-surface-100">
               Riesgo inherente: impacto × probabilidad
             </p>
             <table class="w-full mt-1 text-xs border-collapse" data-testid="tabla-bandas">
@@ -369,14 +374,16 @@ const claseLabel = 'etiqueta-campo'
                   class="border-t border-surface-200 dark:border-surface-700"
                 >
                   <td class="py-1 pr-2 tabular-nums">{{ RANGO_BANDA[banda] }}</td>
-                  <td class="py-1 px-2">{{ ETIQUETA_BANDA[banda] }}</td>
+                  <td class="py-1 px-2">
+                    <span class="banda-pildora" :class="`banda-${banda}`">{{ ETIQUETA_BANDA[banda] }}</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <div>
-            <p class="text-xs font-medium text-surface-700 dark:text-surface-300">
+          <div class="min-w-0 overflow-x-auto">
+            <p class="text-xs font-semibold text-surface-800 dark:text-surface-100">
               Riesgo de incorrección material: inherente × control
             </p>
             <table class="w-full mt-1 text-xs border-collapse" data-testid="tabla-incorreccion">
@@ -398,13 +405,17 @@ const claseLabel = 'etiqueta-campo'
                   :key="inherente"
                   class="border-t border-surface-200 dark:border-surface-700"
                 >
-                  <td class="py-1 pr-2">{{ ETIQUETA_BANDA[inherente] }}</td>
+                  <td class="py-1 pr-2 font-medium">{{ ETIQUETA_BANDA[inherente] }}</td>
                   <td
                     v-for="control in NIVELES_RUBRICA"
                     :key="control"
                     class="py-1 px-2"
                   >
-                    {{ ETIQUETA_BANDA[MATRIZ_INCORRECCION[inherente][control]] }}
+                    <span
+                      class="banda-pildora"
+                      :class="`banda-${MATRIZ_INCORRECCION[inherente][control]}`"
+                      >{{ ETIQUETA_BANDA[MATRIZ_INCORRECCION[inherente][control]] }}</span
+                    >
                   </td>
                 </tr>
               </tbody>

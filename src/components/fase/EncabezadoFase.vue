@@ -15,6 +15,7 @@ import { usePermisos } from '@/composables/usePermisos'
 import { useAuthStore } from '@/stores/auth'
 import { mostrarError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
+import { celebrar } from '@/lib/celebrar'
 import { formatearFecha, formatearFechaHora, formatearHora } from '@/lib/fecha'
 import { estadoAlRetirar, transicionesDisponibles } from '@/lib/fases'
 import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
@@ -259,6 +260,7 @@ function onAprobar() {
       try {
         await aprobar.mutateAsync()
         toastExito('La fase quedó aprobada. Es un estado final.', 'Aprobada')
+        void celebrar()
       } catch (e) {
         mostrarError(e)
       }

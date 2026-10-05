@@ -19,6 +19,11 @@ import type { AlcanceObjetivo } from '@/api/alcanceObjetivo'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import ApartadoFicha from '@/components/ficha/ApartadoFicha.vue'
+import IndiceFicha from '@/components/ficha/IndiceFicha.vue'
+import { idApartado, listaConTexto, tieneTexto } from '@/lib/ficha'
+import { useFichaPorApartados } from '@/composables/useFichaPorApartados'
+import { inicialesDe } from '@/lib/notificaciones'
 
 /**
  * Sub-fase 2.1 — Alcance y objetivos (Figura 23).
@@ -78,7 +83,7 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
-const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+const { hayCambios, marcarGuardado } = useCambiosSinGuardar(form, () =>
   guardarFormulario({ silencioso: true }),
 )
 
@@ -207,12 +212,11 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'etiqueta-campo'
-
 const TEXTOS_ANTES = [
   {
     id: 'objetivoPrincipal',
     etiqueta: 'Objetivo principal',
+    icono: 'pi pi-bullseye',
     ayuda: 'Qué se busca lograr con la auditoría, en una frase.',
   },
 ] as const
@@ -221,22 +225,73 @@ const TEXTOS_DESPUES = [
   {
     id: 'alcanceTrabajo',
     etiqueta: 'Alcance del trabajo',
-    ayuda: 'Qué se cubre y qué queda fuera: períodos, áreas, limitaciones.',
+    icono: 'pi pi-expand',
+    ayuda: 'Qué cubre la auditoría y qué queda fuera.',
   },
   // Pedido del Dr. Mendoza (2026-10-01). Va también al borrador del MPA y al contexto de la IA.
   {
     id: 'enfoqueAuditoria',
     etiqueta: 'Enfoque de la auditoría',
-    ayuda: 'Cómo se va a encarar: basado en riesgos, sustantivo, de cumplimiento o combinado, y por qué.',
+    icono: 'pi pi-compass',
+    ayuda: 'Cómo se va a encarar la auditoría, y por qué.',
   },
 ] as const
+
+/*
+ * La ficha por apartados (2026-10-04), en el orden de la pantalla. El objetivo principal va destacado: es la frase que
+ * resume el encargo. El alcance y el enfoque van lado a lado en una pantalla ancha. Cada apartado se marca completo
+ * con su botón (ver `useFichaPorApartados`); en el equipo, cambiar el cargo o la responsabilidad también cuenta como
+ * un cambio.
+ */
+const { apartados, propsDe, activo, alEntrar, alSalir, celebrarTodo, cargandoMarcas } = useFichaPorApartados(
+  () => props.faseId,
+  () => [
+    ...TEXTOS_ANTES.map((c) => ({
+      clave: c.id,
+      titulo: c.etiqueta,
+      icono: c.icono,
+      destino: c.id,
+      conTexto: tieneTexto(form[c.id]),
+      partes: [form[c.id]],
+    })),
+    {
+      clave: 'objetivosEspecificos',
+      titulo: 'Objetivos específicos',
+      icono: 'pi pi-list-check',
+      conTexto: listaConTexto(form.objetivos, (o) => o.texto),
+      partes: form.objetivos.map((o) => o.texto),
+    },
+    ...TEXTOS_DESPUES.map((c) => ({
+      clave: c.id,
+      titulo: c.etiqueta,
+      icono: c.icono,
+      destino: c.id,
+      conTexto: tieneTexto(form[c.id]),
+      partes: [form[c.id]],
+    })),
+    {
+      clave: 'equipo',
+      titulo: 'Equipo del encargo',
+      icono: 'pi pi-users',
+      conTexto: listaConTexto(form.equipo, (m) => m.nombre),
+      partes: form.equipo.map((m) =>
+        m.nombre.trim() ? [m.nombre, m.cargo, m.responsabilidad].map((t) => t.trim()).join(' | ') : '',
+      ),
+    },
+  ],
+  guardarAntesDeMarcar,
+)
+/** Lo que se marca completo es lo que queda guardado: si hay cambios, se guardan antes (sin aviso de éxito). */
+function guardarAntesDeMarcar(): Promise<boolean> {
+  return hayCambios.value ? guardarFormulario({ silencioso: true }) : Promise.resolve(true)
+}
 </script>
 
 <template>
   <Card>
-    <template #title>Alcance y objetivos</template>
+    <template #title><i class="titulo-icono pi pi-flag" aria-hidden="true" />Alcance y objetivos</template>
     <template #content>
-      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" con-lista />
+      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="3" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -251,210 +306,252 @@ const TEXTOS_DESPUES = [
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
-          <div v-for="campo in TEXTOS_ANTES" :key="campo.id" class="flex flex-col gap-1.5">
-            <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
-            <Textarea
-              :id="campo.id"
-              v-model="form[campo.id]"
-              rows="3"
-              auto-resize
-              fluid
-              :disabled="soloLectura"
-              :invalid="!!errores[campo.id]"
-            />
-            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
-              {{ errores[campo.id] }}
-            </Message>
-            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
-          </div>
+        <!-- Por apartados, con un índice al costado (2026-10-04): ver `ApartadoFicha` e `IndiceFicha`. -->
+        <div class="ficha-con-indice mt-2">
+          <form
+            class="flex min-w-0 flex-col gap-4"
+            @submit.prevent="guardarFormulario()"
+            @focusin="alEntrar"
+            @focusout="alSalir"
+          >
+            <IndiceFicha class="lg:hidden" compacto :apartados="apartados" :celebrar="celebrarTodo" />
 
-          <section class="flex flex-col gap-2" aria-labelledby="tituloObjetivos">
-            <div>
-              <h3 id="tituloObjetivos" :class="claseLabel">Objetivos específicos</h3>
-              <p class="text-xs texto-secundario mt-0.5">
-                Los objetivos concretos que desagregan al principal<template v-if="!soloLectura"
+            <ApartadoFicha
+              v-for="campo in TEXTOS_ANTES"
+              :id="idApartado(campo.id)"
+              :key="campo.id"
+              :icono="campo.icono"
+              :titulo="campo.etiqueta"
+              :para="campo.id"
+              :ayuda="campo.ayuda"
+              v-bind="propsDe(campo.id)"
+              :editable="!soloLectura"
+              destacado
+            >
+              <Textarea
+                :id="campo.id"
+                v-model="form[campo.id]"
+                rows="2"
+                auto-resize
+                fluid
+                :disabled="soloLectura"
+                :invalid="!!errores[campo.id]"
+              />
+              <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                {{ errores[campo.id] }}
+              </Message>
+            </ApartadoFicha>
+
+            <ApartadoFicha
+              :id="idApartado('objetivosEspecificos')"
+              icono="pi pi-list-check"
+              titulo="Objetivos específicos"
+              v-bind="propsDe('objetivosEspecificos')"
+              :editable="!soloLectura"
+            >
+              <template #ayuda>
+                Los que desagregan al principal<template v-if="!soloLectura"
                   >, uno por campo. Enter agrega el siguiente</template
                 >.
+              </template>
+
+              <p v-if="!form.objetivos.length" class="text-sm texto-secundario">
+                Todavía no hay objetivos específicos.
               </p>
-            </div>
 
-            <p v-if="!form.objetivos.length" class="text-sm texto-secundario">
-              Todavía no hay objetivos específicos.
-            </p>
-
-            <TransitionGroup v-else name="lista" tag="ol" class="relative flex flex-col gap-2">
-              <li
-                v-for="(objetivo, i) in form.objetivos"
-                :key="objetivo.claveLocal"
-                class="flex items-start gap-2"
-              >
-                <span
-                  class="w-6 shrink-0 pt-2.5 text-right text-sm tabular-nums texto-secundario"
-                  aria-hidden="true"
-                  >{{ i + 1 }}.</span
+              <TransitionGroup v-else name="lista" tag="ol" class="relative flex flex-col gap-2">
+                <li
+                  v-for="(objetivo, i) in form.objetivos"
+                  :key="objetivo.claveLocal"
+                  class="flex items-start gap-2"
                 >
-                <!-- Textarea de una fila que crece, y no InputText: un objetivo suele ser una
-                     frase larga, y en una sola línea se corta. Enter no mete un salto: agrega
-                     el siguiente objetivo, porque en la base cada línea es un objetivo. -->
+                  <span class="numero-lista mt-1.5" aria-hidden="true">{{ i + 1 }}</span>
+                  <!-- Textarea de una fila que crece, y no InputText: un objetivo suele ser una
+                       frase larga, y en una sola línea se corta. Enter no mete un salto: agrega
+                       el siguiente objetivo, porque en la base cada línea es un objetivo. -->
+                  <Textarea
+                    :id="idObjetivo(objetivo.claveLocal)"
+                    v-model="objetivo.texto"
+                    rows="1"
+                    auto-resize
+                    fluid
+                    :disabled="soloLectura"
+                    :invalid="!!errores.objetivosEspecificos"
+                    :placeholder="i === 0 ? 'Escribe el primer objetivo' : ''"
+                    :aria-label="`Objetivo específico ${i + 1}`"
+                    @keydown.enter.prevent="onEnterEnObjetivo(i)"
+                  />
+                  <Button
+                    v-if="!soloLectura"
+                    type="button"
+                    icon="pi pi-trash"
+                    text
+                    rounded
+                    severity="danger"
+                    :aria-label="`Quitar el objetivo ${i + 1}`"
+                    @click="quitarObjetivo(i)"
+                  />
+                </li>
+              </TransitionGroup>
+
+              <Message v-if="errores.objetivosEspecificos" severity="error" size="small" variant="simple">
+                {{ errores.objetivosEspecificos }}
+              </Message>
+
+              <div v-if="!soloLectura" class="mt-1">
+                <Button
+                  type="button"
+                  label="Agregar objetivo"
+                  icon="pi pi-plus"
+                  text
+                  size="small"
+                  @click="agregarObjetivo()"
+                />
+              </div>
+            </ApartadoFicha>
+
+            <div class="grid gap-4 xl:grid-cols-2">
+              <ApartadoFicha
+                v-for="campo in TEXTOS_DESPUES"
+                :id="idApartado(campo.id)"
+                :key="campo.id"
+                :icono="campo.icono"
+                :titulo="campo.etiqueta"
+                :para="campo.id"
+                :ayuda="campo.ayuda"
+                v-bind="propsDe(campo.id)"
+                :editable="!soloLectura"
+              >
                 <Textarea
-                  :id="idObjetivo(objetivo.claveLocal)"
-                  v-model="objetivo.texto"
-                  rows="1"
+                  :id="campo.id"
+                  v-model="form[campo.id]"
+                  rows="3"
                   auto-resize
                   fluid
                   :disabled="soloLectura"
-                  :invalid="!!errores.objetivosEspecificos"
-                  :placeholder="i === 0 ? 'Por ejemplo: verificar la existencia de las cuentas por cobrar' : ''"
-                  :aria-label="`Objetivo específico ${i + 1}`"
-                  @keydown.enter.prevent="onEnterEnObjetivo(i)"
+                  :invalid="!!errores[campo.id]"
                 />
-                <Button
-                  v-if="!soloLectura"
-                  type="button"
-                  icon="pi pi-trash"
-                  text
-                  rounded
-                  severity="danger"
-                  :aria-label="`Quitar el objetivo ${i + 1}`"
-                  @click="quitarObjetivo(i)"
-                />
-              </li>
-            </TransitionGroup>
-
-            <Message v-if="errores.objetivosEspecificos" severity="error" size="small" variant="simple">
-              {{ errores.objetivosEspecificos }}
-            </Message>
-
-            <div v-if="!soloLectura">
-              <Button
-                type="button"
-                label="Agregar objetivo"
-                icon="pi pi-plus"
-                text
-                size="small"
-                @click="agregarObjetivo()"
-              />
-            </div>
-          </section>
-
-          <div v-for="campo in TEXTOS_DESPUES" :key="campo.id" class="flex flex-col gap-1.5">
-            <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
-            <Textarea
-              :id="campo.id"
-              v-model="form[campo.id]"
-              rows="3"
-              auto-resize
-              fluid
-              :disabled="soloLectura"
-              :invalid="!!errores[campo.id]"
-            />
-            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
-              {{ errores[campo.id] }}
-            </Message>
-            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
-          </div>
-
-          <section class="flex flex-col gap-3">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h3 :class="claseLabel">Equipo del encargo</h3>
-                <p class="text-xs texto-secundario mt-0.5">
-                  Es la descripción que va en el papel de trabajo, no los permisos del sistema.
-                </p>
-              </div>
-              <Button
-                v-if="!soloLectura"
-                type="button"
-                label="Traer del equipo del proyecto"
-                icon="pi pi-users"
-                text
-                size="small"
-                :disabled="miembros.isPending.value"
-                @click="traerDelProyecto"
-              />
-            </div>
-
-            <EstadoVacio
-              v-if="!form.equipo.length"
-              icono="pi pi-users"
-              titulo="Todavía no hay integrantes"
-              detalle="Agrégalos uno por uno, o trae de una vez el equipo del proyecto con el botón de arriba."
-              compacto
-            />
-
-            <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-2">
-              <div
-                v-for="(integrante, i) in form.equipo"
-                :key="integrante.claveLocal"
-                class="grid gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto] items-start"
-              >
-              <div class="flex flex-col gap-1">
-                <InputText
-                  v-model="integrante.nombre"
-                  placeholder="Nombre"
-                  fluid
-                  :disabled="soloLectura"
-                  :invalid="!!errores[`equipo.${i}.nombre`]"
-                  :aria-label="`Nombre del integrante ${i + 1}`"
-                />
-                <Message
-                  v-if="errores[`equipo.${i}.nombre`]"
-                  severity="error"
-                  size="small"
-                  variant="simple"
-                >
-                  {{ errores[`equipo.${i}.nombre`] }}
+                <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                  {{ errores[campo.id] }}
                 </Message>
-              </div>
-              <InputText
-                v-model="integrante.cargo"
-                placeholder="Cargo"
-                fluid
-                :disabled="soloLectura"
-                :aria-label="`Cargo del integrante ${i + 1}`"
-              />
-              <InputText
-                v-model="integrante.responsabilidad"
-                placeholder="Responsabilidad"
-                fluid
-                :disabled="soloLectura"
-                :aria-label="`Responsabilidad del integrante ${i + 1}`"
-              />
-              <Button
-                v-if="!soloLectura"
-                type="button"
-                icon="pi pi-trash"
-                text
-                rounded
-                severity="danger"
-                :aria-label="`Quitar integrante ${i + 1}`"
-                @click="quitarIntegrante(i)"
-              />
-              </div>
-            </TransitionGroup>
+              </ApartadoFicha>
+            </div>
 
-            <div v-if="!soloLectura">
+            <ApartadoFicha
+              :id="idApartado('equipo')"
+              icono="pi pi-users"
+              titulo="Equipo del encargo"
+              ayuda="Quiénes trabajan en el encargo. No da permisos en el sistema."
+              v-bind="propsDe('equipo')"
+              :editable="!soloLectura"
+            >
+              <template v-if="!soloLectura" #acciones>
+                <Button
+                  type="button"
+                  label="Traer del equipo del proyecto"
+                  icon="pi pi-users"
+                  text
+                  size="small"
+                  :disabled="miembros.isPending.value"
+                  @click="traerDelProyecto"
+                />
+              </template>
+
+              <EstadoVacio
+                v-if="!form.equipo.length"
+                icono="pi pi-users"
+                titulo="Todavía no hay integrantes"
+                detalle="Agrégalos uno por uno, o trae de una vez el equipo del proyecto con el botón de arriba."
+                compacto
+              />
+
+              <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-2.5">
+                <div
+                  v-for="(integrante, i) in form.equipo"
+                  :key="integrante.claveLocal"
+                  class="flex items-start gap-2.5"
+                >
+                  <!-- Las iniciales de quien se va escribiendo, como el avatar del encabezado. -->
+                  <span class="avatar-integrante" aria-hidden="true">
+                    <template v-if="inicialesDe(integrante.nombre)">{{ inicialesDe(integrante.nombre) }}</template>
+                    <i v-else class="pi pi-user" />
+                  </span>
+                  <div class="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_1fr_1.4fr] items-start">
+                    <div class="flex flex-col gap-1">
+                      <InputText
+                        v-model="integrante.nombre"
+                        placeholder="Nombre"
+                        fluid
+                        :disabled="soloLectura"
+                        :invalid="!!errores[`equipo.${i}.nombre`]"
+                        :aria-label="`Nombre del integrante ${i + 1}`"
+                      />
+                      <Message
+                        v-if="errores[`equipo.${i}.nombre`]"
+                        severity="error"
+                        size="small"
+                        variant="simple"
+                      >
+                        {{ errores[`equipo.${i}.nombre`] }}
+                      </Message>
+                    </div>
+                    <InputText
+                      v-model="integrante.cargo"
+                      placeholder="Cargo"
+                      fluid
+                      :disabled="soloLectura"
+                      :aria-label="`Cargo del integrante ${i + 1}`"
+                    />
+                    <InputText
+                      v-model="integrante.responsabilidad"
+                      placeholder="Responsabilidad"
+                      fluid
+                      :disabled="soloLectura"
+                      :aria-label="`Responsabilidad del integrante ${i + 1}`"
+                    />
+                  </div>
+                  <Button
+                    v-if="!soloLectura"
+                    type="button"
+                    icon="pi pi-trash"
+                    text
+                    rounded
+                    severity="danger"
+                    :aria-label="`Quitar integrante ${i + 1}`"
+                    @click="quitarIntegrante(i)"
+                  />
+                </div>
+              </TransitionGroup>
+
+              <div v-if="!soloLectura" class="mt-1">
+                <Button
+                  type="button"
+                  label="Agregar integrante"
+                  icon="pi pi-plus"
+                  text
+                  size="small"
+                  @click="agregarIntegrante"
+                />
+              </div>
+            </ApartadoFicha>
+
+            <div v-if="!soloLectura" class="flex justify-end">
               <Button
-                type="button"
-                label="Agregar integrante"
-                icon="pi pi-plus"
-                text
-                size="small"
-                @click="agregarIntegrante"
+                type="submit"
+                label="Guardar"
+                icon="pi pi-save"
+                :loading="guardar.isPending.value"
               />
             </div>
-          </section>
+          </form>
 
-          <div v-if="!soloLectura" class="flex justify-end">
-            <Button
-              type="submit"
-              label="Guardar"
-              icon="pi pi-save"
-              :loading="guardar.isPending.value"
-            />
-          </div>
-        </form>
+          <IndiceFicha
+            class="hidden lg:block lg:sticky lg:top-4"
+            :apartados="apartados"
+            :activo="activo"
+            :celebrar="celebrarTodo"
+          />
+        </div>
       </template>
     </template>
   </Card>

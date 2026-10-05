@@ -16,6 +16,10 @@ import type { EntornoExterno } from '@/api/entornoExterno'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import ApartadoFicha from '@/components/ficha/ApartadoFicha.vue'
+import IndiceFicha from '@/components/ficha/IndiceFicha.vue'
+import { idApartado, listaConTexto, tieneTexto } from '@/lib/ficha'
+import { useFichaPorApartados } from '@/composables/useFichaPorApartados'
 
 /**
  * Sub-fase 1.1 — Entorno externo (Figura 21).
@@ -50,7 +54,7 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
-const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+const { hayCambios, marcarGuardado } = useCambiosSinGuardar(form, () =>
   guardarFormulario({ silencioso: true }),
 )
 
@@ -131,8 +135,6 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'etiqueta-campo'
-
 /**
  * Los campos de texto de la sub-fase, con el mismo patrón que la 1.2.
  *
@@ -146,7 +148,8 @@ const claseLabel = 'etiqueta-campo'
  *
  * La ayuda va en un `<p>` persistente y no en un `placeholder` justamente por
  * eso: el placeholder desaparece con la primera tecla, que es cuando más se
- * necesita.
+ * necesita. Desde el 2026-10-04 las ayudas son de una frase y sin ejemplos
+ * (pedido del autor), pero la de cada marco sigue nombrando al otro.
  *
  * El `id` está acotado a las claves de texto (`ClaveTexto`) porque `form` tiene
  * además `competidores`: sin eso, `form[campo.id]` se infiere como
@@ -164,39 +167,83 @@ const CAMPOS = [
   {
     id: 'sectorEconomico',
     etiqueta: 'Sector económico',
-    ayuda: 'En qué sector opera la entidad auditada: rubro, mercado y tamaño relativo.',
+    icono: 'pi pi-chart-bar',
+    pareja: false,
+    ayuda: 'El rubro y el mercado en que opera la entidad.',
   },
   {
     id: 'marcoRegulatorio',
     etiqueta: 'Marco regulatorio',
-    ayuda:
-      'Quién regula a la entidad y qué le exige: leyes y entes que la supervisan (por ejemplo ASFI y la Ley 393 en un banco), licencias y obligaciones tributarias o sectoriales. Las normas contables y de auditoría no van acá, van en «Marco normativo».',
+    icono: 'pi pi-building-columns',
+    pareja: true,
+    ayuda: 'Las leyes y los entes que regulan a la entidad. Las normas contables y de auditoría van en «Marco normativo».',
   },
   {
     id: 'marcoNormativo',
     etiqueta: 'Marco normativo',
-    ayuda:
-      'Bajo qué normas se preparan y se auditan los estados financieros: el marco de información financiera (NIIF, NIIF para las PYMES o normas contables locales) y las normas de auditoría aplicables (NIA). Las leyes del sector no van acá, van en «Marco regulatorio».',
+    icono: 'pi pi-book',
+    pareja: true,
+    ayuda: 'Las normas con que se preparan y se auditan los estados financieros. Las leyes del sector van en «Marco regulatorio».',
   },
   {
     id: 'factoresEconomicosActuales',
     etiqueta: 'Factores económicos actuales',
-    ayuda: 'Inflación, tipo de cambio, situación del sector y otros factores que afecten al negocio.',
+    icono: 'pi pi-chart-line',
+    pareja: false,
+    ayuda: 'La situación económica que hoy afecta al negocio.',
   },
   {
     id: 'objetivosEstrategias',
     etiqueta: 'Objetivos, estrategias y riesgos del negocio',
-    ayuda:
-      'Qué se propone la entidad, cómo piensa lograrlo y qué puede salirle mal. De acá salen varios de los riesgos que se registran en la sub-fase 4.3.',
+    icono: 'pi pi-flag',
+    pareja: false,
+    ayuda: 'Qué se propone la entidad, cómo piensa lograrlo y qué puede salirle mal.',
   },
-] as const satisfies readonly { id: ClaveTexto; etiqueta: string; ayuda: string }[]
+] as const satisfies readonly {
+  id: ClaveTexto
+  etiqueta: string
+  ayuda: string
+  icono: string
+  /** Los dos marcos van lado a lado en una pantalla ancha: son la pareja que se confunde, y así se leen juntos. */
+  pareja: boolean
+}[]
+
+/*
+ * La ficha por apartados (2026-10-04): los cinco textos y la lista de competidores, en el orden de la pantalla. Cada
+ * uno se marca completo con su botón (ver `useFichaPorApartados`).
+ */
+const { apartados, propsDe, activo, alEntrar, alSalir, celebrarTodo, cargandoMarcas } = useFichaPorApartados(
+  () => props.faseId,
+  () => [
+    ...CAMPOS.map((c) => ({
+      clave: c.id,
+      titulo: c.etiqueta,
+      icono: c.icono,
+      destino: c.id,
+      conTexto: tieneTexto(form[c.id]),
+      partes: [form[c.id]],
+    })),
+    {
+      clave: 'competidores',
+      titulo: 'Competidores',
+      icono: 'pi pi-shop',
+      conTexto: listaConTexto(form.competidores, (c) => c.razonSocial),
+      partes: form.competidores.map((c) => c.razonSocial),
+    },
+  ],
+  guardarAntesDeMarcar,
+)
+/** Lo que se marca completo es lo que queda guardado: si hay cambios, se guardan antes (sin aviso de éxito). */
+function guardarAntesDeMarcar(): Promise<boolean> {
+  return hayCambios.value ? guardarFormulario({ silencioso: true }) : Promise.resolve(true)
+}
 </script>
 
 <template>
   <Card>
-    <template #title>Entorno externo</template>
+    <template #title><i class="titulo-icono pi pi-globe" aria-hidden="true" />Entorno externo</template>
     <template #content>
-      <EsqueletoFormulario v-if="query.isPending.value" :campos="5" con-lista />
+      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="5" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -211,104 +258,140 @@ const CAMPOS = [
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
-          <div v-for="campo in CAMPOS" :key="campo.id" class="flex flex-col gap-1.5">
-            <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
-            <Textarea
-              :id="campo.id"
-              v-model="form[campo.id]"
-              rows="3"
-              auto-resize
-              fluid
-              :disabled="soloLectura"
-              :invalid="!!errores[campo.id]"
-            />
-            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
-              {{ errores[campo.id] }}
-            </Message>
-            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
-          </div>
+        <!--
+          Por apartados, con un índice al costado (2026-10-04, pedido del autor: «que se vea más llamativo»). Ver
+          `ApartadoFicha` e `IndiceFicha`.
+        -->
+        <div class="ficha-con-indice mt-2">
+          <form
+            class="flex min-w-0 flex-col gap-4"
+            @submit.prevent="guardarFormulario()"
+            @focusin="alEntrar"
+            @focusout="alSalir"
+          >
+            <IndiceFicha class="lg:hidden" compacto :apartados="apartados" :celebrar="celebrarTodo" />
 
-          <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-3">
-              <span :class="claseLabel">Competidores</span>
-              <Button
-                v-if="!soloLectura"
-                type="button"
-                label="Agregar"
-                icon="pi pi-plus"
-                text
-                size="small"
-                @click="agregarCompetidor"
-              />
-            </div>
-
-            <EstadoVacio
-              v-if="!form.competidores.length"
-              icono="pi pi-building"
-              titulo="Sin competidores registrados"
-              detalle="Agrega los competidores más relevantes del sector en el que opera la entidad."
-              compacto
-            />
-
-            <!--
-              `<TransitionGroup>` y no un `<div>` pelado: al quitar una fila del
-              medio, las de abajo suben deslizándose (FLIP) en vez de saltar. La
-              clave es `claveLocal`, no el índice — con el índice, Vue creería
-              que la fila que se fue es la última y animaría la equivocada.
-
-              `relative` es necesario porque `.lista-leave-active` saca al
-              elemento saliente del flujo con `position: absolute`.
-            -->
-            <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-3">
-              <div
-                v-for="(competidor, i) in form.competidores"
-                :key="competidor.claveLocal"
-                class="flex flex-col gap-1"
+            <div class="grid gap-4 xl:grid-cols-2">
+              <ApartadoFicha
+                v-for="campo in CAMPOS"
+                :id="idApartado(campo.id)"
+                :key="campo.id"
+                :class="{ 'xl:col-span-2': !campo.pareja }"
+                :icono="campo.icono"
+                :titulo="campo.etiqueta"
+                :para="campo.id"
+                :ayuda="campo.ayuda"
+                v-bind="propsDe(campo.id)"
+                :editable="!soloLectura"
               >
-              <div class="flex items-center gap-2">
-                <span class="text-sm texto-secundario w-6 shrink-0">{{ i + 1 }}.</span>
-                <InputText
-                  v-model="competidor.razonSocial"
+                <Textarea
+                  :id="campo.id"
+                  v-model="form[campo.id]"
+                  rows="3"
+                  auto-resize
                   fluid
                   :disabled="soloLectura"
-                  placeholder="Razón social del competidor"
-                  :invalid="!!errores[`competidores.${i}.razonSocial`]"
-                  :aria-label="`Competidor ${i + 1}`"
+                  :invalid="!!errores[campo.id]"
                 />
-                <Button
-                  v-if="!soloLectura"
-                  type="button"
-                  text
-                  rounded
-                  severity="danger"
-                  icon="pi pi-times"
-                  aria-label="Quitar competidor"
-                  @click="quitarCompetidor(i)"
-                />
-              </div>
-              <Message
-                v-if="errores[`competidores.${i}.razonSocial`]"
-                severity="error"
-                size="small"
-                variant="simple"
-                class="ml-8"
-              >
-                {{ errores[`competidores.${i}.razonSocial`] }}
-              </Message>
-              </div>
-            </TransitionGroup>
-          </div>
+                <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                  {{ errores[campo.id] }}
+                </Message>
+              </ApartadoFicha>
+            </div>
 
-          <div v-if="!soloLectura" class="flex justify-end">
-            <Button
-              type="submit"
-              label="Guardar"
-              icon="pi pi-save"
-              :loading="guardar.isPending.value"
-            />
-          </div>
-        </form>
+            <ApartadoFicha
+              :id="idApartado('competidores')"
+              icono="pi pi-shop"
+              titulo="Competidores"
+              ayuda="Los más relevantes del sector."
+              v-bind="propsDe('competidores')"
+              :editable="!soloLectura"
+            >
+              <template v-if="!soloLectura" #acciones>
+                <Button
+                  type="button"
+                  label="Agregar"
+                  icon="pi pi-plus"
+                  text
+                  size="small"
+                  @click="agregarCompetidor"
+                />
+              </template>
+
+              <EstadoVacio
+                v-if="!form.competidores.length"
+                icono="pi pi-building"
+                titulo="Sin competidores registrados"
+                detalle="Agrega los competidores más relevantes del sector en el que opera la entidad."
+                compacto
+              />
+
+              <!--
+                `<TransitionGroup>` y no un `<div>` pelado: al quitar una fila del
+                medio, las de abajo suben deslizándose (FLIP) en vez de saltar. La
+                clave es `claveLocal`, no el índice — con el índice, Vue creería
+                que la fila que se fue es la última y animaría la equivocada.
+
+                `relative` es necesario porque `.lista-leave-active` saca al
+                elemento saliente del flujo con `position: absolute`.
+              -->
+              <TransitionGroup name="lista" tag="div" class="relative flex flex-col gap-3">
+                <div
+                  v-for="(competidor, i) in form.competidores"
+                  :key="competidor.claveLocal"
+                  class="flex flex-col gap-1"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="numero-lista" aria-hidden="true">{{ i + 1 }}</span>
+                    <InputText
+                      v-model="competidor.razonSocial"
+                      fluid
+                      :disabled="soloLectura"
+                      placeholder="Razón social del competidor"
+                      :invalid="!!errores[`competidores.${i}.razonSocial`]"
+                      :aria-label="`Competidor ${i + 1}`"
+                    />
+                    <Button
+                      v-if="!soloLectura"
+                      type="button"
+                      text
+                      rounded
+                      severity="danger"
+                      icon="pi pi-times"
+                      aria-label="Quitar competidor"
+                      @click="quitarCompetidor(i)"
+                    />
+                  </div>
+                  <Message
+                    v-if="errores[`competidores.${i}.razonSocial`]"
+                    severity="error"
+                    size="small"
+                    variant="simple"
+                    class="ml-9"
+                  >
+                    {{ errores[`competidores.${i}.razonSocial`] }}
+                  </Message>
+                </div>
+              </TransitionGroup>
+            </ApartadoFicha>
+
+            <div v-if="!soloLectura" class="flex justify-end">
+              <Button
+                type="submit"
+                label="Guardar"
+                icon="pi pi-save"
+                :loading="guardar.isPending.value"
+              />
+            </div>
+          </form>
+
+          <IndiceFicha
+            class="hidden lg:block lg:sticky lg:top-4"
+            :apartados="apartados"
+            :activo="activo"
+            :celebrar="celebrarTodo"
+          />
+        </div>
       </template>
     </template>
   </Card>

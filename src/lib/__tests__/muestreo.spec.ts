@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   columnasDeLaPoblacion,
+  filtrarMuestra,
+  sumaDeImporte,
   formatearCelda,
   SEMILLA_MAXIMA,
   SIN_COLUMNA,
@@ -10,6 +12,7 @@ import {
   letraColumna,
   motivoMapeoInvalido,
   nuevaSemilla,
+  paginaDelRegistro,
   registrosDelRango,
   totalColumnas,
 } from '@/lib/muestreo'
@@ -111,5 +114,49 @@ describe('lib/muestreo · columnas de la población', () => {
     expect(delExcel[1]!.valor(registro)).toBe(10)
 
     expect(columnasDeLaPoblacion(null, null).map((c) => c.titulo)).toEqual(['N°', 'Código', 'Cliente', 'Saldo'])
+  })
+})
+
+/** «Ir al registro» de la población (2026-10-02): la página sale de una cuenta, porque el n.º va de 1 a N sin huecos. */
+describe('paginaDelRegistro', () => {
+  it('da la página donde está el registro', () => {
+    expect(paginaDelRegistro(1, 100, 20)).toBe(0)
+    expect(paginaDelRegistro(20, 100, 20)).toBe(0)
+    expect(paginaDelRegistro(21, 100, 20)).toBe(1)
+    expect(paginaDelRegistro(100, 100, 50)).toBe(1)
+  })
+
+  it('nada si el número no es de la población', () => {
+    expect(paginaDelRegistro(0, 100, 20)).toBeNull()
+    expect(paginaDelRegistro(101, 100, 20)).toBeNull()
+    expect(paginaDelRegistro(2.5, 100, 20)).toBeNull()
+    expect(paginaDelRegistro(null, 100, 20)).toBeNull()
+  })
+})
+
+/** La tabla del resultado (2026-10-02): filtro por tipo, búsqueda y la suma del importe de lo que se ve. */
+describe('filtrarMuestra y sumaDeImporte', () => {
+  const muestra = [
+    { tipo: 'PARTIDA_ESPECIFICA', posicion: 3, codigo: 'INV-0003', importe: 100 as number | null },
+    { tipo: 'ALEATORIO', posicion: 12, codigo: 'INV-0012', importe: 250.5 },
+    { tipo: 'ALEATORIO', posicion: 30, codigo: 'INV-0030', importe: null },
+  ]
+  const texto = (e: { codigo: string }) => e.codigo
+
+  it('filtra por tipo', () => {
+    expect(filtrarMuestra(muestra, 'ALEATORIO', '', texto).map((e) => e.posicion)).toEqual([12, 30])
+    expect(filtrarMuestra(muestra, 'PARTIDA_ESPECIFICA', '', texto).map((e) => e.posicion)).toEqual([3])
+    expect(filtrarMuestra(muestra, 'TODOS', '', texto)).toHaveLength(3)
+  })
+
+  it('un número busca el registro; un texto, el código, sin mayúsculas', () => {
+    expect(filtrarMuestra(muestra, 'TODOS', ' 12 ', texto).map((e) => e.posicion)).toEqual([12])
+    expect(filtrarMuestra(muestra, 'TODOS', 'inv-00', texto)).toHaveLength(3)
+    expect(filtrarMuestra(muestra, 'PARTIDA_ESPECIFICA', 'inv-0012', texto)).toEqual([])
+  })
+
+  it('suma el importe sin contar los vacíos', () => {
+    expect(sumaDeImporte(muestra, (e) => e.importe)).toBe(350.5)
+    expect(sumaDeImporte([], (e: { importe: number }) => e.importe)).toBe(0)
   })
 })

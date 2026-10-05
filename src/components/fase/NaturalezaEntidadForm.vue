@@ -16,6 +16,10 @@ import { toastExito } from '@/lib/toast'
 import type { NaturalezaEntidad } from '@/api/naturalezaEntidad'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EsqueletoFormulario from '@/components/esqueleto/EsqueletoFormulario.vue'
+import ApartadoFicha from '@/components/ficha/ApartadoFicha.vue'
+import IndiceFicha from '@/components/ficha/IndiceFicha.vue'
+import { idApartado, tieneTexto } from '@/lib/ficha'
+import { useFichaPorApartados } from '@/composables/useFichaPorApartados'
 
 /**
  * Sub-fase 1.2 — Naturaleza de la entidad (Figura 22).
@@ -47,7 +51,7 @@ const conflicto = ref(false)
  */
 const versionCargada = ref<string | null>(null)
 
-const { marcarGuardado } = useCambiosSinGuardar(form, () =>
+const { hayCambios, marcarGuardado } = useCambiosSinGuardar(form, () =>
   guardarFormulario({ silencioso: true }),
 )
 
@@ -105,8 +109,6 @@ async function recargar() {
   await query.refetch()
 }
 
-const claseLabel = 'etiqueta-campo'
-
 /**
  * Los tres campos de la sub-fase. Vuelven a ser uniformes: las tres columnas
  * son `TEXT`.
@@ -115,35 +117,61 @@ const claseLabel = 'etiqueta-campo'
  * frase— mientras su ayuda pedía dos cosas en 67 caracteres: el enunciado era
  * más largo que la respuesta posible. Se le puso un control de una línea con
  * contador hasta que el backend igualara la columna a sus hermanas (V16), y
- * hecho eso el parche se retiró. Se deja anotado porque explica por qué la
- * ayuda de ese campo es más corta que la de los otros dos: se reescribió para
- * caber en 60 y ya no hace falta, pero tampoco estorba.
+ * hecho eso el parche se retiró. Las ayudas de los tres son de una frase y sin
+ * ejemplos desde el 2026-10-04 (pedido del autor).
  */
 const CAMPOS = [
   {
     id: 'actividadPrincipal',
     etiqueta: 'Actividad principal',
-    ayuda: 'A qué se dedica la entidad: giro del negocio, productos o servicios principales.',
+    icono: 'pi pi-briefcase',
+    pareja: false,
+    ayuda: 'A qué se dedica la entidad y qué ofrece.',
   },
   {
     id: 'estructuraPropiedad',
     etiqueta: 'Estructura de propiedad y gobierno',
-    ayuda:
-      'Quiénes son los socios o accionistas, y quién decide y administra: directorio, gerencia y cómo se reparte el control.',
+    icono: 'pi pi-sitemap',
+    pareja: true,
+    ayuda: 'Quiénes son los dueños y quién dirige y administra la entidad.',
   },
   {
     id: 'principalesClientes',
     etiqueta: 'Principales clientes',
+    icono: 'pi pi-users',
+    pareja: true,
     ayuda: 'Clientes más relevantes y su peso en los ingresos.',
   },
 ] as const
+
+/*
+ * La ficha por apartados (2026-10-04). La propiedad y los clientes van lado a lado en una pantalla ancha. Cada
+ * apartado se marca completo con su botón (ver `useFichaPorApartados`).
+ */
+const { apartados, propsDe, activo, alEntrar, alSalir, celebrarTodo, cargandoMarcas } = useFichaPorApartados(
+  () => props.faseId,
+  () =>
+    CAMPOS.map((c) => ({
+      clave: c.id,
+      titulo: c.etiqueta,
+      icono: c.icono,
+      destino: c.id,
+      conTexto: tieneTexto(form[c.id]),
+      partes: [form[c.id]],
+    })),
+  guardarAntesDeMarcar,
+)
+/** Lo que se marca completo es lo que queda guardado: si hay cambios, se guardan antes (sin aviso de éxito). */
+function guardarAntesDeMarcar(): Promise<boolean> {
+  return hayCambios.value ? guardarFormulario({ silencioso: true }) : Promise.resolve(true)
+}
 </script>
 
 <template>
   <Card>
-    <template #title>Naturaleza de la entidad</template>
+    <template #title><i class="titulo-icono pi pi-building" aria-hidden="true" />Naturaleza de la entidad</template>
     <template #content>
-      <EsqueletoFormulario v-if="query.isPending.value" :campos="3" />
+      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="3" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 
@@ -158,33 +186,61 @@ const CAMPOS = [
           <AvisoConflicto v-if="conflicto" :cargando="query.isFetching.value" @recargar="recargar" />
         </Transition>
 
-        <form class="flex flex-col gap-5 mt-2" @submit.prevent="guardarFormulario()">
-          <div v-for="campo in CAMPOS" :key="campo.id" class="flex flex-col gap-1.5">
-            <label :for="campo.id" :class="claseLabel">{{ campo.etiqueta }}</label>
-            <Textarea
-              :id="campo.id"
-              v-model="form[campo.id]"
-              rows="3"
-              auto-resize
-              fluid
-              :disabled="soloLectura"
-              :invalid="!!errores[campo.id]"
-            />
-            <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
-              {{ errores[campo.id] }}
-            </Message>
-            <p v-else class="text-xs texto-secundario">{{ campo.ayuda }}</p>
-          </div>
+        <!-- Por apartados, con un índice al costado (2026-10-04): ver `ApartadoFicha` e `IndiceFicha`. -->
+        <div class="ficha-con-indice mt-2">
+          <form
+            class="flex min-w-0 flex-col gap-4"
+            @submit.prevent="guardarFormulario()"
+            @focusin="alEntrar"
+            @focusout="alSalir"
+          >
+            <IndiceFicha class="lg:hidden" compacto :apartados="apartados" :celebrar="celebrarTodo" />
 
-          <div v-if="!soloLectura" class="flex justify-end">
-            <Button
-              type="submit"
-              label="Guardar"
-              icon="pi pi-save"
-              :loading="guardar.isPending.value"
-            />
-          </div>
-        </form>
+            <div class="grid gap-4 xl:grid-cols-2">
+              <ApartadoFicha
+                v-for="campo in CAMPOS"
+                :id="idApartado(campo.id)"
+                :key="campo.id"
+                :class="{ 'xl:col-span-2': !campo.pareja }"
+                :icono="campo.icono"
+                :titulo="campo.etiqueta"
+                :para="campo.id"
+                :ayuda="campo.ayuda"
+                v-bind="propsDe(campo.id)"
+                :editable="!soloLectura"
+              >
+                <Textarea
+                  :id="campo.id"
+                  v-model="form[campo.id]"
+                  rows="3"
+                  auto-resize
+                  fluid
+                  :disabled="soloLectura"
+                  :invalid="!!errores[campo.id]"
+                />
+                <Message v-if="errores[campo.id]" severity="error" size="small" variant="simple">
+                  {{ errores[campo.id] }}
+                </Message>
+              </ApartadoFicha>
+            </div>
+
+            <div v-if="!soloLectura" class="flex justify-end">
+              <Button
+                type="submit"
+                label="Guardar"
+                icon="pi pi-save"
+                :loading="guardar.isPending.value"
+              />
+            </div>
+          </form>
+
+          <IndiceFicha
+            class="hidden lg:block lg:sticky lg:top-4"
+            :apartados="apartados"
+            :activo="activo"
+            :celebrar="celebrarTodo"
+          />
+        </div>
       </template>
     </template>
   </Card>

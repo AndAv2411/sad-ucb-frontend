@@ -2,6 +2,7 @@ import {
   esDireccion,
   esRevisor,
   esSocio,
+  etiquetaEstadoFase,
   puedeRevisarRol,
   type EstadoFase,
   type RolProyecto,
@@ -231,4 +232,28 @@ export function avisosDelEquipoConRotulo(f: { faltaSocio: boolean; faltaRevisor:
 /** Los avisos, en palabras, para el mensaje amarillo. Vacío si el equipo está completo. */
 export function avisosDelEquipo(f: { faltaSocio: boolean; faltaRevisor: boolean }): string[] {
   return avisosDelEquipoConRotulo(f).map((a) => a.aviso)
+}
+
+/** Un tramo del anillo de avance del proyecto: un estado de sub-fase y cuántas hay en él. */
+export interface TramoAvance {
+  /** El estado; `null` es «Por iniciar». */
+  estado: EstadoFase
+  etiqueta: string
+  cantidad: number
+}
+
+/**
+ * Las sub-fases del proyecto contadas por estado, para el anillo de avance del detalle (2026-10-02). Van en el orden
+ * del anillo —de lo más avanzado a lo que falta empezar— y sin los estados vacíos. Observado va junto a los
+ * avanzados porque ya pasó por una revisión.
+ */
+export function tramosDeAvance(fases: { estado: EstadoFase }[]): TramoAvance[] {
+  const orden: EstadoFase[] = ['APROBADO', 'REVISADO', 'PREPARADO', 'OBSERVADO', 'EN_PROCESO', null]
+  return orden
+    .map((estado) => ({
+      estado,
+      etiqueta: etiquetaEstadoFase(estado),
+      cantidad: fases.filter((f) => (f.estado ?? null) === estado).length,
+    }))
+    .filter((t) => t.cantidad > 0)
 }
