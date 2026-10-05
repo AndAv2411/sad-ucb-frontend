@@ -21,6 +21,8 @@ import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
 import ProgramaAuditoria from '@/components/fase/ProgramaAuditoria.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
+import TarjetaRiesgos from '@/components/graficos/TarjetaRiesgos.vue'
+import TarjetaPrograma from '@/components/graficos/TarjetaPrograma.vue'
 import EvidenciasPorCiclo from '@/components/fase/EvidenciasPorCiclo.vue'
 import { useFase } from '@/composables/useFases'
 import { useEvidencias } from '@/composables/useEvidencias'
@@ -212,12 +214,11 @@ const subtitulo = computed(() => {
         :bloqueado="bloqueado"
       />
 
-      <ProgramaAuditoria
-        v-else-if="contenido.formulario === 'programa-auditoria'"
-        :fase-id="faseId"
-        :proyecto-id="proyectoId"
-        :bloqueado="bloqueado"
-      />
+      <!-- 5.3: el programa y, debajo, el programa en números (B3). -->
+      <template v-else-if="contenido.formulario === 'programa-auditoria'">
+        <ProgramaAuditoria :fase-id="faseId" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
+        <TarjetaPrograma :fase-id="faseId" :proyecto-id="proyectoId" />
+      </template>
 
       <MpaPanel
         v-else-if="contenido.formulario === 'mpa'"
@@ -226,10 +227,11 @@ const subtitulo = computed(() => {
         :bloqueado="bloqueado"
       />
 
-      <!-- 4.3 son dos bloques: la tabla que alimenta el mapa, y el mapa. -->
+      <!-- 4.3 son tres bloques: la tabla que alimenta el mapa, el mapa, y los riesgos en números (B3). -->
       <template v-else-if="contenido.formulario === 'matriz-riesgos'">
         <MatrizRiesgos :fase-id="faseId" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
         <MapaCalorRiesgos :fase-id="faseId" :proyecto-id="proyectoId" />
+        <TarjetaRiesgos :fase-id="faseId" />
       </template>
 
       <!--

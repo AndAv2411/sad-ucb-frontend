@@ -10,6 +10,7 @@ import InvitacionesPendientes from '@/components/InvitacionesPendientes.vue'
 import NotificacionesRecientes from '@/components/NotificacionesRecientes.vue'
 import ProgresoProyecto from '@/components/proyecto/ProgresoProyecto.vue'
 import NumeroAnimado from '@/components/NumeroAnimado.vue'
+import PanelGerencial from '@/components/dashboard/PanelGerencial.vue'
 import { useDashboard } from '@/composables/useDashboard'
 import {
   ETIQUETA_ESTADO_PROYECTO,
@@ -145,4 +146,10 @@ const INDICADORES: { estado: EstadoProyecto; icono: string; tono: string }[] = [
       </Card>
     </div>
   </QueryState>
+
+  <!--
+    El panel gerencial (B3, 2026-10-05): solo el administrador, sobre todos los proyectos. Debajo de lo de siempre
+    (pedido del autor): primero lo suyo, después el sistema entero.
+  -->
+  <PanelGerencial v-if="auth.esAdministrador" class="mt-5" />
 </template>

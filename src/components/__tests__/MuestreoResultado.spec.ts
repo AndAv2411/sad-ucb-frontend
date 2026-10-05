@@ -7,8 +7,14 @@ import type { ResultadoMuestreo } from '@/api/muestreo'
  * El paso del resultado (4.2): la muestra vigente y, desde el 2026-09-30, su descarga en Excel (pedido de auditoría).
  */
 const datos = ref<ResultadoMuestreo | null>(null)
+/** Los totales de la población, para la cobertura de la muestra (B3, 2026-10-05). */
+const poblacion = ref<{ totalMontoPoblacion: number | null; totalRegistrosPoblacion: number | null }>({
+  totalMontoPoblacion: 5600,
+  totalRegistrosPoblacion: 60,
+})
 vi.mock('@/composables/useMuestreo', () => ({
   useResultadoMuestreo: () => ({ data: datos, isPending: ref(false), isError: ref(false), refetch: vi.fn<() => void>() }),
+  useMuestreo: () => ({ data: poblacion }),
 }))
 const descargarResultado = vi.fn<(id: number, nombre: string) => Promise<void>>()
 vi.mock('@/api/muestreo', () => ({
@@ -131,5 +137,23 @@ describe('MuestreoResultado · moverse por la muestra', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('4242')
     expect(toastExito).toHaveBeenCalled()
+  })
+})
+
+/**
+ * Cuánto de la población cubre la muestra (B3, 2026-10-05): el diseño de la muestra, no la evaluación de sus
+ * resultados. Los dos sorteados suman 1.400 de 5.600 (25 %) y son 2 de 60 registros (3,3 %).
+ */
+describe('MuestreoResultado · cobertura de la población', () => {
+  it('dice qué parte del monto y de los registros cubre la muestra', () => {
+    const t = montar().find('[data-testid="cobertura-muestra"]').text()
+    expect(t).toContain('cubre el 25 % del monto de la población')
+    expect(t).toContain('el 3,3 % de sus registros')
+  })
+
+  it('sin los totales de la población no la muestra', () => {
+    poblacion.value = { totalMontoPoblacion: null, totalRegistrosPoblacion: null }
+    expect(montar().find('[data-testid="cobertura-muestra"]').exists()).toBe(false)
+    poblacion.value = { totalMontoPoblacion: 5600, totalRegistrosPoblacion: 60 }
   })
 })

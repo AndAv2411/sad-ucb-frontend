@@ -20,6 +20,8 @@ import { useMiembros, useProyecto, useRolEnProyecto } from '@/composables/usePro
 import { avisosDelEquipo, faltantesDelEquipo } from '@/lib/proyectos'
 import { useIndiceFases } from '@/composables/useFases'
 import AnilloAvance from '@/components/proyecto/AnilloAvance.vue'
+import PanelProyecto from '@/components/proyecto/PanelProyecto.vue'
+import TarjetaRiesgos from '@/components/graficos/TarjetaRiesgos.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatearFecha } from '@/lib/fecha'
 import { recordarPendientes } from '@/api/proyectos'
@@ -55,6 +57,8 @@ const { esMiembro, puedeDirigir, soloLecturaPorAdministracion } = usePermisos(ro
 
 /** Sin revisor o sin socio las sub-fases no se pueden cerrar: se avisa en amarillo (2026-09-30). */
 const miembros = useMiembros(proyectoId)
+/** La sub-fase 4.3 del proyecto, para resumir sus riesgos en el panel. */
+const fase43 = computed(() => indice.data.value?.flatMap((g) => g.fases).find((f) => f.codigo === '4.3')?.id ?? null)
 const avisosEquipo = computed(() =>
   miembros.data.value ? avisosDelEquipo(faltantesDelEquipo(miembros.data.value.map((m) => m.rol))) : [],
 )
@@ -272,6 +276,15 @@ async function onRecordar() {
         </Card>
 
         <PanelHallazgos v-if="esMiembro" :proyecto-id="proyectoId" :puede-editar="esMiembro" />
+
+        <!-- El panel del proyecto y los riesgos de la 4.3 en números (B3), debajo de los hallazgos (pedido del autor). -->
+        <PanelProyecto
+          v-if="indice.data.value && miembros.data.value"
+          :proyecto-id="proyectoId"
+          :indice="indice.data.value"
+          :miembros="miembros.data.value"
+        />
+        <TarjetaRiesgos v-if="fase43" :fase-id="fase43" titulo="Riesgos de la 4.3" />
       </div>
 
       <div class="lg:col-span-1 min-w-0 flex flex-col gap-5">

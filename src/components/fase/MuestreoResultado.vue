@@ -9,7 +9,9 @@ import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import EsqueletoTabla from '@/components/esqueleto/EsqueletoTabla.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
-import { useResultadoMuestreo } from '@/composables/useMuestreo'
+import { useMuestreo, useResultadoMuestreo } from '@/composables/useMuestreo'
+import BarrasApiladas from '@/components/graficos/BarrasApiladas.vue'
+import { coberturaDeLaMuestra, SERIES_COBERTURA_MUESTRA } from '@/lib/indicadores'
 import { formatearFechaHora } from '@/lib/fecha'
 import {
   columnasDeLaPoblacion,
@@ -92,6 +94,27 @@ const importeDeLaMuestra = computed(() => {
   const col = columnaImporte.value
   return col ? sumaDeImporte(elementos.value, col.valor) : null
 })
+
+/*
+ * Cuánto de la población cubre la muestra (B3, 2026-10-05): en monto y en registros, con lo que aporta cada tipo. Es el
+ * diseño de la muestra, no la evaluación de sus resultados. Los totales de la población vienen del muestreo.
+ */
+const muestreo = useMuestreo(() => props.muestreoId)
+const cobertura = computed(() => {
+  const col = columnaImporte.value
+  const deTipo = (tipo: ElementoMuestra['tipo']) => elementos.value.filter((e) => e.tipo === tipo)
+  const aporte = (tipo: ElementoMuestra['tipo']) => ({
+    monto: col ? sumaDeImporte(deTipo(tipo), col.valor) : 0,
+    registros: new Set(deTipo(tipo).map((e) => e.posicion)).size,
+  })
+  return coberturaDeLaMuestra(
+    { especificas: aporte('PARTIDA_ESPECIFICA'), sorteados: aporte('ALEATORIO') },
+    col ? (muestreo.data.value?.totalMontoPoblacion ?? null) : null,
+    muestreo.data.value?.totalRegistrosPoblacion ?? null,
+  )
+})
+const filasCobertura = computed(() => [cobertura.value.monto, cobertura.value.registros].filter((f) => f != null))
+const enPorcentaje = (p: number | null) => (p == null ? '' : `${Math.round(p * 1000) / 10} %`.replace('.', ','))
 
 function esBuscable(clave: string): boolean {
   return columnasBuscables.value.some((c) => c.clave === clave)
@@ -195,6 +218,41 @@ async function descargar() {
         }}. Con la misma población, las mismas partidas específicas y estos parámetros, el sorteo da exactamente estos
         registros.
       </p>
+
+      <section v-if="filasCobertura.length" class="cobertura-muestra" aria-labelledby="titulo-cobertura" data-testid="cobertura-muestra">
+        <h3 id="titulo-cobertura" class="text-sm font-bold">Cobertura de la población</h3>
+        <p class="mb-3 text-xs texto-secundario">
+          <template v-if="cobertura.proporcionMonto != null">
+            La muestra cubre el <strong>{{ enPorcentaje(cobertura.proporcionMonto) }}</strong> del monto de la población
+          </template>
+          <template v-if="cobertura.proporcionMonto != null && cobertura.proporcionRegistros != null"> y </template>
+          <template v-if="cobertura.proporcionRegistros != null">
+            {{ cobertura.proporcionMonto == null ? 'La muestra cubre ' : '' }}el
+            <strong>{{ enPorcentaje(cobertura.proporcionRegistros) }}</strong> de sus registros</template
+          >. Es el diseño de la muestra: cuánto se va a examinar.
+        </p>
+        <div class="flex flex-col gap-4">
+          <BarrasApiladas
+            v-if="cobertura.monto"
+            titulo="Monto de la población cubierto por la muestra"
+            :series="SERIES_COBERTURA_MUESTRA"
+            :filas="[cobertura.monto]"
+            :unidad="['de monto', 'de monto']"
+            :formato="formatearMonto"
+            porcentaje
+            leyenda-completa
+          />
+          <BarrasApiladas
+            v-if="cobertura.registros"
+            titulo="Registros de la población cubiertos por la muestra"
+            :series="SERIES_COBERTURA_MUESTRA"
+            :filas="[cobertura.registros]"
+            :unidad="['registro', 'registros']"
+            porcentaje
+            :leyenda-completa="!cobertura.monto"
+          />
+        </div>
+      </section>
 
       <!-- Moverse por la muestra: buscar y ver un tipo a la vez. -->
       <div class="barra-poblacion">
