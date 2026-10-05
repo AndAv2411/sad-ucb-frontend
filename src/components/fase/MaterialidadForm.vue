@@ -7,6 +7,7 @@ import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import CampoNumero from '@/components/CampoNumero.vue'
 import BarraCriterio from '@/components/fase/BarraCriterio.vue'
+import EscaleraUmbrales from '@/components/fase/EscaleraUmbrales.vue'
 import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useDebounce } from '@/composables/useDebounce'
 import { useMaterialidad, useGuardarMaterialidad } from '@/composables/useMaterialidad'
@@ -185,6 +186,11 @@ const proporcionDesempeno = computed(() => {
   const d = desempenoParaEspecificas.value
   return g && d != null && g > 0 ? Math.min(1, Math.max(0, d / g)) : null
 })
+
+/** Las específicas para la escalera de umbrales, con su monto en vivo. */
+const escalonesEspecificos = computed(() =>
+  form.especificas.map((f) => ({ cuenta: f.cuenta, monto: especificaDe(f) })),
+)
 
 /** El monto de cada cuenta, en vivo. `null` mientras falte el desempeño o la base. */
 function especificaDe(fila: FilaEspecifica): number | null {
@@ -466,6 +472,15 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             </span>
           </div>
         </section>
+
+        <!-- La escalera de umbrales (2026-10-05): la global, la de desempeño y cada específica, en la misma regla. -->
+        <EscaleraUmbrales
+          class="mt-4"
+          :global="globalVigente"
+          :desempeno="desempenoParaEspecificas"
+          :especificas="escalonesEspecificos"
+          :formato="monto"
+        />
 
         <details class="rubrica-plegable rubrica-materialidad mt-4">
           <!-- La flecha la pone la pantalla: con `flex`, el resumen pierde el triángulo del navegador (2026-10-04). -->

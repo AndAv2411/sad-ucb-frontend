@@ -294,3 +294,42 @@ export function posicionEnCriterio(
   const posicion = (valor - minimo) / (maximo - minimo)
   return { posicion: Math.min(1, Math.max(0, posicion)), dentro: posicion >= 0 && posicion <= 1 }
 }
+
+/** Un escalón de la escalera de umbrales: un umbral, su tipo y qué parte de la global es (0 a 1). */
+export interface EscalonUmbral {
+  clave: string
+  tipo: 'global' | 'desempeno' | 'especifica'
+  tipoEtiqueta: string
+  etiqueta: string
+  monto: number
+  proporcion: number
+}
+
+/**
+ * La escalera de umbrales de la 4.1 (2026-10-05): la global, la de desempeño y la específica de cada cuenta, de la más
+ * amplia a la más estricta (las específicas, de mayor a menor), cada una como parte de la global. Sin la global no hay
+ * con qué comparar, y la escalera queda vacía; los umbrales que faltan se saltan.
+ */
+export function escaleraDeUmbrales(
+  global: number | null,
+  desempeno: number | null,
+  especificas: readonly { cuenta: string; monto: number | null }[],
+): EscalonUmbral[] {
+  if (global == null || !(global > 0)) return []
+  const escalon = (clave: string, tipo: EscalonUmbral['tipo'], tipoEtiqueta: string, etiqueta: string, monto: number) => ({
+    clave,
+    tipo,
+    tipoEtiqueta,
+    etiqueta,
+    monto,
+    proporcion: Math.min(1, Math.max(0, monto / global)),
+  })
+  const lista: EscalonUmbral[] = [escalon('global', 'global', 'Global', 'Materialidad global', global)]
+  if (desempeno != null) lista.push(escalon('desempeno', 'desempeno', 'Desempeño', 'Materialidad de desempeño', desempeno))
+  especificas
+    .map((e, i) => ({ ...e, i }))
+    .filter((e): e is { cuenta: string; monto: number; i: number } => e.monto != null && e.cuenta.trim() !== '')
+    .sort((a, b) => b.monto - a.monto)
+    .forEach((e) => lista.push(escalon(`especifica-${e.i}`, 'especifica', 'Específica', e.cuenta.trim(), e.monto)))
+  return lista
+}

@@ -3464,3 +3464,98 @@ details[open] > summary .chevron-desplegable .pi {
   border-color: var(--p-surface-700);
   background: var(--p-surface-900);
 }
+
+/*
+ * La escalera de umbrales de 4.1 (`EscaleraUmbrales`, 2026-10-05): una sola gama de azul, más oscura cuanto más amplio
+ * el umbral; el nombre de cada escalón está escrito, así que el color no identifica nada. Barras de 18 px con la punta
+ * redondeada, como el resto de los gráficos.
+ */
+.escalera-umbrales {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.75rem;
+  background: var(--p-surface-0);
+}
+.escalon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  --color-escalon: var(--p-primary-800);
+}
+.escalon-desempeno {
+  --color-escalon: var(--p-primary-600);
+}
+.escalon-especifica {
+  --color-escalon: var(--p-primary-400);
+}
+.escalon-etiqueta {
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--p-surface-800);
+  overflow-wrap: anywhere;
+}
+.escalon-tipo {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p-surface-700);
+}
+.escalon-pista {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+}
+.escalon-barra {
+  height: 18px;
+  border-radius: 0 4px 4px 0;
+  background: var(--color-escalon);
+  transform-origin: left center;
+  animation: grafico-crecer var(--movimiento-lento) var(--movimiento-curva) both;
+  transition: width var(--movimiento-normal) var(--movimiento-curva);
+}
+.escalon-cifra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-surface-900);
+}
+@media (min-width: 640px) {
+  .escalon {
+    grid-template-columns: 13rem minmax(0, 1fr) 13rem;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .escalon-cifra {
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+  }
+}
+.app-dark .escalera-umbrales {
+  border-color: var(--p-surface-700);
+  background: var(--p-surface-900);
+}
+.app-dark .escalon {
+  --color-escalon: var(--p-primary-200);
+}
+.app-dark .escalon-desempeno {
+  --color-escalon: var(--p-primary-400);
+}
+.app-dark .escalon-especifica {
+  --color-escalon: var(--p-primary-600);
+}
+.app-dark .escalon-etiqueta {
+  color: var(--p-surface-100);
+}
+.app-dark .escalon-tipo {
+  color: var(--p-surface-300);
+}
+.app-dark .escalon-cifra {
+  color: var(--p-surface-0);
+}

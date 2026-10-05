@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   calcularCriterio,
+  escaleraDeUmbrales,
   calcularMaterialidad,
   diferenciaRedondeo,
   fraccionAPorcentaje,
@@ -368,5 +369,35 @@ describe('posicionEnCriterio', () => {
   it('sin los tres números, o sin ancho, no hay barra', () => {
     expect(posicionEnCriterio(null, 1, 2)).toBeNull()
     expect(posicionEnCriterio(1, 2, 2)).toBeNull()
+  })
+})
+
+/** La escalera de umbrales de 4.1 (2026-10-05): de la más amplia a la más estricta, cada una contra la global. */
+describe('escaleraDeUmbrales', () => {
+  it('global, desempeño y las específicas de mayor a menor, con su parte de la global', () => {
+    const e = escaleraDeUmbrales(490000, 365000, [
+      { cuenta: 'Cuentas por cobrar', monto: 119208.5 },
+      { cuenta: 'Inventarios', monto: 187029.68 },
+      { cuenta: '  ', monto: 1000 },
+      { cuenta: 'Sin calcular', monto: null },
+    ])
+    expect(e.map((x) => x.etiqueta)).toEqual([
+      'Materialidad global',
+      'Materialidad de desempeño',
+      'Inventarios',
+      'Cuentas por cobrar',
+    ])
+    expect(e[0]!.proporcion).toBe(1)
+    expect(e[1]!.proporcion).toBeCloseTo(0.7449, 4)
+    expect(e.map((x) => x.tipo)).toEqual(['global', 'desempeno', 'especifica', 'especifica'])
+  })
+
+  it('sin la global no hay con qué comparar', () => {
+    expect(escaleraDeUmbrales(null, 365000, [])).toEqual([])
+    expect(escaleraDeUmbrales(0, 365000, [])).toEqual([])
+  })
+
+  it('sin desempeño, la global y nada más', () => {
+    expect(escaleraDeUmbrales(490000, null, []).map((x) => x.tipo)).toEqual(['global'])
   })
 })
