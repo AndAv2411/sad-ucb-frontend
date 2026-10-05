@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
 import Message from 'primevue/message'
+import Tag from 'primevue/tag'
 import CampoNumero from '@/components/CampoNumero.vue'
 import { useEjecutarPrueba, usePruebaMuestreo } from '@/composables/useMuestreo'
 import { mostrarError } from '@/lib/errores'
 import { formatearFechaHora } from '@/lib/fecha'
+import { columnasDeLaPoblacion, formatearCelda } from '@/lib/muestreo'
+import type { ElementoMuestra } from '@/api/muestreo'
 
 /**
  * El sorteo de prueba de un muestreo (B6 del Dr. Mendoza, 2026-10-05; backend V47). Hay una semilla **principal** por
@@ -31,6 +36,21 @@ const semilla = ref<number | null>(null)
 const datos = computed(() => prueba.data.value ?? null)
 const hayPrueba = computed(() => !!datos.value?.ejecutadoEn)
 const enLaMuestra = computed(() => new Set(props.posicionesMuestra))
+
+/*
+ * La tabla de la prueba (2026-10-05, pedido del autor: «que se pueda ver la tabla generada aparte»): las mismas
+ * columnas del Excel que la de la muestra, y si cada registro está también en ella. Los registros de la prueba no
+ * tienen `id` (no se guardan como muestra), así que la clave es su lugar en la lista: con duplicados, un registro
+ * puede salir dos veces.
+ */
+const columnas = computed(() => columnasDeLaPoblacion(datos.value?.columnas, datos.value?.etiquetas))
+const filas = computed(() =>
+  (datos.value?.elementos ?? []).map((e, i) => ({
+    ...e,
+    clave: `${e.posicion}-${i}`,
+    coincide: enLaMuestra.value.has(e.posicion ?? -1),
+  })),
+)
 const seReproduce = computed(
   () =>
     !!datos.value?.mismaSemilla &&
@@ -131,24 +151,38 @@ async function probar(conSemilla: number | null | 'campo') {
         Coincide con la muestra en {{ datos.coincidenConLaMuestra }} de {{ datos.elementos.length }} registros.
       </Message>
 
-      <div>
-        <p class="mb-1.5 text-xs font-semibold texto-secundario">
-          Registros sorteados en la prueba<template v-if="datos.coincidenConLaMuestra != null">
-            (resaltados, los que también están en la muestra)</template
-          >
-        </p>
-        <ul class="flex flex-wrap gap-1.5" aria-label="Registros sorteados en la prueba">
-          <!-- clave-por-posicion: con duplicados, un registro puede salir dos veces; la posición en la lista lo distingue. -->
-          <li
-            v-for="(e, i) in datos.elementos"
-            :key="`${e.posicion}-${i}`"
-            class="registro-prueba"
-            :class="{ 'registro-coincide': enLaMuestra.has(e.posicion ?? -1) }"
-          >
-            {{ e.posicion }}<span v-if="enLaMuestra.has(e.posicion ?? -1)" class="sr-only"> (en la muestra)</span>
-          </li>
-        </ul>
-      </div>
+      <DataTable
+        :value="filas"
+        size="small"
+        class="tabla-poblacion text-sm"
+        data-key="clave"
+        striped-rows
+        scrollable
+        scroll-height="24rem"
+        :row-class="(e: ElementoMuestra & { coincide: boolean }) => ({ 'fila-coincide': e.coincide })"
+        data-testid="tabla-prueba"
+      >
+        <Column v-if="datos.coincidenConLaMuestra != null" header="En la muestra" class="w-36">
+          <template #body="{ data }">
+            <Tag v-if="data.coincide" value="También" icon="pi pi-check" severity="info" />
+            <span v-else class="texto-secundario">No</span>
+          </template>
+        </Column>
+        <Column field="posicion" header="Reg." class="w-20">
+          <template #body="{ data }">
+            <span class="registro-pildora">{{ data.posicion }}</span>
+          </template>
+        </Column>
+        <Column
+          v-for="col in columnas"
+          :key="col.clave"
+          :header="col.titulo"
+          :header-class="col.esImporte ? 'whitespace-nowrap text-right' : 'whitespace-nowrap'"
+          :body-class="col.esImporte ? 'text-right tabular-nums whitespace-nowrap font-semibold' : ''"
+        >
+          <template #body="{ data }">{{ formatearCelda(col.valor(data), col.esImporte) }}</template>
+        </Column>
+      </DataTable>
     </div>
   </section>
 </template>

@@ -55,11 +55,14 @@ describe('SorteoDePrueba', () => {
     expect(montar().find('[data-testid="resultado-prueba"]').exists()).toBe(false)
   })
 
-  it('con otra semilla, con cuántos registros coincide, y los resalta', () => {
+  it('con otra semilla, con cuántos registros coincide, y su propia tabla con los que también están en la muestra', () => {
     prueba.value = conPrueba({})
     const w = montar()
     expect(w.find('[data-testid="coincidencias"]').text()).toBe('Coincide con la muestra en 1 de 3 registros.')
-    expect(w.findAll('.registro-coincide').map((r) => r.text())).toEqual(['2 (en la muestra)'])
+    const filas = w.findAll('[data-testid="tabla-prueba"] tbody tr')
+    expect(filas).toHaveLength(3)
+    expect(filas.filter((f) => f.classes().includes('fila-coincide')).map((f) => f.find('.registro-pildora').text())).toEqual(['2'])
+    expect(filas[0]!.text()).toContain('También')
   })
 
   /** Lo que el método de IDEA promete: con la semilla principal, la misma muestra. */

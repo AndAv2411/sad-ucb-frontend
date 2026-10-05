@@ -263,9 +263,6 @@ async function descargar() {
         </div>
       </section>
 
-      <!-- El sorteo de prueba (B6): aparte, con su rótulo, y sin tocar la muestra. -->
-      <SorteoDePrueba :muestreo-id="muestreoId" :posiciones-muestra="posicionesSorteadas" :solo-lectura="bloqueado" />
-
       <!-- Moverse por la muestra: buscar y ver un tipo a la vez. -->
       <div class="barra-poblacion">
         <IconField>
@@ -351,6 +348,9 @@ async function descargar() {
           </template>
         </Column>
       </DataTable>
+
+      <!-- El sorteo de prueba (B6): debajo de la muestra (pedido del autor), aparte, con su rótulo y su propia tabla. -->
+      <SorteoDePrueba :muestreo-id="muestreoId" :posiciones-muestra="posicionesSorteadas" :solo-lectura="bloqueado" />
     </template>
   </div>
 </template>
