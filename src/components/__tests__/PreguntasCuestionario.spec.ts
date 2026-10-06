@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import type { EstadoPregunta, PreguntaCuestionario } from '@/api/preguntasCuestionario'
+
+/**
+ * Las preguntas del cuestionario de un ciclo en la 3.1 (B4 del Dr. Mendoza, backend V48). Lo que se fija es lo que la
+ * pantalla promete: el estado en palabras, el motivo a la vista de quien corrige, que solo los revisores revisan, que se
+ * manda la versión, y que rechazar exige un motivo.
+ */
+const crear = vi.fn<(body: { cicloId: number; texto: string }) => Promise<unknown>>()
+const editar = vi.fn<(v: { id: number; texto: string; version: string }) => Promise<unknown>>()
+const aprobar = vi.fn<(v: { id: number; version: string }) => Promise<unknown>>()
+const rechazar = vi.fn<(v: { id: number; motivo: string; version: string }) => Promise<unknown>>()
+const mutacion = (fn: (v: never) => Promise<unknown>) => ({
+  mutateAsync: fn,
+  isPending: ref(false),
+  variables: ref(undefined),
+})
+vi.mock('@/composables/usePreguntasCuestionario', () => ({
+  CLAVE_PREGUNTAS: ['preguntas-cuestionario'],
+  useCrearPregunta: () => mutacion(crear as never),
+  useEditarPregunta: () => mutacion(editar as never),
+  useBorrarPregunta: () => mutacion(vi.fn<() => Promise<unknown>>() as never),
+  useAprobarPregunta: () => mutacion(aprobar as never),
+  useRechazarPregunta: () => mutacion(rechazar as never),
+}))
+vi.mock('@tanstack/vue-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn<() => Promise<void>>() }),
+}))
+vi.mock('@/lib/errores', () => ({ mostrarError: vi.fn<() => void>() }))
+
+const PreguntasCuestionario = (await import('@/components/fase/PreguntasCuestionario.vue')).default
+
+const pregunta = (id: number, estado: EstadoPregunta, extra: Partial<PreguntaCuestionario> = {}): PreguntaCuestionario => ({
+  id,
+  faseId: 5,
+  cicloId: 3,
+  cicloNombre: 'Ventas',
+  texto: `¿Pregunta ${id}?`,
+  estado,
+  motivoRechazo: estado === 'RECHAZADA' ? 'Muy general' : null,
+  revisadoPor: estado === 'PENDIENTE' ? null : 9,
+  revisadoPorNombre: estado === 'PENDIENTE' ? null : 'Bruno Gerente',
+  revisadoEn: estado === 'PENDIENTE' ? null : '2026-10-05T15:00:00Z',
+  creadoPor: 1,
+  creadoPorNombre: 'Ana Quispe',
+  creadoEn: '2026-10-05T10:00:00Z',
+  version: `v${id}`,
+  ...extra,
+})
+
+const lista = () => [pregunta(1, 'APROBADA'), pregunta(2, 'RECHAZADA'), pregunta(3, 'PENDIENTE')]
+
+let w: VueWrapper | null = null
+const montar = (props: Record<string, unknown> = {}) => {
+  w = mount(PreguntasCuestionario, {
+    props: { faseId: 5, ciclo: { id: 3, nombre: 'Ventas' }, preguntas: lista(), ...props },
+    attachTo: document.body,
+  })
+  return w
+}
+
+beforeEach(() => {
+  for (const fn of [crear, editar, aprobar, rechazar]) fn.mockReset().mockResolvedValue({})
+})
+afterEach(() => {
+  w?.unmount()
+  w = null
+})
+
+describe('PreguntasCuestionario', () => {
+  it('numera las preguntas, dice el estado en palabras, el resumen y quién revisó', () => {
+    const w = montar()
+    expect(w.find('[data-testid="resumen-preguntas"]').text()).toBe('1 aprobada · 1 rechazada · 1 pendiente')
+    const items = w.findAll('li.pregunta')
+    expect(items.map((i) => i.find('.pregunta-numero').text())).toEqual(['1', '2', '3'])
+    expect(items[0]!.text()).toContain('Aprobada')
+    expect(items[0]!.text()).toContain('Escrita por Ana Quispe el 05/10/2026')
+    expect(items[0]!.find('[data-testid="revision"]').text()).toContain('Aprobada por Bruno Gerente')
+    expect(items[0]!.find('.revision-avatar').text()).toBe('BG')
+    expect(items[2]!.text()).toContain('Pendiente')
+    expect(items[2]!.find('[data-testid="revision"]').exists()).toBe(false)
+    expect(items[2]!.text()).toContain('Espera la revisión de un gerente, un supervisor o el socio.')
+  })
+
+  it('la rechazada dice quién la rechazó y su motivo, para corregirla', () => {
+    const revision = montar().find('[data-testid="pregunta-2"] [data-testid="revision"]')
+    expect(revision.classes()).toContain('revision-RECHAZADA')
+    expect(revision.text()).toContain('Rechazada por Bruno Gerente')
+    expect(revision.find('[data-testid="motivo-rechazo"]').text()).toBe('Motivo: Muy general')
+  })
+
+  it('quien no revisa escribe y edita, pero no aprueba ni rechaza', () => {
+    const w = montar({ puedeRevisar: false })
+    expect(w.find('[data-testid="aprobar-pregunta"]').exists()).toBe(false)
+    expect(w.find('[data-testid="rechazar-pregunta"]').exists()).toBe(false)
+    expect(w.findAll('[data-testid="editar-pregunta"]')).toHaveLength(3)
+    expect(w.find('[data-testid="nueva-pregunta"]').exists()).toBe(true)
+  })
+
+  it('el revisor aprueba con la versión que leyó, y no se ofrece aprobar lo ya aprobado', async () => {
+    const w = montar({ puedeRevisar: true })
+    expect(w.find('[data-testid="pregunta-1"] [data-testid="aprobar-pregunta"]').exists()).toBe(false)
+    await w.find('[data-testid="pregunta-3"] [data-testid="aprobar-pregunta"]').trigger('click')
+    expect(aprobar).toHaveBeenCalledWith({ id: 3, version: 'v3' })
+  })
+
+  it('rechazar exige un motivo y lo manda con la versión', async () => {
+    const w = montar({ puedeRevisar: true })
+    await w.find('[data-testid="pregunta-3"] [data-testid="rechazar-pregunta"]').trigger('click')
+    await flushPromises()
+    const confirmar = document.body.querySelector<HTMLButtonElement>('[data-testid="confirmar-rechazo"]')!
+    confirmar.click()
+    await flushPromises()
+    expect(rechazar).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Escribe por qué se rechaza la pregunta.')
+
+    const motivo = document.body.querySelector<HTMLTextAreaElement>('#motivo-rechazo-3')!
+    motivo.value = '  Falta la frecuencia  '
+    motivo.dispatchEvent(new Event('input'))
+    confirmar.click()
+    await flushPromises()
+    expect(rechazar).toHaveBeenCalledWith({ id: 3, motivo: 'Falta la frecuencia', version: 'v3' })
+  })
+
+  it('agregar manda el ciclo y el texto sin espacios de más, y limpia el campo', async () => {
+    const w = montar()
+    const campo = w.find('[data-testid="nueva-pregunta"]')
+    await campo.setValue('  ¿Se concilian las ventas?  ')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(crear).toHaveBeenCalledWith({ cicloId: 3, texto: '¿Se concilian las ventas?' })
+    expect((campo.element as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('al editar una ya revisada avisa que vuelve a revisión, y guarda con la versión', async () => {
+    const w = montar()
+    await w.find('[data-testid="pregunta-1"] [data-testid="editar-pregunta"]').trigger('click')
+    expect(w.find('[data-testid="pregunta-1"]').text()).toContain('Si cambias el texto, la pregunta vuelve a revisión.')
+    await w.find('#editar-pregunta-1').setValue('¿Pregunta corregida?')
+    const guardar = w.find('[data-testid="pregunta-1"]').findAll('button').find((b) => b.text() === 'Guardar')!
+    await guardar.trigger('click')
+    expect(editar).toHaveBeenCalledWith({ id: 1, texto: '¿Pregunta corregida?', version: 'v1' })
+  })
+
+  it('bloqueada (sub-fase revisada o aprobada), solo se lee', () => {
+    const w = montar({ bloqueado: true, puedeRevisar: true })
+    expect(w.find('form').exists()).toBe(false)
+    expect(w.find('[data-testid="editar-pregunta"]').exists()).toBe(false)
+    expect(w.find('[data-testid="aprobar-pregunta"]').exists()).toBe(false)
+  })
+
+  it('sin preguntas, lo dice', () => {
+    expect(montar({ preguntas: [] }).text()).toContain('Todavía no hay preguntas en este ciclo.')
+  })
+})

@@ -15,6 +15,7 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
 import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
+import PreguntasCuestionario from '@/components/fase/PreguntasCuestionario.vue'
 import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
 import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
 import {
@@ -24,6 +25,8 @@ import {
   useBorrarCiclo,
 } from '@/composables/useCiclos'
 import { useEvidencias, useSubirEvidencia, useBorrarEvidencia } from '@/composables/useEvidencias'
+import { usePreguntasCuestionario } from '@/composables/usePreguntasCuestionario'
+import { preguntasPorCiclo, resumirPreguntas, textoResumen } from '@/lib/cuestionario'
 import { useIndiceFases } from '@/composables/useFases'
 import { useMiembros } from '@/composables/useProyectos'
 import { useAuthStore } from '@/stores/auth'
@@ -60,6 +63,8 @@ const props = defineProps<{
   contexto: 'CUESTIONARIO_CI' | 'FLUJOGRAMA'
   /** Fase aprobada: no se puede subir, borrar ni tocar el catálogo desde acá. */
   bloqueado?: boolean
+  /** Gerente, supervisor o socio: aprueban o rechazan las preguntas del cuestionario (3.1, B4). */
+  puedeRevisar?: boolean
 }>()
 
 const confirm = useConfirm()
@@ -121,6 +126,16 @@ function nombreDe(usuarioId: number): string {
 }
 
 const cargando = computed(() => ciclos.isPending.value || propias.isPending.value)
+
+/**
+ * Las preguntas del cuestionario (B4, backend V48): en la 3.1, cada ciclo con las suyas encima de sus archivos. Se
+ * piden las de toda la sub-fase de una vez y se reparten por ciclo. En la 3.2 se piden las de la 3.1 emparejada, sin
+ * mostrarlas: borrar un ciclo desde acá también las borra, y la confirmación tiene que decirlo.
+ */
+const faseDePreguntas = computed(() => (ES_CUESTIONARIO.value ? props.faseId : (fasePar.value?.id ?? 0)))
+const preguntas = usePreguntasCuestionario(faseDePreguntas, () => faseDePreguntas.value > 0)
+const preguntasDelCiclo = computed(() => preguntasPorCiclo(preguntas.data.value ?? []))
+const resumenPreguntas = computed(() => textoResumen(resumirPreguntas(preguntas.data.value ?? [])))
 
 // --- Subida ----------------------------------------------------------------
 
@@ -269,9 +284,14 @@ function confirmarBorradoCiclo(c: CicloConEstado) {
   const queda = archivos
     ? `Los ${archivos} archivo(s) de este ciclo no se borran: quedan sin ciclo y dejan de emparejarse. `
     : ''
+  // Las preguntas sí se borran con el ciclo (V48): sin ciclo no tienen dónde mostrarse.
+  const cuantas = preguntasDelCiclo.value.get(c.ciclo.id)?.length ?? 0
+  const sePierden = cuantas
+    ? `${cuantas === 1 ? 'Su pregunta del cuestionario' : `Sus ${cuantas} preguntas del cuestionario`} de la 3.1 ${cuantas === 1 ? 'se elimina' : 'se eliminan'} con el ciclo. `
+    : ''
   confirm.require({
     header: `Eliminar el ciclo "${c.ciclo.nombre}"`,
-    message: `${queda}El ciclo también desaparece de ${textos.value.nombrePar}, porque el catálogo es del proyecto.`,
+    message: `${sePierden}${queda}El ciclo también desaparece de ${textos.value.nombrePar}, porque el catálogo es del proyecto.`,
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { label: 'Eliminar ciclo', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
@@ -350,6 +370,7 @@ const ETIQUETA_ESTADO = computed(() => ({
           <template v-if="resumen.total">
             {{ resumen.completos }} de {{ resumen.total }}
             {{ resumen.total === 1 ? 'ciclo tiene' : 'ciclos tienen' }} cuestionario y flujograma.
+            <template v-if="ES_CUESTIONARIO && resumenPreguntas"> Preguntas: {{ resumenPreguntas }}.</template>
           </template>
           <template v-else>
             No hay ciclos de auditoría todavía. Crea uno para organizar estos archivos.
@@ -364,6 +385,12 @@ const ETIQUETA_ESTADO = computed(() => ({
         <Message v-if="errorArchivo" severity="error" :closable="false" size="small">
           {{ errorArchivo }}
         </Message>
+
+        <ErrorDeCarga
+          v-if="ES_CUESTIONARIO && preguntas.isError.value"
+          :consulta="preguntas"
+          mensaje="No se pudieron cargar las preguntas del cuestionario."
+        />
 
         <section
           v-for="c in resumen.ciclos"
@@ -418,6 +445,15 @@ const ETIQUETA_ESTADO = computed(() => ({
           >
             {{ c.ciclo.descripcion }}
           </p>
+
+          <PreguntasCuestionario
+            v-if="ES_CUESTIONARIO && preguntas.isSuccess.value"
+            :fase-id="faseId"
+            :ciclo="c.ciclo"
+            :preguntas="preguntasDelCiclo.get(c.ciclo.id) ?? []"
+            :bloqueado="bloqueado"
+            :puede-revisar="puedeRevisar"
+          />
 
           <div class="grid gap-4 @md:grid-cols-2">
             <!-- Lo de esta sub-fase: es lo único que se puede tocar desde acá. -->

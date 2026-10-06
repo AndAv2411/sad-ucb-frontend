@@ -201,3 +201,30 @@ describe('EncabezadoFase · botones arriba y abajo', () => {
   })
 })
 
+
+/** B4 (V48): las preguntas de la 3.1 sin resolver bloquean firmas; el encabezado deshabilita el botón y dice por qué. */
+describe('EncabezadoFase · firmas bloqueadas por el contenido', () => {
+  const bloqueos = {
+    preparar: null,
+    revisar: 'Quedan 2 preguntas del cuestionario sin aprobar: resuélvelas antes de marcar la sub-fase como revisada.',
+    aprobar: 'Quedan 2 preguntas del cuestionario sin aprobar: no se puede aprobar la sub-fase.',
+  }
+
+  it('deshabilita la firma que sigue y dice el motivo', () => {
+    const w = mount(EncabezadoFase, { props: { fase: PREPARADA, rol: 'GERENTE', bloqueosFirma: bloqueos } })
+    expect(boton(w, 'Revisado')?.attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="bloqueo-firma"]').text()).toContain('Quedan 2 preguntas del cuestionario sin aprobar')
+  })
+
+  it('una firma sin motivo sigue disponible', () => {
+    const w = mount(EncabezadoFase, { props: { fase: fase({}), rol: 'SENIOR', bloqueosFirma: bloqueos } })
+    expect(boton(w, 'Preparado')?.attributes('disabled')).toBeUndefined()
+    expect(w.find('[data-testid="bloqueo-firma"]').exists()).toBe(false)
+  })
+
+  it('el socio no aprueba con preguntas sin resolver', () => {
+    const w = mount(EncabezadoFase, { props: { fase: REVISADA, rol: 'SOCIO', bloqueosFirma: bloqueos } })
+    expect(boton(w, 'Aprobado')?.attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="bloqueo-firma"]').text()).toContain('no se puede aprobar')
+  })
+})

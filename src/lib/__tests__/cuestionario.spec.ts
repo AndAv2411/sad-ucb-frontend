@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import {
+  bloqueosDeFirma,
+  preguntasPorCiclo,
+  resumirPreguntas,
+  SIN_BLOQUEOS,
+  textoResumen,
+} from '@/lib/cuestionario'
+import type { EstadoPregunta, PreguntaCuestionario } from '@/api/preguntasCuestionario'
+
+/** Las preguntas del cuestionario de la 3.1 (B4, backend V48). */
+let siguiente = 1
+const pregunta = (estado: EstadoPregunta, cicloId = 1): PreguntaCuestionario => ({
+  id: siguiente++,
+  faseId: 5,
+  cicloId,
+  cicloNombre: cicloId === 1 ? 'Ventas' : 'Compras',
+  texto: '¿Pregunta?',
+  estado,
+  motivoRechazo: estado === 'RECHAZADA' ? 'Ambigua' : null,
+  revisadoPor: null,
+  revisadoPorNombre: null,
+  revisadoEn: null,
+  creadoPor: 1,
+  creadoPorNombre: 'Ana',
+  creadoEn: '2026-10-05T10:00:00Z',
+  version: '2026-10-05T10:00:00Z',
+})
+
+describe('resumen de las preguntas', () => {
+  it('cuenta cada estado y lo dice sin los que están en cero', () => {
+    const r = resumirPreguntas([pregunta('APROBADA'), pregunta('APROBADA'), pregunta('PENDIENTE')])
+    expect(r).toEqual({ total: 3, aprobadas: 2, rechazadas: 0, pendientes: 1 })
+    expect(textoResumen(r)).toBe('2 aprobadas · 1 pendiente')
+  })
+
+  it('en singular y en plural', () => {
+    expect(textoResumen(resumirPreguntas([pregunta('RECHAZADA'), pregunta('PENDIENTE'), pregunta('PENDIENTE')]))).toBe(
+      '1 rechazada · 2 pendientes',
+    )
+  })
+
+  it('sin preguntas, vacío', () => {
+    expect(textoResumen(resumirPreguntas([]))).toBe('')
+  })
+})
+
+describe('bloqueos de las firmas', () => {
+  it('sin preguntas, o todas aprobadas, no bloquea nada', () => {
+    expect(bloqueosDeFirma([])).toEqual(SIN_BLOQUEOS)
+    expect(bloqueosDeFirma([pregunta('APROBADA')])).toEqual(SIN_BLOQUEOS)
+  })
+
+  it('las pendientes dejan preparar, pero no revisar ni aprobar', () => {
+    const b = bloqueosDeFirma([pregunta('PENDIENTE'), pregunta('APROBADA')])
+    expect(b.preparar).toBeNull()
+    expect(b.revisar).toBe(
+      'Queda 1 pregunta del cuestionario sin aprobar: resuélvela antes de marcar la sub-fase como revisada.',
+    )
+    expect(b.aprobar).toContain('no se puede aprobar')
+  })
+
+  it('las rechazadas bloquean las tres', () => {
+    const b = bloqueosDeFirma([pregunta('RECHAZADA'), pregunta('RECHAZADA'), pregunta('PENDIENTE')])
+    expect(b.preparar).toBe(
+      'Hay 2 preguntas rechazadas en el cuestionario: corrígelas antes de marcar la sub-fase como preparada.',
+    )
+    expect(b.revisar).toContain('3 preguntas del cuestionario sin aprobar')
+    expect(b.aprobar).not.toBeNull()
+  })
+
+  it('una sola rechazada, en singular', () => {
+    expect(bloqueosDeFirma([pregunta('RECHAZADA')]).preparar).toContain('1 pregunta rechazada en el cuestionario: corrígela')
+  })
+})
+
+describe('preguntas por ciclo', () => {
+  it('agrupa por ciclo, en el orden en que llegan', () => {
+    const a = pregunta('APROBADA', 1)
+    const b = pregunta('PENDIENTE', 2)
+    const c = pregunta('PENDIENTE', 1)
+    const porCiclo = preguntasPorCiclo([a, b, c])
+    expect(porCiclo.get(1)).toEqual([a, c])
+    expect(porCiclo.get(2)).toEqual([b])
+    expect(porCiclo.get(3)).toBeUndefined()
+  })
+})

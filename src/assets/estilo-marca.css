@@ -3593,3 +3593,178 @@ details[open] > summary .chevron-desplegable .pi {
 .app-dark .tabla-poblacion .fila-coincide > td {
   background: color-mix(in srgb, var(--p-primary-400) 10%, transparent);
 }
+
+/*
+ * --- Preguntas del cuestionario de la 3.1 (`PreguntasCuestionario`, B4, V48) -------------------------------------
+ * Cada pregunta es una tarjeta numerada con un filo del color de su estado, que además va en palabras y con icono en la
+ * etiqueta. La que se acaba de revisar sella su etiqueta con un rebote (solo por acción del usuario, no al cargar).
+ */
+.preguntas-ciclo {
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--p-surface-100) 55%, var(--p-surface-0));
+}
+.pregunta {
+  --color-pregunta: var(--p-surface-400);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--p-surface-200);
+  border-left: 3px solid var(--color-pregunta);
+  border-radius: 0.625rem;
+  background: var(--p-surface-0);
+  animation: marca-entrar var(--movimiento-normal) var(--movimiento-curva);
+  transition: border-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.pregunta-APROBADA {
+  --color-pregunta: var(--p-green-600);
+}
+.pregunta-RECHAZADA {
+  --color-pregunta: var(--p-red-600);
+}
+.pregunta-numero {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-primary-800);
+  background: var(--p-primary-50);
+}
+.pregunta-texto {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--p-surface-900);
+}
+/* La firma de la revisión: quién aprobó o rechazó, cuándo y, si se rechazó, el motivo, en el color del estado. */
+.pregunta-revision {
+  --revision-fondo: var(--p-green-50);
+  --revision-borde: var(--p-green-200);
+  --revision-texto: var(--p-green-800);
+  --revision-avatar: var(--p-green-700);
+  display: flex;
+  align-self: flex-start;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 100%;
+  margin-top: 0.125rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.5rem;
+  border: 1px solid var(--revision-borde);
+  border-radius: 0.625rem;
+  background: var(--revision-fondo);
+  color: var(--revision-texto);
+}
+/* Aprobada es una sola línea: las iniciales, centradas con ella. */
+.pregunta-revision.revision-APROBADA {
+  align-items: center;
+}
+.pregunta-revision.revision-RECHAZADA {
+  --revision-fondo: var(--p-red-50);
+  --revision-borde: var(--p-red-200);
+  --revision-texto: var(--p-red-800);
+  --revision-avatar: var(--p-red-700);
+}
+.revision-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--p-surface-0);
+  background: var(--revision-avatar);
+  box-shadow: 0 0 0 2px var(--p-surface-0);
+}
+/* En un ciclo angosto (el teléfono), las iniciales se quitan: el nombre ya está escrito y el motivo necesita el ancho. */
+@container (max-width: 28rem) {
+  .revision-avatar {
+    display: none;
+  }
+}
+.revision-firma {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.revision-firma .pi {
+  font-size: 0.75rem;
+}
+.revision-fecha {
+  font-variant-numeric: tabular-nums;
+}
+.revision-motivo {
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--revision-borde);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pregunta-citada {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--p-surface-300);
+  font-size: 0.875rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--p-surface-800);
+}
+.pregunta-sello :is(.p-tag, .revision-avatar) {
+  animation: marca-rebote var(--movimiento-normal) var(--movimiento-curva);
+}
+.app-dark .preguntas-ciclo {
+  background: color-mix(in srgb, var(--p-surface-800) 50%, var(--p-surface-900));
+}
+.app-dark .pregunta {
+  --color-pregunta: var(--p-surface-500);
+  border-color: var(--p-surface-700);
+  border-left-color: var(--color-pregunta);
+  background: var(--p-surface-900);
+}
+.app-dark .pregunta-APROBADA {
+  --color-pregunta: var(--p-green-400);
+}
+.app-dark .pregunta-RECHAZADA {
+  --color-pregunta: var(--p-red-400);
+}
+.app-dark .pregunta-numero {
+  color: var(--p-primary-100);
+  background: color-mix(in srgb, var(--p-primary-400) 22%, transparent);
+}
+.app-dark .pregunta-texto {
+  color: var(--p-surface-0);
+}
+.app-dark .pregunta-revision {
+  --revision-fondo: color-mix(in srgb, var(--p-green-500) 12%, var(--p-surface-900));
+  --revision-borde: color-mix(in srgb, var(--p-green-400) 35%, transparent);
+  --revision-texto: var(--p-green-200);
+  --revision-avatar: var(--p-green-400);
+}
+.app-dark .pregunta-revision.revision-RECHAZADA {
+  --revision-fondo: color-mix(in srgb, var(--p-red-500) 14%, var(--p-surface-900));
+  --revision-borde: color-mix(in srgb, var(--p-red-400) 35%, transparent);
+  --revision-texto: var(--p-red-200);
+  --revision-avatar: var(--p-red-400);
+}
+.app-dark .revision-avatar {
+  color: var(--p-surface-950);
+  box-shadow: 0 0 0 2px var(--p-surface-900);
+}
+.app-dark .pregunta-citada {
+  border-left-color: var(--p-surface-600);
+  color: var(--p-surface-100);
+}

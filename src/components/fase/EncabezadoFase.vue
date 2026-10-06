@@ -22,6 +22,7 @@ import { etiquetaEstadoFase, type RolProyecto } from '@/types/domain'
 import type { Fase, FaseHistorial } from '@/api/fases'
 import type { ConfirmacionPreparar } from '@/lib/mpa'
 import type { ResultadoGuardarPendientes } from '@/composables/useCambiosSinGuardar'
+import type { BloqueosDeFirma } from '@/lib/cuestionario'
 
 /**
  * Encabezado de estado que comparten TODAS las pantallas de contenido de fase
@@ -66,6 +67,11 @@ const props = defineProps<{
    * se queda, para no tener que bajar al pie (pedido de los clientes, el mismo día). Sin esto, solo la del encabezado.
    */
   destinoAcciones?: string
+  /**
+   * Por qué el contenido no deja dar una firma todavía (B4: las preguntas de la 3.1). Con un motivo, ese botón queda
+   * deshabilitado y el motivo se dice debajo. El backend lo vuelve a comprobar (409 «Firma bloqueada»).
+   */
+  bloqueosFirma?: BloqueosDeFirma | null
 }>()
 
 const ubicacionesAcciones = computed(() =>
@@ -88,14 +94,28 @@ const soloLecturaPorAdministracion = computed(() => permisos.soloLecturaPorAdmin
 // Cada botón: el estado lo ofrece (`transiciones`) y el rol lo permite (`permisos`).
 const transiciones = computed(() => transicionesDisponibles(estado.value))
 const puedePrepararAhora = computed(
-  () => permisos.puedePreparar.value && transiciones.value.preparar,
+  () => permisos.puedePreparar.value && transiciones.value.preparar && !props.bloqueosFirma?.preparar,
 )
 const puedeRetirarAhora = computed(() => permisos.puedePreparar.value && transiciones.value.retirar)
-const puedeRevisarAhora = computed(() => permisos.puedeRevisar.value && transiciones.value.revisar)
+const puedeRevisarAhora = computed(
+  () => permisos.puedeRevisar.value && transiciones.value.revisar && !props.bloqueosFirma?.revisar,
+)
 const puedeDeshacerRevisionAhora = computed(
   () => permisos.puedeRevisar.value && transiciones.value.deshacerRevision,
 )
-const puedeAprobarAhora = computed(() => permisos.puedeAprobar.value && transiciones.value.aprobar)
+const puedeAprobarAhora = computed(
+  () => permisos.puedeAprobar.value && transiciones.value.aprobar && !props.bloqueosFirma?.aprobar,
+)
+
+/** El motivo de la firma que sigue en el estado actual, si el contenido la bloquea. */
+const motivoBloqueo = computed(() => {
+  const b = props.bloqueosFirma
+  if (!b || soloLecturaPorAdministracion.value) return null
+  if (transiciones.value.preparar) return b.preparar
+  if (transiciones.value.revisar) return b.revisar
+  if (transiciones.value.aprobar) return b.aprobar
+  return null
+})
 const puedeObservarAhora = computed(
   () => permisos.puedeObservar.value && transiciones.value.observar,
 )
@@ -460,6 +480,17 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
           </div>
         </Teleport>
       </div>
+
+      <Message
+        v-if="motivoBloqueo"
+        severity="warn"
+        class="mt-4"
+        :closable="false"
+        icon="pi pi-lock"
+        data-testid="bloqueo-firma"
+      >
+        {{ motivoBloqueo }}
+      </Message>
 
       <Message v-if="aprobada" severity="success" class="mt-4" :closable="false">
         Aprobada por {{ fase.aprobadoPorNombre ?? 'el socio' }} el

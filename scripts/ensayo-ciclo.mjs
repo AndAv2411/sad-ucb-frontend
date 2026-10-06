@@ -345,6 +345,34 @@ try {
   r = await llamar(E, 'GET', `/proyectos/${P}/evidencias`, { params: { cicloId: ciclo } })
   ok('3.x cuestionario y flujograma emparejados por ciclo', r.data?.length === 2, det(r))
 
+  // Preguntas del cuestionario de la 3.1 (B4, V48): las escribe el equipo, las revisa el gerente, y bloquean firmas.
+  r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario`, {
+    json: { cicloId: ciclo, texto: '¿Se concilian las ventas?' },
+  })
+  ok('3.1 pregunta nueva queda pendiente', r.status === 201 && r.data?.estado === 'PENDIENTE', det(r))
+  let pregunta = r.data
+  r = await llamar(E, 'POST', `/preguntas-cuestionario/${pregunta.id}/aprobar`, { json: { version: pregunta.version } })
+  ok('3.1 el senior no revisa preguntas (403)', r.status === 403, det(r))
+  r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/rechazar`, { json: { version: pregunta.version } })
+  ok('3.1 rechazar sin motivo → 400', r.status === 400, det(r))
+  r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/rechazar`, {
+    json: { motivo: 'Falta la frecuencia', version: pregunta.version },
+  })
+  ok('3.1 el gerente la rechaza con motivo', r.data?.estado === 'RECHAZADA', det(r))
+  pregunta = r.data
+  r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preparar`)
+  ok('3.1 con una rechazada no se prepara (409 «Firma bloqueada»)', r.status === 409 && r.data?.title === 'Firma bloqueada', det(r))
+  const versionVieja = pregunta.version
+  r = await llamar(E, 'PUT', `/preguntas-cuestionario/${pregunta.id}`, {
+    json: { texto: '¿Se concilian las ventas cada mes?', version: pregunta.version },
+  })
+  ok('3.1 corregirla la devuelve a pendiente', r.data?.estado === 'PENDIENTE' && r.data?.motivoRechazo === null, det(r))
+  pregunta = r.data
+  r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/aprobar`, { json: { version: versionVieja } })
+  ok('3.1 aprobar con una versión vieja → 409', r.status === 409, det(r))
+  r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/aprobar`, { json: { version: pregunta.version } })
+  ok('3.1 el gerente la aprueba', r.data?.estado === 'APROBADA' && r.data?.revisadoPorNombre != null, det(r))
+
   r = await llamar(E, 'PUT', `/fases/${fases['4.1']}/materialidad`, {
     json: {
       empresaPie: false,
