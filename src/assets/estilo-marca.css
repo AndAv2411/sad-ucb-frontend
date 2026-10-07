@@ -3951,6 +3951,40 @@ details[open] > summary .chevron-desplegable .pi {
 .app-dark .nota-formulario {
   background: color-mix(in srgb, var(--p-surface-800) 50%, var(--p-surface-900));
 }
+/* La devolución vigente (V51): resaltada, para que quien tiene la tarea sepa qué corregir. */
+.nota-devuelta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--p-orange-900);
+  background: var(--p-orange-50);
+  border: 1px solid var(--p-orange-200);
+}
+.nota-motivo {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.nota-historial {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding-left: 0.625rem;
+  border-left: 2px solid var(--p-surface-200);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  color: var(--p-surface-600);
+}
+.app-dark .nota-devuelta {
+  color: var(--p-orange-100);
+  background: color-mix(in srgb, var(--p-orange-500) 14%, var(--p-surface-900));
+  border-color: color-mix(in srgb, var(--p-orange-400) 40%, var(--p-surface-900));
+}
+.app-dark .nota-historial {
+  border-left-color: var(--p-surface-700);
+  color: var(--p-surface-300);
+}
 
 /*
  * El botón «Notas» de la sub-fase (`NotasSubfase`, pedido del autor del 2026-10-06: que llame más la atención). Arriba a

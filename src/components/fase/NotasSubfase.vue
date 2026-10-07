@@ -13,9 +13,11 @@ import {
   CLAVE_NOTAS,
   useBorrarNota,
   useCrearNota,
+  useDevolverNota,
   useEditarNota,
   useMarcarNotaLista,
   useNotasDeFase,
+  useReasignarNota,
 } from '@/composables/useNotas'
 import { useMiembros } from '@/composables/useProyectos'
 import { useHoy } from '@/composables/useHoy'
@@ -23,7 +25,14 @@ import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
 import { aFechaIso, deFechaIso, errorFechaFueraDeRango, PISO_FECHAS, techoFechas } from '@/lib/fecha'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
-import { deQuienParaQuien, pendientesParaMi, separarNotas, vencimiento } from '@/lib/notas'
+import {
+  deQuienParaQuien,
+  devolucionVigente,
+  pendientesParaMi,
+  separarNotas,
+  textoEvento,
+  vencimiento,
+} from '@/lib/notas'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
 import { MAX_TEXTO_LARGO } from '@/schemas/limites'
 import { ETIQUETA_ROL_PROYECTO } from '@/types/domain'
@@ -36,6 +45,10 @@ import type { Nota } from '@/api/notas'
  * Una nota es para un miembro del proyecto o para uno mismo, con fecha límite opcional; **solo la ven quien la escribe
  * y quien la recibe**. Quien la escribe la edita o la borra; quien la recibe la marca como lista. No son contenido: se
  * pueden escribir y marcar también con la sub-fase revisada o aprobada (decisión del autor, 2026-10-06).
+ *
+ * Quien la escribió además puede **devolverla** si la marcaron como lista (vuelve a «Pendiente», con motivo
+ * obligatorio, y opcionalmente a otra persona) o **reasignarla** a otro miembro (V51). Quien la recibe no la rechaza.
+ * Cada vuelta queda en el historial de la nota; la devolución vigente se muestra resaltada, con su motivo.
  */
 const props = defineProps<{
   faseId: number
@@ -54,6 +67,8 @@ const crear = useCrearNota(() => props.faseId)
 const editar = useEditarNota()
 const borrar = useBorrarNota()
 const marcar = useMarcarNotaLista()
+const devolver = useDevolverNota()
+const reasignar = useReasignarNota()
 
 const pendientes = computed(() => pendientesParaMi(notas.data.value ?? []))
 /** Empieza con lo que dice el botón (WCAG 2.5.3: quien lo maneja por voz dice «Notas para ti»), y en singular con una. */
@@ -177,6 +192,72 @@ async function alternarLista(n: Nota) {
   } catch (e) {
     mostrarError(e)
   }
+}
+
+// --- Devolver y reasignar (V51, solo quien la escribió) --------------------
+
+const cambio = reactive<{
+  notaId: number | null
+  modo: 'devolver' | 'reasignar'
+  destinatarioId: number | null
+  motivo: string
+  error: string
+}>({ notaId: null, modo: 'devolver', destinatarioId: null, motivo: '', error: '' })
+
+/** Al reasignar no se ofrece quien ya la tiene; al devolver sí, y es lo que viene elegido. */
+const opcionesCambio = computed(() => {
+  const nota = notas.data.value?.find((n) => n.id === cambio.notaId)
+  if (!nota || cambio.modo === 'devolver') return destinatarios.value
+  return destinatarios.value.filter((d) => d.id !== nota.destinatarioId)
+})
+
+async function abrirCambio(n: Nota, modo: 'devolver' | 'reasignar') {
+  enEdicion.value = null
+  Object.assign(cambio, {
+    notaId: n.id,
+    modo,
+    destinatarioId: modo === 'devolver' ? n.destinatarioId : null,
+    motivo: '',
+    error: '',
+  })
+  await nextTick()
+  document.getElementById(modo === 'devolver' ? `nota-motivo-${n.id}` : `nota-cambio-para-${n.id}`)?.focus()
+}
+
+async function confirmarCambio(n: Nota) {
+  const motivo = cambio.motivo.trim()
+  if (cambio.modo === 'devolver' && !motivo) {
+    cambio.error = 'Escribe por qué la devuelves.'
+    return
+  }
+  if (cambio.modo === 'reasignar' && cambio.destinatarioId == null) {
+    cambio.error = 'Elige a quién se la pasas.'
+    return
+  }
+  cambio.error = ''
+  try {
+    if (cambio.modo === 'devolver') {
+      await devolver.mutateAsync({ id: n.id, motivo, destinatarioId: cambio.destinatarioId, version: n.version })
+      toastExito('Tarea devuelta.')
+    } else {
+      await reasignar.mutateAsync({ id: n.id, destinatarioId: cambio.destinatarioId!, motivo: motivo || null, version: n.version })
+      toastExito('Tarea reasignada.')
+    }
+    cambio.notaId = null
+  } catch (e) {
+    if (esConflictoDeEdicion(e)) {
+      toastAdvertencia('La nota cambió mientras tanto: se volvió a cargar. Revisa y vuelve a intentarlo.', 'Conflicto de edición')
+      cambio.notaId = null
+      void qc.invalidateQueries({ queryKey: CLAVE_NOTAS })
+      return
+    }
+    cambio.error = mensajeError(e)
+  }
+}
+
+/** El historial sin la devolución vigente, que ya va resaltada arriba. */
+function historialRestante(n: Nota) {
+  return devolucionVigente(n) ? n.historial.slice(0, -1) : n.historial
 }
 </script>
 
@@ -340,7 +421,69 @@ async function alternarLista(n: Nota) {
             </template>
             <p v-else class="nota-texto">{{ n.texto }}</p>
 
-            <div v-if="enEdicion !== n.id" class="flex flex-wrap items-center justify-end gap-1">
+            <div v-if="devolucionVigente(n)" class="nota-devuelta" data-testid="devolucion-vigente">
+              <p class="text-xs font-semibold">
+                <i class="pi pi-undo mr-1 text-[0.7rem]" aria-hidden="true" />{{ textoEvento(devolucionVigente(n)!) }}
+              </p>
+              <p class="text-sm nota-motivo">{{ devolucionVigente(n)!.motivo }}</p>
+            </div>
+
+            <ul v-if="historialRestante(n).length" class="nota-historial" aria-label="Historial de la tarea" data-testid="historial">
+              <!-- clave-por-posicion: el historial solo crece al final y es de solo lectura. -->
+              <li v-for="(e, i) in historialRestante(n)" :key="i">
+                {{ textoEvento(e) }}<template v-if="e.motivo">: «{{ e.motivo }}»</template>
+              </li>
+            </ul>
+
+            <form
+              v-if="cambio.notaId === n.id"
+              class="nota-formulario flex flex-col gap-2"
+              :data-testid="`form-${cambio.modo}`"
+              @submit.prevent="confirmarCambio(n)"
+              @keydown.esc.stop.prevent="cambio.notaId = null"
+            >
+              <Message v-if="cambio.error" severity="error" size="small" :closable="false">{{ cambio.error }}</Message>
+              <div class="flex flex-col gap-1">
+                <label :for="`nota-cambio-para-${n.id}`" class="text-xs font-medium">
+                  {{ cambio.modo === 'devolver' ? 'Se la devuelves a' : 'Pasársela a' }}
+                </label>
+                <Select
+                  v-model="cambio.destinatarioId"
+                  :input-id="`nota-cambio-para-${n.id}`"
+                  :options="opcionesCambio"
+                  option-label="etiqueta"
+                  option-value="id"
+                  placeholder="Elige a quién"
+                  fluid
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label :for="`nota-motivo-${n.id}`" class="text-xs font-medium">
+                  {{ cambio.modo === 'devolver' ? 'Motivo' : 'Motivo (opcional)' }}
+                </label>
+                <Textarea
+                  :id="`nota-motivo-${n.id}`"
+                  v-model="cambio.motivo"
+                  rows="2"
+                  auto-resize
+                  fluid
+                  :maxlength="MAX_TEXTO_LARGO"
+                />
+              </div>
+              <div class="flex flex-wrap justify-end gap-2">
+                <Button label="Cancelar" size="small" text severity="secondary" @click="cambio.notaId = null" />
+                <Button
+                  type="submit"
+                  :label="cambio.modo === 'devolver' ? 'Devolver' : 'Reasignar'"
+                  :icon="cambio.modo === 'devolver' ? 'pi pi-undo' : 'pi pi-arrow-right-arrow-left'"
+                  size="small"
+                  :loading="devolver.isPending.value || reasignar.isPending.value"
+                  data-testid="confirmar-cambio"
+                />
+              </div>
+            </form>
+
+            <div v-if="enEdicion !== n.id && cambio.notaId !== n.id" class="flex flex-wrap items-center justify-end gap-1">
               <Button
                 v-if="n.paraMi"
                 :label="n.lista ? 'Reabrir' : 'Marcar como lista'"
@@ -352,6 +495,28 @@ async function alternarLista(n: Nota) {
                 :loading="marcar.isPending.value && marcar.variables.value?.id === n.id"
                 data-testid="marcar-lista"
                 @click="alternarLista(n)"
+              />
+              <Button
+                v-if="n.escritaPorMi && !n.paraMi && n.lista"
+                label="Devolver"
+                icon="pi pi-undo"
+                size="small"
+                severity="warn"
+                outlined
+                data-testid="devolver"
+                @click="abrirCambio(n, 'devolver')"
+              />
+              <Button
+                v-if="n.escritaPorMi && !n.lista"
+                icon="pi pi-arrow-right-arrow-left"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                aria-label="Reasignar la tarea"
+                v-tooltip.top="'Reasignar'"
+                data-testid="reasignar"
+                @click="abrirCambio(n, 'reasignar')"
               />
               <Button
                 v-if="n.escritaPorMi && !n.lista"

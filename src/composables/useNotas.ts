@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   borrarNota,
   crearNota,
+  devolverNota,
   editarNota,
   listarNotas,
   marcarNotaLista,
   misTareas,
+  reasignarNota,
   type NotaNueva,
 } from '@/api/notas'
 import { useHoy } from '@/composables/useHoy'
@@ -72,6 +74,26 @@ export function useMarcarNotaLista() {
   const invalidar = useInvalidar()
   return useMutation({
     mutationFn: ({ id, lista }: { id: number; lista: boolean }) => marcarNotaLista(id, lista),
+    onSuccess: invalidar,
+  })
+}
+
+/** Devolver una tarea lista (V51): vuelve a «Pendiente» con motivo; opcionalmente, a otra persona. */
+export function useDevolverNota() {
+  const invalidar = useInvalidar()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: number; motivo: string; destinatarioId?: number | null; version: string }) =>
+      devolverNota(id, body),
+    onSuccess: invalidar,
+  })
+}
+
+/** Reasignar una tarea a otro miembro (V51). */
+export function useReasignarNota() {
+  const invalidar = useInvalidar()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: number; destinatarioId: number; motivo?: string | null; version: string }) =>
+      reasignarNota(id, body),
     onSuccess: invalidar,
   })
 }

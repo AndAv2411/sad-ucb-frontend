@@ -9,7 +9,7 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
 import { useMarcarNotaLista, useMisTareas } from '@/composables/useNotas'
 import { useHoy } from '@/composables/useHoy'
 import { mostrarError } from '@/lib/errores'
-import { vencimiento } from '@/lib/notas'
+import { devolucionVigente, vencimiento } from '@/lib/notas'
 import { toastExito } from '@/lib/toast'
 import type { Nota } from '@/api/notas'
 
@@ -78,6 +78,9 @@ async function marcarLista(t: Nota) {
               <p class="mt-0.5 text-xs texto-secundario">
                 {{ t.proyectoNombre }} · {{ t.faseCodigo }} {{ t.faseNombre
                 }}<template v-if="!t.escritaPorMi"> · de {{ t.autorNombre }}</template>
+              </p>
+              <p v-if="devolucionVigente(t)" class="nota-devuelta mt-1 text-xs" data-testid="devuelta">
+                <span class="font-semibold"><i class="pi pi-undo mr-1 text-[0.7rem]" aria-hidden="true" />Devuelta:</span> <span class="nota-motivo">{{ devolucionVigente(t)!.motivo }}</span>
               </p>
               <p v-if="vencimiento(t, hoyLocal)" class="nota-vence mt-1" data-testid="vence">
                 <i class="pi pi-calendar mr-1 text-[0.7rem]" aria-hidden="true" />{{ vencimiento(t, hoyLocal)!.texto }}

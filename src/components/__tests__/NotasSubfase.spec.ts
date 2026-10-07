@@ -12,6 +12,8 @@ const notas = ref<Nota[]>([])
 const crear = vi.fn<(body: unknown) => Promise<unknown>>()
 const marcar = vi.fn<(v: { id: number; lista: boolean }) => Promise<unknown>>()
 const editar = vi.fn<(v: unknown) => Promise<unknown>>()
+const devolver = vi.fn<(v: unknown) => Promise<unknown>>()
+const reasignar = vi.fn<(v: unknown) => Promise<unknown>>()
 const invalidar = vi.fn<(filtro: unknown) => Promise<void>>()
 const advertir = vi.fn<(detalle: string, titulo?: string) => void>()
 const mutacion = (fn: (v: never) => Promise<unknown>) => ({ mutateAsync: fn, isPending: ref(false), variables: ref(undefined) })
@@ -22,12 +24,15 @@ vi.mock('@/composables/useNotas', () => ({
   CLAVE_NOTAS: ['notas'],
   useBorrarNota: () => mutacion(vi.fn<() => Promise<unknown>>() as never),
   useMarcarNotaLista: () => mutacion(marcar as never),
+  useDevolverNota: () => mutacion(devolver as never),
+  useReasignarNota: () => mutacion(reasignar as never),
 }))
 vi.mock('@/composables/useProyectos', () => ({
   useMiembros: () => ({
     data: ref([
       { usuarioId: 1, nombre: 'Ana Quispe', email: 'a@ucb.edu.bo', rol: 'SENIOR' },
       { usuarioId: 2, nombre: 'Bruno Gerente', email: 'b@ucb.edu.bo', rol: 'GERENTE' },
+      { usuarioId: 3, nombre: 'Carla Socia', email: 'c@ucb.edu.bo', rol: 'SOCIO' },
     ]),
   }),
 }))
@@ -60,6 +65,7 @@ const nota = (extra: Partial<Nota> = {}): Nota => ({
   proyectoNombre: null,
   faseCodigo: null,
   faseNombre: null,
+  historial: [],
   ...extra,
 })
 
@@ -90,6 +96,8 @@ beforeEach(() => {
   invalidar.mockReset().mockResolvedValue()
   advertir.mockReset()
   marcar.mockReset().mockResolvedValue({})
+  devolver.mockReset().mockResolvedValue({})
+  reasignar.mockReset().mockResolvedValue({})
 })
 afterEach(() => {
   w?.unmount()
@@ -176,6 +184,72 @@ describe('NotasSubfase', () => {
     await flushPromises()
     expect(enDialogo('#nota-editar-31')).toBeNull()
     expect(enDialogo('[data-testid="form-nota"]')).not.toBeNull()
+  })
+
+  /** V51: solo quien la escribió, y «Devolver» solo si se la marcaron como lista. */
+  it('quien la escribió devuelve una tarea lista, con motivo obligatorio', async () => {
+    notas.value = [
+      nota({ id: 40, escritaPorMi: true, paraMi: false, destinatarioId: 2, destinatarioNombre: 'Bruno Gerente', lista: true, version: 'v7' }),
+      nota({ id: 41, lista: true }),
+      nota({ id: 42, escritaPorMi: true, paraMi: true, lista: true }),
+    ]
+    await montarYAbrir()
+    expect(enDialogo('[data-testid="nota-41"] [data-testid="devolver"]')).toBeNull()
+    expect(enDialogo('[data-testid="nota-42"] [data-testid="devolver"]')).toBeNull()
+
+    enDialogo('[data-testid="nota-40"] [data-testid="devolver"]')!.click()
+    await flushPromises()
+    enDialogo('[data-testid="confirmar-cambio"]')!.click()
+    await flushPromises()
+    expect(devolver).not.toHaveBeenCalled()
+    expect(enDialogo('[data-testid="form-devolver"]')?.textContent).toContain('Escribe por qué la devuelves.')
+
+    const motivo = enDialogo('#nota-motivo-40') as HTMLTextAreaElement
+    motivo.value = ' Falta la circular de la ASFI '
+    motivo.dispatchEvent(new Event('input'))
+    enDialogo('[data-testid="confirmar-cambio"]')!.click()
+    await flushPromises()
+    expect(devolver).toHaveBeenCalledWith({ id: 40, motivo: 'Falta la circular de la ASFI', destinatarioId: 2, version: 'v7' })
+    expect(enDialogo('[data-testid="form-devolver"]')).toBeNull()
+  })
+
+  it('reasignar no ofrece a quien ya la tiene, y sin elegir a nadie no se manda', async () => {
+    notas.value = [nota({ id: 50, escritaPorMi: true, paraMi: false, destinatarioId: 2, destinatarioNombre: 'Bruno Gerente' })]
+    await montarYAbrir()
+    expect(enDialogo('[data-testid="nota-50"] [data-testid="devolver"]')).toBeNull()
+    enDialogo('[data-testid="nota-50"] [data-testid="reasignar"]')!.click()
+    await flushPromises()
+    enDialogo('[data-testid="confirmar-cambio"]')!.click()
+    await flushPromises()
+    expect(reasignar).not.toHaveBeenCalled()
+    expect(enDialogo('[data-testid="form-reasignar"]')?.textContent).toContain('Elige a quién se la pasas.')
+
+    const select = w!.findAllComponents({ name: 'Select' }).find((c) => c.props('inputId') === 'nota-cambio-para-50')!
+    expect((select.props('options') as { id: number }[]).map((o) => o.id)).toEqual([1, 3])
+    select.vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    enDialogo('[data-testid="confirmar-cambio"]')!.click()
+    await flushPromises()
+    expect(reasignar).toHaveBeenCalledWith({ id: 50, destinatarioId: 3, motivo: null, version: 'v1' })
+  })
+
+  it('la devolución vigente va resaltada con su motivo, y las vueltas anteriores en el historial', async () => {
+    notas.value = [
+      nota({
+        id: 60,
+        historial: [
+          { tipo: 'REASIGNADA', motivo: null, deNombre: 'Carla Socia', aNombre: 'Ana Quispe', actorNombre: 'Bruno Gerente', creadoEn: '2026-10-05T16:00:00Z' },
+          { tipo: 'DEVUELTA', motivo: 'Falta la ASFI', deNombre: 'Ana Quispe', aNombre: 'Ana Quispe', actorNombre: 'Bruno Gerente', creadoEn: '2026-10-06T16:00:00Z' },
+        ],
+      }),
+    ]
+    await montarYAbrir()
+    const vigente = enDialogo('[data-testid="nota-60"] [data-testid="devolucion-vigente"]')!
+    expect(vigente.textContent).toContain('Devuelta por Bruno Gerente el 06/10/2026')
+    expect(vigente.textContent).toContain('Falta la ASFI')
+    const historial = enDialogo('[data-testid="nota-60"] [data-testid="historial"]')!
+    expect(historial.querySelectorAll('li')).toHaveLength(1)
+    expect(historial.textContent).toContain('Reasignada por Bruno Gerente de Carla Socia a Ana Quispe el 05/10/2026')
   })
 
   it('sin notas, lo dice', async () => {

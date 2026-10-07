@@ -392,6 +392,31 @@ try {
   r = await llamar(E, 'GET', '/notas/mias')
   ok('ya no está en «Mis tareas»', !r.data?.some((n) => n.id === notaId), det(r))
 
+  // Devolver y reasignar (V51): solo quien la escribió; devolver exige motivo y vuelve a «Pendiente».
+  r = await llamar(E, 'GET', `/fases/${fases['3.1']}/notas`)
+  let versionNota = r.data?.find((n) => n.id === notaId)?.version
+  r = await llamar(E, 'POST', `/notas/${notaId}/devolver`, { json: { motivo: 'No', version: versionNota } })
+  ok('quien la recibió no la devuelve (403)', r.status === 403, det(r))
+  r = await llamar(D, 'POST', `/notas/${notaId}/devolver`, { json: { motivo: ' ', version: versionNota } })
+  ok('devolver sin motivo → 400', r.status === 400, det(r))
+  r = await llamar(D, 'POST', `/notas/${notaId}/devolver`, {
+    json: { motivo: 'Falta la pregunta de devoluciones', version: versionNota },
+  })
+  ok(
+    'el gerente la devuelve: pendiente otra vez, con el motivo en el historial',
+    r.data?.lista === false && r.data?.historial?.[0]?.motivo === 'Falta la pregunta de devoluciones',
+    det(r),
+  )
+  versionNota = r.data?.version
+  r = await llamar(E, 'GET', '/notas/mias')
+  ok('vuelve a «Mis tareas» del senior', r.data?.some((n) => n.id === notaId && n.historial?.length === 1), det(r))
+  r = await llamar(D, 'POST', `/notas/${notaId}/reasignar`, { json: { destinatarioId: socioId, version: versionNota } })
+  ok('el gerente la reasigna al socio', r.data?.destinatarioId === socioId && r.data?.historial?.length === 2, det(r))
+  r = await llamar(E, 'GET', `/fases/${fases['3.1']}/notas`)
+  ok('el senior deja de verla', r.status === 200 && !r.data?.some((n) => n.id === notaId), det(r))
+  r = await llamar(S, 'GET', '/notas/mias')
+  ok('está en «Mis tareas» del socio', r.data?.some((n) => n.id === notaId), det(r))
+
   r = await llamar(E, 'PUT', `/fases/${fases['4.1']}/materialidad`, {
     json: {
       empresaPie: false,

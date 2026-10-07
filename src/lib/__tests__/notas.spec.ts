@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   contarTareasPor,
   deQuienParaQuien,
+  devolucionVigente,
   pendientesParaMi,
   separarNotas,
   textoConteoTareas,
+  textoEvento,
   vencimiento,
 } from '@/lib/notas'
-import type { Nota } from '@/api/notas'
+import type { Nota, NotaEvento } from '@/api/notas'
 
 /** Notas y tareas por sub-fase (B5, V49). */
 const HOY = new Date(2026, 9, 6)
@@ -31,6 +33,7 @@ const nota = (extra: Partial<Nota> = {}): Nota => ({
   proyectoNombre: null,
   faseCodigo: null,
   faseNombre: null,
+  historial: [],
   ...extra,
 })
 
@@ -100,5 +103,38 @@ describe('contarTareasPor', () => {
     expect(textoConteoTareas({ total: 1, vencidas: 0 })).toBe('1 tarea')
     expect(textoConteoTareas({ total: 3, vencidas: 1 })).toBe('3 tareas · 1 vencida')
     expect(textoConteoTareas({ total: 4, vencidas: 2 })).toBe('4 tareas · 2 vencidas')
+  })
+})
+
+/** Devolver y reasignar (V51). Las horas, a mediodía: la fecha no cambia con la zona (la CI corre en UTC). */
+const evento = (extra: Partial<NotaEvento> = {}): NotaEvento => ({
+  tipo: 'DEVUELTA',
+  motivo: 'Falta la ASFI',
+  deNombre: 'Bruno Gerente',
+  aNombre: 'Bruno Gerente',
+  actorNombre: 'Ana Quispe',
+  creadoEn: '2026-10-06T16:00:00Z',
+  ...extra,
+})
+
+describe('textoEvento', () => {
+  it('devuelta, devuelta y pasada, y reasignada', () => {
+    expect(textoEvento(evento())).toBe('Devuelta por Ana Quispe el 06/10/2026')
+    expect(textoEvento(evento({ aNombre: 'Carla Socia' }))).toBe(
+      'Devuelta por Ana Quispe y pasada de Bruno Gerente a Carla Socia el 06/10/2026',
+    )
+    expect(textoEvento(evento({ tipo: 'REASIGNADA', aNombre: 'Carla Socia' }))).toBe(
+      'Reasignada por Ana Quispe de Bruno Gerente a Carla Socia el 06/10/2026',
+    )
+  })
+})
+
+describe('devolucionVigente', () => {
+  it('la última vuelta, si fue una devolución y la tarea sigue pendiente', () => {
+    const devuelta = evento()
+    expect(devolucionVigente(nota({ historial: [devuelta] }))).toBe(devuelta)
+    expect(devolucionVigente(nota({ historial: [devuelta], lista: true }))).toBeNull()
+    expect(devolucionVigente(nota({ historial: [devuelta, evento({ tipo: 'REASIGNADA' })] }))).toBeNull()
+    expect(devolucionVigente(nota())).toBeNull()
   })
 })

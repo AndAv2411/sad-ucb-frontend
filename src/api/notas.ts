@@ -7,6 +7,18 @@ import { http } from '@/api/http'
  * sub-fase revisada o aprobada.
  */
 
+/** Una vuelta de una tarea (V51): la devolvieron (estaba lista, vuelve a «Pendiente») o la reasignaron. */
+export interface NotaEvento {
+  tipo: 'DEVUELTA' | 'REASIGNADA'
+  /** Obligatorio al devolver; opcional al reasignar. */
+  motivo: string | null
+  /** Quién la tenía y quién la tiene después (el mismo, si solo se devolvió). */
+  deNombre: string
+  aNombre: string
+  actorNombre: string
+  creadoEn: string
+}
+
 export interface Nota {
   id: number
   faseId: number
@@ -30,6 +42,8 @@ export interface Nota {
   proyectoNombre: string | null
   faseCodigo: string | null
   faseNombre: string | null
+  /** Las veces que se devolvió o se reasignó, de la más vieja a la más nueva (V51). */
+  historial: NotaEvento[]
 }
 
 export interface NotaNueva {
@@ -60,6 +74,19 @@ export function borrarNota(id: number) {
 /** Solo quien la recibió. Marcarla avisa a quien la escribió, si es otra persona. */
 export function marcarNotaLista(id: number, lista: boolean) {
   return (lista ? http.post<Nota>(`/notas/${id}/lista`) : http.delete<Nota>(`/notas/${id}/lista`)).then((r) => r.data)
+}
+
+/**
+ * Quien la escribió **devuelve** una tarea marcada como lista: vuelve a «Pendiente», con motivo obligatorio. Con
+ * `destinatarioId` distinto, además la pasa a esa persona. 400 si no estaba lista o es una nota personal.
+ */
+export function devolverNota(id: number, body: { motivo: string; destinatarioId?: number | null; version: string }) {
+  return http.post<Nota>(`/notas/${id}/devolver`, body).then((r) => r.data)
+}
+
+/** Quien la escribió la **reasigna** a otro miembro; motivo opcional. La persona anterior deja de verla. */
+export function reasignarNota(id: number, body: { destinatarioId: number; motivo?: string | null; version: string }) {
+  return http.post<Nota>(`/notas/${id}/reasignar`, body).then((r) => r.data)
 }
 
 /** «Mis tareas»: las abiertas que recibí, en todos mis proyectos, primero las que vencen antes. */

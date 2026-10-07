@@ -1,4 +1,4 @@
-import type { Nota } from '@/api/notas'
+import type { Nota, NotaEvento } from '@/api/notas'
 import { deFechaIso, formatearFecha } from '@/lib/fecha'
 
 /**
@@ -92,5 +92,28 @@ export function textoConteoTareas(c: ConteoTareas): string {
   const base = c.total === 1 ? '1 tarea' : `${c.total} tareas`
   if (!c.vencidas) return base
   return `${base} · ${c.vencidas === 1 ? '1 vencida' : `${c.vencidas} vencidas`}`
+}
+
+/**
+ * Una vuelta de la tarea en palabras (V51): «Devuelta por Ana el 06/10/2026», «Devuelta por Ana y pasada de Bruno a
+ * Carla el …», «Reasignada por Ana de Bruno a Carla el …». El motivo va aparte.
+ */
+export function textoEvento(e: Pick<NotaEvento, 'tipo' | 'deNombre' | 'aNombre' | 'actorNombre' | 'creadoEn'>): string {
+  const cuando = formatearFecha(e.creadoEn)
+  if (e.tipo === 'DEVUELTA') {
+    return e.deNombre === e.aNombre
+      ? `Devuelta por ${e.actorNombre} el ${cuando}`
+      : `Devuelta por ${e.actorNombre} y pasada de ${e.deNombre} a ${e.aNombre} el ${cuando}`
+  }
+  return `Reasignada por ${e.actorNombre} de ${e.deNombre} a ${e.aNombre} el ${cuando}`
+}
+
+/**
+ * La devolución que todavía vale: la última vuelta, si fue una devolución y la tarea sigue pendiente. Su motivo se
+ * muestra resaltado, para que quien la tiene sepa qué corregir.
+ */
+export function devolucionVigente(nota: Pick<Nota, 'historial' | 'lista'>): NotaEvento | null {
+  const ultima = nota.historial[nota.historial.length - 1]
+  return !nota.lista && ultima?.tipo === 'DEVUELTA' ? ultima : null
 }
 

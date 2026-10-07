@@ -36,6 +36,7 @@ const tarea = (extra: Partial<Nota> = {}): Nota => ({
   proyectoNombre: 'Auditoría Altiplano',
   faseCodigo: '4.1',
   faseNombre: 'Materialidad',
+  historial: [],
   ...extra,
 })
 const montar = (props = {}) => mount(MisTareas, { props, global: { stubs: { RouterLink: RouterLinkStub } } })
@@ -60,6 +61,15 @@ describe('MisTareas', () => {
   it('una nota personal no dice «de»', () => {
     tareas.value = [tarea({ escritaPorMi: true })]
     expect(montar().text()).not.toContain(' · de ')
+  })
+
+  /** V51: quien la tiene ve por qué se la devolvieron sin entrar a la sub-fase. */
+  it('una tarea devuelta muestra el motivo', () => {
+    const devuelta = { tipo: 'DEVUELTA', motivo: 'Falta la ASFI', deNombre: 'Ana', aNombre: 'Ana', actorNombre: 'Bruno Gerente', creadoEn: '2026-10-06T16:00:00Z' } as const
+    tareas.value = [tarea({ id: 8, historial: [devuelta] }), tarea({ id: 9 })]
+    const w = montar()
+    expect(w.find('[data-testid="tarea-8"] [data-testid="devuelta"]').text()).toBe('Devuelta: Falta la ASFI')
+    expect(w.find('[data-testid="tarea-9"] [data-testid="devuelta"]').exists()).toBe(false)
   })
 
   it('se marca como lista desde el panel', async () => {
