@@ -51,6 +51,19 @@ export async function descargarArchivo(url: string, nombrePorDefecto = 'archivo'
 }
 
 /**
+ * El archivo como Blob, **sin descargarlo** (B4b, 2026-10-06): para abrir en el editor de draw.io un flujograma ya
+ * subido. Mismo header, timeout y lectura de errores que `descargarArchivo`.
+ */
+export async function traerArchivo(url: string): Promise<Blob> {
+  const respuesta = await http
+    .get(url, { responseType: 'blob', timeout: TIMEOUT_ARCHIVOS_MS, headers: { Accept: '*/*' } })
+    .catch(async (e: unknown) => {
+      throw await conProblemaLeido(e)
+    })
+  return respuesta.data as Blob
+}
+
+/**
  * Extensión que le corresponde a cada tipo que el backend puede devolver:
  * la whitelist de evidencias y del diccionario, más el `.docx` del borrador
  * del MPA.

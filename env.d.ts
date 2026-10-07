@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_BACKEND_ORIGIN?: string
   /** Client ID de Google para "Continuar con Google". Vacío = el botón no aparece. */
   readonly VITE_GOOGLE_CLIENT_ID?: string
+  /** El editor de flujogramas de la 3.2 (draw.io en su contenedor); sin la variable, http://localhost:8090. */
+  readonly VITE_DRAWIO_URL?: string
 }
 
 interface ImportMeta {

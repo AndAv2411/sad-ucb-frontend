@@ -146,3 +146,38 @@ describe('nombres de ciclo', () => {
     expect(cicloConElMismoNombre(ciclos, 'compras', 2)?.id).toBe(1)
   })
 })
+
+/** Desde el 2026-10-06 (decisión del autor, B4): las preguntas aprobadas de la 3.1 cuentan como el cuestionario del ciclo. */
+describe('armarCiclosConEmparejamiento · preguntas aprobadas', () => {
+  const aprobadas = (n: number) => new Map([[1, n]])
+
+  it('en la 3.1, con preguntas aprobadas y el flujograma, el ciclo está completo aunque no haya archivo', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS], [], [archivo(2, 1, 'FLUJOGRAMA')], {
+      lado: 'propias',
+      aprobadasPorCiclo: aprobadas(3),
+    })
+    expect(r.ciclos[0]!.estado).toBe('COMPLETO')
+    expect(r.ciclos[0]!.preguntasAprobadas).toBe(3)
+    expect(r.completos).toBe(1)
+  })
+
+  it('en la 3.2, las aprobadas de la 3.1 son el cuestionario del otro lado', () => {
+    const conFlujograma = armarCiclosConEmparejamiento([VENTAS], [archivo(2, 1, 'FLUJOGRAMA')], [], {
+      lado: 'ajenas',
+      aprobadasPorCiclo: aprobadas(2),
+    })
+    expect(conFlujograma.ciclos[0]!.estado).toBe('COMPLETO')
+    const sinFlujograma = armarCiclosConEmparejamiento([VENTAS], [], [], { lado: 'ajenas', aprobadasPorCiclo: aprobadas(2) })
+    expect(sinFlujograma.ciclos[0]!.estado).toBe('SOLO_AJENA')
+  })
+
+  it('sin aprobadas (pendientes o rechazadas no se cuentan), el ciclo sigue como antes', () => {
+    const r = armarCiclosConEmparejamiento([VENTAS, COMPRAS], [], [archivo(2, 1, 'FLUJOGRAMA')], {
+      lado: 'propias',
+      aprobadasPorCiclo: new Map(),
+    })
+    expect(r.ciclos[0]!.estado).toBe('SOLO_AJENA')
+    expect(r.ciclos[1]!.estado).toBe('VACIO')
+    expect(r.ciclos[1]!.preguntasAprobadas).toBe(0)
+  })
+})

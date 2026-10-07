@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EtiquetaTareas from '@/components/EtiquetaTareas.vue'
+import { useConteoDeTareas } from '@/composables/useNotas'
 import { avisosDelEquipoConRotulo } from '@/lib/proyectos'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -123,6 +125,9 @@ function onPagina(evento: DataTablePageEvent) {
 function abrir(proyecto: ProyectoListItem) {
   router.push({ name: 'proyecto-detalle', params: { id: proyecto.id } })
 }
+
+/** Mis tareas pendientes por proyecto, para la etiqueta junto al nombre (B5). */
+const { porProyecto: tareasPorProyecto } = useConteoDeTareas()
 </script>
 
 <template>
@@ -236,6 +241,10 @@ function abrir(proyecto: ProyectoListItem) {
     <Column field="nombre" header="Proyecto">
       <template #body="{ data }">
         <span class="font-medium text-surface-900 dark:text-surface-0">{{ data.nombre }}</span>
+        <!-- Tus tareas pendientes en este proyecto (B5, 2026-10-06): solo si hay alguna, para no llenar la lista. -->
+        <div v-if="tareasPorProyecto.get(data.id)" class="mt-1.5">
+          <EtiquetaTareas :conteo="tareasPorProyecto.get(data.id)!" />
+        </div>
         <!--
           Sin revisor o sin socio las sub-fases no se pueden cerrar (auditoría, 2026-09-30). Desde el 2026-10-02 va como
           una etiqueta corta, con la frase entera al pasar el mouse y para el lector de pantalla: la frase repetida en

@@ -21,7 +21,7 @@ defineProps<{
 <template>
   <li class="archivo-item">
     <IconoArchivo :nombre="nombre" :mime="mime" />
-    <div class="min-w-0 flex-1">
+    <div class="min-w-[9rem] flex-1">
       <p class="font-semibold break-all text-surface-900 dark:text-surface-0" :title="nombre">{{ nombre }}</p>
       <p v-if="descripcion" class="text-sm whitespace-pre-line text-surface-700 dark:text-surface-200">
         {{ descripcion }}
@@ -37,7 +37,8 @@ defineProps<{
       </p>
       <slot name="extra" />
     </div>
-    <div v-if="$slots.acciones" class="flex shrink-0 items-center gap-1">
+    <!-- Con muchas acciones en un espacio angosto, bajan a su propia línea en vez de aplastar el nombre (2026-10-06). -->
+    <div v-if="$slots.acciones" class="ml-auto flex shrink-0 items-center gap-1">
       <slot name="acciones" />
     </div>
   </li>

@@ -16,6 +16,7 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
 import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
 import PreguntasCuestionario from '@/components/fase/PreguntasCuestionario.vue'
+import EditorFlujograma from '@/components/fase/EditorFlujograma.vue'
 import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
 import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
 import {
@@ -117,7 +118,10 @@ const indice = useIndiceFases(toRef(props, 'proyectoId'))
 const fasePar = computed(() => fasePorCodigo(indice.data.value, textos.value.codigoPar))
 
 const resumen = computed(() =>
-  armarCiclosConEmparejamiento(ciclos.data.value, propias.data.value, ajenas.data.value),
+  armarCiclosConEmparejamiento(ciclos.data.value, propias.data.value, ajenas.data.value, {
+    lado: ES_CUESTIONARIO.value ? 'propias' : 'ajenas',
+    aprobadasPorCiclo: aprobadasPorCiclo.value,
+  }),
 )
 
 const { data: miembros } = useMiembros(toRef(props, 'proyectoId'))
@@ -125,7 +129,17 @@ function nombreDe(usuarioId: number): string {
   return miembros.value?.find((m) => m.usuarioId === usuarioId)?.nombre ?? `Usuario #${usuarioId}`
 }
 
-const cargando = computed(() => ciclos.isPending.value || propias.isPending.value)
+/*
+ * En la 3.2 las etiquetas de los ciclos dependen también de las preguntas aprobadas de la 3.1 (y para pedirlas hace falta
+ * el índice de fases): se espera a las dos, para que un ciclo completo no figure un instante «sin cuestionario»
+ * (revisión de código, 2026-10-06). Si alguna falla, no se espera más: el aviso de error lo dice.
+ */
+const cargando = computed(
+  () =>
+    ciclos.isPending.value ||
+    propias.isPending.value ||
+    (!ES_CUESTIONARIO.value && (indice.isPending.value || (faseDePreguntas.value > 0 && preguntas.isPending.value))),
+)
 
 /**
  * Las preguntas del cuestionario (B4, backend V48): en la 3.1, cada ciclo con las suyas encima de sus archivos. Se
@@ -136,6 +150,15 @@ const faseDePreguntas = computed(() => (ES_CUESTIONARIO.value ? props.faseId : (
 const preguntas = usePreguntasCuestionario(faseDePreguntas, () => faseDePreguntas.value > 0)
 const preguntasDelCiclo = computed(() => preguntasPorCiclo(preguntas.data.value ?? []))
 const resumenPreguntas = computed(() => textoResumen(resumirPreguntas(preguntas.data.value ?? [])))
+/** Las aprobadas cuentan como el cuestionario del ciclo (decisión del autor, 2026-10-06): en la 3.1 y en la 3.2. */
+const aprobadasPorCiclo = computed(() => {
+  const mapa = new Map<number, number>()
+  for (const [cicloId, lista] of preguntasDelCiclo.value) {
+    const n = lista.filter((p) => p.estado === 'APROBADA').length
+    if (n) mapa.set(cicloId, n)
+  }
+  return mapa
+})
 
 // --- Subida ----------------------------------------------------------------
 
@@ -216,6 +239,21 @@ function onBorrarArchivo(evidencia: Evidencia) {
     },
   })
 }
+
+// --- Editor de flujogramas (3.2, B4b) ----------------------------------------
+
+/**
+ * Qué se está dibujando: un flujograma nuevo del ciclo (`evidencia: null`) o uno ya subido. Solo en la 3.2. Un PNG que
+ * no salió del editor no lleva el diagrama adentro: el editor lo detecta al abrirlo y lo dice.
+ */
+const enEditor = ref<{ ciclo: CicloAuditoria; evidencia: Evidencia | null } | null>(null)
+const editorVisible = computed({
+  get: () => enEditor.value !== null,
+  set: (abierto) => {
+    if (!abierto) enEditor.value = null
+  },
+})
+const esPng = (e: Evidencia) => e.tipoMime === 'image/png'
 
 // --- Catálogo de ciclos ----------------------------------------------------
 
@@ -310,7 +348,7 @@ const ETIQUETA_ESTADO = computed(() => ({
   COMPLETO: { texto: 'Completo', severidad: 'success' },
   SOLO_PROPIA: { texto: textos.value.faltaAjeno, severidad: 'warn' },
   SOLO_AJENA: { texto: `Falta ${textos.value.propio.toLowerCase()}`, severidad: 'warn' },
-  VACIO: { texto: 'Sin archivos', severidad: 'secondary' },
+  VACIO: { texto: 'Sin cuestionario ni flujograma', severidad: 'secondary' },
 }))
 </script>
 
@@ -386,10 +424,18 @@ const ETIQUETA_ESTADO = computed(() => ({
           {{ errorArchivo }}
         </Message>
 
+        <!--
+          También en la 3.2 (revisión de código, 2026-10-06): ahí las preguntas aprobadas de la 3.1 cuentan como el
+          cuestionario del ciclo, y si no cargan, un ciclo completo figuraría sin cuestionario sin que nadie se entere.
+        -->
         <ErrorDeCarga
-          v-if="ES_CUESTIONARIO && preguntas.isError.value"
+          v-if="preguntas.isError.value"
           :consulta="preguntas"
-          mensaje="No se pudieron cargar las preguntas del cuestionario."
+          :mensaje="
+            ES_CUESTIONARIO
+              ? 'No se pudieron cargar las preguntas del cuestionario.'
+              : 'No se pudieron cargar las preguntas de la 3.1: un ciclo con preguntas aprobadas puede figurar sin cuestionario.'
+          "
         />
 
         <section
@@ -483,6 +529,17 @@ const ETIQUETA_ESTADO = computed(() => ({
                       :bloqueado="bloqueado"
                     />
                     <Button
+                      v-if="!ES_CUESTIONARIO && !bloqueado && esPng(archivo)"
+                      icon="pi pi-pen-to-square"
+                      text
+                      rounded
+                      size="small"
+                      :aria-label="`Editar ${archivo.nombreArchivo} en el editor de flujogramas`"
+                      v-tooltip.top="'Editar el diagrama'"
+                      data-testid="editar-flujograma"
+                      @click="enEditor = { ciclo: c.ciclo, evidencia: archivo }"
+                    />
+                    <Button
                       icon="pi pi-download"
                       text
                       rounded
@@ -520,6 +577,16 @@ const ETIQUETA_ESTADO = computed(() => ({
                 compacta
                 @elegir="(archivo: File) => recibirArchivo(c.ciclo.id, archivo)"
               />
+              <Button
+                v-if="!ES_CUESTIONARIO && !bloqueado"
+                label="Dibujar flujograma"
+                icon="pi pi-sitemap"
+                size="small"
+                outlined
+                class="self-start"
+                data-testid="dibujar-flujograma"
+                @click="enEditor = { ciclo: c.ciclo, evidencia: null }"
+              />
             </div>
 
             <!-- Lo de la otra sub-fase, para saber si el ciclo ya está completo. Solo lectura. -->
@@ -531,6 +598,15 @@ const ETIQUETA_ESTADO = computed(() => ({
               >
                 {{ textos.ajeno }} (en {{ textos.codigoPar }})
               </h4>
+              <!-- En la 3.2, las preguntas aprobadas de la 3.1 también son el cuestionario del ciclo. -->
+              <p
+                v-if="!ES_CUESTIONARIO && c.preguntasAprobadas"
+                class="text-sm text-surface-700 dark:text-surface-200"
+                data-testid="preguntas-aprobadas-par"
+              >
+                <i class="pi pi-check-circle text-xs text-green-600 dark:text-green-400 mr-1" aria-hidden="true" />
+                {{ c.preguntasAprobadas === 1 ? '1 pregunta aprobada' : `${c.preguntasAprobadas} preguntas aprobadas` }}
+              </p>
               <ul v-if="c.ajenas.length" class="flex flex-col gap-1">
                 <li
                   v-for="archivo in c.ajenas"
@@ -545,8 +621,8 @@ const ETIQUETA_ESTADO = computed(() => ({
                   {{ archivo.nombreArchivo }}
                 </li>
               </ul>
-              <p v-else class="text-sm texto-secundario">
-                Todavía no se subió {{ textos.ajeno.toLowerCase() }} de este ciclo.
+              <p v-else-if="ES_CUESTIONARIO || !c.preguntasAprobadas" class="text-sm texto-secundario">
+                Todavía no hay {{ textos.ajeno.toLowerCase() }} de este ciclo.
               </p>
               <RouterLink
                 v-if="fasePar"
@@ -617,6 +693,14 @@ const ETIQUETA_ESTADO = computed(() => ({
       </div>
     </template>
   </Card>
+
+  <EditorFlujograma
+    v-if="enEditor"
+    v-model:visible="editorVisible"
+    :fase-id="faseId"
+    :ciclo="enEditor.ciclo"
+    :evidencia="enEditor.evidencia"
+  />
 
   <DialogoSubirArchivo
     v-model:archivo="archivoPendiente"

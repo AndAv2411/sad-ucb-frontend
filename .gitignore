@@ -64,8 +64,9 @@ client_secret*.json
 .claude
 CLAUDE.md
 
-# Documentación de trabajo y notas para Claude: viven solo en local, sincronizadas por OneDrive (decisión del
-# autor, 2026-10-04). El README.md sí se versiona.
 NEXT_STEPS.md
 GUIA_FRONTEND.md
 docs/
+
+
+bajar-todo.ps1

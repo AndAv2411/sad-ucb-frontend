@@ -24,6 +24,7 @@ import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
 import TarjetaRiesgos from '@/components/graficos/TarjetaRiesgos.vue'
 import TarjetaPrograma from '@/components/graficos/TarjetaPrograma.vue'
 import EvidenciasPorCiclo from '@/components/fase/EvidenciasPorCiclo.vue'
+import NotasSubfase from '@/components/fase/NotasSubfase.vue'
 import { useFase } from '@/composables/useFases'
 import { useEvidencias } from '@/composables/useEvidencias'
 import { usePreguntasCuestionario } from '@/composables/usePreguntasCuestionario'
@@ -176,7 +177,16 @@ const subtitulo = computed(() => {
     <PageHeader
       :titulo="`${fase.data.value.codigo} · ${fase.data.value.nombre}`"
       :subtitulo="subtitulo"
-    />
+    >
+      <!-- Notas y tareas (B5): no para el administrador que mira un proyecto ajeno, que no tiene a quién escribirle. -->
+      <template v-if="!permisos.soloLecturaPorAdministracion.value" #acciones>
+        <NotasSubfase
+          :fase-id="faseId"
+          :fase-codigo="fase.data.value.codigo"
+          :proyecto-id="proyectoId"
+        />
+      </template>
+    </PageHeader>
 
     <div class="flex flex-col gap-5">
       <EncabezadoFase

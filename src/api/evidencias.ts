@@ -1,5 +1,5 @@
 import { http, TIMEOUT_ARCHIVOS_MS } from '@/api/http'
-import { descargarArchivo } from '@/api/descargas'
+import { descargarArchivo, traerArchivo } from '@/api/descargas'
 import type { ContextoEvidencia } from '@/types/domain'
 
 /**
@@ -127,6 +127,11 @@ export function subirNuevaVersion(id: number, archivo: File, descripcion?: strin
 /** De la vigente a la original, sin las borradas. Cada una se descarga con su propio id. */
 export function listarVersiones(id: number) {
   return http.get<Evidencia[]>(`/evidencias/${id}/versiones`).then((r) => r.data)
+}
+
+/** El archivo de una evidencia como Blob, sin descargarlo: para abrir un flujograma en draw.io (B4b). */
+export function traerEvidencia(id: number) {
+  return traerArchivo(`/evidencias/${id}/download`)
 }
 
 /** Pasa por Blob: el endpoint exige el header Authorization (ver api/descargas). */

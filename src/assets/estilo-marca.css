@@ -1627,6 +1627,7 @@ th.text-right .p-datatable-column-header-content {
 
 .archivo-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.85rem;
   padding: 0.75rem 0.85rem;
@@ -3767,4 +3768,249 @@ details[open] > summary .chevron-desplegable .pi {
 .app-dark .pregunta-citada {
   border-left-color: var(--p-surface-600);
   color: var(--p-surface-100);
+}
+
+/*
+ * --- Editor de flujogramas de la 3.2 (`EditorFlujograma`, B4b) -----------------------------------------------------
+ * draw.io en un iframe, casi a pantalla completa; mientras abre, un aviso encima del marco.
+ */
+.editor-flujograma-marco {
+  position: relative;
+  height: min(76vh, 920px);
+  border: 1px solid var(--p-surface-200);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: var(--p-surface-0);
+}
+.editor-flujograma-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.editor-flujograma-cargando {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: var(--p-surface-0);
+}
+.app-dark .editor-flujograma-marco {
+  border-color: var(--p-surface-700);
+  background: var(--p-surface-900);
+}
+.app-dark .editor-flujograma-cargando {
+  background: var(--p-surface-900);
+}
+
+/*
+ * --- Notas y tareas (`NotasSubfase`, `MisTareas`, B5) ---------------------------------------------------------------
+ * Cada nota lleva un filo y una etiqueta del color de su fecha límite: vencida, hoy, pronto (3 días), en plazo, sin
+ * fecha, o lista. El estado también va en palabras («Venció el…», «Vence hoy», «Lista»): nunca solo el color.
+ */
+.nota,
+.tarea {
+  --nota-filo: var(--p-surface-300);
+  --nota-fondo-etiqueta: var(--p-surface-100);
+  --nota-texto-etiqueta: var(--p-surface-700);
+  border: 1px solid var(--p-surface-200);
+  border-left: 3px solid var(--nota-filo);
+  border-radius: 0.625rem;
+  background: var(--p-surface-0);
+  animation: marca-entrar var(--movimiento-normal) var(--movimiento-curva);
+}
+.nota {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+}
+.tarea {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+}
+.nota-en-plazo {
+  --nota-filo: var(--p-primary-500);
+}
+.nota-pronto,
+.nota-hoy {
+  --nota-filo: var(--p-orange-500);
+  --nota-fondo-etiqueta: var(--p-orange-50);
+  --nota-texto-etiqueta: var(--p-orange-800);
+}
+.nota-vencida {
+  --nota-filo: var(--p-red-600);
+  --nota-fondo-etiqueta: var(--p-red-50);
+  --nota-texto-etiqueta: var(--p-red-800);
+}
+.nota-lista {
+  --nota-filo: var(--p-green-600);
+  --nota-fondo-etiqueta: var(--p-green-50);
+  --nota-texto-etiqueta: var(--p-green-800);
+}
+.nota-quien {
+  color: var(--p-surface-700);
+}
+.nota-texto,
+.tarea-texto {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--p-surface-900);
+}
+.nota-lista .nota-texto {
+  text-decoration: line-through;
+  text-decoration-color: var(--p-surface-400);
+}
+.nota-vence {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nota-texto-etiqueta);
+  background: var(--nota-fondo-etiqueta);
+}
+.nota-formulario {
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--p-surface-100) 55%, var(--p-surface-0));
+}
+.tarea-enlace {
+  display: block;
+  /* Blanco de clic de al menos 24 px de alto, aunque el texto sea de una línea. */
+  min-height: 1.5rem;
+  padding-block: 0.125rem;
+  border-radius: 0.25rem;
+}
+.tarea-enlace:hover .tarea-texto {
+  text-decoration: underline;
+}
+.tarea-texto {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--p-primary-800);
+}
+.tarea-vencidas {
+  font-weight: 600;
+  color: var(--p-red-700);
+}
+.nota-sello .nota-vence {
+  animation: marca-rebote var(--movimiento-normal) var(--movimiento-curva);
+}
+.app-dark .nota,
+.app-dark .tarea {
+  --nota-filo: var(--p-surface-600);
+  --nota-fondo-etiqueta: var(--p-surface-800);
+  --nota-texto-etiqueta: var(--p-surface-200);
+  border-color: var(--p-surface-700);
+  border-left-color: var(--nota-filo);
+  background: var(--p-surface-900);
+}
+.app-dark .nota-en-plazo {
+  --nota-filo: var(--p-primary-400);
+}
+.app-dark .nota-pronto,
+.app-dark .nota-hoy {
+  --nota-filo: var(--p-orange-400);
+  --nota-fondo-etiqueta: color-mix(in srgb, var(--p-orange-500) 16%, var(--p-surface-900));
+  --nota-texto-etiqueta: var(--p-orange-200);
+}
+.app-dark .nota-vencida {
+  --nota-filo: var(--p-red-400);
+  --nota-fondo-etiqueta: color-mix(in srgb, var(--p-red-500) 16%, var(--p-surface-900));
+  --nota-texto-etiqueta: var(--p-red-200);
+}
+.app-dark .nota-lista {
+  --nota-filo: var(--p-green-400);
+  --nota-fondo-etiqueta: color-mix(in srgb, var(--p-green-500) 14%, var(--p-surface-900));
+  --nota-texto-etiqueta: var(--p-green-200);
+}
+.app-dark .nota-quien {
+  color: var(--p-surface-200);
+}
+.app-dark .nota-texto {
+  color: var(--p-surface-0);
+}
+.app-dark .tarea-texto {
+  color: var(--p-primary-200);
+}
+.app-dark .tarea-vencidas {
+  color: var(--p-red-300);
+}
+.app-dark .nota-formulario {
+  background: color-mix(in srgb, var(--p-surface-800) 50%, var(--p-surface-900));
+}
+
+/*
+ * El botón «Notas» de la sub-fase (`NotasSubfase`, pedido del autor del 2026-10-06: que llame más la atención). Arriba a
+ * la derecha, a la altura del título; con notas pendientes para quien mira, naranja suave con un halo, el número en rojo
+ * y un rebote al aparecer (una vez, al cargar o al llegar una nueva: no en bucle).
+ */
+.boton-notas.p-button {
+  font-weight: 600;
+}
+.boton-notas.con-pendientes.p-button {
+  color: var(--p-orange-900);
+  background: var(--p-orange-50);
+  border-color: var(--p-orange-300);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-orange-300) 35%, transparent);
+}
+.boton-notas.con-pendientes.p-button:not(:disabled):hover {
+  color: var(--p-orange-950);
+  background: var(--p-orange-100);
+  border-color: var(--p-orange-400);
+}
+.boton-notas.con-pendientes .p-badge {
+  animation: marca-rebote var(--movimiento-normal) var(--movimiento-curva);
+}
+.app-dark .boton-notas.con-pendientes.p-button {
+  color: var(--p-orange-100);
+  background: color-mix(in srgb, var(--p-orange-500) 18%, var(--p-surface-900));
+  border-color: color-mix(in srgb, var(--p-orange-400) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-orange-400) 18%, transparent);
+}
+.app-dark .boton-notas.con-pendientes.p-button:not(:disabled):hover {
+  color: var(--p-orange-50);
+  background: color-mix(in srgb, var(--p-orange-500) 26%, var(--p-surface-900));
+}
+
+/* La etiqueta de tareas pendientes de un proyecto o una sub-fase (`EtiquetaTareas`). */
+.etiqueta-tareas {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--p-orange-800);
+  background: var(--p-orange-50);
+  box-shadow: inset 0 0 0 1px var(--p-orange-200);
+}
+.etiqueta-tareas.con-vencidas {
+  color: var(--p-red-800);
+  background: var(--p-red-50);
+  box-shadow: inset 0 0 0 1px var(--p-red-200);
+}
+.app-dark .etiqueta-tareas {
+  color: var(--p-orange-200);
+  background: color-mix(in srgb, var(--p-orange-500) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-orange-400) 30%, transparent);
+}
+.app-dark .etiqueta-tareas.con-vencidas {
+  color: var(--p-red-200);
+  background: color-mix(in srgb, var(--p-red-500) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-red-400) 30%, transparent);
 }

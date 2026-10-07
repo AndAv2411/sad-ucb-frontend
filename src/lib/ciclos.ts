@@ -21,7 +21,18 @@ export interface CicloConEstado {
   propias: Evidencia[]
   /** Los de la otra sub-fase del par, de solo lectura. */
   ajenas: Evidencia[]
+  /** Las preguntas aprobadas del cuestionario de la 3.1 (B4, V48), que cuentan como su cuestionario. */
+  preguntasAprobadas: number
   estado: EstadoCiclo
+}
+
+/**
+ * Las preguntas aprobadas de la 3.1 por ciclo, y de qué lado del par está el cuestionario: `propias` mirando la 3.1,
+ * `ajenas` mirando la 3.2.
+ */
+export interface PreguntasDelPar {
+  lado: 'propias' | 'ajenas'
+  aprobadasPorCiclo: ReadonlyMap<number, number>
 }
 
 export interface ResumenCiclos {
@@ -47,11 +58,16 @@ export const CONTEXTO_PAR: Partial<Record<ContextoEvidencia, ContextoEvidencia>>
  *
  * Conserva el orden del catálogo (el backend lo ordena por nombre): reordenar acá haría que los
  * ciclos se muevan de lugar al renombrar uno.
+ *
+ * Desde el 2026-10-06 (decisión del autor, B4) un ciclo **tiene cuestionario** si tiene un archivo de cuestionario **o
+ * al menos una pregunta aprobada** en la 3.1: las aprobadas ya son el cuestionario, revisado. Las pendientes y las
+ * rechazadas no cuentan hasta que se aprueben.
  */
 export function armarCiclosConEmparejamiento(
   ciclos: readonly CicloAuditoria[] | undefined,
   propias: readonly Evidencia[] | undefined,
   ajenas: readonly Evidencia[] | undefined,
+  preguntas?: PreguntasDelPar,
 ): ResumenCiclos {
   const porCiclo = (lista: readonly Evidencia[] | undefined) => {
     const mapa = new Map<number, Evidencia[]>()
@@ -71,7 +87,16 @@ export function armarCiclosConEmparejamiento(
   const conEstado = (ciclos ?? []).map<CicloConEstado>((ciclo) => {
     const suyas = propiasPorCiclo.get(ciclo.id) ?? []
     const delPar = ajenasPorCiclo.get(ciclo.id) ?? []
-    return { ciclo, propias: suyas, ajenas: delPar, estado: estadoDe(suyas.length, delPar.length) }
+    const aprobadas = preguntas?.aprobadasPorCiclo.get(ciclo.id) ?? 0
+    const enPropias = preguntas?.lado === 'propias' ? aprobadas : 0
+    const enAjenas = preguntas?.lado === 'ajenas' ? aprobadas : 0
+    return {
+      ciclo,
+      propias: suyas,
+      ajenas: delPar,
+      preguntasAprobadas: aprobadas,
+      estado: estadoDe(suyas.length + enPropias, delPar.length + enAjenas),
+    }
   })
 
   return {

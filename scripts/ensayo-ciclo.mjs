@@ -373,6 +373,25 @@ try {
   r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/aprobar`, { json: { version: pregunta.version } })
   ok('3.1 el gerente la aprueba', r.data?.estado === 'APROBADA' && r.data?.revisadoPorNombre != null, det(r))
 
+  // Notas y tareas por sub-fase (B5, V49): solo las ven quien escribe y quien recibe; quien recibe la marca como lista.
+  r = await llamar(D, 'POST', `/fases/${fases['3.1']}/notas`, {
+    json: { destinatarioId: estId, texto: 'Revisa el cuestionario de ventas', fechaLimite: null },
+  })
+  ok('nota del gerente al senior', r.status === 201 && r.data?.paraMi === false, det(r))
+  const notaId = r.data.id
+  r = await llamar(E, 'GET', `/fases/${fases['3.1']}/notas`)
+  ok('el senior ve la nota que le dejaron', r.data?.length === 1 && r.data[0].paraMi === true, det(r))
+  r = await llamar(S, 'GET', `/fases/${fases['3.1']}/notas`)
+  ok('el socio no la ve: es entre los dos', r.status === 200 && r.data?.length === 0, det(r))
+  r = await llamar(E, 'GET', '/notas/mias')
+  ok('está en «Mis tareas» del senior', r.data?.some((n) => n.id === notaId && n.faseCodigo === '3.1'), det(r))
+  r = await llamar(D, 'POST', `/notas/${notaId}/lista`)
+  ok('quien la escribió no la marca como lista (403)', r.status === 403, det(r))
+  r = await llamar(E, 'POST', `/notas/${notaId}/lista`)
+  ok('el senior la marca como lista', r.data?.lista === true, det(r))
+  r = await llamar(E, 'GET', '/notas/mias')
+  ok('ya no está en «Mis tareas»', !r.data?.some((n) => n.id === notaId), det(r))
+
   r = await llamar(E, 'PUT', `/fases/${fases['4.1']}/materialidad`, {
     json: {
       empresaPie: false,

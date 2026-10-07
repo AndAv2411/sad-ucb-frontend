@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EtiquetaTareas from '@/components/EtiquetaTareas.vue'
+import { useConteoDeTareas } from '@/composables/useNotas'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
@@ -10,6 +12,7 @@ import InvitacionesPendientes from '@/components/InvitacionesPendientes.vue'
 import NotificacionesRecientes from '@/components/NotificacionesRecientes.vue'
 import ProgresoProyecto from '@/components/proyecto/ProgresoProyecto.vue'
 import NumeroAnimado from '@/components/NumeroAnimado.vue'
+import MisTareas from '@/components/dashboard/MisTareas.vue'
 import PanelGerencial from '@/components/dashboard/PanelGerencial.vue'
 import { useDashboard } from '@/composables/useDashboard'
 import {
@@ -41,6 +44,9 @@ const INDICADORES: { estado: EstadoProyecto; icono: string; tono: string }[] = [
   { estado: 'EN_REVISION', icono: 'pi pi-eye', tono: 'indicador-naranja' },
   { estado: 'TERMINADO', icono: 'pi pi-check-circle', tono: 'indicador-verde' },
 ]
+
+/** Mis tareas pendientes por proyecto (B5): la misma consulta que la tarjeta «Mis tareas». */
+const { porProyecto: tareasPorProyecto } = useConteoDeTareas()
 </script>
 
 <template>
@@ -111,6 +117,9 @@ const INDICADORES: { estado: EstadoProyecto; icono: string; tono: string }[] = [
                   <span class="block truncate text-xs texto-secundario">
                     {{ p.razonSocial }}<template v-if="p.periodo"> · {{ etiquetaPeriodo(p.periodo) }}</template>
                   </span>
+                  <span v-if="tareasPorProyecto.get(p.id)" class="mt-1 block">
+                    <EtiquetaTareas :conteo="tareasPorProyecto.get(p.id)!" />
+                  </span>
                 </span>
                 <!-- El avance, solo donde entra: en un celular quedan el nombre y el estado. -->
                 <span class="hidden w-36 shrink-0 md:block">
@@ -146,6 +155,9 @@ const INDICADORES: { estado: EstadoProyecto; icono: string; tono: string }[] = [
       </Card>
     </div>
   </QueryState>
+
+  <!-- Mis tareas (B5): las notas abiertas que me dejaron en las sub-fases de mis proyectos. -->
+  <MisTareas class="mt-5" />
 
   <!--
     El panel gerencial (B3, 2026-10-05): solo el administrador, sobre todos los proyectos. Debajo de lo de siempre

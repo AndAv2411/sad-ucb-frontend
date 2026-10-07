@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EtiquetaTareas from '@/components/EtiquetaTareas.vue'
+import { useConteoDeTareas } from '@/composables/useNotas'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
@@ -91,6 +93,9 @@ async function onRecordar() {
     recordando.value = false
   }
 }
+
+/** Mis tareas pendientes por sub-fase (B5), para el número junto a cada una. */
+const { porFase: tareasPorFase } = useConteoDeTareas()
 </script>
 
 <template>
@@ -264,6 +269,7 @@ async function onRecordar() {
                         />
                       </div>
                       <div class="flex items-center gap-2 shrink-0">
+                        <EtiquetaTareas v-if="tareasPorFase.get(fase.id)" :conteo="tareasPorFase.get(fase.id)!" corta />
                         <EstadoFaseTag :estado="fase.estado" />
                         <i class="pi pi-chevron-right text-xs texto-secundario" />
                       </div>
