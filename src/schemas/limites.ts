@@ -95,6 +95,9 @@ export const MAX_NOMBRE_CICLO = 150
 /** `materialidad_especifica.cuenta` (V30, 2026-09-23): el nombre de la cuenta con materialidad propia. */
 export const MAX_CUENTA_ESPECIFICA = 200
 
+/** `procedimiento_auditoria.cuenta` (V52, B7): la cuenta de un procedimiento del programa que no va en un ciclo. */
+export const MAX_CUENTA_PROCEDIMIENTO = 200
+
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500
 

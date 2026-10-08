@@ -584,6 +584,29 @@ try {
 
   await subir('5.3', 'PROGRAMA_AUDITORIA', '5.1-programa-auditoria-cxc.pdf') // el archivo de demo conserva su nombre de antes de V36
 
+  // 5.3 (B7, V52): cada procedimiento va en un ciclo o en una cuenta, exactamente uno de los dos.
+  const F53 = fases['5.3']
+  r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
+    json: { procedimiento: 'Revisión analítica de ventas', riesgoId: ids[0] },
+  })
+  ok('5.3 sin ciclo ni cuenta → 400 en cicloId', r.status === 400 && /^cicloId:/.test(r.data?.detail ?? ''), det(r))
+  r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
+    json: { procedimiento: 'Revisión analítica de ventas', cicloId: ciclo, cuenta: 'Ventas' },
+  })
+  ok('5.3 con ciclo y cuenta a la vez → 400 en cuenta', r.status === 400 && /^cuenta:/.test(r.data?.detail ?? ''), det(r))
+  r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
+    json: { procedimiento: 'Revisión analítica de ventas', riesgoId: ids[0], cicloId: ciclo },
+  })
+  ok('5.3 procedimiento en el ciclo de ventas', r.status === 201 && r.data?.cicloNombre === 'Ventas', det(r))
+  r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
+    json: { procedimiento: 'Circularizar a los clientes grandes', riesgoId: ids[1], cuenta: '  Cuentas   por cobrar ' },
+  })
+  ok(
+    '5.3 procedimiento en una cuenta, sin espacios de más',
+    r.status === 201 && r.data?.cuenta === 'Cuentas por cobrar' && r.data?.cicloId === null,
+    det(r),
+  )
+
   const F52 = fases['5.2']
   r = await llamar(E, 'GET', `/fases/${F52}/mpa`)
   ok('5.2 MPA sin bloquear al inicio', r.status === 200 && r.data?.bloqueado === false, det(r))

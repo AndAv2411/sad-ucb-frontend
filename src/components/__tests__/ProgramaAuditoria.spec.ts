@@ -40,6 +40,12 @@ vi.mock('@/composables/useRiesgos', () => ({
 vi.mock('@/composables/useCiclos', () => ({
   useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
 }))
+vi.mock('@/composables/useMaterialidad', async () => {
+  const { computed } = await import('vue')
+  return {
+    useMaterialidad41: () => computed(() => ({ materialidadesEspecificas: [{ cuenta: 'Inventarios' }] })),
+  }
+})
 vi.mock('@/composables/useAlcanceObjetivo', () => ({
   useAlcanceObjetivo: () => ({
     data: ref({ equipo: [{ nombre: 'Luis Quispe', cargo: 'Auditor junior', responsabilidad: null, orden: 1 }] }),
@@ -70,6 +76,7 @@ function proc(campos: Partial<Procedimiento>): Procedimiento {
     riesgoDescripcion: null,
     cicloId: null,
     cicloNombre: null,
+    cuenta: null,
     procedimiento: 'Procedimiento',
     aserciones: [],
     responsable: null,
@@ -89,6 +96,7 @@ const SUGERENCIAS: SugerenciasProcedimiento = {
       riesgoId: 11,
       riesgoDescripcion: 'Saldos de clientes no confirmados',
       cicloId: 5,
+      cuenta: null,
       procedimiento: 'Enviar confirmaciones externas de saldos a una muestra de clientes.',
       aserciones: ['EXISTENCIA'],
       referenciaNia: 'NIA 330',
@@ -129,15 +137,56 @@ beforeEach(() => {
  * archivo entero tarda menos de 4 s: no es un test lento, es un arranque en frío bajo carga.
  */
 describe('ProgramaAuditoria', { timeout: 20_000 }, () => {
-  it('agrupa por ciclo, con los que no tienen ciclo al final', () => {
+  it('agrupa por ciclo y por cuenta, con los que no tienen ninguno al final y un aviso', () => {
     procedimientos.value = [
       proc({ id: 1, procedimiento: 'General', cicloNombre: null }),
       proc({ id: 2, procedimiento: 'De ventas', cicloNombre: 'Ventas' }),
       proc({ id: 3, procedimiento: 'De compras', cicloNombre: 'Compras' }),
+      proc({ id: 4, procedimiento: 'De inventarios', cuenta: 'Inventarios' }),
     ]
     const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
     const titulos = w.findAll('[data-testid="grupo-ciclo"] h3').map((h) => h.text())
-    expect(titulos).toEqual(['Ciclo: Compras', 'Ciclo: Ventas', 'Sin ciclo asignado'])
+    expect(titulos).toEqual(['Ciclo: Compras', 'Ciclo: Ventas', 'Cuenta: Inventarios', 'Sin ciclo ni cuenta'])
+    expect(w.findAll('[data-testid="aviso-sin-ubicacion"]')).toHaveLength(1)
+  })
+
+  /** B7 (V52): va en un ciclo o en una cuenta; se manda solo el que se eligió. */
+  it('un procedimiento nuevo exige el ciclo o la cuenta, y manda solo el elegido', async () => {
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 }, attachTo: document.body })
+    await w.find('[data-testid="agregar-procedimiento"]').trigger('click')
+    await flushPromises()
+    await escribir('#procTexto', 'Contar el inventario al cierre.')
+    const enviar = async () => {
+      const botones = $$('.p-dialog form button[type="submit"]')
+      ;(botones[botones.length - 1] as HTMLButtonElement).click()
+      await flushPromises()
+    }
+    await enviar()
+    expect(crear).not.toHaveBeenCalled()
+    expect($('[data-testid="campo-ubicacion"]')?.textContent).toContain('Elige el ciclo')
+
+    // A cuenta: el campo ofrece las específicas de la 4.1.
+    w.findComponent({ name: 'SelectButton' }).vm.$emit('update:modelValue', 'cuenta')
+    await flushPromises()
+    expect([...document.querySelectorAll('#procCuentasConocidas option')].map((o) => (o as HTMLOptionElement).value)).toEqual([
+      'Inventarios',
+    ])
+    await enviar()
+    expect($('[data-testid="campo-ubicacion"]')?.textContent).toContain('Escribe la cuenta')
+    await escribir('#procCuenta', '  Inventarios   de materia prima ')
+    await enviar()
+    expect(crear.mock.calls[0]![0]).toMatchObject({ cicloId: null, cuenta: 'Inventarios de materia prima' })
+    w.unmount()
+  })
+
+  it('al editar uno que va en una cuenta, abre en «Cuenta» con su valor', async () => {
+    procedimientos.value = [proc({ id: 8, cuenta: 'Provisiones' })]
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 }, attachTo: document.body })
+    await w.find('[aria-label="Editar procedimiento"]').trigger('click')
+    await flushPromises()
+    expect(($('#procCuenta') as HTMLInputElement).value).toBe('Provisiones')
+    expect($('#procCiclo')).toBeNull()
+    w.unmount()
   })
 
   it('muestra la marca de IA y por qué se aceptó', () => {
@@ -264,5 +313,32 @@ describe('SugerenciasProcedimientoIa', () => {
       justificacionAceptacion: 'La cartera es el saldo más material.',
     })
     expect($('[data-testid="balance"]')?.textContent).toContain('1 aceptada')
+  })
+
+  it('una sugerencia con cuenta la muestra y la guarda al aceptar', async () => {
+    sugerir.mockResolvedValue({
+      ...SUGERENCIAS,
+      sugerencias: [{ ...SUGERENCIAS.sugerencias[0]!, cicloId: null, cuenta: 'Provisiones' }],
+    })
+    await abrir()
+    expect($('[data-testid="cuenta-sugerida"]')?.textContent).toContain('Cuenta: Provisiones')
+    ;($('[data-testid="aceptar"]') as HTMLButtonElement).click()
+    await flushPromises()
+    await escribir('[data-testid="campo-justificacion"]', 'Las provisiones son el saldo más incierto.')
+    ;($('[data-testid="confirmar-aceptacion"]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(crear.mock.calls[0]![0]).toMatchObject({ cicloId: null, cuenta: 'Provisiones' })
+  })
+
+  /** Sin ciclo ni cuenta el backend respondería 400: solo queda «Editar y aceptar». */
+  it('una sugerencia sin ciclo ni cuenta solo se acepta editándola', async () => {
+    sugerir.mockResolvedValue({
+      ...SUGERENCIAS,
+      sugerencias: [{ ...SUGERENCIAS.sugerencias[0]!, cicloId: null, cuenta: null }],
+    })
+    await abrir()
+    expect($('[data-testid="aceptar"]')).toBeNull()
+    expect($('[data-testid="editar"]')).not.toBeNull()
+    expect($('[data-testid="sin-ubicacion"]')?.textContent).toContain('elígelo al editar')
   })
 })

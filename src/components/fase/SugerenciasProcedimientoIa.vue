@@ -16,6 +16,7 @@ import {
 } from '@/lib/consultasIa'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
+import { sugerenciaUbicada } from '@/lib/programa'
 import {
   ETIQUETA_ASERCION,
   sugerirProcedimientos,
@@ -132,6 +133,7 @@ async function aceptar(item: Item, justificacion: string) {
       procedimiento: s.procedimiento,
       riesgoId: s.riesgoId,
       cicloId: s.cicloId,
+      cuenta: s.cicloId == null ? s.cuenta : null,
       aserciones: s.aserciones,
       responsable: null,
       referenciaPapelTrabajo: null,
@@ -230,6 +232,12 @@ defineExpose({ marcarAceptada })
                 Aserción: {{ item.sugerencia.aserciones.map((a) => ETIQUETA_ASERCION[a]).join(', ') }}
               </span>
               <span v-else>Sin aserción: elígela al editar</span>
+              <span v-if="item.sugerencia.cuenta" data-testid="cuenta-sugerida">
+                <i class="pi pi-wallet text-[0.7rem] mr-1" />Cuenta: {{ item.sugerencia.cuenta }}
+              </span>
+              <span v-else-if="!sugerenciaUbicada(item.sugerencia)" data-testid="sin-ubicacion">
+                Sin ciclo ni cuenta: elígelo al editar
+              </span>
               <span v-if="item.sugerencia.referenciaNia" data-testid="referencia">
                 <i class="pi pi-book text-[0.7rem] mr-1" />{{ item.sugerencia.referenciaNia }}
               </span>
@@ -270,7 +278,9 @@ defineExpose({ marcarAceptada })
                 data-testid="editar"
                 @click="emit('editar', item.sugerencia, item.clave)"
               />
+              <!-- Sin ciclo ni cuenta no se puede guardar tal cual: solo «Editar y aceptar» (V52). -->
               <Button
+                v-if="sugerenciaUbicada(item.sugerencia)"
                 label="Aceptar"
                 icon="pi pi-check"
                 size="small"

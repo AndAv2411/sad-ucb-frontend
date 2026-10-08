@@ -8,6 +8,7 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
 import MultiSelect from 'primevue/multiselect'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
@@ -27,6 +28,7 @@ import {
 import { useIndiceFases } from '@/composables/useFases'
 import { useRiesgos } from '@/composables/useRiesgos'
 import { useCiclos } from '@/composables/useCiclos'
+import { useMaterialidad41 } from '@/composables/useMaterialidad'
 import { useMiembros } from '@/composables/useProyectos'
 import { useAlcanceObjetivo } from '@/composables/useAlcanceObjetivo'
 import {
@@ -38,6 +40,8 @@ import {
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import { MAXIMO_JUSTIFICACION, avisoJustificacion } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
+import { agruparProcedimientos, cuentasConocidas } from '@/lib/programa'
+import { MAX_CUENTA_PROCEDIMIENTO } from '@/schemas/limites'
 import {
   ASERCIONES_OPCIONES,
   ETIQUETA_ASERCION,
@@ -50,8 +54,9 @@ import {
  * Programa de auditoría (sub-fase 5.3, Figura 35).
  *
  * Cada procedimiento responde, normalmente, a un riesgo evaluado en 4.3: el programa es la respuesta
- * del auditor a esos riesgos (NIA 330). Como en el mockup, se agrupa por **ciclo**; lo que no tiene
- * ciclo va al final. Es un CRUD de filas como la matriz de riesgos, con el mismo bloqueo optimista y
+ * del auditor a esos riesgos (NIA 330). Cada uno va en un **ciclo** o en una **cuenta**, exactamente uno
+ * de los dos (B7 del Dr. Mendoza, V52), y así se agrupa: ciclos, cuentas, y al final los que no tienen
+ * ninguno (anteriores a V52, o de un ciclo borrado), con un aviso para asignarles uno. Es un CRUD de filas como la matriz de riesgos, con el mismo bloqueo optimista y
  * el mismo candado de la IA: «Sugerir procedimientos con IA» propone, y el estudiante acepta
  * —justificando— o descarta.
  */
@@ -73,6 +78,7 @@ const riesgos = useRiesgos(fase43)
 const ciclos = useCiclos(() => props.proyectoId)
 const miembros = useMiembros(() => props.proyectoId)
 const alcance = useAlcanceObjetivo(fase21)
+const materialidad = useMaterialidad41(() => props.proyectoId)
 
 const opcionesRiesgo = computed(() =>
   (riesgos.data.value ?? []).map((r) => ({ valor: r.id, etiqueta: r.descripcion })),
@@ -80,13 +86,28 @@ const opcionesRiesgo = computed(() =>
 const opcionesCiclo = computed(() =>
   (ciclos.data.value ?? []).map((c) => ({ valor: c.id, etiqueta: c.nombre })),
 )
+const OPCIONES_UBICACION: { valor: 'ciclo' | 'cuenta'; etiqueta: string }[] = [
+  { valor: 'ciclo', etiqueta: 'Ciclo' },
+  { valor: 'cuenta', etiqueta: 'Cuenta' },
+]
+/** Las específicas de la 4.1 y las que ya usa el programa: ayudan a escribir la misma cuenta siempre igual. */
+const cuentasSugeridas = computed(() =>
+  cuentasConocidas(
+    (materialidad.value?.materialidadesEspecificas ?? []).map((m) => m.cuenta),
+    filas.value.map((p) => p.cuenta),
+  ),
+)
+
 /**
  * Al elegir un riesgo que ya tiene ciclo (4.3 clasifica por ciclo desde el 2026-09-30), el procedimiento lo hereda
- * si todavía no tenía uno: es lo que casi siempre corresponde, y se puede cambiar.
+ * si todavía no tenía ni ciclo ni cuenta: es lo que casi siempre corresponde, y se puede cambiar.
  */
 function alElegirRiesgo(riesgoId: number | null) {
   const ciclo = riesgos.data.value?.find((r) => r.id === riesgoId)?.cicloId
-  if (ciclo && form.cicloId == null) form.cicloId = ciclo
+  if (ciclo && form.cicloId == null && !form.cuenta.trim()) {
+    form.cicloId = ciclo
+    form.ubicacion = 'ciclo'
+  }
 }
 
 /** "Existencia, Valoración", o una raya si no tiene ninguna. */
@@ -108,20 +129,8 @@ const soloLectura = computed(() => props.bloqueado === true)
 const filas = computed(() => query.data.value ?? [])
 const guardando = computed(() => crear.isPending.value || actualizar.isPending.value)
 
-/** Agrupados por ciclo, en orden alfabético, y los que no tienen ciclo al final. */
-const grupos = computed(() => {
-  const porCiclo = new Map<string, Procedimiento[]>()
-  for (const p of filas.value) {
-    const clave = p.cicloNombre ?? ''
-    porCiclo.set(clave, [...(porCiclo.get(clave) ?? []), p])
-  }
-  return [...porCiclo.entries()]
-    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'es')))
-    .map(([nombre, procedimientos]) => ({
-      titulo: nombre ? `Ciclo: ${nombre}` : 'Sin ciclo asignado',
-      procedimientos,
-    }))
-})
+/** Ciclos, después cuentas, y al final los que no tienen ninguno (`lib/programa`). */
+const grupos = computed(() => agruparProcedimientos(filas.value))
 
 // --- Diálogo de alta / edición ---------------------------------------------
 
@@ -136,7 +145,10 @@ const conflicto = ref(false)
 const form = reactive({
   procedimiento: '',
   riesgoId: null as number | null,
+  /** Dónde va: en un ciclo o en una cuenta (V52). Se guardan los dos campos, pero solo se manda el elegido. */
+  ubicacion: 'ciclo' as 'ciclo' | 'cuenta',
   cicloId: null as number | null,
+  cuenta: '',
   aserciones: [] as Asercion[],
   responsable: null as string | null,
   referenciaPapelTrabajo: '',
@@ -172,6 +184,9 @@ function sembrar() {
   form.procedimiento = p?.procedimiento ?? s?.procedimiento ?? ''
   form.riesgoId = p?.riesgoId ?? s?.riesgoId ?? null
   form.cicloId = p?.cicloId ?? s?.cicloId ?? null
+  form.cuenta = p?.cuenta ?? s?.cuenta ?? ''
+  // Lo que ya tiene; si no tiene nada, ciclo, salvo que el proyecto no tenga ninguno.
+  form.ubicacion = form.cicloId != null ? 'ciclo' : form.cuenta || !opcionesCiclo.value.length ? 'cuenta' : 'ciclo'
   form.aserciones = [...(p?.aserciones ?? s?.aserciones ?? [])]
   form.responsable = p?.responsable ?? null
   form.referenciaPapelTrabajo = p?.referenciaPapelTrabajo ?? ''
@@ -218,6 +233,11 @@ async function guardar() {
   const procedimiento = form.procedimiento.trim()
   if (!procedimiento) errores.value.procedimiento = 'Describe el procedimiento'
   else if (procedimiento.length > 5000) errores.value.procedimiento = 'Máximo 5000 caracteres'
+  const cuenta = form.cuenta.replace(/\s+/g, ' ').trim()
+  if (form.ubicacion === 'ciclo' && form.cicloId == null) errores.value.ubicacion = 'Elige el ciclo'
+  else if (form.ubicacion === 'cuenta' && !cuenta) errores.value.ubicacion = 'Escribe la cuenta'
+  else if (form.ubicacion === 'cuenta' && cuenta.length > MAX_CUENTA_PROCEDIMIENTO)
+    errores.value.ubicacion = `Máximo ${MAX_CUENTA_PROCEDIMIENTO} caracteres`
   if (form.referenciaPapelTrabajo.trim().length > 20) errores.value.referenciaPapelTrabajo = 'Máximo 20 caracteres'
   if (form.referenciaNia.trim().length > 50) errores.value.referenciaNia = 'Máximo 50 caracteres'
   const aviso = pideJustificacion.value ? avisoJustificacion(form.justificacionAceptacion) : ''
@@ -227,7 +247,9 @@ async function guardar() {
   const body = {
     procedimiento,
     riesgoId: form.riesgoId,
-    cicloId: form.cicloId,
+    // Exactamente uno de los dos (V52): el que no se eligió va en null.
+    cicloId: form.ubicacion === 'ciclo' ? form.cicloId : null,
+    cuenta: form.ubicacion === 'cuenta' ? cuenta : null,
     aserciones: form.aserciones,
     responsable: form.responsable,
     referenciaPapelTrabajo: form.referenciaPapelTrabajo.trim() || null,
@@ -344,10 +366,19 @@ const claseTenue = 'texto-secundario'
       />
 
       <div v-else class="flex flex-col gap-6">
-        <section v-for="grupo in grupos" :key="grupo.titulo" data-testid="grupo-ciclo">
+        <section v-for="grupo in grupos" :key="grupo.clave" data-testid="grupo-ciclo">
           <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-0 mb-2">
             {{ grupo.titulo }}
           </h3>
+          <Message
+            v-if="grupo.tipo === 'ninguno' && !soloLectura"
+            severity="warn"
+            size="small"
+            class="mb-2"
+            data-testid="aviso-sin-ubicacion"
+          >
+            Asígnales un ciclo o una cuenta: cada procedimiento va en uno de los dos.
+          </Message>
           <DataTable :value="grupo.procedimientos" data-key="id" class="text-sm">
             <Column header="Riesgo (de 4.3)" class="w-56">
               <template #body="{ data }">
@@ -517,20 +548,57 @@ const claseTenue = 'texto-secundario'
         </p>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div class="flex flex-col gap-1.5">
-          <label for="procCiclo" :class="claseLabel">Ciclo</label>
-          <Select
-            input-id="procCiclo"
-            v-model="form.cicloId"
-            :options="opcionesCiclo"
+      <div class="flex flex-col gap-1.5" data-testid="campo-ubicacion">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label :for="form.ubicacion === 'ciclo' ? 'procCiclo' : 'procCuenta'" :class="claseLabel">
+            {{ form.ubicacion === 'ciclo' ? 'Ciclo' : 'Cuenta' }}
+          </label>
+          <SelectButton
+            v-model="form.ubicacion"
+            :options="OPCIONES_UBICACION"
             option-label="etiqueta"
             option-value="valor"
-            placeholder="Sin ciclo"
-            show-clear
-            fluid
+            :allow-empty="false"
+            size="small"
+            aria-label="El procedimiento va en un ciclo o en una cuenta"
+            data-testid="ubicacion"
           />
         </div>
+        <Select
+          v-if="form.ubicacion === 'ciclo'"
+          input-id="procCiclo"
+          v-model="form.cicloId"
+          :options="opcionesCiclo"
+          option-label="etiqueta"
+          option-value="valor"
+          placeholder="Elige el ciclo"
+          empty-message="El proyecto todavía no tiene ciclos"
+          fluid
+          :invalid="!!errores.ubicacion"
+        />
+        <template v-else>
+          <InputText
+            id="procCuenta"
+            v-model="form.cuenta"
+            list="procCuentasConocidas"
+            autocomplete="off"
+            fluid
+            :maxlength="MAX_CUENTA_PROCEDIMIENTO"
+            :invalid="!!errores.ubicacion"
+          />
+          <datalist id="procCuentasConocidas">
+            <option v-for="c in cuentasSugeridas" :key="c" :value="c" />
+          </datalist>
+        </template>
+        <Message v-if="errores.ubicacion" severity="error" size="small" variant="simple">
+          {{ errores.ubicacion }}
+        </Message>
+        <p v-else class="text-xs" :class="claseTenue">
+          Cada procedimiento va en un ciclo del proyecto o en una cuenta, uno de los dos.
+        </p>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5">
           <label for="procAsercion" :class="claseLabel">Aserciones</label>
           <MultiSelect

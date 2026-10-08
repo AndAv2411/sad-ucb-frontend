@@ -41,8 +41,10 @@ export interface Procedimiento {
   /** El riesgo de 4.3 al que responde. `null` si es general o si el riesgo se borró. */
   riesgoId: number | null
   riesgoDescripcion: string | null
+  /** El ciclo o la cuenta, exactamente uno (V52, B7). Los dos en `null` solo si es anterior a V52 o se borró el ciclo. */
   cicloId: number | null
   cicloNombre: string | null
+  cuenta: string | null
   procedimiento: string
   /** Un procedimiento puede probar más de una (auditoría, 2026-09-30). En el orden del catálogo. */
   aserciones: Asercion[]
@@ -64,7 +66,9 @@ export interface Procedimiento {
 export interface ProcedimientoCreate {
   procedimiento: string
   riesgoId: number | null
+  /** Uno de los dos (V52): sin ninguno, 400 en `cicloId`; con los dos, 400 en `cuenta`. */
   cicloId: number | null
+  cuenta: string | null
   /** Un procedimiento puede probar más de una (auditoría, 2026-09-30). En el orden del catálogo. */
   aserciones: Asercion[]
   responsable: string | null
@@ -83,6 +87,8 @@ export interface SugerenciaProcedimiento {
   riesgoDescripcion: string
   /** El ciclo del riesgo: el procedimiento aceptado cae en el mismo grupo del programa. */
   cicloId: number | null
+  /** Para un riesgo sin ciclo, la cuenta que propuso la IA (V52); `null` con ciclo o si no la dio. */
+  cuenta: string | null
   procedimiento: string
   /** Vacía si el modelo no dio una de las aserciones válidas. */
   aserciones: Asercion[]
