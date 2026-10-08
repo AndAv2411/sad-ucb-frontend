@@ -210,3 +210,28 @@ export function proveedorDeVideo(url: string | null | undefined): string | null 
   if (host === 'drive.google.com') return 'Google Drive'
   return null
 }
+
+/**
+ * Si la base de la IA puede tener fragmentos de este documento: espejo de `puedeTenerFragmentos` del backend. Un
+ * documento incorporado, uno que se está reindexando o uno cuya reindexación falló conservan los anteriores; uno que
+ * falló la primera vez no tiene ninguno.
+ */
+export function tieneFragmentosIa(doc: Pick<DocumentoDiccionario, 'estadoIa' | 'fragmentosIa'>): boolean {
+  if (doc.estadoIa == null) return false
+  return doc.estadoIa !== 'ERROR' || doc.fragmentosIa != null
+}
+
+/**
+ * Lo que agrega la confirmación de borrado de un documento de la base de la IA (2026-10-08): que también sale de la
+ * base y, si era el único, que las sugerencias quedarán sin respaldo normativo. `''` si no estaba en la base.
+ */
+export function avisoBorradoIa(
+  doc: Pick<DocumentoDiccionario, 'id' | 'estadoIa' | 'fragmentosIa'>,
+  todos: readonly Pick<DocumentoDiccionario, 'id' | 'estadoIa' | 'fragmentosIa'>[],
+): string {
+  if (!tieneFragmentosIa(doc)) return ''
+  const otros = todos.filter((d) => d.id !== doc.id && tieneFragmentosIa(d)).length
+  return otros
+    ? ' También sale de la base de conocimientos de la IA.'
+    : ' También sale de la base de conocimientos de la IA, y es el único que tiene: las sugerencias de la IA saldrán sin respaldo normativo.'
+}

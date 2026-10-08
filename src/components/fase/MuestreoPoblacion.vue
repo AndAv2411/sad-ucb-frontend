@@ -22,13 +22,14 @@ import {
 import {
   SIN_COLUMNA,
   columnaParaApi,
-  etiquetaColumna,
-  filaHeaderDesdeCabecera,
-  motivoMapeoInvalido,
-  totalColumnas,
   columnasDeLaPoblacion,
+  etiquetaColumna,
+  filaCabeceraProbable,
+  filaHeaderDesdeCabecera,
   formatearCelda,
+  motivoMapeoInvalido,
   paginaDelRegistro,
+  totalColumnas,
   type FilaPreview,
 } from '@/lib/muestreo'
 import { partirPorCoincidencia } from '@/lib/resaltado'
@@ -285,7 +286,8 @@ const hayAvisosImportacion = computed(() => {
       r.filasTotales.length > 0 ||
       r.filasOcultas.length > 0 ||
       r.valoresRecortados > 0 ||
-      r.celdasCompletadas > 0)
+      r.celdasCompletadas > 0 ||
+      (r.filasNotas?.length ?? 0) > 0)
   )
 })
 
@@ -382,9 +384,8 @@ async function previsualizar(indice: number | null) {
   mapeo.colCodigo = null
   mapeo.colCliente = null
   mapeo.colSaldo = null
-  // Suposición razonable, editable: la primera fila con varias celdas con texto suele ser la cabecera.
-  const probable = filas.value.find((f) => f.celdas.filter((c) => c.trim()).length >= 3)
-  mapeo.filaCabecera = probable?.numeroFilaExcel ?? filas.value[0]?.numeroFilaExcel ?? null
+  // Suposición razonable y editable (`lib/muestreo`): una fila de títulos seguida de datos con números.
+  mapeo.filaCabecera = filaCabeceraProbable(filas.value)
 }
 
 /** La tanda siguiente, agregada: el desplegable de la cabecera sigue ofreciendo las de antes. */
@@ -626,6 +627,10 @@ const claseLabel = 'etiqueta-campo'
             Se saltaron {{ ultimaImportacion.filasTotales.length === 1 ? 'la fila' : 'las filas' }}
             {{ ultimaImportacion.filasTotales.join(', ') }}: dicen «total» o «subtotal». Si alguna era un registro,
             agrega una columna que lo identifique (por ejemplo, el código).
+          </li>
+          <li v-if="ultimaImportacion.filasNotas?.length" data-testid="aviso-notas">
+            Se saltaron {{ ultimaImportacion.filasNotas.length === 1 ? 'la fila' : 'las filas' }}
+            {{ ultimaImportacion.filasNotas.join(', ') }}: parecen notas o firmas al pie de la tabla, no registros.
           </li>
           <li v-if="ultimaImportacion.filasNoDatos.length">
             Se saltaron {{ ultimaImportacion.filasNoDatos.length === 1 ? 'la fila' : 'las filas' }}

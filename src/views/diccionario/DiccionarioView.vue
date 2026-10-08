@@ -6,6 +6,7 @@ import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import { useConfirm } from 'primevue/useconfirm'
 import PageHeader from '@/components/PageHeader.vue'
+import EstadoBaseIa from '@/components/diccionario/EstadoBaseIa.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
@@ -16,6 +17,7 @@ import { useDiccionario, useBorrarDocumento } from '@/composables/useDiccionario
 import { useAuthStore } from '@/stores/auth'
 import {
   agruparPorDescripcion,
+  avisoBorradoIa,
   contarPorVista,
   filtrarDiccionario,
   type VistaDiccionario,
@@ -101,7 +103,7 @@ function abrirEdicion(documento: DocumentoDiccionario) {
 function confirmarBorrado(documento: DocumentoDiccionario) {
   confirm.require({
     header: 'Eliminar del diccionario',
-    message: `¿Eliminar "${documento.nombre}"? Deja de estar disponible para todos los usuarios y no se puede deshacer.`,
+    message: `¿Eliminar "${documento.nombre}"? Deja de estar disponible para todos los usuarios y no se puede deshacer.${avisoBorradoIa(documento, todos.value)}`,
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { label: 'Eliminar', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
@@ -187,6 +189,8 @@ function confirmarBorrado(documento: DocumentoDiccionario) {
       </button>
     </nav>
   </section>
+
+  <EstadoBaseIa v-if="auth.esAdministrador && query.isSuccess.value" :documentos="todos" class="mb-6" />
 
   <EsqueletoLista v-if="query.isPending.value" :filas="4" />
 

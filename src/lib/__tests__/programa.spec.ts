@@ -17,6 +17,7 @@ const proc = (id: number, cicloNombre: string | null, cuenta: string | null = nu
   referenciaPapelTrabajo: null,
   referenciaNia: null,
   sugeridoPorIa: false,
+  sinRespaldoNormativo: false,
   justificacionAceptacion: null,
   creadoEn: '2026-10-08T12:00:00Z',
   version: 'v',

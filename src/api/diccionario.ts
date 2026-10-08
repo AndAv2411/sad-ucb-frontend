@@ -185,3 +185,16 @@ export function retirarDeIa(id: number) {
     .delete<DocumentoDiccionario>(`/diccionario/${id}/ia`, { timeout: TIMEOUT_IA_MS })
     .then((r) => r.data)
 }
+
+/** Qué hay en la base de conocimientos, según el servicio de IA (2026-10-08). Solo el ADMINISTRADOR; 503 si la IA no está. */
+export interface EstadoBaseIa {
+  documentos: number
+  fragmentos: number
+  /** Fragmentos de otro modelo de embeddings: la búsqueda los ignora hasta que se reindexen. */
+  desactualizados: number
+  modeloEmbeddings: string
+}
+
+export function estadoBaseIa() {
+  return http.get<EstadoBaseIa>('/diccionario/ia/base').then((r) => r.data)
+}

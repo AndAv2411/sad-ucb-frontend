@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   agruparPorDescripcion,
+  avisoBorradoIa,
   esEnlaceSeguro,
   estadoIaVisible,
   SIN_CATEGORIA,
+  tieneFragmentosIa,
   urlIncrustable,
 } from '@/lib/diccionario'
 import type { DocumentoDiccionario } from '@/api/diccionario'
@@ -163,5 +165,28 @@ describe('lib/diccionario · estadoIaVisible', () => {
     const estado = estadoIaVisible(doc({ estadoIa: 'ERROR', fragmentosIa: 42 }))
     expect(estado?.severidad).toBe('warn')
     expect(estado?.detalle).toBe('la IA sigue usando la versión anterior (42 fragmentos)')
+  })
+})
+
+describe('tieneFragmentosIa y avisoBorradoIa', () => {
+  const doc = (id: number, estadoIa: 'INDEXANDO' | 'INDEXADO' | 'ERROR' | null, fragmentosIa: number | null) => ({
+    id,
+    estadoIa,
+    fragmentosIa,
+  })
+
+  it('tienen fragmentos los incorporados, los que se reindexan y los que fallaron conservando los anteriores', () => {
+    expect(tieneFragmentosIa(doc(1, 'INDEXADO', 10))).toBe(true)
+    expect(tieneFragmentosIa(doc(2, 'INDEXANDO', null))).toBe(true)
+    expect(tieneFragmentosIa(doc(3, 'ERROR', 5))).toBe(true)
+    expect(tieneFragmentosIa(doc(4, 'ERROR', null))).toBe(false)
+    expect(tieneFragmentosIa(doc(5, null, null))).toBe(false)
+  })
+
+  it('al borrar, avisa que sale de la base y si era el único', () => {
+    const todos = [doc(1, 'INDEXADO', 10), doc(2, 'ERROR', 5), doc(3, null, null)]
+    expect(avisoBorradoIa(todos[0]!, todos)).toBe(' También sale de la base de conocimientos de la IA.')
+    expect(avisoBorradoIa(todos[0]!, [todos[0]!, todos[2]!])).toContain('es el único que tiene')
+    expect(avisoBorradoIa(todos[2]!, todos)).toBe('')
   })
 })

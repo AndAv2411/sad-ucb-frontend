@@ -100,6 +100,44 @@ export function registrosDelRango(total: number, desde: number | null, hasta: nu
   return Math.max(0, h - d + 1)
 }
 
+/**
+ * Cuántos pueden salir con un rango: los del rango menos las partidas específicas **que caen dentro** (2026-10-08).
+ * Antes se restaban todas, aunque estuvieran fuera del rango, y la estimación salía corta.
+ */
+export function registrosQuePuedenSalir(
+  total: number,
+  desde: number | null,
+  hasta: number | null,
+  posicionesPartidas: readonly number[],
+): number {
+  const d = desde ?? 1
+  const h = Math.min(hasta ?? total, total)
+  const adentro = posicionesPartidas.filter((p) => p >= d && p <= h).length
+  return Math.max(0, registrosDelRango(total, desde, hasta) - adentro)
+}
+
+/** Un monto o una cantidad como se ve en una celda: «1037.5», «1.234,56», «(500,00)», «-», «Bs 99,90». */
+const PARECE_NUMERO = /^[-−‐–(]?\s*(bs\.?|\$us|us\$|\$)?\s*[\d.,]*\d[\d.,]*\s*\)?$|^[-−‐–]$/i
+
+/**
+ * La fila que probablemente es la cabecera, como sugerencia editable (2026-10-08): la primera con al menos dos
+ * celdas de texto y ningún número, seguida de una fila con datos que tienen algún número. Así se saltan una carátula
+ * de tres celdas («Empresa · Gestión 2025 · Página 1») y la fila agrupadora de una cabecera de dos filas. Si nada
+ * encaja (una población sin números), la regla de antes: la primera con tres celdas o más.
+ */
+export function filaCabeceraProbable(filas: readonly FilaPreview[]): number | null {
+  const llenas = (f: FilaPreview) => f.celdas.map((c) => c.trim()).filter(Boolean)
+  for (let i = 0; i < filas.length; i++) {
+    const celdas = llenas(filas[i]!)
+    if (celdas.length < 2 || celdas.some((c) => PARECE_NUMERO.test(c))) continue
+    const siguiente = filas.slice(i + 1).find((f) => llenas(f).length > 0)
+    if (siguiente && llenas(siguiente).length >= 2 && llenas(siguiente).some((c) => PARECE_NUMERO.test(c))) {
+      return filas[i]!.numeroFilaExcel
+    }
+  }
+  return (filas.find((f) => llenas(f).length >= 3) ?? filas[0])?.numeroFilaExcel ?? null
+}
+
 // --- Columnas de la población (2026-10-01, V42) -----------------------------------------------------
 
 /**

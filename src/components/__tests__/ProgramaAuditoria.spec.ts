@@ -83,6 +83,7 @@ function proc(campos: Partial<Procedimiento>): Procedimiento {
     referenciaPapelTrabajo: null,
     referenciaNia: null,
     sugeridoPorIa: false,
+    sinRespaldoNormativo: false,
     justificacionAceptacion: null,
     creadoEn: '2026-09-28T10:00:00Z',
     version: '2026-09-28T10:00:00Z',
@@ -106,6 +107,7 @@ const SUGERENCIAS: SugerenciasProcedimiento = {
   riesgosConsultados: [{ id: 11, descripcion: 'Saldos de clientes no confirmados' }],
   riesgosSinConsultar: 2,
   normasConsultadas: ['NIA 330'],
+  respaldo: 'NORMATIVO',
   fuentesConsultadas: ['Muestreo de 4.2 (Cuentas por cobrar)'],
   modelo: 'ollama/llama3.1:8b',
 }
@@ -270,8 +272,24 @@ describe('ProgramaAuditoria', { timeout: 20_000 }, () => {
       aserciones: ['EXISTENCIA'],
       referenciaNia: 'NIA 330',
       sugeridoPorIa: true,
+      sinRespaldoNormativo: false,
       justificacionAceptacion: 'Es la prueba que pide la NIA 330 para un riesgo alto.',
     })
+    w.unmount()
+  })
+
+  /** V54: la marca sale de la sugerencia tal como llegó; escribir una norma a mano no la borra. */
+  it('«Editar y aceptar» una sugerencia sin norma la marca sin respaldo aunque se escriba una referencia', async () => {
+    const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 }, attachTo: document.body })
+    w.findComponent(SugerenciasProcedimientoIa).vm.$emit('editar', { ...SUGERENCIAS.sugerencias[0]!, referenciaNia: null }, 0)
+    await flushPromises()
+    await nextTick()
+    await escribir('#procNia', 'NIA 505')
+    await escribir('#procJustificacion', 'Es la prueba que corresponde a la cartera.')
+    const botones = $$('.p-dialog form button[type="submit"]')
+    ;(botones[botones.length - 1] as HTMLButtonElement).click()
+    await flushPromises()
+    expect(crear.mock.calls[0]![0]).toMatchObject({ referenciaNia: 'NIA 505', sinRespaldoNormativo: true })
     w.unmount()
   })
 })

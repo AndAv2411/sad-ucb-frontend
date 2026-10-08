@@ -4,6 +4,7 @@ import {
   actualizarDocumento,
   borrarDocumento,
   crearDocumento,
+  estadoBaseIa,
   incorporarAIa,
   listarDiccionario,
   retirarDeIa,
@@ -58,6 +59,19 @@ export function useBorrarDocumento() {
  * cuando fallan**: un 503 deja el documento en `ERROR` del lado del servidor, y
  * la tarjeta tiene que mostrarlo.
  */
+/**
+ * El estado de la base de la IA (2026-10-08). La clave cuelga de la del diccionario: incorporar, retirar o borrar
+ * un documento la invalida sola. Sin reintentos: si la IA no está, se dice y listo.
+ */
+export function useEstadoBaseIa(habilitado: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: [...CLAVE_DICCIONARIO, 'ia', 'base'],
+    queryFn: estadoBaseIa,
+    enabled: computed(() => toValue(habilitado)),
+    retry: false,
+  })
+}
+
 export function useIncorporarAIa() {
   const qc = useQueryClient()
   return useMutation({

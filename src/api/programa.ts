@@ -1,3 +1,4 @@
+import type { RespaldoNormativo } from '@/lib/ia'
 import { http, TIMEOUT_IA_MS } from '@/api/http'
 
 /**
@@ -58,6 +59,8 @@ export interface Procedimiento {
   referenciaNia: string | null
   /** Procedencia, no aceptación: queda aunque se edite. */
   sugeridoPorIa: boolean
+  /** Aceptado de una sugerencia sin una norma de la base (V54). Procedencia: no cambia al editar. */
+  sinRespaldoNormativo: boolean
   justificacionAceptacion: string | null
   creadoEn: string
   version: string
@@ -78,6 +81,8 @@ export interface ProcedimientoCreate {
   version?: string | null
   /** Solo al crear, al aceptar una sugerencia de la IA. */
   sugeridoPorIa?: boolean
+  /** Solo al crear, con `sugeridoPorIa` (V54): la sugerencia no traía una norma de la base. */
+  sinRespaldoNormativo?: boolean
   /** Obligatoria con `sugeridoPorIa` (ver `lib/ia.ts`). */
   justificacionAceptacion?: string | null
 }
@@ -103,6 +108,8 @@ export interface SugerenciasProcedimiento {
   /** Los que quedaron fuera por el tope de la consulta. */
   riesgosSinConsultar: number
   normasConsultadas: string[]
+  /** Cuánto respaldo normativo tuvo la consulta (2026-10-08): sin base, la IA sugiere igual y no cita. */
+  respaldo: RespaldoNormativo
   /**
    * Lo demás que la IA leyó del proyecto, en palabras (2026-09-29): «Materialidad de 4.1, con 4 cuentas»,
    * «Alcance y objetivos de 2.1», «2 hallazgos del proyecto», «1 observación del revisor»…

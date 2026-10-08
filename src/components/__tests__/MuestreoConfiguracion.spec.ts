@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Muestreo, MuestreoGuardar, ResultadoMuestreo } from '@/api/muestreo'
 
@@ -46,6 +46,7 @@ function muestreo(campos: Partial<Muestreo> = {}): Muestreo {
     registroHasta: null,
     permitirDuplicados: false,
     registrosElegibles: 459,
+    posicionesPartidas: [10, 200, 400],
     ejecutadoEn: null,
     elementosSorteados: 0,
     version: 'v1',
@@ -100,6 +101,15 @@ describe('MuestreoConfiguracion · sorteo aleatorio simple', () => {
     const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
     expect(w.find('[data-testid="pueden-salir"]').text()).toContain('Pueden salir 459 de 462 registros')
     expect(w.find('[data-testid="pueden-salir"]').text()).toContain('3 son partidas específicas')
+  })
+
+  /** 2026-10-08: con un rango sin guardar, solo restan las partidas que caen dentro (antes restaban las tres). */
+  it('con un rango sin guardar, resta solo las partidas que caen dentro', async () => {
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
+    ;(w.vm as unknown as Vm).form.registroDesde = 300
+    await nextTick()
+    // Del 300 al 462 son 163; de las partidas (10, 200 y 400) solo la 400 está adentro.
+    expect(w.find('[data-testid="pueden-salir"]').text()).toContain('Pueden salir 162')
   })
 
   it('"Generar" pone una semilla entera', async () => {

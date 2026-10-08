@@ -48,6 +48,7 @@ const RESPUESTA: SugerenciasRiesgo = {
   cuestionariosLeidos: ['ventas.pdf'],
   cuestionariosOmitidos: [],
   normasConsultadas: ['NIA 240', 'NIA 315'],
+  respaldo: 'NORMATIVO',
   contextoRecortado: false,
   fuentesConsultadas: ['Materialidad de 4.1, con 2 cuentas', '1 hallazgo del proyecto'],
   modelo: 'ollama/llama3.1:8b',
@@ -271,6 +272,56 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
     await flushPromises()
     await nextTick()
     expect($$('[data-testid="sugerencia"]')).toHaveLength(2)
+  })
+
+  /** 2026-10-08: sin base de conocimientos la IA sugiere igual, y la pantalla lo dice. */
+  it('sin base normativa lo avisa, y con normas no', async () => {
+    await abrir({ ...RESPUESTA, respaldo: 'BASE_VACIA', normasConsultadas: [] })
+    expect($('[data-testid="aviso-respaldo"]')?.textContent).toContain('base de conocimientos de la IA está vacía')
+    expect($('[data-testid="contexto"]')?.textContent).toContain('Normas de la base de conocimientos: ninguna.')
+  })
+
+  it('con normas no hay aviso de respaldo, y dice de cuándo son las sugerencias', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-08T14:05:00Z'))
+    try {
+      await abrir()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect($('[data-testid="aviso-respaldo"]')).toBeNull()
+    // 10:05 en Bolivia (UTC-4): la hora se muestra en la zona del sistema, no en la del navegador.
+    expect($('[data-testid="hora-consulta"]')?.textContent).toContain('10:05')
+  })
+
+  /** V54: lo aceptado sin una norma de la base queda marcado; se mira la sugerencia, no el formulario. */
+  it('aceptar marca sin respaldo normativo solo a la sugerencia que no trae norma', async () => {
+    await abrir()
+    for (const [indice, justificacion] of [
+      [0, 'El cuestionario lo confirma.'],
+      [0, 'El conteo físico no es confiable.'],
+    ] as const) {
+      await click($$('[data-testid="aceptar"]')[indice])
+      await escribir(justificacion)
+      await click($('[data-testid="confirmar-aceptacion"]'))
+    }
+    expect(crear.mock.calls.map(([body]) => body.sinRespaldoNormativo)).toEqual([false, true])
+  })
+
+  /** Las sugerencias se guardan la sesión entera: si se borró el ciclo, el 400 del backend se dice en palabras. */
+  it('aceptar una sugerencia cuyo ciclo ya no existe lo explica', async () => {
+    const { AxiosError } = await import('axios')
+    crear.mockRejectedValueOnce(
+      new AxiosError('400', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 400,
+        data: { title: 'Error de validación', detail: 'cicloId: no es un ciclo de este proyecto' },
+      } as never),
+    )
+    await abrir()
+    await click($$('[data-testid="aceptar"]')[0])
+    await escribir('El cuestionario lo confirma.')
+    await click($('[data-testid="confirmar-aceptacion"]'))
+    expect(document.body.textContent).toContain('El ciclo de esta sugerencia ya no existe en el proyecto')
   })
 
   it('volver a consultar reemplaza las sugerencias', async () => {

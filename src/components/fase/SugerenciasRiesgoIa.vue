@@ -16,7 +16,8 @@ import {
   type DecisionSugerencia,
 } from '@/lib/consultasIa'
 import { bandaDeRiesgo, ETIQUETA_BANDA, SEVERIDAD_BANDA } from '@/lib/riesgo'
-import { mensajeError } from '@/lib/errores'
+import { avisoRespaldo, mensajeAlAceptar, sinRespaldoNormativo } from '@/lib/ia'
+import { formatearHora } from '@/lib/fecha'
 import { toastExito } from '@/lib/toast'
 import type { SugerenciaRiesgo, SugerenciasRiesgo } from '@/api/riesgos'
 
@@ -142,13 +143,14 @@ async function aceptar(item: Item, justificacion: string) {
       riesgoControl: null,
       riesgoDeteccion: null,
       sugeridoPorIa: true,
+      sinRespaldoNormativo: sinRespaldoNormativo(s),
       justificacionAceptacion: justificacion,
     })
     justificando.value = null
     decidir(item.clave, 'aceptada')
     toastExito('Se agregó a la matriz con la marca «IA».', 'Sugerencia aceptada')
   } catch (e) {
-    errorAccion.value = mensajeError(e)
+    errorAccion.value = mensajeAlAceptar(e)
   } finally {
     aceptando.value = null
   }
@@ -205,6 +207,18 @@ function puntuacion(s: SugerenciaRiesgo) {
 
       <template v-else-if="resultado">
         <Message v-if="error" severity="error" size="small">{{ error }}</Message>
+        <!-- Sin base de conocimientos la IA sugiere igual (2026-10-08): que se sepa cuánto respaldo tienen. -->
+        <Message
+          v-if="avisoRespaldo(resultado.respaldo)"
+          severity="warn"
+          size="small"
+          data-testid="aviso-respaldo"
+        >
+          {{ avisoRespaldo(resultado.respaldo) }}
+        </Message>
+        <p v-if="consulta.obtenidaEn" class="text-xs texto-secundario -mb-2" data-testid="hora-consulta">
+          Si cambió algo del proyecto desde esta consulta ({{ formatearHora(consulta.obtenidaEn) }}), vuelve a consultar.
+        </p>
 
         <p
           v-if="!resultado.sugerencias.length"
@@ -349,6 +363,7 @@ function puntuacion(s: SugerenciaRiesgo) {
             <li v-if="resultado.normasConsultadas.length">
               Normas de la base de conocimientos: {{ resultado.normasConsultadas.join(', ') }}.
             </li>
+            <li v-else>Normas de la base de conocimientos: ninguna.</li>
             <li v-if="resultado.contextoRecortado">
               Parte del texto no entró en lo que el modelo puede leer de una vez, y se usó el comienzo.
             </li>

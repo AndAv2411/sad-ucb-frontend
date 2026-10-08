@@ -589,11 +589,11 @@ try {
   r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
     json: { procedimiento: 'Revisión analítica de ventas', riesgoId: ids[0] },
   })
-  ok('5.3 sin ciclo ni cuenta → 400 en cicloId', r.status === 400 && /^cicloId:/.test(r.data?.detail ?? ''), det(r))
+  ok('5.3 sin ciclo ni cuenta → 400 en cicloId', r.status === 400 && (r.data?.detail ?? '').startsWith('cicloId:'), det(r))
   r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
     json: { procedimiento: 'Revisión analítica de ventas', cicloId: ciclo, cuenta: 'Ventas' },
   })
-  ok('5.3 con ciclo y cuenta a la vez → 400 en cuenta', r.status === 400 && /^cuenta:/.test(r.data?.detail ?? ''), det(r))
+  ok('5.3 con ciclo y cuenta a la vez → 400 en cuenta', r.status === 400 && (r.data?.detail ?? '').startsWith('cuenta:'), det(r))
   r = await llamar(E, 'POST', `/fases/${F53}/procedimientos`, {
     json: { procedimiento: 'Revisión analítica de ventas', riesgoId: ids[0], cicloId: ciclo },
   })
@@ -604,6 +604,33 @@ try {
   ok(
     '5.3 procedimiento en una cuenta, sin espacios de más',
     r.status === 201 && r.data?.cuenta === 'Cuentas por cobrar' && r.data?.cicloId === null,
+    det(r),
+  )
+
+  // 5.1 (B7, V53): asuntos clave, cada uno con un título y tres campos; solo el título es obligatorio.
+  const F51 = fases['5.1']
+  r = await llamar(E, 'POST', `/fases/${F51}/asuntos-clave`, { json: { titulo: '  ', practicaEmpresa: 'Algo' } })
+  ok('5.1 asunto clave sin título → 400', r.status === 400 && (r.data?.detail ?? '').startsWith('titulo:'), det(r))
+  r = await llamar(E, 'POST', `/fases/${F51}/asuntos-clave`, {
+    json: {
+      titulo: 'Reconocimiento de ingresos',
+      practicaEmpresa: 'Reconoce los ingresos al facturar.',
+      criterioNormativo: 'NIIF 15: al satisfacer cada obligación de desempeño.',
+      respuestaAuditor: null,
+    },
+  })
+  ok('5.1 agrega un asunto clave', r.status === 201 && r.data?.respuestaAuditor === null, det(r))
+  const asunto = r.data
+  r = await llamar(E, 'PUT', `/asuntos-clave/${asunto?.id}`, {
+    json: { ...asunto, respuestaAuditor: 'Prueba de corte sobre los contratos del cierre.', version: asunto?.version },
+  })
+  ok('5.1 completa el asunto con lo que hace el auditor', r.status === 200, det(r))
+  r = await llamar(E, 'PUT', `/asuntos-clave/${asunto?.id}`, { json: { ...asunto, version: asunto?.version } })
+  ok('5.1 editar con una versión vieja → 409', r.status === 409, det(r))
+  r = await llamar(E, 'GET', `/fases/${F51}/asuntos-clave`)
+  ok(
+    '5.1 lista el asunto con sus tres campos',
+    r.data?.length === 1 && r.data[0].respuestaAuditor === 'Prueba de corte sobre los contratos del cierre.',
     det(r),
   )
 

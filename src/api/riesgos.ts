@@ -1,3 +1,4 @@
+import type { RespaldoNormativo } from '@/lib/ia'
 import { http, TIMEOUT_IA_MS } from '@/api/http'
 import type { ManejoRiesgo, NivelRiesgo } from '@/types/domain'
 
@@ -43,6 +44,8 @@ export interface Riesgo {
    * después se haya editado. El backend la conserva para siempre (trazabilidad pedagógica).
    */
   sugeridoPorIa: boolean
+  /** Aceptado de una sugerencia que la IA no apoyó en una norma de la base (V54). Procedencia: no cambia al editar. */
+  sinRespaldoNormativo: boolean
   /** Por qué el equipo aceptó la sugerencia de la IA. Solo en riesgos con `sugeridoPorIa`. */
   justificacionAceptacion: string | null
   referenciaNia: string | null
@@ -74,6 +77,8 @@ export interface RiesgoCreate {
   version?: string | null
   /** Solo al crear: `true` al aceptar una sugerencia de la IA. Al editar el backend lo ignora. */
   sugeridoPorIa?: boolean
+  /** Solo al crear, con `sugeridoPorIa` (V54): la sugerencia no traía una norma de la base (`sinRespaldoNormativo`). */
+  sinRespaldoNormativo?: boolean
   /**
    * Obligatoria al crear con `sugeridoPorIa` (al menos 10 caracteres, `lib/ia.ts`). Al editar un riesgo de la IA
    * corrige la que había; `null` o ausente la deja como estaba.
@@ -105,6 +110,8 @@ export interface SugerenciasRiesgo {
   /** Los que no pudo leer, con el motivo (una imagen, un PDF escaneado, un .xls viejo). */
   cuestionariosOmitidos: { nombreArchivo: string; motivo: string }[]
   normasConsultadas: string[]
+  /** Cuánto respaldo normativo tuvo la consulta (2026-10-08): sin base, la IA sugiere igual y no cita. */
+  respaldo: RespaldoNormativo
   /** El perfil o los cuestionarios no entraron enteros en lo que el modelo puede leer. */
   contextoRecortado: boolean
   /**

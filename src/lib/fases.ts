@@ -21,6 +21,7 @@ export type FormularioFase =
   | 'materialidad'
   | 'muestreo'
   | 'programa-auditoria'
+  | 'asuntos-clave'
   | 'mpa'
 
 export interface ContenidoSubFase {
@@ -70,9 +71,10 @@ export const CONTENIDO_SUBFASE: Record<string, ContenidoSubFase> = {
   // La fase 5 se reordenó el 2026-09-30 a pedido de auditoría (backend V36): 5.1 Asuntos clave de
   // auditoría (nueva), 5.2 MPA, 5.3 Planificación detallada (el programa, que antes era la 5.1).
   //
-  // 5.1 todavía no tiene formulario: auditoría dijo que será parecido a los hallazgos. Mientras tanto
-  // no figura acá, así que `FaseView` muestra el aviso de "sin implementar" y los documentos de
-  // respaldo, y el preparar / revisar funciona igual.
+  // 5.1 son los asuntos clave (B7 del Dr. Mendoza, backend V53): varios, cada uno con un título y tres
+  // campos, en fichas como las de los hallazgos (lo que auditoría pidió). Sin subida propia: los
+  // documentos de respaldo de `FaseView`, que tienen todas las sub-fases, siguen ahí.
+  '5.1': { formulario: 'asuntos-clave' },
   //
   // 5.2 no se llena: se descarga el borrador que arma el backend y se sube la
   // versión final. El bloque de subida lo maneja el propio panel, porque el

@@ -28,6 +28,11 @@ export interface ConsultaIa<T> {
   iniciadaEn: number | null
   /** El último resultado. Se conserva mientras corre una consulta nueva o si esa falla. */
   resultado: T | null
+  /**
+   * `Date.now()` de cuando llegó el resultado (2026-10-08): las sugerencias se guardan toda la sesión, y la pantalla
+   * dice de cuándo son, porque los datos del proyecto pueden haber cambiado después.
+   */
+  obtenidaEn: number | null
   error: string
   /** Lo que el usuario ya decidió sobre cada sugerencia del resultado, por su posición. */
   decisiones: Record<number, DecisionSugerencia>
@@ -42,7 +47,14 @@ export function claveConsulta(tipo: TipoConsultaIa, faseId: number): string {
 /** La consulta de esa clave (la crea vacía si no existe). Es reactiva: el componente la lee directo. */
 export function consultaIa<T>(clave: string): ConsultaIa<T> {
   if (!consultas.has(clave)) {
-    consultas.set(clave, { consultando: false, iniciadaEn: null, resultado: null, error: '', decisiones: {} })
+    consultas.set(clave, {
+      consultando: false,
+      iniciadaEn: null,
+      resultado: null,
+      obtenidaEn: null,
+      error: '',
+      decisiones: {},
+    })
   }
   // Se lee de vuelta del Map reactivo para devolver el proxy, no el objeto crudo: escribir en el crudo no avisaría
   // a la pantalla.
@@ -59,6 +71,7 @@ export async function consultar<T>(clave: string, pedir: () => Promise<T>): Prom
   try {
     const resultado = await pedir()
     c.resultado = resultado
+    c.obtenidaEn = Date.now()
     c.decisiones = {}
   } catch (e) {
     c.error = mensajeError(e)

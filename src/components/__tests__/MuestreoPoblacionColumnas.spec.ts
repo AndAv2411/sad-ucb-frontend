@@ -113,6 +113,7 @@ describe('MuestreoPoblacion · columnas del Excel', () => {
       filasOcultas: [12, 13],
       valoresRecortados: 0,
       celdasCompletadas: 0,
+      filasNotas: [],
     }
     ;(w.vm as unknown as { ultimaImportacion: ResumenImportacion | null }).ultimaImportacion = resumen
     await nextTick()

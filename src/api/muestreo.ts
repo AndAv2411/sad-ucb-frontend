@@ -63,6 +63,8 @@ export interface Muestreo extends MuestreoCampos {
   partidasEspecificas: number
   /** Cuántos pueden salir con el rango actual, sin las partidas específicas. */
   registrosElegibles: number
+  /** Las posiciones («Reg.») de las partidas específicas: para estimar con un rango que todavía no se guardó. */
+  posicionesPartidas: number[]
   ejecutadoEn: string | null
   elementosSorteados: number
   version: string
@@ -180,6 +182,8 @@ export interface ResumenImportacion {
   valoresRecortados: number
   /** Celdas vacías por estar combinadas con la de arriba, completadas con su valor. */
   celdasCompletadas: number
+  /** Filas saltadas por ser notas o firmas al pie de la tabla, no registros (2026-10-08). */
+  filasNotas: number[]
 }
 
 /** Una regla de las observaciones y cuántos registros la cumplen. */

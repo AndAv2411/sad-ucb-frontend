@@ -34,7 +34,7 @@ import { useCiclos } from '@/composables/useCiclos'
 import SugerenciasRiesgoIa from '@/components/fase/SugerenciasRiesgoIa.vue'
 import { claveConsulta, consultaIa } from '@/lib/consultasIa'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
-import { MAXIMO_JUSTIFICACION, avisoJustificacion } from '@/lib/ia'
+import { MAXIMO_JUSTIFICACION, avisoJustificacion, sinRespaldoNormativo } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import {
   ETIQUETA_MANEJO_RIESGO,
@@ -267,6 +267,8 @@ async function guardar() {
       await crear.mutateAsync({
         ...r.data,
         sugeridoPorIa: semilla.value !== null,
+        // De la sugerencia tal como llegó, no de lo que se haya escrito en el formulario (V54).
+        sinRespaldoNormativo: semilla.value !== null && sinRespaldoNormativo(semilla.value.sugerencia),
         justificacionAceptacion,
       })
     const desdeSugerencia = semilla.value
@@ -451,6 +453,14 @@ const claseLabel = 'etiqueta-campo'
                 class="text-xs shrink-0"
                 v-tooltip.top="'Sugerido por la IA y aceptado por el equipo'"
                 data-testid="marca-ia"
+              />
+              <Tag
+                v-if="data.sugeridoPorIa && data.sinRespaldoNormativo"
+                value="Sin respaldo normativo"
+                severity="warn"
+                class="text-xs shrink-0"
+                v-tooltip.top="'La IA lo sugirió sin una norma de la base de conocimientos'"
+                data-testid="marca-sin-respaldo"
               />
             </div>
             <span v-if="data.referenciaNia" class="block text-xs texto-secundario mt-0.5">

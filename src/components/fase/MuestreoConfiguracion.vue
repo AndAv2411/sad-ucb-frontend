@@ -12,7 +12,7 @@ import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useEjecutarMuestreo, useGuardarMuestreo, useMuestreo } from '@/composables/useMuestreo'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
-import { nuevaSemilla, registrosDelRango } from '@/lib/muestreo'
+import { nuevaSemilla, registrosQuePuedenSalir } from '@/lib/muestreo'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MuestreoGuardar } from '@/api/muestreo'
@@ -102,7 +102,7 @@ const puedenSalir = computed(() => {
   // Con los parámetros guardados el backend da el número exacto; con otros, se estima con el rango.
   const mismosQueLoGuardado = d.registroDesde === form.registroDesde && d.registroHasta === form.registroHasta
   if (mismosQueLoGuardado) return d.registrosElegibles
-  return Math.max(0, registrosDelRango(total.value, form.registroDesde, form.registroHasta) - d.partidasEspecificas)
+  return registrosQuePuedenSalir(total.value, form.registroDesde, form.registroHasta, d.posicionesPartidas ?? [])
 })
 
 /** " (3 son partidas específicas y no entran)", o nada. */
@@ -155,6 +155,12 @@ function validar(): boolean {
       const campo = issue.path.join('.')
       errores.value[campo] ??= issue.message
     }
+  }
+  // El rango tiene que caber en la población (2026-10-08): el backend también lo rechaza al guardar.
+  if (hayPoblacion.value) {
+    const fuera = (v: number | null) => v != null && v > total.value
+    if (fuera(form.registroDesde)) errores.value.registroDesde ??= `La población tiene ${total.value} registros`
+    if (fuera(form.registroHasta)) errores.value.registroHasta ??= `La población tiene ${total.value} registros`
   }
   return Object.keys(errores.value).length === 0
 }

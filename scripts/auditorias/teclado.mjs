@@ -199,6 +199,7 @@ const DIALOGOS = [
   ['observar sub-fase', `/proyectos/${P}/fases/${F['1.1']}`, 'Observado'],
   ['nuevo muestreo', `/proyectos/${P}/fases/${F['4.2']}`, 'Nuevo muestreo'],
   ['nuevo procedimiento', `/proyectos/${P}/fases/${F['5.3']}`, 'Agregar procedimiento'],
+  ['nuevo asunto clave', `/proyectos/${P}/fases/${F['5.1']}`, 'Agregar asunto clave'],
   // El botón de la barra se nombra por su aria-label (2026-10-02): de ahí que se busque también por él.
   ['búsqueda rápida', '/dashboard', 'Búsqueda rápida (Ctrl+K)'],
 ]

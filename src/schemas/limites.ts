@@ -98,6 +98,9 @@ export const MAX_CUENTA_ESPECIFICA = 200
 /** `procedimiento_auditoria.cuenta` (V52, B7): la cuenta de un procedimiento del programa que no va en un ciclo. */
 export const MAX_CUENTA_PROCEDIMIENTO = 200
 
+/** `asunto_clave.titulo` (V53, B7): el título de un asunto clave de la 5.1. */
+export const MAX_TITULO_ASUNTO_CLAVE = 200
+
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500
 

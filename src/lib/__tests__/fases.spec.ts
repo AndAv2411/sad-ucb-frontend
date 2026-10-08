@@ -80,19 +80,20 @@ describe('lib/fases', () => {
       }
     })
 
+    /** La 5.1 son los asuntos clave (B7, V53); el programa pasó a la 5.3 el 2026-09-30. */
+    it('la 5.1 son los asuntos clave y el programa es la 5.3', () => {
+      expect(sinImplementar('5.1')).toBe(false)
+      expect(contenidoDe('5.1').formulario).toBe('asuntos-clave')
+      expect(contenidoDe('5.3').formulario).toBe('programa-auditoria')
+      expect(contenidoDe('5.2').formulario).toBe('mpa')
+    })
+
     /**
      * El caso que de verdad protege: una sub-fase puede estar "implementada"
      * con solo `evidencia` y sin `formulario` (3.1 y 3.2). Si alguien
      * simplificara `sinImplementar` a mirar únicamente el formulario, esas dos
      * volverían a marcarse como pendientes.
      */
-    /** La 5.1 nueva (Asuntos clave, 2026-09-30) todavía no tiene formulario; el programa pasó a la 5.3. */
-    it('la 5.1 queda sin implementar y el programa es la 5.3', () => {
-      expect(sinImplementar('5.1')).toBe(true)
-      expect(contenidoDe('5.3').formulario).toBe('programa-auditoria')
-      expect(contenidoDe('5.2').formulario).toBe('mpa')
-    })
-
     it('no marca ninguna de las que están en el mapa, tengan formulario o solo subida', () => {
       for (const codigo of Object.keys(CONTENIDO_SUBFASE)) {
         expect(sinImplementar(codigo)).toBe(false)

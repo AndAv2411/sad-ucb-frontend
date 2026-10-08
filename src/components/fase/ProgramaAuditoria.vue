@@ -38,7 +38,7 @@ import {
   gruposResponsables,
 } from '@/lib/responsables'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
-import { MAXIMO_JUSTIFICACION, avisoJustificacion } from '@/lib/ia'
+import { MAXIMO_JUSTIFICACION, avisoJustificacion, sinRespaldoNormativo } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import { agruparProcedimientos, cuentasConocidas } from '@/lib/programa'
 import { MAX_CUENTA_PROCEDIMIENTO } from '@/schemas/limites'
@@ -262,7 +262,13 @@ async function guardar() {
         id: enEdicion.value.id,
         body: { ...body, version: enEdicion.value.version },
       })
-    else await crear.mutateAsync({ ...body, sugeridoPorIa: semilla.value !== null })
+    else
+      await crear.mutateAsync({
+        ...body,
+        sugeridoPorIa: semilla.value !== null,
+        // De la sugerencia tal como llegó, no de lo que se haya escrito en el formulario (V54).
+        sinRespaldoNormativo: semilla.value !== null && sinRespaldoNormativo(semilla.value.sugerencia),
+      })
     const desdeSugerencia = semilla.value
     if (desdeSugerencia) dialogoSugerencias.value?.marcarAceptada(desdeSugerencia.clave)
     abierto.value = false
@@ -398,6 +404,14 @@ const claseTenue = 'texto-secundario'
                     class="text-xs shrink-0"
                     v-tooltip.top="'Sugerido por la IA y aceptado por el equipo'"
                     data-testid="marca-ia"
+                  />
+                  <Tag
+                    v-if="data.sugeridoPorIa && data.sinRespaldoNormativo"
+                    value="Sin respaldo normativo"
+                    severity="warn"
+                    class="text-xs shrink-0"
+                    v-tooltip.top="'La IA lo sugirió sin una norma de la base de conocimientos'"
+                    data-testid="marca-sin-respaldo"
                   />
                 </div>
                 <span v-if="data.referenciaNia" class="block text-xs mt-0.5" :class="claseTenue">

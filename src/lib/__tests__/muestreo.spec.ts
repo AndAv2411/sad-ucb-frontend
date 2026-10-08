@@ -13,7 +13,9 @@ import {
   motivoMapeoInvalido,
   nuevaSemilla,
   paginaDelRegistro,
+  filaCabeceraProbable,
   registrosDelRango,
+  registrosQuePuedenSalir,
   totalColumnas,
 } from '@/lib/muestreo'
 
@@ -160,3 +162,40 @@ describe('filtrarMuestra y sumaDeImporte', () => {
     expect(sumaDeImporte([], (e: { importe: number }) => e.importe)).toBe(0)
   })
 })
+
+describe('registrosQuePuedenSalir (2026-10-08)', () => {
+  it('resta solo las partidas específicas que caen dentro del rango', () => {
+    expect(registrosQuePuedenSalir(20, 1, 5, [1, 2, 3])).toBe(2)
+    expect(registrosQuePuedenSalir(20, 10, 20, [1, 2, 3])).toBe(11)
+    expect(registrosQuePuedenSalir(20, null, null, [1, 2, 3])).toBe(17)
+    expect(registrosQuePuedenSalir(20, 4, null, [])).toBe(17)
+    expect(registrosQuePuedenSalir(20, 25, null, [1])).toBe(0)
+  })
+})
+
+describe('filaCabeceraProbable (2026-10-08)', () => {
+  const fila = (n: number, ...celdas: string[]) => ({ numeroFilaExcel: n, celdas })
+
+  it('la fila de títulos seguida de datos con números', () => {
+    expect(filaCabeceraProbable([fila(1, 'N°', 'Código', 'Cliente', 'Saldo'), fila(2, '1', 'C1', 'Ana', '1037.5')])).toBe(1)
+    // Carátula de una celda por fila y la tabla más abajo.
+    expect(
+      filaCabeceraProbable([fila(1, 'EMPRESA DEMO S.A.'), fila(2, 'Mayor al 31/12'), fila(7, 'N°', 'Cliente', 'Saldo'), fila(8, '1', 'Ana', '1.234,56')]),
+    ).toBe(7)
+  })
+
+  it('salta una carátula de tres celdas y la fila agrupadora de una cabecera de dos filas', () => {
+    expect(
+      filaCabeceraProbable([fila(1, 'Empresa', 'Gestión 2025', 'Página 1'), fila(3, 'Descripción', 'Saldo'), fila(4, 'Ana', '(500,00)')]),
+    ).toBe(3)
+    expect(
+      filaCabeceraProbable([fila(1, 'Identificación', '', 'Cliente', 'Importes'), fila(2, 'N°', 'Código', 'Cliente', 'Saldo'), fila(3, '1', 'C1', 'Ana', '100')]),
+    ).toBe(2)
+  })
+
+  it('sin números en los datos, la regla de antes: la primera con tres celdas', () => {
+    expect(filaCabeceraProbable([fila(1, 'Contrato', 'Proveedor', 'Objeto'), fila(2, 'A-1', 'Uno', 'Obra')])).toBe(1)
+    expect(filaCabeceraProbable([])).toBeNull()
+  })
+})
+

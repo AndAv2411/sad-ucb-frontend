@@ -18,6 +18,7 @@ import MpaPanel from '@/components/fase/MpaPanel.vue'
 import NavegacionFases from '@/components/fase/NavegacionFases.vue'
 import BarraCambiosSinGuardar from '@/components/fase/BarraCambiosSinGuardar.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
+import AsuntosClave from '@/components/fase/AsuntosClave.vue'
 import ProgramaAuditoria from '@/components/fase/ProgramaAuditoria.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
 import SubidaEvidencias from '@/components/fase/SubidaEvidencias.vue'
@@ -242,6 +243,12 @@ const subtitulo = computed(() => {
         <ProgramaAuditoria :fase-id="faseId" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
         <TarjetaPrograma :fase-id="faseId" :proyecto-id="proyectoId" />
       </template>
+
+      <AsuntosClave
+        v-else-if="contenido.formulario === 'asuntos-clave'"
+        :fase-id="faseId"
+        :bloqueado="bloqueado"
+      />
 
       <MpaPanel
         v-else-if="contenido.formulario === 'mpa'"
