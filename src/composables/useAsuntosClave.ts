@@ -5,6 +5,7 @@ import {
   borrarAsuntoClave,
   crearAsuntoClave,
   listarAsuntosClave,
+  type AsuntoClaveAlta,
   type AsuntoClaveCampos,
 } from '@/api/asuntosClave'
 
@@ -29,7 +30,7 @@ function useInvalidar(faseId: MaybeRefOrGetter<number>) {
 export function useCrearAsuntoClave(faseId: MaybeRefOrGetter<number>) {
   const invalidar = useInvalidar(faseId)
   return useMutation({
-    mutationFn: (body: AsuntoClaveCampos) => crearAsuntoClave(toValue(faseId), body),
+    mutationFn: (body: AsuntoClaveAlta) => crearAsuntoClave(toValue(faseId), body),
     onSuccess: invalidar,
   })
 }

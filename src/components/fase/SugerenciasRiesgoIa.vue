@@ -361,9 +361,9 @@ function puntuacion(s: SugerenciaRiesgo) {
               Cuestionarios: {{ resultado.cuestionariosLeidos.join(', ') }}.
             </li>
             <li v-if="resultado.normasConsultadas.length">
-              Normas de la base de conocimientos: {{ resultado.normasConsultadas.join(', ') }}.
+              Fuentes de la base de conocimientos: {{ resultado.normasConsultadas.join(', ') }}.
             </li>
-            <li v-else>Normas de la base de conocimientos: ninguna.</li>
+            <li v-else>Fuentes de la base de conocimientos: ninguna.</li>
             <li v-if="resultado.contextoRecortado">
               Parte del texto no entró en lo que el modelo puede leer de una vez, y se usó el comienzo.
             </li>

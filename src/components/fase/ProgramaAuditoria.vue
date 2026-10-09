@@ -41,7 +41,7 @@ import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import { MAXIMO_JUSTIFICACION, avisoJustificacion, sinRespaldoNormativo } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import { agruparProcedimientos, cuentasConocidas } from '@/lib/programa'
-import { MAX_CUENTA_PROCEDIMIENTO } from '@/schemas/limites'
+import { MAX_CUENTA_PROCEDIMIENTO, MAX_REFERENCIA_NIA } from '@/schemas/limites'
 import {
   ASERCIONES_OPCIONES,
   ETIQUETA_ASERCION,
@@ -239,7 +239,8 @@ async function guardar() {
   else if (form.ubicacion === 'cuenta' && cuenta.length > MAX_CUENTA_PROCEDIMIENTO)
     errores.value.ubicacion = `Máximo ${MAX_CUENTA_PROCEDIMIENTO} caracteres`
   if (form.referenciaPapelTrabajo.trim().length > 20) errores.value.referenciaPapelTrabajo = 'Máximo 20 caracteres'
-  if (form.referenciaNia.trim().length > 50) errores.value.referenciaNia = 'Máximo 50 caracteres'
+  if (form.referenciaNia.trim().length > MAX_REFERENCIA_NIA)
+    errores.value.referenciaNia = `Máximo ${MAX_REFERENCIA_NIA} caracteres`
   const aviso = pideJustificacion.value ? avisoJustificacion(form.justificacionAceptacion) : ''
   if (aviso) errores.value.justificacionAceptacion = aviso
   if (Object.keys(errores.value).length) return
@@ -410,7 +411,7 @@ const claseTenue = 'texto-secundario'
                     value="Sin respaldo normativo"
                     severity="warn"
                     class="text-xs shrink-0"
-                    v-tooltip.top="'La IA lo sugirió sin una norma de la base de conocimientos'"
+                    v-tooltip.top="'La IA lo sugirió sin una fuente de la base de conocimientos'"
                     data-testid="marca-sin-respaldo"
                   />
                 </div>
@@ -658,12 +659,13 @@ const claseTenue = 'texto-secundario'
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <label for="procNia" :class="claseLabel">Referencia normativa</label>
+        <!-- «Fuente» (2026-10-08): la norma, o el documento del diccionario del que sale la sugerencia de la IA. -->
+        <label for="procNia" :class="claseLabel">Fuente</label>
         <InputText
           id="procNia"
           v-model="form.referenciaNia"
           fluid
-          placeholder="Opcional — NIA 330, NIA 505…"
+          placeholder="Opcional"
           :invalid="!!errores.referenciaNia"
         />
         <Message v-if="errores.referenciaNia" severity="error" size="small" variant="simple">

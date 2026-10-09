@@ -34,10 +34,10 @@ export type RespaldoNormativo = 'NORMATIVO' | 'BASE_VACIA' | 'SIN_FRAGMENTOS_REL
 /** El aviso de una consulta sin respaldo normativo, o `''` si lo tuvo. */
 export function avisoRespaldo(respaldo: RespaldoNormativo | undefined): string {
   if (respaldo === 'BASE_VACIA') {
-    return 'La base de conocimientos de la IA está vacía: estas sugerencias salen solo de los datos del proyecto y no citan normas. Revísalas con más cuidado.'
+    return 'La base de conocimientos de la IA está vacía: estas sugerencias salen solo de los datos del proyecto y no citan fuentes. Revísalas con más cuidado.'
   }
   if (respaldo === 'SIN_FRAGMENTOS_RELEVANTES') {
-    return 'Ninguna norma de la base de conocimientos tiene que ver con esta consulta: las sugerencias salen solo de los datos del proyecto y no citan normas.'
+    return 'Ningún documento de la base de conocimientos tiene que ver con esta consulta: las sugerencias salen solo de los datos del proyecto y no citan fuentes.'
   }
   return ''
 }

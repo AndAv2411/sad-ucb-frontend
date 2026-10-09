@@ -6,7 +6,7 @@ import { avisoRespaldo, mensajeAlAceptar, sinRespaldoNormativo } from '@/lib/ia'
 describe('respaldo normativo (2026-10-08)', () => {
   it('avisa sin base o sin fragmentos que tengan que ver; con normas, nada', () => {
     expect(avisoRespaldo('BASE_VACIA')).toContain('está vacía')
-    expect(avisoRespaldo('SIN_FRAGMENTOS_RELEVANTES')).toContain('Ninguna norma')
+    expect(avisoRespaldo('SIN_FRAGMENTOS_RELEVANTES')).toContain('Ningún documento')
     expect(avisoRespaldo('NORMATIVO')).toBe('')
     expect(avisoRespaldo(undefined)).toBe('')
   })

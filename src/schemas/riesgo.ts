@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { MAX_REFERENCIA_NIA } from './limites'
+
 /**
  * Fila de la matriz de riesgos (sub-fase 4.3).
  *
@@ -34,7 +36,11 @@ export const riesgoSchema = z.object({
   estrategiaControl: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
   comentarios: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
   justificacionNivel: z.string().trim().max(5000, 'Máximo 5000 caracteres').nullable(),
-  referenciaNia: z.string().trim().max(50, 'Máximo 50 caracteres').nullable(),
+  referenciaNia: z
+    .string()
+    .trim()
+    .max(MAX_REFERENCIA_NIA, `Máximo ${MAX_REFERENCIA_NIA} caracteres`)
+    .nullable(),
   riesgoControl: nivelRiesgo,
   riesgoDeteccion: nivelRiesgo,
 })

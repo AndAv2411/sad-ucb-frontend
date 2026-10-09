@@ -459,7 +459,7 @@ const claseLabel = 'etiqueta-campo'
                 value="Sin respaldo normativo"
                 severity="warn"
                 class="text-xs shrink-0"
-                v-tooltip.top="'La IA lo sugirió sin una norma de la base de conocimientos'"
+                v-tooltip.top="'La IA lo sugirió sin una fuente de la base de conocimientos'"
                 data-testid="marca-sin-respaldo"
               />
             </div>
@@ -811,15 +811,16 @@ const claseLabel = 'etiqueta-campo'
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5">
-          <!-- "Referencia normativa" y no "Referencia NIA": un riesgo se puede identificar con COSO,
-               con normativa sectorial o con un estándar internacional cualquiera, no solo con una NIA.
-               El campo sigue llamándose `referenciaNia` en el contrato de la API. -->
-          <label for="riesgoNia" :class="claseLabel">Referencia normativa</label>
+          <!-- «Fuente» (2026-10-08) y no «Referencia normativa»: puede ser una norma, COSO o normativa
+               sectorial, y la IA cita el nombre del documento del diccionario cuando no es una norma (una guía
+               no es una norma, y decirlo sería poco transparente). El campo sigue llamándose `referenciaNia` en
+               el contrato de la API. -->
+          <label for="riesgoNia" :class="claseLabel">Fuente</label>
           <InputText
             id="riesgoNia"
             v-model="form.referenciaNia"
             fluid
-            placeholder="Opcional — NIA 315, COSO, Ley 393…"
+            placeholder="Opcional"
             :invalid="!!errores.referenciaNia"
           />
         </div>

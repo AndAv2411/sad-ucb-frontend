@@ -633,6 +633,25 @@ try {
     r.data?.length === 1 && r.data[0].respuestaAuditor === 'Prueba de corte sobre los contratos del cierre.',
     det(r),
   )
+  // B7c (V56): aceptar una sugerencia de la IA exige justificar, y guarda la fuente y la procedencia.
+  r = await llamar(E, 'POST', `/fases/${F51}/asuntos-clave`, {
+    json: { titulo: 'Provisiones por juicios', sugeridoPorIa: true, justificacionAceptacion: 'corta' },
+  })
+  ok('5.1 aceptar de la IA sin justificar → 400', r.status === 400, det(r))
+  r = await llamar(E, 'POST', `/fases/${F51}/asuntos-clave`, {
+    json: {
+      titulo: 'Provisiones por juicios',
+      fuente: 'Asuntos Clave de Auditoria',
+      sugeridoPorIa: true,
+      sinRespaldoNormativo: false,
+      justificacionAceptacion: 'La empresa tiene juicios laborales abiertos.',
+    },
+  })
+  ok(
+    '5.1 aceptar de la IA guarda la marca, la fuente y el porqué',
+    r.status === 201 && r.data?.sugeridoPorIa === true && r.data?.fuente === 'Asuntos Clave de Auditoria',
+    det(r),
+  )
 
   const F52 = fases['5.2']
   r = await llamar(E, 'GET', `/fases/${F52}/mpa`)

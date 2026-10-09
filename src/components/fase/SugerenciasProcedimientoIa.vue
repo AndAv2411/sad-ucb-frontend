@@ -342,9 +342,9 @@ defineExpose({ marcarAceptada })
               {{ fuente }}.
             </li>
             <li v-if="resultado.normasConsultadas.length">
-              Normas de la base de conocimientos: {{ resultado.normasConsultadas.join(', ') }}.
+              Fuentes de la base de conocimientos: {{ resultado.normasConsultadas.join(', ') }}.
             </li>
-            <li v-else>Normas de la base de conocimientos: ninguna.</li>
+            <li v-else>Fuentes de la base de conocimientos: ninguna.</li>
             <li>
               Los nombres de la entidad y de las personas se enviaron ocultos. Modelo:
               {{ resultado.modelo }}.

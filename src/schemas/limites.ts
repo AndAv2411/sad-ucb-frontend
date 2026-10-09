@@ -101,11 +101,17 @@ export const MAX_CUENTA_PROCEDIMIENTO = 200
 /** `asunto_clave.titulo` (V53, B7): el título de un asunto clave de la 5.1. */
 export const MAX_TITULO_ASUNTO_CLAVE = 200
 
+/** `asunto_clave.fuente` (V56, B7c): la norma o el documento del diccionario que respalda un asunto clave. */
+export const MAX_FUENTE_ASUNTO_CLAVE = 200
+
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500
 
-/** `riesgo.referencia_nia`. La categoría dejó de ser texto el 2026-09-30: ahora es un ciclo del proyecto. */
-export const MAX_REFERENCIA_NIA = 50
+/**
+ * `riesgo.referencia_nia` y `procedimiento_auditoria.referencia_nia`: la fuente (V55, 2026-10-08). Desde ese día la
+ * IA cita el nombre del documento del diccionario cuando no es una norma, y ese nombre llega a 200.
+ */
+export const MAX_REFERENCIA_NIA = 200
 
 /**
  * Tope de los campos de texto libre que sí son `TEXT` en la base.

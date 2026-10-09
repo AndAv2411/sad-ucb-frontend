@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { mensajeError } from '@/lib/errores'
 
 /**
- * El estado de las consultas a la IA (sugerencias de 4.3 y de 5.3), fuera de los componentes (2026-09-29).
+ * El estado de las consultas a la IA (sugerencias de 4.3, 5.3 y 5.1), fuera de los componentes (2026-09-29).
  *
  * Antes vivía dentro del diálogo, y una consulta dura uno o dos minutos: si el usuario la pedía, cerraba el diálogo
  * y se iba a otra sub-fase, el componente se desmontaba y **el resultado se perdía**, aunque el backend y el modelo
@@ -19,7 +19,7 @@ import { mensajeError } from '@/lib/errores'
  * ({@link limpiarConsultasIa}, que llama el store de sesión junto con `queryClient.clear()`).
  */
 
-export type TipoConsultaIa = 'riesgos' | 'procedimientos'
+export type TipoConsultaIa = 'riesgos' | 'procedimientos' | 'asuntos'
 export type DecisionSugerencia = 'pendiente' | 'aceptada' | 'descartada'
 
 export interface ConsultaIa<T> {

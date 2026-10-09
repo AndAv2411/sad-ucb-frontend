@@ -278,7 +278,7 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
   it('sin base normativa lo avisa, y con normas no', async () => {
     await abrir({ ...RESPUESTA, respaldo: 'BASE_VACIA', normasConsultadas: [] })
     expect($('[data-testid="aviso-respaldo"]')?.textContent).toContain('base de conocimientos de la IA está vacía')
-    expect($('[data-testid="contexto"]')?.textContent).toContain('Normas de la base de conocimientos: ninguna.')
+    expect($('[data-testid="contexto"]')?.textContent).toContain('Fuentes de la base de conocimientos: ninguna.')
   })
 
   it('con normas no hay aviso de respaldo, y dice de cuándo son las sugerencias', async () => {
