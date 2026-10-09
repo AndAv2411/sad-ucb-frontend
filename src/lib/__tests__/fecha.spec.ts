@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   aFechaIso,
   deFechaIso,
+  diaEnBolivia,
+  finDelDiaEnBolivia,
+  haceCuanto,
+  inicioDelDiaEnBolivia,
+  nombreDelDia,
   duracionEntre,
   errorDuracion,
   errorFechaFueraDeRango,
@@ -238,5 +243,42 @@ describe('duracionEntre', () => {
     expect(duracionEntre(d(2026, 3, 1), d(2026, 3, 20))).toBe('20 días')
     expect(duracionEntre(null, d(2026, 3, 1))).toBeNull()
     expect(duracionEntre(d(2026, 3, 2), d(2026, 3, 1))).toBeNull()
+  })
+})
+
+/**
+ * La bitácora del proyecto (V59) agrupa por día y dice «hace cuánto» en el calendario de Bolivia, no en el del
+ * navegador: la integración continua corre en UTC y estos tests tienen que dar lo mismo ahí (`ahora` se inyecta).
+ */
+describe('días de la bitácora, en Bolivia', () => {
+  // Las 12:00 del 9 de octubre en La Paz.
+  const ahora = new Date('2026-10-09T16:00:00Z')
+
+  it('el día de un instante es el de La Paz, aunque en UTC ya sea otro', () => {
+    expect(diaEnBolivia('2026-10-09T02:00:00Z')).toBe('2026-10-08')
+    expect(diaEnBolivia('2026-10-09T05:00:00Z')).toBe('2026-10-09')
+    expect(diaEnBolivia(null)).toBeNull()
+  })
+
+  it('«Hoy», «Ayer» o el día con su mes, y el año solo si es otro', () => {
+    expect(nombreDelDia('2026-10-09T13:00:00Z', ahora)).toBe('Hoy')
+    expect(nombreDelDia('2026-10-09T02:00:00Z', ahora)).toBe('Ayer')
+    expect(nombreDelDia('2026-10-05T15:00:00Z', ahora)).toBe('5 de octubre')
+    expect(nombreDelDia('2025-12-31T15:00:00Z', ahora)).toBe('31 de diciembre de 2025')
+  })
+
+  it('hace cuánto: minutos, horas si fue hoy, ayer, y después la fecha', () => {
+    expect(haceCuanto('2026-10-09T15:59:40Z', ahora)).toBe('hace un momento')
+    expect(haceCuanto('2026-10-09T15:55:00Z', ahora)).toBe('hace 5 min')
+    expect(haceCuanto('2026-10-09T13:00:00Z', ahora)).toBe('hace 3 h')
+    expect(haceCuanto('2026-10-09T02:00:00Z', ahora)).toBe('ayer')
+    expect(haceCuanto('2026-10-05T15:00:00Z', ahora)).toMatch(/^5 oct/)
+    expect(haceCuanto('2025-12-31T15:00:00Z', ahora)).toBe('31/12/2025')
+  })
+
+  it('el día elegido en el filtro va al backend como el día entero de La Paz', () => {
+    expect(inicioDelDiaEnBolivia(new Date(2026, 9, 8))).toBe('2026-10-08T00:00:00-04:00')
+    expect(finDelDiaEnBolivia(new Date(2026, 9, 8))).toBe('2026-10-08T23:59:59.999-04:00')
+    expect(inicioDelDiaEnBolivia(null)).toBeNull()
   })
 })

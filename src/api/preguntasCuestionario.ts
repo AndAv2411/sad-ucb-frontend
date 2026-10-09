@@ -13,9 +13,12 @@ export type EstadoPregunta = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA'
 export interface PreguntaCuestionario {
   id: number
   faseId: number
-  cicloId: number
-  cicloNombre: string
+  /** `null`: una pregunta sin ciclo (V58), en su sección aparte de la 3.1. */
+  cicloId: number | null
+  cicloNombre: string | null
   texto: string
+  /** La pregunta del banco de la que se copió (V57); `null` si se escribió a mano o la borraron del banco. */
+  bancoPreguntaId: number | null
   /** Editar el texto de una aprobada o rechazada la devuelve a `PENDIENTE` (lo hace el backend). */
   estado: EstadoPregunta
   /** Solo en las rechazadas. */
@@ -34,10 +37,27 @@ export function listarPreguntas(faseId: number) {
   return http.get<PreguntaCuestionario[]>(`/fases/${faseId}/preguntas-cuestionario`).then((r) => r.data)
 }
 
-/** Queda `PENDIENTE`. 400 fuera de la 3.1 o con un ciclo ajeno; 409 con la sub-fase revisada o aprobada. */
-export function crearPregunta(faseId: number, body: { cicloId: number; texto: string }) {
+/**
+ * Queda `PENDIENTE`. `cicloId: null` = sin ciclo (V58). 400 fuera de la 3.1 o con un ciclo ajeno; 409 con la sub-fase
+ * revisada o aprobada.
+ */
+export function crearPregunta(faseId: number, body: { cicloId: number | null; texto: string }) {
   return http
     .post<PreguntaCuestionario>(`/fases/${faseId}/preguntas-cuestionario`, body)
+    .then((r) => r.data)
+}
+
+/**
+ * Copia preguntas del banco (V57) a un ciclo, o sin ciclo con `cicloId: null` (V58): quedan `PENDIENTE`, a nombre de
+ * quien las agrega, con la misma revisión que las escritas a mano. Las que ese destino ya tiene se saltan (`omitidas`).
+ * 400 si alguna ya no está en el banco; 409 con la sub-fase revisada o aprobada.
+ */
+export function agregarDesdeBanco(faseId: number, body: { cicloId: number | null; preguntaIds: number[] }) {
+  return http
+    .post<{ creadas: PreguntaCuestionario[]; omitidas: number }>(
+      `/fases/${faseId}/preguntas-cuestionario/desde-banco`,
+      body,
+    )
     .then((r) => r.data)
 }
 

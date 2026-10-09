@@ -53,6 +53,11 @@ export interface DocumentoDiccionario {
    * conserva el conteo anterior: la IA sigue usando esa versión.
    */
   fragmentosIa: number | null
+  /**
+   * En qué sugerencias de la IA se consulta (V60, 2026-10-09): códigos de `listarUsosIa`. **Vacía = en todas**,
+   * también en las que se agreguen después; el backend guarda «todas las del catálogo» como vacía.
+   */
+  usosIa: string[]
 }
 
 export interface NuevoDocumento {
@@ -197,4 +202,19 @@ export interface EstadoBaseIa {
 
 export function estadoBaseIa() {
   return http.get<EstadoBaseIa>('/diccionario/ia/base').then((r) => r.data)
+}
+
+/** Un uso de la IA al que se puede limitar un documento (V60): el catálogo lo da el backend. */
+export interface UsoIa {
+  codigo: string
+  etiqueta: string
+}
+
+export function listarUsosIa() {
+  return http.get<UsoIa[]>('/diccionario/ia/usos').then((r) => r.data)
+}
+
+/** Solo el ADMINISTRADOR. Vacío = en todas las sugerencias; 400 con un código que no existe. */
+export function cambiarUsosIa(id: number, usos: string[]) {
+  return http.put<DocumentoDiccionario>(`/diccionario/${id}/ia/usos`, { usos }).then((r) => r.data)
 }

@@ -63,16 +63,17 @@ export function bloqueosDeFirma(preguntas: readonly PreguntaCuestionario[]): Blo
     preparar: rechazadas
       ? `Hay ${rechazadas}: ${r.rechazadas === 1 ? 'corrígela' : 'corrígelas'} antes de marcar la sub-fase como preparada.`
       : null,
-    revisar: pendientes
-      ? `${pendientes}: ${una ? 'resuélvela' : 'resuélvelas'} antes de marcar la sub-fase como revisada.`
-      : null,
-    aprobar: pendientes ? `${pendientes}: no se puede aprobar la sub-fase.` : null,
+    // A secas (pedido del autor, 2026-10-09): el botón deshabilitado ya dice que no se puede firmar.
+    revisar: pendientes ? `${pendientes}.` : null,
+    aprobar: pendientes ? `${pendientes}.` : null,
   }
 }
 
-/** Cuántas preguntas tiene cada ciclo: lo usa la confirmación de borrar un ciclo, que también las borra. */
-export function preguntasPorCiclo(preguntas: readonly PreguntaCuestionario[]): Map<number, PreguntaCuestionario[]> {
-  const porCiclo = new Map<number, PreguntaCuestionario[]>()
+/** Las preguntas de cada ciclo; las sin ciclo (V58), con la clave `null`. */
+export function preguntasPorCiclo(
+  preguntas: readonly PreguntaCuestionario[],
+): Map<number | null, PreguntaCuestionario[]> {
+  const porCiclo = new Map<number | null, PreguntaCuestionario[]>()
   for (const p of preguntas) {
     const lista = porCiclo.get(p.cicloId)
     if (lista) lista.push(p)

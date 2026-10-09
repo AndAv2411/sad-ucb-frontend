@@ -46,6 +46,15 @@ const ACCIONES: Record<string, { etiqueta: string; descripcion?: string }> = {
     etiqueta: 'Versión nueva de un archivo',
     descripcion: 'La versión anterior sigue en el historial del archivo y se puede descargar.',
   },
+  // El banco de preguntas de la 3.1 (V57): no es de ningún proyecto, así que va acá (decisión del autor, 2026-10-09).
+  // Lo que los equipos hacen con las preguntas en sus proyectos va a la bitácora de cada proyecto, no a esta.
+  BANCO_PREGUNTA_CREADA: { etiqueta: 'Pregunta agregada al banco' },
+  BANCO_PREGUNTA_EDITADA: { etiqueta: 'Pregunta del banco editada' },
+  BANCO_PREGUNTA_BORRADA: {
+    etiqueta: 'Pregunta del banco borrada',
+    descripcion: 'Las copias que los proyectos ya agregaron a su 3.1 no se tocan.',
+  },
+  BANCO_PREGUNTAS_CARGADAS: { etiqueta: 'Preguntas cargadas al banco' },
   USUARIO_CREADO: { etiqueta: 'Usuario creado' },
   USUARIO_ROL_CAMBIADO: { etiqueta: 'Rol cambiado' },
   USUARIO_DESACTIVADO: { etiqueta: 'Usuario suspendido' },
@@ -89,6 +98,7 @@ export function severidadAccion(accion: string): 'danger' | 'warn' | 'info' | 's
   if (
     accion === 'PROYECTO_ELIMINADO' ||
     accion === 'EVIDENCIA_ELIMINADA' ||
+    accion === 'BANCO_PREGUNTA_BORRADA' ||
     accion === 'USUARIO_DESACTIVADO'
   )
     return 'danger'
@@ -140,6 +150,20 @@ export function resumirDetalle(entrada: EntradaBitacora): string {
     case 'EVIDENCIA_ELIMINADA':
     case 'EVIDENCIA_NUEVA_VERSION':
       return datos.id != null ? `Archivo #${datos.id}` : 'Un archivo'
+    case 'BANCO_PREGUNTA_CREADA':
+    case 'BANCO_PREGUNTA_EDITADA':
+    case 'BANCO_PREGUNTA_BORRADA':
+      return `${texto(datos.categoria) ?? 'Sin categoría'}: ${texto(datos.texto) ?? '—'}`
+    case 'BANCO_PREGUNTAS_CARGADAS': {
+      const creadas = typeof datos.creadas === 'number' ? datos.creadas : 0
+      const omitidas = typeof datos.omitidas === 'number' ? datos.omitidas : 0
+      const categorias = texto(datos.categorias)
+      return (
+        `${creadas} ${creadas === 1 ? 'nueva' : 'nuevas'}` +
+        (omitidas ? `, ${omitidas} ${omitidas === 1 ? 'repetida' : 'repetidas'}` : '') +
+        (categorias ? ` · ${categorias}` : '')
+      )
+    }
     default:
       return generico(entrada, datos)
   }

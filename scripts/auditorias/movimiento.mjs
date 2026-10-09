@@ -87,8 +87,13 @@ const MEDIR = `(() => {
     const s = getComputedStyle(el)
     const clase = typeof el.className === 'string' ? el.className : ''
 
-    // ¿Quedó puesta una clase de entrada/salida de Vue?
-    if (/-enter-from|-enter-active|-leave-to|-leave-active/.test(clase))
+    // ¿Quedó puesta una clase de entrada/salida de Vue? Menos la máscara de un diálogo modal abierto: PrimeVue 4 le
+    // pone «p-overlay-mask-enter-active» como clase fija (en dialog/style, siempre que el diálogo sea modal), con una
+    // animación «forwards» que ya terminó. Salió el 2026-10-08, la primera vez que una auditoría midió un diálogo
+    // abierto (el popup del banco en la 3.1). Sin barras invertidas ni acentos graves: esto va dentro de una cadena
+    // de plantilla.
+    const sinMascaraModal = clase.split(' ').filter((c) => c !== 'p-overlay-mask-enter-active').join(' ')
+    if (/-enter-from|-enter-active|-leave-to|-leave-active/.test(sinMascaraModal))
       conClaseDeEntrada.push(clase.slice(0, 60))
 
     // ¿Hay algo con contenido que no se vea por opacidad?

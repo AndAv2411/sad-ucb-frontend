@@ -90,6 +90,65 @@ export function formatearHora(valor: string | number | Date | null | undefined):
   return d ? fmtHora.format(d) : '—'
 }
 
+// --- Bitácora del proyecto (V59): días y «hace cuánto», siempre en el calendario de Bolivia ------------------------
+
+/** Bolivia no cambia de hora: UTC-4 todo el año. */
+const OFFSET_BOLIVIA = '-04:00'
+const fmtDiaIso = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' })
+const fmtDiaLargo = new Intl.DateTimeFormat(LOCALE, { timeZone: ZONA, day: 'numeric', month: 'long' })
+const fmtDiaLargoConAnio = new Intl.DateTimeFormat(LOCALE, { timeZone: ZONA, day: 'numeric', month: 'long', year: 'numeric' })
+const fmtDiaCorto = new Intl.DateTimeFormat(LOCALE, { timeZone: ZONA, day: 'numeric', month: 'short' })
+const UN_DIA = 24 * 60 * 60 * 1000
+
+/**
+ * El día de calendario en Bolivia de un instante, "YYYY-MM-DD": para agrupar por día sin depender de la zona del
+ * navegador (ni de la de la integración continua, que corre en UTC).
+ */
+export function diaEnBolivia(valor: string | number | Date | null | undefined): string | null {
+  const d = aDate(valor)
+  return d ? fmtDiaIso.format(d) : null
+}
+
+/** «Hoy», «Ayer» o «8 de octubre» (con el año si no es el de `ahora`), en el calendario de Bolivia. */
+export function nombreDelDia(valor: string | number | Date | null | undefined, ahora: Date = new Date()): string {
+  const d = aDate(valor)
+  if (!d) return '—'
+  const dia = fmtDiaIso.format(d)
+  if (dia === fmtDiaIso.format(ahora)) return 'Hoy'
+  if (dia === fmtDiaIso.format(new Date(ahora.getTime() - UN_DIA))) return 'Ayer'
+  return dia.slice(0, 4) === fmtDiaIso.format(ahora).slice(0, 4) ? fmtDiaLargo.format(d) : fmtDiaLargoConAnio.format(d)
+}
+
+/**
+ * Cuánto hace, para una lista de actividad: «hace un momento», «hace 5 min», «hace 3 h» (si fue hoy), «ayer», «8 oct.»
+ * (este año) o «08/10/2025». La fecha y hora exactas van aparte, en `formatearFechaHora`.
+ */
+export function haceCuanto(valor: string | number | Date | null | undefined, ahora: Date = new Date()): string {
+  const d = aDate(valor)
+  if (!d) return '—'
+  const minutos = Math.floor((ahora.getTime() - d.getTime()) / 60_000)
+  if (minutos < 1) return 'hace un momento'
+  if (minutos < 60) return `hace ${minutos} min`
+  const dia = fmtDiaIso.format(d)
+  if (dia === fmtDiaIso.format(ahora)) return `hace ${Math.floor(minutos / 60)} h`
+  if (dia === fmtDiaIso.format(new Date(ahora.getTime() - UN_DIA))) return 'ayer'
+  return dia.slice(0, 4) === fmtDiaIso.format(ahora).slice(0, 4) ? fmtDiaCorto.format(d) : fmtFecha.format(d)
+}
+
+/**
+ * El comienzo y el final de un día elegido en un `DatePicker`, como instantes de Bolivia para filtrar en el backend:
+ * «desde el 8» es desde las 00:00 del 8 en La Paz, y «hasta el 8» incluye todo el 8.
+ */
+export function inicioDelDiaEnBolivia(fecha: Date | null | undefined): string | null {
+  const dia = aFechaIso(fecha)
+  return dia ? `${dia}T00:00:00${OFFSET_BOLIVIA}` : null
+}
+
+export function finDelDiaEnBolivia(fecha: Date | null | undefined): string | null {
+  const dia = aFechaIso(fecha)
+  return dia ? `${dia}T23:59:59.999${OFFSET_BOLIVIA}` : null
+}
+
 /** "YYYY-MM-DD" para enviar al backend (campos `DATE` sin hora). */
 export function aFechaIso(valor: Date | null | undefined): string | null {
   if (!valor || Number.isNaN(valor.getTime())) return null

@@ -16,6 +16,7 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
 import DialogoSubirArchivo from '@/components/fase/DialogoSubirArchivo.vue'
 import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
 import PreguntasCuestionario from '@/components/fase/PreguntasCuestionario.vue'
+import AgregarDesdeBanco from '@/components/fase/AgregarDesdeBanco.vue'
 import EditorFlujograma from '@/components/fase/EditorFlujograma.vue'
 import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
 import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
@@ -150,15 +151,32 @@ const faseDePreguntas = computed(() => (ES_CUESTIONARIO.value ? props.faseId : (
 const preguntas = usePreguntasCuestionario(faseDePreguntas, () => faseDePreguntas.value > 0)
 const preguntasDelCiclo = computed(() => preguntasPorCiclo(preguntas.data.value ?? []))
 const resumenPreguntas = computed(() => textoResumen(resumirPreguntas(preguntas.data.value ?? [])))
+/** Las sin ciclo (V58): su sección aparte de la 3.1. No emparejan con nada en la 3.2. */
+const preguntasSinCiclo = computed(() => preguntasDelCiclo.value.get(null) ?? [])
 /** Las aprobadas cuentan como el cuestionario del ciclo (decisión del autor, 2026-10-06): en la 3.1 y en la 3.2. */
 const aprobadasPorCiclo = computed(() => {
   const mapa = new Map<number, number>()
   for (const [cicloId, lista] of preguntasDelCiclo.value) {
+    if (cicloId === null) continue
     const n = lista.filter((p) => p.estado === 'APROBADA').length
     if (n) mapa.set(cicloId, n)
   }
   return mapa
 })
+
+// --- Banco de preguntas (V57, V58) ------------------------------------------
+
+/**
+ * Un solo popup para toda la 3.1: se abre desde el aviso de arriba (sin destino elegido) o desde el botón de un ciclo
+ * o de las preguntas sin ciclo (con ese destino). El destino se puede cambiar en el popup.
+ */
+const bancoAbierto = ref(false)
+const bancoDestino = ref<number | null | undefined>(undefined)
+const ciclosDelProyecto = computed(() => (ciclos.data.value ?? []).map((c) => ({ id: c.id, nombre: c.nombre })))
+function abrirBanco(destino: number | null | undefined) {
+  bancoDestino.value = destino
+  bancoAbierto.value = true
+}
 
 // --- Subida ----------------------------------------------------------------
 
@@ -369,6 +387,26 @@ const ETIQUETA_ESTADO = computed(() => ({
     </template>
 
     <template #content>
+      <!--
+        El banco de preguntas (V57), destacado (pedido del autor, 2026-10-09): preguntas ya redactadas que se copian a
+        un ciclo o sin ciclo. Aparece aunque el proyecto todavía no tenga ciclos.
+      -->
+      <div v-if="ES_CUESTIONARIO && !bloqueado" class="aviso-banco mb-4" data-testid="aviso-banco">
+        <span class="aviso-banco-icono" aria-hidden="true"><i class="pi pi-list-check" /></span>
+        <div class="min-w-0 flex-1">
+          <p class="aviso-banco-titulo">Banco de preguntas de control interno</p>
+          <p class="text-sm texto-secundario">
+            Agrega preguntas ya redactadas a cualquiera de tus ciclos, o sin ciclo, en vez de escribirlas.
+          </p>
+        </div>
+        <Button
+          label="Agregar desde el banco"
+          icon="pi pi-plus"
+          data-testid="abrir-banco"
+          @click="abrirBanco(undefined)"
+        />
+      </div>
+
       <EsqueletoLista v-if="cargando" :filas="3" :con-avatar="false" />
 
       <ErrorDeCarga
@@ -499,6 +537,7 @@ const ETIQUETA_ESTADO = computed(() => ({
             :preguntas="preguntasDelCiclo.get(c.ciclo.id) ?? []"
             :bloqueado="bloqueado"
             :puede-revisar="puedeRevisar"
+            @abrir-banco="abrirBanco"
           />
 
           <div class="grid gap-4 @md:grid-cols-2">
@@ -691,8 +730,42 @@ const ETIQUETA_ESTADO = computed(() => ({
           </ul>
         </section>
       </div>
+
+      <!--
+        Las preguntas sin ciclo (V58, decisión del autor del 2026-10-09): se agregan del banco o se escriben acá, y se
+        revisan igual. Como los archivos sin ciclo, van aparte; con la sub-fase firmada se ven solo si hay alguna.
+      -->
+      <section
+        v-if="ES_CUESTIONARIO && !cargando && preguntas.isSuccess.value && (!bloqueado || preguntasSinCiclo.length)"
+        aria-labelledby="preguntas-sin-ciclo"
+        class="mt-4 flex flex-col gap-2 rounded-lg border border-dashed border-surface-300 p-4 dark:border-surface-700"
+        data-testid="seccion-sin-ciclo"
+      >
+        <h3 id="preguntas-sin-ciclo" class="text-sm font-semibold text-surface-900 dark:text-surface-0">
+          Preguntas sin ciclo
+          <span v-if="preguntasSinCiclo.length">({{ preguntasSinCiclo.length }})</span>
+        </h3>
+        <p class="text-xs texto-secundario">Preguntas del cuestionario que no son de un ciclo en particular.</p>
+        <PreguntasCuestionario
+          :fase-id="faseId"
+          :ciclo="null"
+          :preguntas="preguntasSinCiclo"
+          :bloqueado="bloqueado"
+          :puede-revisar="puedeRevisar"
+          @abrir-banco="abrirBanco"
+        />
+      </section>
     </template>
   </Card>
+
+  <AgregarDesdeBanco
+    v-if="ES_CUESTIONARIO && !bloqueado"
+    v-model:visible="bancoAbierto"
+    :fase-id="faseId"
+    :ciclos="ciclosDelProyecto"
+    :preguntas="preguntas.data.value ?? []"
+    :destino-inicial="bancoDestino"
+  />
 
   <EditorFlujograma
     v-if="enEditor"

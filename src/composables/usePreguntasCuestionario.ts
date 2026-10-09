@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
+  agregarDesdeBanco,
   aprobarPregunta,
   borrarPregunta,
   crearPregunta,
@@ -35,7 +36,17 @@ function useInvalidar(faseId: MaybeRefOrGetter<number>) {
 export function useCrearPregunta(faseId: MaybeRefOrGetter<number>) {
   const invalidar = useInvalidar(faseId)
   return useMutation({
-    mutationFn: (body: { cicloId: number; texto: string }) => crearPregunta(toValue(faseId), body),
+    mutationFn: (body: { cicloId: number | null; texto: string }) => crearPregunta(toValue(faseId), body),
+    onSuccess: invalidar,
+  })
+}
+
+/** Copia preguntas del banco a un ciclo, o sin ciclo (V57, V58). */
+export function useAgregarDesdeBanco(faseId: MaybeRefOrGetter<number>) {
+  const invalidar = useInvalidar(faseId)
+  return useMutation({
+    mutationFn: (body: { cicloId: number | null; preguntaIds: number[] }) =>
+      agregarDesdeBanco(toValue(faseId), body),
     onSuccess: invalidar,
   })
 }

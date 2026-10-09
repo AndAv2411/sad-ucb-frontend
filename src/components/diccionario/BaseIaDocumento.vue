@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import MultiSelect from 'primevue/multiselect'
 import Tag from 'primevue/tag'
 import type { DocumentoDiccionario } from '@/api/diccionario'
-import { useIncorporarAIa, useRetirarDeIa } from '@/composables/useDiccionario'
-import { estadoIaVisible } from '@/lib/diccionario'
+import { useCambiarUsosIa, useIncorporarAIa, useRetirarDeIa, useUsosIa } from '@/composables/useDiccionario'
+import { estadoIaVisible, textoUsosIa } from '@/lib/diccionario'
 import { mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 
@@ -21,11 +22,40 @@ import { toastExito } from '@/lib/toast'
  * Incorporar tarda: el backend responde recién cuando el servicio de IA terminó
  * de indexar. Mientras tanto la tarjeta lo dice, y no hace falta quedarse
  * mirando: la indexación sigue en el servidor aunque se cambie de pantalla.
+ *
+ * **En qué sugerencias se consulta** (V60, 2026-10-09): el ADMINISTRADOR puede limitar el documento a algunos usos
+ * de la IA —la guía de ejemplos de asuntos clave, solo a la 5.1—. Sin elegir ninguno, la IA lo consulta en todas,
+ * también en las que se agreguen. Se guarda al cerrar la lista, no con cada casilla (por eso sin «chips»: su ⓧ quita
+ * un uso sin abrir la lista, y no se guardaría).
  */
 const props = defineProps<{ documento: DocumentoDiccionario; puedeGestionar: boolean }>()
 
 const incorporar = useIncorporarAIa()
 const retirar = useRetirarDeIa()
+const cambiarUsos = useCambiarUsosIa()
+// Quien no administra solo necesita el catálogo para nombrar un límite, si lo hay.
+const catalogo = useUsosIa(() => props.puedeGestionar || props.documento.usosIa.length > 0)
+const opcionesUsos = computed(() => catalogo.data.value ?? [])
+const limitadoA = computed(() => textoUsosIa(props.documento.usosIa, opcionesUsos.value))
+
+const usosElegidos = ref<string[]>([...props.documento.usosIa])
+watch(
+  () => props.documento.usosIa,
+  (usos) => (usosElegidos.value = [...usos]),
+)
+
+async function guardarUsos() {
+  const antes = [...props.documento.usosIa].sort().join()
+  if ([...usosElegidos.value].sort().join() === antes) return
+  try {
+    const guardado = await cambiarUsos.mutateAsync({ id: props.documento.id, usos: usosElegidos.value })
+    const texto = textoUsosIa(guardado.usosIa, opcionesUsos.value)
+    toastExito(texto ? `La IA consultará "${props.documento.nombre}" solo en: ${texto}.` : `La IA consultará "${props.documento.nombre}" en todas sus sugerencias.`)
+  } catch (e) {
+    usosElegidos.value = [...props.documento.usosIa]
+    mostrarError(e)
+  }
+}
 
 const estado = computed(() => estadoIaVisible(props.documento))
 const ocupado = computed(() => incorporar.isPending.value || retirar.isPending.value)
@@ -89,6 +119,25 @@ async function onRetirar() {
         :disabled="ocupado"
         @click="onRetirar"
       />
+      <div class="basis-full flex flex-col gap-1 mt-1" data-testid="usos-ia">
+        <label :for="`usos-ia-${documento.id}`" class="text-xs font-medium">La IA lo consulta en</label>
+        <MultiSelect
+          v-model="usosElegidos"
+          :input-id="`usos-ia-${documento.id}`"
+          :options="opcionesUsos"
+          option-label="etiqueta"
+          option-value="codigo"
+          placeholder="Todas las sugerencias"
+          display="comma"
+          :show-toggle-all="false"
+          :loading="cambiarUsos.isPending.value"
+          :disabled="ocupado || cambiarUsos.isPending.value"
+          size="small"
+          class="w-full sm:max-w-md"
+          @hide="guardarUsos"
+        />
+        <span class="text-xs texto-secundario">Sin elegir ninguna, la IA lo consulta en todas, también en las que se agreguen.</span>
+      </div>
     </template>
 
     <Button
@@ -103,6 +152,11 @@ async function onRetirar() {
   </div>
 
   <div v-else-if="!puedeGestionar && documento.estadoIa === 'INDEXADO'" class="mt-1.5">
-    <Tag value="Consultado por la IA" severity="secondary" icon="pi pi-sparkles" />
+    <Tag
+      :value="limitadoA ? `Consultado por la IA en ${limitadoA}` : 'Consultado por la IA'"
+      severity="secondary"
+      icon="pi pi-sparkles"
+      data-testid="consultado-por-la-ia"
+    />
   </div>
 </template>

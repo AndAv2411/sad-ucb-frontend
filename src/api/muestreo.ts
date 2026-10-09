@@ -184,6 +184,16 @@ export interface ResumenImportacion {
   celdasCompletadas: number
   /** Filas saltadas por ser notas o firmas al pie de la tabla, no registros (2026-10-08). */
   filasNotas: number[]
+  /**
+   * Saldos que no son un monto («N/A», «s/d», «#DIV/0!»), con su fila del Excel y lo que decían: esos registros entraron
+   * sin saldo (2026-10-09; antes rechazaban el archivo). También cuentan en `sinSaldo`.
+   */
+  saldosIlegibles: SaldoIlegible[]
+}
+
+export interface SaldoIlegible {
+  fila: number
+  valor: string
 }
 
 /** Una regla de las observaciones y cuántos registros la cumplen. */

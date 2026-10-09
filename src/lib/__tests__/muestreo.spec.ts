@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  avisoSaldosIlegibles,
   columnasDeLaPoblacion,
   filtrarMuestra,
   sumaDeImporte,
@@ -199,3 +200,25 @@ describe('filaCabeceraProbable (2026-10-08)', () => {
   })
 })
 
+
+/** Los saldos que no eran un monto entran sin saldo y se avisan (decisión del autor, 2026-10-09). */
+describe('avisoSaldosIlegibles', () => {
+  it('nombra las filas con lo que decían, en singular o plural', () => {
+    expect(avisoSaldosIlegibles([])).toBeNull()
+    expect(avisoSaldosIlegibles([{ fila: 12, valor: 'N/A' }])).toBe(
+      'La fila 12 («N/A») tenía un saldo que no es un monto: ese registro entró sin saldo.',
+    )
+    expect(
+      avisoSaldosIlegibles([
+        { fila: 12, valor: 'N/A' },
+        { fila: 15, valor: 's/d' },
+        { fila: 20, valor: '#DIV/0!' },
+      ]),
+    ).toBe('Las filas 12 («N/A»), 15 («s/d») y 20 («#DIV/0!») tenían un saldo que no es un monto: esos registros entraron sin saldo.')
+  })
+
+  it('con muchas, las diez primeras y cuántas más', () => {
+    const muchas = Array.from({ length: 13 }, (_, i) => ({ fila: i + 2, valor: 'N/A' }))
+    expect(avisoSaldosIlegibles(muchas)).toMatch(/^Las filas 2 \(«N\/A»\), .* 11 \(«N\/A»\) y 3 más tenían/)
+  })
+})

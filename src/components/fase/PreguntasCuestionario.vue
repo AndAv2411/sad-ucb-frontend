@@ -30,12 +30,16 @@ import type { EstadoPregunta, PreguntaCuestionario } from '@/api/preguntasCuesti
  * (sin Sí / No / No aplica: se revisa la pregunta). Editar el texto de una ya revisada la devuelve a «Pendiente»: lo hace
  * el backend, y acá se avisa antes de guardar. Una rechazada muestra su motivo a quien la corrige.
  *
+ * Con `ciclo: null`, son las preguntas **sin ciclo** (V58): su sección aparte, con lo mismo (escribir, editar, borrar,
+ * revisar). El botón «Desde el banco» le pide al padre que abra el popup del banco con este destino.
+ *
  * Va dentro del bloque de cada ciclo de `EvidenciasPorCiclo`, encima de los archivos, que se mantienen. La lista llega
  * del padre, que pide las de toda la sub-fase una sola vez.
  */
 const props = defineProps<{
   faseId: number
-  ciclo: { id: number; nombre: string }
+  /** `null`: las preguntas sin ciclo (V58). */
+  ciclo: { id: number; nombre: string } | null
   preguntas: PreguntaCuestionario[]
   /** Sub-fase revisada o aprobada, o administrador mirando: nada se escribe ni se revisa. */
   bloqueado?: boolean
@@ -84,12 +88,18 @@ function fallo(e: unknown) {
 // --- Agregar ---------------------------------------------------------------
 
 const nueva = ref('')
+/** El popup del banco de preguntas (V57). */
+const emit = defineEmits<{ 'abrir-banco': [cicloId: number | null] }>()
+
+/** Para los ids y los textos: el ciclo, o «sin ciclo». */
+const clave = computed(() => props.ciclo?.id ?? 'sin-ciclo')
+const deDonde = computed(() => (props.ciclo ? `de ${props.ciclo.nombre}` : 'sin ciclo'))
 
 async function agregar() {
   const texto = nueva.value.trim()
   if (!texto || crear.isPending.value) return
   try {
-    await crear.mutateAsync({ cicloId: props.ciclo.id, texto })
+    await crear.mutateAsync({ cicloId: props.ciclo?.id ?? null, texto })
     nueva.value = ''
   } catch (e) {
     fallo(e)
@@ -122,7 +132,7 @@ async function guardarEdicion(p: PreguntaCuestionario) {
 function confirmarBorrado(p: PreguntaCuestionario, numero: number) {
   confirm.require({
     header: 'Eliminar pregunta',
-    message: `Se elimina la pregunta ${numero} del ciclo «${props.ciclo.nombre}»${p.estado === 'PENDIENTE' ? '' : ', con su revisión'}.`,
+    message: `Se elimina la pregunta ${numero} ${props.ciclo ? `del ciclo «${props.ciclo.nombre}»` : 'sin ciclo'}${p.estado === 'PENDIENTE' ? '' : ', con su revisión'}.`,
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { label: 'Eliminar', severity: 'danger' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
@@ -188,12 +198,12 @@ async function confirmarRechazo() {
 <template>
   <section
     class="preguntas-ciclo flex flex-col gap-2"
-    :aria-labelledby="`preguntas-${ciclo.id}`"
+    :aria-labelledby="`preguntas-${clave}`"
     data-testid="preguntas-ciclo"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h4
-        :id="`preguntas-${ciclo.id}`"
+        :id="`preguntas-${clave}`"
         class="text-xs font-medium uppercase tracking-wide texto-secundario"
       >
         Preguntas del cuestionario
@@ -242,7 +252,11 @@ async function confirmarRechazo() {
 
           <template v-else>
             <p class="pregunta-texto">{{ p.texto }}</p>
-            <p class="text-xs texto-secundario">
+            <p v-if="p.bancoPreguntaId != null" class="text-xs texto-secundario" data-testid="del-banco">
+              <i class="pi pi-list-check mr-1 text-[0.7rem]" aria-hidden="true" />Del banco de preguntas · agregada
+              por {{ p.creadoPorNombre }} el {{ formatearFecha(p.creadoEn) }}
+            </p>
+            <p v-else class="text-xs texto-secundario">
               <i class="pi pi-pen-to-square mr-1 text-[0.7rem]" aria-hidden="true" />Escrita por
               {{ p.creadoPorNombre }} el {{ formatearFecha(p.creadoEn) }}
             </p>
@@ -285,7 +299,7 @@ async function confirmarRechazo() {
               rounded
               size="small"
               severity="success"
-              :aria-label="`Aprobar la pregunta ${i + 1} de ${ciclo.nombre}`"
+              :aria-label="`Aprobar la pregunta ${i + 1} ${deDonde}`"
               v-tooltip.top="'Aprobar'"
               :loading="aprobar.isPending.value && aprobar.variables.value?.id === p.id"
               data-testid="aprobar-pregunta"
@@ -298,7 +312,7 @@ async function confirmarRechazo() {
               rounded
               size="small"
               severity="danger"
-              :aria-label="`Rechazar la pregunta ${i + 1} de ${ciclo.nombre}`"
+              :aria-label="`Rechazar la pregunta ${i + 1} ${deDonde}`"
               v-tooltip.top="'Rechazar'"
               data-testid="rechazar-pregunta"
               @click="abrirRechazo(p)"
@@ -310,7 +324,7 @@ async function confirmarRechazo() {
               rounded
               size="small"
               severity="secondary"
-              :aria-label="`Editar la pregunta ${i + 1} de ${ciclo.nombre}`"
+              :aria-label="`Editar la pregunta ${i + 1} ${deDonde}`"
               v-tooltip.top="'Editar'"
               data-testid="editar-pregunta"
               @click="abrirEdicion(p)"
@@ -322,7 +336,7 @@ async function confirmarRechazo() {
               rounded
               size="small"
               severity="danger"
-              :aria-label="`Eliminar la pregunta ${i + 1} de ${ciclo.nombre}`"
+              :aria-label="`Eliminar la pregunta ${i + 1} ${deDonde}`"
               v-tooltip.top="'Eliminar'"
               @click="confirmarBorrado(p, i + 1)"
             />
@@ -331,12 +345,16 @@ async function confirmarRechazo() {
       </li>
     </ol>
 
-    <p v-else class="text-sm texto-secundario">Todavía no hay preguntas en este ciclo.</p>
+    <p v-else class="text-sm texto-secundario">
+      {{ ciclo ? 'Todavía no hay preguntas en este ciclo.' : 'Todavía no hay preguntas sin ciclo.' }}
+    </p>
 
     <form v-if="!bloqueado" class="flex flex-col gap-2 @md:flex-row @md:items-start" @submit.prevent="agregar">
-      <label :for="`nueva-pregunta-${ciclo.id}`" class="sr-only">Nueva pregunta para el ciclo {{ ciclo.nombre }}</label>
+      <label :for="`nueva-pregunta-${clave}`" class="sr-only">
+        {{ ciclo ? `Nueva pregunta para el ciclo ${ciclo.nombre}` : 'Nueva pregunta sin ciclo' }}
+      </label>
       <Textarea
-        :id="`nueva-pregunta-${ciclo.id}`"
+        :id="`nueva-pregunta-${clave}`"
         v-model="nueva"
         rows="1"
         auto-resize
@@ -357,6 +375,17 @@ async function confirmarRechazo() {
         :loading="crear.isPending.value"
         data-testid="agregar-pregunta"
       />
+      <!-- El banco de preguntas (V57): agregar sin escribir, desde un popup con este destino ya elegido. -->
+      <Button
+        type="button"
+        label="Desde el banco"
+        icon="pi pi-list-check"
+        size="small"
+        class="boton-banco shrink-0"
+        :aria-label="`Desde el banco: agregar preguntas ${ciclo ? `al ciclo ${ciclo.nombre}` : 'sin ciclo'}`"
+        data-testid="abrir-desde-banco"
+        @click="emit('abrir-banco', ciclo?.id ?? null)"
+      />
     </form>
   </section>
 
@@ -370,9 +399,9 @@ async function confirmarRechazo() {
       <p v-if="aRechazar" class="pregunta-citada">{{ aRechazar.texto }}</p>
       <Message v-if="errorMotivo" severity="error" size="small" :closable="false">{{ errorMotivo }}</Message>
       <div class="flex flex-col gap-1.5">
-        <label :for="`motivo-rechazo-${ciclo.id}`" class="text-sm font-medium">Motivo</label>
+        <label :for="`motivo-rechazo-${clave}`" class="text-sm font-medium">Motivo</label>
         <Textarea
-          :id="`motivo-rechazo-${ciclo.id}`"
+          :id="`motivo-rechazo-${clave}`"
           v-model="motivo"
           rows="3"
           auto-resize

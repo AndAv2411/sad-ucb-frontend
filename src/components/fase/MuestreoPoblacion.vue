@@ -21,6 +21,7 @@ import {
 } from '@/composables/useMuestreo'
 import {
   SIN_COLUMNA,
+  avisoSaldosIlegibles,
   columnaParaApi,
   columnasDeLaPoblacion,
   etiquetaColumna,
@@ -275,6 +276,14 @@ const CAMPOS_COLUMNA = computed(() => [
 /** Lo que se supo al importar. No se guarda: se muestra hasta la próxima carga. */
 const ultimaImportacion = ref<ResumenImportacion | null>(null)
 
+/**
+ * Los que vinieron con el importe vacío. Los que traían algo que no es un monto («N/A») también cuentan en `sinSaldo`,
+ * pero se avisan aparte, con su fila: repetirlos en este aviso los contaría dos veces (2026-10-09).
+ */
+const sinImporteVacio = computed(() =>
+  Math.max(0, (ultimaImportacion.value?.sinSaldo ?? 0) - (ultimaImportacion.value?.saldosIlegibles?.length ?? 0)),
+)
+
 const hayAvisosImportacion = computed(() => {
   const r = ultimaImportacion.value
   return (
@@ -287,7 +296,8 @@ const hayAvisosImportacion = computed(() => {
       r.filasOcultas.length > 0 ||
       r.valoresRecortados > 0 ||
       r.celdasCompletadas > 0 ||
-      (r.filasNotas?.length ?? 0) > 0)
+      (r.filasNotas?.length ?? 0) > 0 ||
+      (r.saldosIlegibles?.length ?? 0) > 0)
   )
 })
 
@@ -653,9 +663,13 @@ const claseLabel = 'etiqueta-campo'
             {{ ultimaImportacion.valoresRecortados === 1 ? 'código o descripción era' : 'códigos o descripciones eran' }}
             muy largos para el sorteo y se recortaron; el texto completo queda en la fila original.
           </li>
-          <li v-if="ultimaImportacion.sinSaldo">
-            {{ ultimaImportacion.sinSaldo }}
-            {{ ultimaImportacion.sinSaldo === 1 ? 'registro vino' : 'registros vinieron' }} sin importe: se
+          <li v-if="ultimaImportacion.saldosIlegibles?.length" data-testid="aviso-saldos-ilegibles">
+            {{ avisoSaldosIlegibles(ultimaImportacion.saldosIlegibles) }} Si deberían tener importe, corrígelos en el
+            Excel y vuelve a importarlo.
+          </li>
+          <li v-if="sinImporteVacio" data-testid="aviso-sin-importe">
+            {{ sinImporteVacio }}
+            {{ sinImporteVacio === 1 ? 'registro vino' : 'registros vinieron' }} sin importe: se
             importaron igual y pueden salir en el sorteo.
           </li>
           <li v-if="ultimaImportacion.saldosNegativos || ultimaImportacion.saldosEnCero">

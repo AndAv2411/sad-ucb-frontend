@@ -89,6 +89,14 @@ const routes: RouteRecordRaw[] = [
         meta: { titulo: 'Proyecto' },
       },
       {
+        // La bitácora del proyecto (V59): la ve todo el equipo; el backend responde 403 a quien no es miembro.
+        path: 'proyectos/:id/bitacora',
+        name: 'proyecto-bitacora',
+        component: () => import('@/views/proyectos/BitacoraProyectoView.vue'),
+        props: true,
+        meta: { titulo: 'Bitácora del proyecto' },
+      },
+      {
         // Anidada bajo el proyecto: la vista necesita el `proyectoId` para
         // resolver el rol del usuario (RBAC por proyecto) y listar evidencias.
         path: 'proyectos/:id/fases/:faseId',
@@ -108,6 +116,13 @@ const routes: RouteRecordRaw[] = [
         name: 'auditoria',
         component: () => import('@/views/auditoria/BitacoraView.vue'),
         meta: { titulo: 'Bitácora', soloAdministrador: true },
+      },
+      {
+        // El banco de preguntas de control interno (V57): los miembros lo usan desde la 3.1, en un popup.
+        path: 'banco-preguntas',
+        name: 'banco-preguntas',
+        component: () => import('@/views/banco/BancoPreguntasView.vue'),
+        meta: { titulo: 'Banco de preguntas', soloAdministrador: true },
       },
       {
         path: 'diccionario',

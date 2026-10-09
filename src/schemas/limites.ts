@@ -104,6 +104,9 @@ export const MAX_TITULO_ASUNTO_CLAVE = 200
 /** `asunto_clave.fuente` (V56, B7c): la norma o el documento del diccionario que respalda un asunto clave. */
 export const MAX_FUENTE_ASUNTO_CLAVE = 200
 
+/** `banco_pregunta.categoria` (V57, V58): la categoría de una pregunta del banco de control interno. */
+export const MAX_CATEGORIA_BANCO = 200
+
 /** `evidencia.descripcion` (V24, 2026-09-22): la línea opcional que acompaña a un archivo subido. */
 export const MAX_DESCRIPCION_EVIDENCIA = 500
 

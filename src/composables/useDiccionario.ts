@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   actualizarDocumento,
   borrarDocumento,
+  cambiarUsosIa,
   crearDocumento,
   estadoBaseIa,
   incorporarAIa,
   listarDiccionario,
+  listarUsosIa,
   retirarDeIa,
 } from '@/api/diccionario'
 import type { DocumentoEditado, NuevoDocumento } from '@/api/diccionario'
@@ -69,6 +71,24 @@ export function useEstadoBaseIa(habilitado: MaybeRefOrGetter<boolean>) {
     queryFn: estadoBaseIa,
     enabled: computed(() => toValue(habilitado)),
     retry: false,
+  })
+}
+
+/** El catálogo de usos de la IA (V60). Cambia solo con una versión nueva del backend. */
+export function useUsosIa(habilitado: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: [...CLAVE_DICCIONARIO, 'ia', 'usos'],
+    queryFn: listarUsosIa,
+    enabled: computed(() => toValue(habilitado)),
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
+export function useCambiarUsosIa() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, usos }: { id: number; usos: string[] }) => cambiarUsosIa(id, usos),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_DICCIONARIO }),
   })
 }
 

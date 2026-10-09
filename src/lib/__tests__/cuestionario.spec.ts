@@ -16,6 +16,7 @@ const pregunta = (estado: EstadoPregunta, cicloId = 1): PreguntaCuestionario => 
   cicloId,
   cicloNombre: cicloId === 1 ? 'Ventas' : 'Compras',
   texto: '¿Pregunta?',
+  bancoPreguntaId: null,
   estado,
   motivoRechazo: estado === 'RECHAZADA' ? 'Ambigua' : null,
   revisadoPor: null,
@@ -55,9 +56,9 @@ describe('bloqueos de las firmas', () => {
     const b = bloqueosDeFirma([pregunta('PENDIENTE'), pregunta('APROBADA')])
     expect(b.preparar).toBeNull()
     expect(b.revisar).toBe(
-      'Queda 1 pregunta del cuestionario sin aprobar: resuélvela antes de marcar la sub-fase como revisada.',
+      'Queda 1 pregunta del cuestionario sin aprobar.',
     )
-    expect(b.aprobar).toContain('no se puede aprobar')
+    expect(b.aprobar).toBe('Queda 1 pregunta del cuestionario sin aprobar.')
   })
 
   it('las rechazadas bloquean las tres', () => {

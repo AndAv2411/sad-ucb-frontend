@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
+import MultiSelect from 'primevue/multiselect'
 import BaseIaDocumento from '@/components/diccionario/BaseIaDocumento.vue'
 import type { DocumentoDiccionario } from '@/api/diccionario'
 
@@ -20,12 +21,25 @@ const retirar = {
   isPending: ref(false),
   mutateAsync: vi.fn<(id: number) => Promise<unknown>>(),
 }
+const cambiarUsos = {
+  isPending: ref(false),
+  mutateAsync: vi.fn<(v: { id: number; usos: string[] }) => Promise<DocumentoDiccionario>>(),
+}
+const catalogo = {
+  data: ref([
+    { codigo: 'RIESGOS', etiqueta: 'Riesgos (4.3)' },
+    { codigo: 'PROCEDIMIENTOS', etiqueta: 'Programa de auditoría (5.3)' },
+    { codigo: 'ASUNTOS_CLAVE', etiqueta: 'Asuntos clave (5.1)' },
+  ]),
+}
 const toastExito = vi.fn<(detalle: string) => void>()
 const mostrarError = vi.fn<(error: unknown) => void>()
 
 vi.mock('@/composables/useDiccionario', () => ({
   useIncorporarAIa: () => incorporar,
   useRetirarDeIa: () => retirar,
+  useCambiarUsosIa: () => cambiarUsos,
+  useUsosIa: () => catalogo,
 }))
 vi.mock('@/lib/toast', () => ({ toastExito: (detalle: string) => toastExito(detalle) }))
 vi.mock('@/lib/errores', () => ({ mostrarError: (error: unknown) => mostrarError(error) }))
@@ -43,6 +57,7 @@ function doc(parcial: Partial<DocumentoDiccionario> = {}): DocumentoDiccionario 
     admiteIa: true,
     estadoIa: null,
     fragmentosIa: null,
+    usosIa: [],
     ...parcial,
   }
 }
@@ -154,5 +169,32 @@ describe('BaseIaDocumento', () => {
     expect(montar(doc({ estadoIa: 'ERROR' }), false).text()).toBe('')
     expect(montar(doc({ estadoIa: 'INDEXANDO' }), false).text()).toBe('')
     expect(montar(doc(), false).text()).toBe('')
+  })
+
+  // V60 (2026-10-09): en qué sugerencias de la IA se consulta. Vacío = en todas; se guarda al cerrar la lista.
+  it('un documento en la base deja elegir en qué sugerencias se consulta, y guarda al cerrar si cambió', async () => {
+    cambiarUsos.mutateAsync.mockReset().mockResolvedValue(doc({ estadoIa: 'INDEXADO', usosIa: ['ASUNTOS_CLAVE'] }))
+    toastExito.mockReset()
+    const w = montar(doc({ estadoIa: 'INDEXADO', fragmentosIa: 260 }))
+    expect(w.find('[data-testid="usos-ia"]').text()).toContain('Todas las sugerencias')
+
+    const lista = w.findComponent(MultiSelect)
+    lista.vm.$emit('hide')
+    await flushPromises()
+    expect(cambiarUsos.mutateAsync).not.toHaveBeenCalled()
+
+    lista.vm.$emit('update:modelValue', ['ASUNTOS_CLAVE'])
+    lista.vm.$emit('hide')
+    await flushPromises()
+    expect(cambiarUsos.mutateAsync).toHaveBeenCalledWith({ id: 7, usos: ['ASUNTOS_CLAVE'] })
+    expect(toastExito).toHaveBeenCalledWith('La IA consultará "NIA 315" solo en: Asuntos clave (5.1).')
+  })
+
+  it('quien no administra ve a qué sugerencias está limitado', () => {
+    const w = montar(doc({ estadoIa: 'INDEXADO', usosIa: ['ASUNTOS_CLAVE'] }), false)
+    expect(w.find('[data-testid="consultado-por-la-ia"]').text()).toBe('Consultado por la IA en Asuntos clave (5.1)')
+    expect(w.find('[data-testid="usos-ia"]').exists()).toBe(false)
+    const sinLimite = montar(doc({ estadoIa: 'INDEXADO' }), false)
+    expect(sinLimite.find('[data-testid="consultado-por-la-ia"]').text()).toBe('Consultado por la IA')
   })
 })

@@ -4,6 +4,7 @@ import {
   avisoBorradoIa,
   esEnlaceSeguro,
   estadoIaVisible,
+  textoUsosIa,
   SIN_CATEGORIA,
   tieneFragmentosIa,
   urlIncrustable,
@@ -23,6 +24,7 @@ function doc(parcial: Partial<DocumentoDiccionario>): DocumentoDiccionario {
     admiteIa: true,
     estadoIa: null,
     fragmentosIa: null,
+    usosIa: [],
     ...parcial,
   }
 }
@@ -188,5 +190,20 @@ describe('tieneFragmentosIa y avisoBorradoIa', () => {
     expect(avisoBorradoIa(todos[0]!, todos)).toBe(' También sale de la base de conocimientos de la IA.')
     expect(avisoBorradoIa(todos[0]!, [todos[0]!, todos[2]!])).toContain('es el único que tiene')
     expect(avisoBorradoIa(todos[2]!, todos)).toBe('')
+  })
+})
+
+/** A qué sugerencias de la IA está limitado un documento (V60). */
+describe('textoUsosIa', () => {
+  const catalogo = [
+    { codigo: 'RIESGOS', etiqueta: 'Riesgos (4.3)' },
+    { codigo: 'PROCEDIMIENTOS', etiqueta: 'Programa de auditoría (5.3)' },
+    { codigo: 'ASUNTOS_CLAVE', etiqueta: 'Asuntos clave (5.1)' },
+  ]
+  it('sin límite, nada; con uno o varios, sus nombres; un código desconocido, tal cual', () => {
+    expect(textoUsosIa([], catalogo)).toBeNull()
+    expect(textoUsosIa(['ASUNTOS_CLAVE'], catalogo)).toBe('Asuntos clave (5.1)')
+    expect(textoUsosIa(['RIESGOS', 'PROCEDIMIENTOS'], catalogo)).toBe('Riesgos (4.3) y Programa de auditoría (5.3)')
+    expect(textoUsosIa(['EJECUCION'], catalogo)).toBe('EJECUCION')
   })
 })

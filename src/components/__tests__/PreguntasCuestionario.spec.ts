@@ -38,6 +38,7 @@ const pregunta = (id: number, estado: EstadoPregunta, extra: Partial<PreguntaCue
   cicloId: 3,
   cicloNombre: 'Ventas',
   texto: `¿Pregunta ${id}?`,
+  bancoPreguntaId: null,
   estado,
   motivoRechazo: estado === 'RECHAZADA' ? 'Muy general' : null,
   revisadoPor: estado === 'PENDIENTE' ? null : 9,
@@ -153,5 +154,30 @@ describe('PreguntasCuestionario', () => {
 
   it('sin preguntas, lo dice', () => {
     expect(montar({ preguntas: [] }).text()).toContain('Todavía no hay preguntas en este ciclo.')
+  })
+
+  it('«Desde el banco» le pide al padre el popup con este ciclo, y la copiada del banco lo dice', async () => {
+    const w = montar({ preguntas: [pregunta(1, 'PENDIENTE', { bancoPreguntaId: 40 }), pregunta(2, 'PENDIENTE')] })
+    expect(w.find('[data-testid="pregunta-1"] [data-testid="del-banco"]').text()).toContain(
+      'Del banco de preguntas · agregada por Ana Quispe',
+    )
+    expect(w.find('[data-testid="pregunta-2"] [data-testid="del-banco"]').exists()).toBe(false)
+    await w.find('[data-testid="abrir-desde-banco"]').trigger('click')
+    expect(w.emitted('abrir-banco')).toEqual([[3]])
+  })
+
+  it('sin ciclo (V58): escribe sin ciclo, lo dice, y pide el banco sin ciclo', async () => {
+    const w = montar({ ciclo: null, preguntas: [] })
+    expect(w.text()).toContain('Todavía no hay preguntas sin ciclo.')
+    await w.find('[data-testid="nueva-pregunta"]').setValue('¿Se archivan las actas?')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(crear).toHaveBeenCalledWith({ cicloId: null, texto: '¿Se archivan las actas?' })
+    await w.find('[data-testid="abrir-desde-banco"]').trigger('click')
+    expect(w.emitted('abrir-banco')).toEqual([[null]])
+  })
+
+  it('bloqueada no ofrece el banco', () => {
+    expect(montar({ bloqueado: true }).find('[data-testid="abrir-desde-banco"]').exists()).toBe(false)
   })
 })

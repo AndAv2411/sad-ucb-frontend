@@ -129,6 +129,19 @@ export interface EstadoIaVisible {
  * IA sigue usando la versión anterior. Mostrar solo "Error" haría creer que el
  * documento salió de la base.
  */
+/**
+ * A qué sugerencias de la IA está limitado un documento (V60), en palabras: «Asuntos clave (5.1)» o «Riesgos (4.3) y
+ * Programa de auditoría (5.3)»; `null` si no está limitado (la IA lo consulta en todas). Un código que el catálogo no
+ * trae se muestra tal cual: no se esconde.
+ */
+export function textoUsosIa(usos: readonly string[], catalogo: readonly { codigo: string; etiqueta: string }[]) {
+  if (!usos.length) return null
+  const nombres = usos.map((u) => catalogo.find((c) => c.codigo === u)?.etiqueta ?? u)
+  return nombres.length === 1
+    ? nombres[0]!
+    : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+}
+
 export function estadoIaVisible(
   doc: Pick<DocumentoDiccionario, 'estadoIa' | 'fragmentosIa'>,
 ): EstadoIaVisible | null {

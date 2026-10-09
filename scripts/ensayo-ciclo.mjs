@@ -373,6 +373,37 @@ try {
   r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/aprobar`, { json: { version: pregunta.version } })
   ok('3.1 el gerente la aprueba', r.data?.estado === 'APROBADA' && r.data?.revisadoPorNombre != null, det(r))
 
+  // Banco de preguntas (V57, V58): se copian al ciclo elegido, o sin ciclo, como pendientes; repetirlas no las duplica.
+  r = await llamar(E, 'GET', '/banco-preguntas')
+  const delBanco = (r.data ?? []).filter((p) => p.categoria === 'Ventas y cuentas por cobrar').slice(0, 2)
+  ok('el banco trae las preguntas sembradas del checklist', r.status === 200 && delBanco.length === 2, det(r))
+  const desdeBanco = { cicloId: ciclo, preguntaIds: delBanco.map((p) => p.id) }
+  r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario/desde-banco`, { json: desdeBanco })
+  ok(
+    '3.1 agrega dos del banco, pendientes',
+    r.status === 201 && r.data?.creadas?.length === 2 && r.data.creadas[0].estado === 'PENDIENTE',
+    det(r),
+  )
+  const copiadas = r.data?.creadas ?? []
+  r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario/desde-banco`, { json: desdeBanco })
+  ok('3.1 repetirlas no las duplica', r.data?.creadas?.length === 0 && r.data?.omitidas === 2, det(r))
+  r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario/desde-banco`, {
+    json: { cicloId: null, preguntaIds: desdeBanco.preguntaIds },
+  })
+  ok(
+    '3.1 las mismas sin ciclo entran: es otro destino',
+    r.status === 201 && r.data?.creadas?.length === 2 && r.data.creadas[0].cicloId === null,
+    det(r),
+  )
+  copiadas.push(...(r.data?.creadas ?? []))
+  r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario`, {
+    json: { cicloId: null, texto: '¿Se archivan las actas del directorio?' },
+  })
+  ok('3.1 escribe una pregunta sin ciclo', r.status === 201 && r.data?.cicloId === null, det(r))
+  if (r.data?.id) copiadas.push(r.data)
+  // Pendientes bloquearían las firmas de la 3.1 más adelante: se quitan.
+  for (const p of copiadas) await llamar(E, 'DELETE', `/preguntas-cuestionario/${p.id}`)
+
   // Notas y tareas por sub-fase (B5, V49): solo las ven quien escribe y quien recibe; quien recibe la marca como lista.
   r = await llamar(D, 'POST', `/fases/${fases['3.1']}/notas`, {
     json: { destinatarioId: estId, texto: 'Revisa el cuestionario de ventas', fechaLimite: null },
@@ -858,6 +889,35 @@ try {
   ok('estudiante tiene notificaciones', r.data?.content?.length > 0, det(r))
   r = await llamar(E, 'PATCH', `/notificaciones/${noLeida.id}/leer`)
   ok('marca notificación leída', r.status === 200 || r.status === 204, det(r))
+
+  // La bitácora del proyecto (V59): lo que pasó en todo el recorrido, para el equipo y el administrador; las preguntas
+  // de la 3.1 no van a la bitácora del sistema.
+  r = await llamar(E, 'GET', `/proyectos/${P}/actividad`, { params: { size: 500 } })
+  const tiposBitacora = new Set((r.data?.content ?? []).map((a) => a.tipo))
+  const esperados = [
+    'PROYECTO_CREADO', 'INVITACION_ACEPTADA', 'FASE_INICIADA', 'FASE_PREPARADA', 'FASE_OBSERVADA', 'FASE_APROBADA',
+    'PREGUNTA_ESCRITA', 'PREGUNTA_RECHAZADA', 'PREGUNTA_APROBADA', 'PREGUNTAS_DESDE_BANCO', 'ARCHIVO_SUBIDO',
+    'HALLAZGO_CREADO',
+  ]
+  ok(
+    'bitácora del proyecto: equipo, firmas, preguntas, archivos y hallazgos',
+    esperados.every((t) => tiposBitacora.has(t)),
+    esperados.filter((t) => !tiposBitacora.has(t)).join(', ') || det(r),
+  )
+  r = await llamar(E, 'GET', `/proyectos/${P}/actividad`, { params: { grupo: 'PREGUNTAS', size: 500 } })
+  ok(
+    'bitácora filtrada: solo preguntas',
+    r.data?.content?.length > 0 && r.data.content.every((a) => a.grupo === 'PREGUNTAS'),
+    det(r),
+  )
+  r = await llamar(A, 'GET', `/proyectos/${P}/actividad`)
+  ok('el administrador ve la bitácora del proyecto', r.status === 200 && r.data?.content?.length > 0, det(r))
+  r = await llamar(A, 'GET', '/auditoria', { params: { proyectoId: P, size: 500 } })
+  ok(
+    'las preguntas no van a la bitácora del sistema',
+    r.status === 200 && !(r.data?.content ?? []).some((a) => a.accion.startsWith('PREGUNTA')),
+    det(r),
+  )
 
   // ───────────────────────────── Diccionario
   sec('6. Diccionario y base de la IA')

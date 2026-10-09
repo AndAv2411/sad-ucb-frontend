@@ -1,6 +1,8 @@
 /**
  * Proyecto de prueba para las auditorías: el administrador es SOCIO (miembro), así que ve las pantallas editables
- * y con los botones de firma, no en solo lectura. Contenido en 1.1, 4.2 (un muestreo con población y sorteo) y 4.3;
+ * y con los botones de firma, no en solo lectura. Contenido en 1.1, 3.1 (un ciclo con preguntas del banco y una sin
+ * ciclo), 4.2 (un
+ * muestreo con población y sorteo) y 4.3;
  * 1.1 queda Preparada (botones de revisar/aprobar/observar) y el resto entre Por iniciar y En proceso.
  *
  * Además, una cuenta descartable con contraseña temporal, para medir /definir-password.
@@ -131,6 +133,18 @@ for (const x of [
     },
   })
 }
+
+// Un ciclo en la 3.1 con dos preguntas copiadas del banco (V57): así se mide el ciclo con preguntas y el popup del
+// banco («Desde el banco»), que solo aparece dentro de un ciclo.
+const cicloVentas = await llamar(A, 'POST', `/proyectos/${P}/ciclos`, { json: { nombre: 'Ventas' } })
+const banco = await llamar(A, 'GET', '/banco-preguntas')
+await llamar(A, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario/desde-banco`, {
+  json: { cicloId: cicloVentas.id, preguntaIds: banco.slice(0, 2).map((p) => p.id) },
+})
+// Y una sin ciclo (V58), para medir esa sección con contenido.
+await llamar(A, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario`, {
+  json: { cicloId: null, texto: '¿Se archivan las actas del directorio?' },
+})
 
 // Cuenta descartable con contraseña temporal: /definir-password solo se ve con esa marca.
 const temporalEmail = `auditoria.ui.${MARCA}@ejemplo.com`

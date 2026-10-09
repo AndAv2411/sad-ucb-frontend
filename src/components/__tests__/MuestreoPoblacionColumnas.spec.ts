@@ -114,11 +114,26 @@ describe('MuestreoPoblacion · columnas del Excel', () => {
       valoresRecortados: 0,
       celdasCompletadas: 0,
       filasNotas: [],
+      saldosIlegibles: [],
     }
     ;(w.vm as unknown as { ultimaImportacion: ResumenImportacion | null }).ultimaImportacion = resumen
     await nextTick()
 
     expect(w.find('[data-testid="aviso-totales"]').text()).toContain('44')
     expect(w.find('[data-testid="aviso-ocultas"]').text()).toContain('12, 13')
+    expect(w.find('[data-testid="aviso-saldos-ilegibles"]').exists()).toBe(false)
+
+    // Un saldo que no era un monto entró sin saldo (2026-10-09): se dice cuál y qué decía.
+    ;(w.vm as unknown as { ultimaImportacion: ResumenImportacion | null }).ultimaImportacion = {
+      ...resumen,
+      sinSaldo: 1,
+      saldosIlegibles: [{ fila: 7, valor: 'N/A' }],
+    }
+    await nextTick()
+    expect(w.find('[data-testid="aviso-saldos-ilegibles"]').text()).toContain(
+      'La fila 7 («N/A») tenía un saldo que no es un monto',
+    )
+    // El que no era un monto ya se dijo con su fila: no se cuenta otra vez entre los que vinieron sin importe.
+    expect(w.find('[data-testid="aviso-sin-importe"]').exists()).toBe(false)
   })
 })

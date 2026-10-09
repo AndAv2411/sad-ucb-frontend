@@ -7,7 +7,7 @@
  *
  * Salidas (seed.json, capturas, hallazgos) en AUDITORIA_DIR, o en la carpeta temporal del sistema.
  *
- * Las 24 pantallas, para las cuatro auditorías. Tercer campo: qué sesión usa (`false` sin sesión, `true` el
+ * Las 26 pantallas, para las cuatro auditorías. Tercer campo: qué sesión usa (`false` sin sesión, `true` el
  * administrador, `'temporal'` la cuenta con contraseña temporal). Cuarto, opcional: JS a correr después de cargar
  * (en 4.2, abrir el muestreo para ver la muestra con las columnas del Excel; en 4.1 y 4.3, desplegar la rúbrica, que
  * arranca plegada y si no, no se mide).
@@ -32,6 +32,10 @@ export const ABRIR_MUESTREO = `(() => {
 export const ABRIR_RUBRICAS = `(() => {
   const d = document.querySelectorAll('details.rubrica-plegable'); d.forEach((x) => (x.open = true)); return d.length })()`
 
+/** El popup del banco de la 3.1 (V57, V58), desde el aviso de arriba. */
+export const ABRIR_DESDE_BANCO = `(() => {
+  const b = document.querySelector('[data-testid="abrir-banco"]'); if (b) b.click(); return !!b })()`
+
 export const PANTALLAS = [
   ['login', '/auth/login', false],
   ['registro', '/auth/registro', false],
@@ -40,11 +44,13 @@ export const PANTALLAS = [
   ['proyectos-lista', '/proyectos', true],
   ['proyecto-nuevo', '/proyectos/nuevo', true],
   ['proyecto-detalle', `/proyectos/${P}`, true],
+  ['bitacora-proyecto', `/proyectos/${P}/bitacora`, true],
   ['f1.1-entorno', fase('1.1'), true],
   ['f1.2-naturaleza', fase('1.2'), true],
   ['f2.1-alcance', fase('2.1'), true],
   ['f2.2-tiempo', fase('2.2'), true],
   ['f3.1-cuestionarios', fase('3.1'), true],
+  ['f3.1-desde-banco', fase('3.1'), true, ABRIR_DESDE_BANCO],
   ['f3.2-flujogramas', fase('3.2'), true],
   ['f4.1-materialidad', fase('4.1'), true, ABRIR_RUBRICAS],
   ['f4.2-muestreo', fase('4.2'), true, ABRIR_MUESTREO],
@@ -54,6 +60,7 @@ export const PANTALLAS = [
   ['f5.3-programa', fase('5.3'), true],
   ['usuarios', '/usuarios', true],
   ['bitacora', '/auditoria', true],
+  ['banco-preguntas', '/banco-preguntas', true],
   ['diccionario', '/diccionario', true],
   ['notificaciones', '/notificaciones', true],
   ['perfil', '/perfil', true],

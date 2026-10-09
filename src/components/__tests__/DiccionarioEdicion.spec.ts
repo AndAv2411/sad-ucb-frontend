@@ -21,6 +21,8 @@ vi.mock('@/composables/useDiccionario', () => {
     useActualizarDocumento: () => mutacion(actualizar),
     useIncorporarAIa: () => mutacion(vi.fn<() => Promise<unknown>>()),
     useRetirarDeIa: () => mutacion(vi.fn<() => Promise<unknown>>()),
+    useCambiarUsosIa: () => mutacion(vi.fn<() => Promise<unknown>>()),
+    useUsosIa: () => ({ data: ref([]) }),
   }
 })
 vi.mock('@/lib/toast', () => ({ toastExito: vi.fn<() => void>() }))
@@ -40,6 +42,7 @@ const doc = (parcial: Partial<DocumentoDiccionario> = {}): DocumentoDiccionario 
   admiteIa: true,
   estadoIa: null,
   fragmentosIa: null,
+  usosIa: [],
   ...parcial,
 })
 

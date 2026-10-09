@@ -182,3 +182,26 @@ describe('las acciones de contraseña', () => {
     ).toMatch(/decisión propia/i)
   })
 })
+
+/** El banco de preguntas de la 3.1 va a esta bitácora: no es de ningún proyecto (decisión del autor, 2026-10-09). */
+describe('lib/auditoria · banco de preguntas', () => {
+  it('la pregunta con su categoría, y la carga con lo nuevo, lo repetido y las categorías', () => {
+    expect(etiquetaAccion('BANCO_PREGUNTA_BORRADA')).toBe('Pregunta del banco borrada')
+    expect(severidadAccion('BANCO_PREGUNTA_BORRADA')).toBe('danger')
+    expect(severidadAccion('BANCO_PREGUNTA_CREADA')).toBe('secondary')
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'BANCO_PREGUNTA_CREADA',
+        detalle: '{"preguntaId": 4, "categoria": "Compras", "texto": "¿Toda compra tiene orden?"}',
+      }),
+    ).toBe('Compras: ¿Toda compra tiene orden?')
+    expect(
+      resumirDetalle({
+        ...base,
+        accion: 'BANCO_PREGUNTAS_CARGADAS',
+        detalle: '{"creadas": 3, "omitidas": 1, "categorias": "Compras, Nómina"}',
+      }),
+    ).toBe('3 nuevas, 1 repetida · Compras, Nómina')
+  })
+})

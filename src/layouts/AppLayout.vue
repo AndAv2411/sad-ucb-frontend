@@ -29,9 +29,23 @@ const nav = computed(() => {
   if (auth.esAdministrador) {
     items.push({ label: 'Usuarios', icon: 'pi pi-users', to: { name: 'usuarios' } })
     items.push({ label: 'Bitácora', icon: 'pi pi-history', to: { name: 'auditoria' } })
+    items.push({ label: 'Preguntas', icon: 'pi pi-list-check', to: { name: 'banco-preguntas' } })
   }
   return items
 })
+
+/**
+ * Con el menú del administrador (seis ítems, desde el banco de preguntas del 2026-10-08) la cabecera no entra entre
+ * una tableta y 1280 px: los ítems se montaban sobre el buscador. Ahí van solo los íconos, con el nombre en un tooltip
+ * y en `aria-label`. El menú de los demás (tres ítems) no cambia.
+ */
+const compacta = computed(() => nav.value.length > 3)
+const consultaXl = window.matchMedia?.('(min-width: 1280px)')
+const anchaXl = ref(consultaXl?.matches ?? true)
+const alCambiarAncho = (e: MediaQueryListEvent) => (anchaXl.value = e.matches)
+onMounted(() => consultaXl?.addEventListener?.('change', alCambiarAncho))
+onBeforeUnmount(() => consultaXl?.removeEventListener?.('change', alCambiarAncho))
+const soloIconos = computed(() => compacta.value && !anchaXl.value)
 
 const drawerAbierto = ref(false)
 
@@ -137,11 +151,14 @@ const claseBotonCabecera = '!text-white/90 hover:!bg-white/10 hover:!text-white'
           <RouterLink
             v-for="item in nav"
             :key="item.label"
+            v-tooltip.bottom="{ value: item.label, disabled: !soloIconos }"
             :to="item.to"
             :class="claseLinkCabecera"
             :active-class="claseLinkCabeceraActivo"
+            :aria-label="soloIconos ? item.label : undefined"
           >
-            <i :class="item.icon" class="mr-1.5 text-xs" />{{ item.label }}
+            <i :class="[item.icon, compacta ? 'text-sm xl:mr-1.5 xl:text-xs' : 'mr-1.5 text-xs']" />
+            <span :class="{ 'hidden xl:inline': compacta }">{{ item.label }}</span>
           </RouterLink>
         </nav>
       </div>

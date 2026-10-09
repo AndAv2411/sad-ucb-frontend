@@ -22,6 +22,7 @@ function doc(parcial: Partial<DocumentoDiccionario>): DocumentoDiccionario {
     admiteIa: true,
     estadoIa: null,
     fragmentosIa: null,
+    usosIa: [],
     ...parcial,
   }
 }

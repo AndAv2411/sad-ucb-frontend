@@ -164,6 +164,28 @@ export interface RegistroConDatos {
   numeroRegistro?: number | null
 }
 
+/** Cuántas filas se nombran en un aviso; las demás, contadas. */
+const MAX_FILAS_EN_AVISO = 10
+
+/**
+ * El aviso de los saldos que no eran un monto (2026-10-09): «Las filas 12 («N/A») y 15 («s/d») tenían un saldo que no es
+ * un monto: esos registros entraron sin saldo.» Con muchas, las primeras y cuántas más.
+ */
+export function avisoSaldosIlegibles(saldos: readonly { fila: number; valor: string }[]): string | null {
+  if (!saldos.length) return null
+  const nombradas = saldos.slice(0, MAX_FILAS_EN_AVISO).map((s) => `${s.fila} («${s.valor}»)`)
+  const resto = saldos.length - nombradas.length
+  const lista =
+    resto > 0
+      ? `${nombradas.join(', ')} y ${resto} más`
+      : nombradas.length === 1
+        ? nombradas[0]
+        : `${nombradas.slice(0, -1).join(', ')} y ${nombradas[nombradas.length - 1]}`
+  return saldos.length === 1
+    ? `La fila ${lista} tenía un saldo que no es un monto: ese registro entró sin saldo.`
+    : `Las filas ${lista} tenían un saldo que no es un monto: esos registros entraron sin saldo.`
+}
+
 export function columnasDeLaPoblacion(
   columnas: string[] | null | undefined,
   etiquetas: EtiquetasPoblacion | null | undefined,

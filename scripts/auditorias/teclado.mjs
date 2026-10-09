@@ -140,6 +140,7 @@ for (const [nombre, ruta, pasos] of [
   ['registro', '/auth/registro', 12],
   ['dashboard', '/dashboard', 22],
   ['proyecto-detalle', `/proyectos/${P}`, 30],
+  ['bitácora del proyecto', `/proyectos/${P}/bitacora`, 30],
   ['1.1 entorno (firmas)', `/proyectos/${P}/fases/${F['1.1']}`, 40],
   ['2.2 tiempo', `/proyectos/${P}/fases/${F['2.2']}`, 30],
   ['4.2 muestreo', `/proyectos/${P}/fases/${F['4.2']}`, 26],

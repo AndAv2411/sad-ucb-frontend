@@ -14,6 +14,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import AvisoSoloLectura from '@/components/AvisoSoloLectura.vue'
 import EstadoFaseTag from '@/components/EstadoFaseTag.vue'
 import PanelEquipo from '@/components/proyecto/PanelEquipo.vue'
+import ActividadReciente from '@/components/proyecto/ActividadReciente.vue'
 import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
 import EditarProyecto from '@/components/proyecto/EditarProyecto.vue'
 import PanelHallazgos from '@/components/proyecto/PanelHallazgos.vue'
@@ -295,6 +296,8 @@ const { porFase: tareasPorFase } = useConteoDeTareas()
 
       <div class="lg:col-span-1 min-w-0 flex flex-col gap-5">
         <PanelEquipo :proyecto-id="proyectoId" />
+        <!-- Lo último que pasó en el proyecto (bitácora del proyecto, V59), con el enlace a la pantalla completa. -->
+        <ActividadReciente :proyecto-id="proyectoId" />
         <PanelEvaluaciones v-if="puedeDirigir" :proyecto-id="proyectoId" />
       </div>
     </div>
