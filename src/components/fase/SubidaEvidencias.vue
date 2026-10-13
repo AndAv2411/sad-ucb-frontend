@@ -48,8 +48,10 @@ const props = defineProps<{
   titulo: string
   /** Texto de ayuda bajo el título, cuando hace falta explicar qué va acá. */
   descripcion?: string
-  /** Fase aprobada: no se puede subir ni borrar. */
+  /** Fase revisada o aprobada, o quien mira es el administrador sin ser del equipo: no se puede subir ni borrar. */
   bloqueado?: boolean
+  /** Por qué, en palabras (`avisoArchivosBloqueados`); sin texto no se muestra aviso. */
+  avisoBloqueo?: string | null
 }>()
 
 const confirm = useConfirm()
@@ -166,8 +168,8 @@ function onBorrar(evidencia: Evidencia) {
         {{ errorArchivo }}
       </Message>
 
-      <Message v-if="bloqueado" severity="info" class="mb-3" :closable="false">
-        La fase está revisada o aprobada: no se pueden agregar, reemplazar ni eliminar archivos.
+      <Message v-if="bloqueado && avisoBloqueo" severity="info" class="mb-3" :closable="false" data-testid="aviso-bloqueo">
+        {{ avisoBloqueo }}
       </Message>
 
       <EsqueletoTabla v-if="evidencias.isPending.value" :filas="3" />

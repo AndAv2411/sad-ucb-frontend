@@ -70,3 +70,12 @@ docs/
 
 
 bajar-todo.ps1
+levantar-todo.ps1
+
+# Material de referencia (planillas, documentos de la cátedra, informes): vive en la carpeta, no en el repositorio
+/*.pdf
+/*.docx
+/*.doc
+/*.xlsx
+/*.xls
+/*.csv

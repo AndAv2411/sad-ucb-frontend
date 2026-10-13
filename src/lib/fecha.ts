@@ -188,6 +188,21 @@ export function minimoParaInicio(...yaFijadas: (Date | null | undefined)[]): Dat
   return [hoy(), ...yaFijadas].reduce<Date>((min, d) => (d && d < min ? d : min), hoy())
 }
 
+/**
+ * La fecha límite de una nota va de hoy en adelante (pedido del autor, 2026-10-13), salvo la que ya tenía: una nota
+ * vencida se sigue pudiendo editar sin tocarle la fecha. La misma regla que `FechasRazonables.validarDesdeHoy` del
+ * backend. `null` si está bien o no hay fecha.
+ */
+export function errorFechaLimiteAnterior(
+  valor: Date | null | undefined,
+  yaFijada: Date | null | undefined = null,
+  hoyDia: Date = hoy(),
+): string | null {
+  if (!valor) return null
+  if (yaFijada && valor.getTime() === yaFijada.getTime()) return null
+  return valor < hoyDia ? 'La fecha límite no puede ser anterior a hoy.' : null
+}
+
 /** El mensaje si `valor` cae antes de `minimo`; `null` si está bien (o si no hay fecha). */
 export function errorInicioAnterior(valor: Date | null | undefined, minimo: Date): string | null {
   if (!valor || valor >= minimo) return null

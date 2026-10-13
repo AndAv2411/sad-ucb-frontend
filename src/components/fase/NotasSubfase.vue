@@ -23,7 +23,7 @@ import { useMiembros } from '@/composables/useProyectos'
 import { useHoy } from '@/composables/useHoy'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '@/stores/auth'
-import { aFechaIso, deFechaIso, errorFechaFueraDeRango, PISO_FECHAS, techoFechas } from '@/lib/fecha'
+import { aFechaIso, deFechaIso, errorFechaFueraDeRango, errorFechaLimiteAnterior, techoFechas } from '@/lib/fecha'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
 import {
   deQuienParaQuien,
@@ -117,7 +117,8 @@ async function agregar() {
     errorForm.value = 'Escribe la nota.'
     return
   }
-  const fuera = errorFechaFueraDeRango(form.fechaLimite)
+  // De hoy en adelante (2026-10-13): el calendario ya no ofrece días pasados, pero una fecha tecleada sí podría serlo.
+  const fuera = errorFechaFueraDeRango(form.fechaLimite) ?? errorFechaLimiteAnterior(form.fechaLimite, null, hoyLocal.value)
   if (fuera) {
     errorForm.value = fuera
     return
@@ -137,11 +138,13 @@ async function agregar() {
 
 const enEdicion = ref<number | null>(null)
 const edicion = reactive<{ texto: string; fechaLimite: Date | null }>({ texto: '', fechaLimite: null })
+const errorEdicion = ref('')
 
 async function abrirEdicion(n: Nota) {
   enEdicion.value = n.id
   edicion.texto = n.texto
   edicion.fechaLimite = deFechaIso(n.fechaLimite)
+  errorEdicion.value = ''
   await nextTick()
   document.getElementById(`nota-editar-${n.id}`)?.focus()
 }
@@ -149,6 +152,15 @@ async function abrirEdicion(n: Nota) {
 async function guardarEdicion(n: Nota) {
   const texto = edicion.texto.trim()
   if (!texto) return
+  // La fecha que ya tenía se conserva aunque haya pasado: una nota vencida se edita sin tocarle la fecha.
+  const fuera =
+    errorFechaFueraDeRango(edicion.fechaLimite) ??
+    errorFechaLimiteAnterior(edicion.fechaLimite, deFechaIso(n.fechaLimite), hoyLocal.value)
+  if (fuera) {
+    errorEdicion.value = fuera
+    return
+  }
+  errorEdicion.value = ''
   try {
     await editar.mutateAsync({ id: n.id, texto, fechaLimite: aFechaIso(edicion.fechaLimite), version: n.version })
     enEdicion.value = null
@@ -315,7 +327,7 @@ function historialRestante(n: Nota) {
             icon-display="input"
             show-button-bar
             fluid
-            :min-date="PISO_FECHAS"
+            :min-date="hoyLocal"
             :max-date="techoFechas()"
           />
         </div>
@@ -410,7 +422,7 @@ function historialRestante(n: Nota) {
                     :input-id="`nota-editar-fecha-${n.id}`"
                     date-format="dd/mm/yy"
                     show-button-bar
-                    :min-date="PISO_FECHAS"
+                    :min-date="hoyLocal"
                     :max-date="techoFechas()"
                     class="w-40"
                   />
@@ -418,6 +430,9 @@ function historialRestante(n: Nota) {
                 <Button label="Guardar" icon="pi pi-check" size="small" :loading="editar.isPending.value" @click="guardarEdicion(n)" />
                 <Button label="Cancelar" size="small" text severity="secondary" @click="enEdicion = null" />
               </div>
+              <Message v-if="errorEdicion" severity="error" size="small" variant="simple" data-testid="error-edicion">
+                {{ errorEdicion }}
+              </Message>
             </template>
             <p v-else class="nota-texto">{{ n.texto }}</p>
 

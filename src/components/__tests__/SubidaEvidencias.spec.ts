@@ -145,4 +145,20 @@ describe('SubidaEvidencias · versiones', () => {
     })
     expect(w.find('[data-testid="nueva-version"]').exists()).toBe(false)
   })
+
+  /**
+   * El aviso dice el motivo que le pasa la pantalla (2026-10-13). Sin motivo —el administrador que solo mira, a quien
+   * se lo explica el encabezado— no hay aviso, aunque siga bloqueado.
+   */
+  it('con la fase bloqueada muestra el motivo que recibe, y sin motivo no muestra aviso', () => {
+    sesion(1)
+    evidenciasActuales.value = [evidencia(10, 1)]
+    const base = { proyectoId: 1, faseId: 1, contexto: 'OTRO' as const, titulo: 'Documentos', bloqueado: true }
+    const conMotivo = mount(SubidaEvidencias, { props: { ...base, avisoBloqueo: 'La sub-fase está revisada: no se pueden agregar, reemplazar ni eliminar archivos.' } })
+    expect(conMotivo.find('[data-testid="aviso-bloqueo"]').text()).toContain('está revisada')
+
+    const sinMotivo = mount(SubidaEvidencias, { props: { ...base, avisoBloqueo: null } })
+    expect(sinMotivo.find('[data-testid="aviso-bloqueo"]').exists()).toBe(false)
+    expect(sinMotivo.find('[data-testid="nueva-version"]').exists()).toBe(false)
+  })
 })

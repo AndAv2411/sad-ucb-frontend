@@ -253,3 +253,47 @@ export const RANGO_BANDA: Record<BandaRiesgo, string> = (() => {
   }
   return rangos
 })()
+
+/**
+ * Los textos libres de un riesgo que la tabla de la 4.3 despliega debajo de cada fila (2026-10-13). Antes solo se
+ * leían abriendo «Editar», que en solo lectura ni aparece. `clase` e `icono` reusan los bloques de color de los
+ * hallazgos y los asuntos clave; `marca` es el rótulo corto de la fila plegada.
+ */
+export const TEXTOS_RIESGO = [
+  {
+    clave: 'justificacionNivel',
+    etiqueta: 'Por qué ese nivel',
+    marca: 'Nivel justificado',
+    clase: 'atributo-criterio',
+    icono: 'pi pi-sliders-h',
+  },
+  {
+    clave: 'estrategiaControl',
+    etiqueta: 'Estrategia de auditoría',
+    marca: 'Estrategia',
+    clase: 'atributo-recomendacion',
+    icono: 'pi pi-search',
+  },
+  {
+    clave: 'comentarios',
+    etiqueta: 'Comentarios',
+    marca: 'Comentarios',
+    clase: 'atributo-condicion',
+    icono: 'pi pi-comment',
+  },
+] as const
+
+type TextosRiesgo = Record<(typeof TEXTOS_RIESGO)[number]['clave'], string | null>
+
+/** Los textos escritos de un riesgo, en el orden de la tabla; los vacíos o en blanco no cuentan. */
+export function textosDelRiesgo(r: TextosRiesgo) {
+  return TEXTOS_RIESGO.filter((t) => r[t.clave]?.trim()).map((t) => ({ ...t, valor: r[t.clave]!.trim() }))
+}
+
+/**
+ * Un riesgo ya puntuado sin la justificación de su nivel (pedido del Dr. Mendoza): se marca para quien revisa. Uno
+ * sin impacto ni probabilidad todavía no tiene nivel que justificar.
+ */
+export function faltaJustificarNivel(r: { impacto: number | null; probabilidad: number | null; justificacionNivel: string | null }) {
+  return r.impacto != null && r.probabilidad != null && !r.justificacionNivel?.trim()
+}

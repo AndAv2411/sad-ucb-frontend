@@ -63,8 +63,10 @@ const props = defineProps<{
   proyectoId: number
   faseId: number
   contexto: 'CUESTIONARIO_CI' | 'FLUJOGRAMA'
-  /** Fase aprobada: no se puede subir, borrar ni tocar el catálogo desde acá. */
+  /** Fase revisada o aprobada, o quien mira es el administrador sin ser del equipo: no se sube, borra ni toca el catálogo. */
   bloqueado?: boolean
+  /** Por qué, en palabras (`avisoArchivosBloqueados`); sin texto no se muestra aviso. */
+  avisoBloqueo?: string | null
   /** Gerente, supervisor o socio: aprueban o rechazan las preguntas del cuestionario (3.1, B4). */
   puedeRevisar?: boolean
 }>()
@@ -454,8 +456,8 @@ const ETIQUETA_ESTADO = computed(() => ({
 
         </p>
 
-        <Message v-if="bloqueado" severity="info" :closable="false" size="small">
-          La fase está aprobada: no puedes agregar ni eliminar archivos.
+        <Message v-if="bloqueado && avisoBloqueo" severity="info" :closable="false" size="small" data-testid="aviso-bloqueo">
+          {{ avisoBloqueo }}
         </Message>
 
         <Message v-if="errorArchivo" severity="error" :closable="false" size="small">

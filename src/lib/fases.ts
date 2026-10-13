@@ -184,3 +184,15 @@ export function faseVecinas(
 export function contenidoBloqueado(estado: EstadoFase): boolean {
   return estado === 'APROBADO' || estado === 'REVISADO'
 }
+
+/**
+ * Por qué no se pueden tocar los archivos de una sub-fase, en palabras (2026-10-13): antes la 3.1 y la 3.2 decían
+ * «La fase está aprobada» también con la fase revisada, y al administrador que mira sin ser del equipo. A él no se le
+ * dice nada acá: el aviso de solo lectura de arriba (`EncabezadoFase`) ya lo explica.
+ */
+export function avisoArchivosBloqueados(estado: EstadoFase, soloLecturaPorAdministracion: boolean): string | null {
+  if (soloLecturaPorAdministracion) return null
+  if (estado === 'APROBADO') return 'La sub-fase está aprobada: no se pueden agregar, reemplazar ni eliminar archivos.'
+  if (estado === 'REVISADO') return 'La sub-fase está revisada: no se pueden agregar, reemplazar ni eliminar archivos.'
+  return null
+}

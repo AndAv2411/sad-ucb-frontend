@@ -22,7 +22,9 @@ import { MANEJOS, NIVELES_OPCIONES, riesgoSchema } from '@/schemas/riesgo'
 import {
   bandaDeRiesgo,
   deteccionSugerida,
+  faltaJustificarNivel,
   incorreccionMaterial,
+  textosDelRiesgo,
   riesgoInherente,
   ETIQUETA_BANDA,
   SEVERIDAD_BANDA,
@@ -81,6 +83,33 @@ const NIVELES_RUBRICA = ['BAJO', 'MODERADO', 'ALTO'] as const
 
 const soloLectura = computed(() => props.bloqueado === true)
 const filas = computed(() => query.data.value ?? [])
+
+// --- Filas desplegadas: los textos del riesgo (2026-10-13) --------------------
+
+/** Por id, como lo pide el `expanded-rows` de PrimeVue con `data-key`. Se conserva al recargar la lista. */
+const desplegadas = ref<Record<number, boolean>>({})
+const conDetalle = computed(() => filas.value.filter((r) => textosDelRiesgo(r).length))
+const todasDesplegadas = computed(
+  () => conDetalle.value.length > 0 && conDetalle.value.every((r) => desplegadas.value[r.id]),
+)
+
+// Si a uno desplegado le borran los textos (o lo borran), se pliega: si no, quedaría abierto y vacío, sin botón.
+watch(conDetalle, (lista) => {
+  const vigentes = new Set(lista.map((r) => r.id))
+  const quedan = Object.keys(desplegadas.value).map(Number).filter((id) => vigentes.has(id))
+  if (quedan.length !== Object.keys(desplegadas.value).length) {
+    desplegadas.value = Object.fromEntries(quedan.map((id) => [id, true]))
+  }
+})
+
+function alternarDetalle(id: number) {
+  const { [id]: abierta, ...resto } = desplegadas.value
+  desplegadas.value = abierta ? resto : { ...resto, [id]: true }
+}
+
+function desplegarTodas(desplegar: boolean) {
+  desplegadas.value = desplegar ? Object.fromEntries(conDetalle.value.map((r) => [r.id, true])) : {}
+}
 const guardando = computed(() => crear.isPending.value || actualizar.isPending.value)
 
 // --- Diálogo de alta / edición ---------------------------------------------
@@ -440,11 +469,42 @@ const claseLabel = 'etiqueta-campo'
         detalle="Cada riesgo se puntúa por impacto y probabilidad, y alimenta el mapa de calor de abajo."
       />
 
-      <DataTable v-else :value="filas" data-key="id" class="text-sm">
+      <template v-else>
+      <!-- Para quien revisa y quiere leer todo de corrido. -->
+      <div v-if="conDetalle.length" class="flex justify-end -mt-1 mb-1">
+        <Button
+          :label="todasDesplegadas ? 'Plegar todos' : 'Desplegar todos'"
+          :icon="todasDesplegadas ? 'pi pi-angle-double-up' : 'pi pi-angle-double-down'"
+          text
+          size="small"
+          data-testid="desplegar-todos"
+          @click="desplegarTodas(!todasDesplegadas)"
+        />
+      </div>
+
+      <DataTable v-model:expanded-rows="desplegadas" :value="filas" data-key="id" class="text-sm">
         <Column field="descripcion" header="Riesgo">
           <template #body="{ data }">
             <div class="flex items-start gap-2">
-              <span>{{ data.descripcion }}</span>
+              <!--
+                Lo que se escribió en el diálogo se lee desplegando la fila (2026-10-13): antes solo se veía con
+                «Editar», que en solo lectura ni aparece. Sin textos no hay nada que desplegar, pero el lugar se
+                guarda para que las descripciones queden alineadas.
+              -->
+              <Button
+                v-if="textosDelRiesgo(data).length"
+                :icon="desplegadas[data.id] ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+                text
+                rounded
+                size="small"
+                class="desplegar-riesgo shrink-0"
+                :aria-expanded="!!desplegadas[data.id]"
+                :aria-label="`${desplegadas[data.id] ? 'Plegar' : 'Desplegar'} el detalle de «${data.descripcion}»`"
+                data-testid="desplegar-riesgo"
+                @click="alternarDetalle(data.id)"
+              />
+              <span v-else class="desplegar-riesgo shrink-0" aria-hidden="true" />
+              <span class="pt-1">{{ data.descripcion }}</span>
               <!-- Procedencia, no aceptación: la marca queda aunque el riesgo se haya editado después. -->
               <Tag
                 v-if="data.sugeridoPorIa"
@@ -463,16 +523,40 @@ const claseLabel = 'etiqueta-campo'
                 data-testid="marca-sin-respaldo"
               />
             </div>
-            <span v-if="data.referenciaNia" class="block text-xs texto-secundario mt-0.5">
-              {{ data.referenciaNia }}
-            </span>
-            <span
-              v-if="data.sugeridoPorIa && data.justificacionAceptacion"
-              class="block text-xs texto-secundario mt-0.5"
-              data-testid="justificacion-aceptacion"
-            >
-              <span class="font-medium">Aceptado porque:</span> {{ data.justificacionAceptacion }}
-            </span>
+            <div class="ml-10">
+              <span v-if="data.referenciaNia" class="block text-xs texto-secundario mt-0.5">
+                {{ data.referenciaNia }}
+              </span>
+              <!-- Qué tiene escrito, a la vista con la fila plegada; y lo que le falta a quien revisa. -->
+              <div
+                v-if="textosDelRiesgo(data).length || faltaJustificarNivel(data)"
+                class="flex flex-wrap gap-1 mt-1"
+                data-testid="marcas-riesgo"
+              >
+                <span
+                  v-for="texto in textosDelRiesgo(data)"
+                  :key="texto.clave"
+                  class="marca-texto-riesgo"
+                  :class="texto.clase"
+                >
+                  <i :class="texto.icono" aria-hidden="true" />{{ texto.marca }}
+                </span>
+                <span
+                  v-if="faltaJustificarNivel(data)"
+                  class="marca-texto-riesgo marca-falta-riesgo"
+                  data-testid="falta-justificar"
+                >
+                  <i class="pi pi-exclamation-triangle" aria-hidden="true" />Falta justificar el nivel
+                </span>
+              </div>
+              <span
+                v-if="data.sugeridoPorIa && data.justificacionAceptacion"
+                class="block text-xs texto-secundario mt-1"
+                data-testid="justificacion-aceptacion"
+              >
+                <span class="font-medium">Aceptado porque:</span> {{ data.justificacionAceptacion }}
+              </span>
+            </div>
           </template>
         </Column>
 
@@ -565,7 +649,27 @@ const claseLabel = 'etiqueta-campo'
             </div>
           </template>
         </Column>
+
+        <template #expansion="{ data }">
+          <dl class="detalle-riesgo grid gap-3 md:grid-cols-2" :data-testid="`detalle-riesgo-${data.id}`">
+            <div
+              v-for="texto in textosDelRiesgo(data)"
+              :key="texto.clave"
+              class="atributo-hallazgo"
+              :class="[texto.clase, { 'md:col-span-2': texto.clave === 'comentarios' }]"
+              :data-testid="`texto-${texto.clave}`"
+            >
+              <dt class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
+                <i :class="texto.icono" aria-hidden="true" />{{ texto.etiqueta }}
+              </dt>
+              <dd class="mt-1 text-sm whitespace-pre-line break-words text-surface-800 dark:text-surface-100">
+                {{ texto.valor }}
+              </dd>
+            </div>
+          </dl>
+        </template>
       </DataTable>
+      </template>
     </template>
   </Card>
 

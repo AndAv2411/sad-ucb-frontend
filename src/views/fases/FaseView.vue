@@ -33,7 +33,7 @@ import { bloqueosDeFirma } from '@/lib/cuestionario'
 import { proveerFormulariosDeFase } from '@/composables/useCambiosSinGuardar'
 import { useRolEnProyecto } from '@/composables/useProyectos'
 import { usePermisos } from '@/composables/usePermisos'
-import { contenidoBloqueado, contenidoDe } from '@/lib/fases'
+import { avisoArchivosBloqueados, contenidoBloqueado, contenidoDe } from '@/lib/fases'
 import { confirmacionPrepararMpa } from '@/lib/mpa'
 import { FASES_PADRE } from '@/types/domain'
 
@@ -67,6 +67,10 @@ const bloqueado = computed(
   () =>
     contenidoBloqueado(fase.data.value?.estado ?? null) ||
     permisos.soloLecturaPorAdministracion.value,
+)
+/** Por qué no se tocan los archivos, en palabras; al administrador que solo mira se lo explica el encabezado. */
+const avisoBloqueo = computed(() =>
+  avisoArchivosBloqueados(fase.data.value?.estado ?? null, permisos.soloLecturaPorAdministracion.value),
 )
 
 /**
@@ -274,6 +278,7 @@ const subtitulo = computed(() => {
         :fase-id="faseId"
         :contexto="contextoPorCiclo"
         :bloqueado="bloqueado"
+        :aviso-bloqueo="avisoBloqueo"
         :puede-revisar="permisos.puedeRevisar.value"
       />
 
@@ -284,6 +289,7 @@ const subtitulo = computed(() => {
         :contexto="contenido.evidencia"
         :titulo="contenido.tituloEvidencia ?? 'Archivos'"
         :bloqueado="bloqueado"
+        :aviso-bloqueo="avisoBloqueo"
       />
 
       <Message
@@ -310,6 +316,7 @@ const subtitulo = computed(() => {
         titulo="Documentos de respaldo"
         descripcion="Constancia de trabajo hecho fuera del sistema: planillas, actas, correos o cualquier documento que respalde esta sub-fase."
         :bloqueado="bloqueado"
+        :aviso-bloqueo="avisoBloqueo"
       />
 
       <!-- Acá dibuja `EncabezadoFase` sus botones de estado: al pie, después del contenido (pedido de auditoría,

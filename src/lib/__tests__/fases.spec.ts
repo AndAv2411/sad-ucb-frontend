@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CONTENIDO_SUBFASE,
+  avisoArchivosBloqueados,
   contenidoBloqueado,
   contenidoDe,
   sinImplementar,
@@ -210,6 +211,24 @@ describe('lib/fases', () => {
       // Revisada también (2026-09-30): el socio aprueba lo mismo que el revisor revisó.
       expect(contenidoBloqueado('REVISADO')).toBe(true)
       expect(contenidoBloqueado('APROBADO')).toBe(true)
+    })
+  })
+
+  describe('avisoArchivosBloqueados', () => {
+    it('dice el estado real: revisada o aprobada', () => {
+      expect(avisoArchivosBloqueados('APROBADO', false)).toContain('está aprobada')
+      expect(avisoArchivosBloqueados('REVISADO', false)).toContain('está revisada')
+    })
+
+    it('sin bloqueo no hay aviso', () => {
+      const estados: EstadoFase[] = [null, 'EN_PROCESO', 'PREPARADO', 'OBSERVADO']
+      for (const estado of estados) expect(avisoArchivosBloqueados(estado, false)).toBeNull()
+    })
+
+    /** Al administrador que mira sin ser del equipo ya se lo explica el aviso de solo lectura de arriba. */
+    it('al administrador que solo mira no le dice nada, en ningún estado', () => {
+      const estados: EstadoFase[] = [null, 'EN_PROCESO', 'REVISADO', 'APROBADO']
+      for (const estado of estados) expect(avisoArchivosBloqueados(estado, true)).toBeNull()
     })
   })
 })

@@ -14,6 +14,7 @@ import {
   formatearFechaHora,
   formatearHora,
   topesDeRango,
+  errorFechaLimiteAnterior,
 } from '@/lib/fecha'
 
 /**
@@ -280,5 +281,25 @@ describe('días de la bitácora, en Bolivia', () => {
     expect(inicioDelDiaEnBolivia(new Date(2026, 9, 8))).toBe('2026-10-08T00:00:00-04:00')
     expect(finDelDiaEnBolivia(new Date(2026, 9, 8))).toBe('2026-10-08T23:59:59.999-04:00')
     expect(inicioDelDiaEnBolivia(null)).toBeNull()
+  })
+})
+
+/** La fecha límite de una nota, de hoy en adelante (2026-10-13), la misma regla que el backend. */
+describe('errorFechaLimiteAnterior', () => {
+  const hoyDia = new Date(2026, 9, 13)
+  it('acepta hoy y después, y sin fecha', () => {
+    expect(errorFechaLimiteAnterior(new Date(2026, 9, 13), null, hoyDia)).toBeNull()
+    expect(errorFechaLimiteAnterior(new Date(2026, 9, 20), null, hoyDia)).toBeNull()
+    expect(errorFechaLimiteAnterior(null, null, hoyDia)).toBeNull()
+  })
+
+  it('rechaza una fecha pasada', () => {
+    expect(errorFechaLimiteAnterior(new Date(2026, 9, 12), null, hoyDia)).toBe('La fecha límite no puede ser anterior a hoy.')
+  })
+
+  it('una nota vencida conserva su fecha, pero no se le pone otra pasada', () => {
+    const vencida = new Date(2026, 9, 10)
+    expect(errorFechaLimiteAnterior(new Date(2026, 9, 10), vencida, hoyDia)).toBeNull()
+    expect(errorFechaLimiteAnterior(new Date(2026, 9, 11), vencida, hoyDia)).not.toBeNull()
   })
 })

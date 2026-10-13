@@ -9,6 +9,8 @@ import { mount } from '@vue/test-utils'
  * el mismo patrón: plegada, arriba del contenido, con los datos que sostienen cada número. Sin ella, el
  * nivel de riesgo aparece en pantalla sin que nadie pueda decir por qué es ese y no otro.
  */
+const riesgos = vi.hoisted(() => ({ lista: [] as unknown[] }))
+
 vi.mock('@/composables/useCiclos', () => ({
   useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
 }))
@@ -16,7 +18,7 @@ vi.mock('@/composables/useRiesgos', () => {
   const mutacion = () => ({ mutateAsync: vi.fn<() => Promise<unknown>>(), isPending: ref(false) })
   return {
     useRiesgos: () => ({
-      data: ref([]),
+      data: ref(riesgos.lista),
       isPending: ref(false),
       isError: ref(false),
       isFetching: ref(false),
@@ -83,5 +85,79 @@ describe('MatrizRiesgos · rúbrica de los niveles', () => {
 
     expect(t).toContain('Basado en las NIA 315 y 330')
     expect(t).not.toContain('un escalón, no dos')
+  })
+})
+
+/**
+ * Lo escrito en el diálogo, en la tabla (2026-10-13): la justificación del nivel, la estrategia y los comentarios
+ * solo se veían con «Editar», y en solo lectura (sub-fase revisada) ese botón no está. Ahora la fila plegada dice
+ * qué tiene escrito y se despliega para leerlo.
+ */
+describe('MatrizRiesgos · detalle desplegable de cada riesgo', () => {
+  const riesgo = (extra: Record<string, unknown>) => ({
+    id: 1, descripcion: 'Ventas registradas fuera del período', cicloId: null, cicloNombre: null,
+    manejoRiesgo: null, impacto: 4, probabilidad: 3, puntuacion: 12, riesgoInherente: 'MODERADO',
+    riesgoControl: null, riesgoIncorreccionMaterial: null, riesgoDeteccion: null, estrategiaControl: null,
+    comentarios: null, justificacionNivel: null, sugeridoPorIa: false, sinRespaldoNormativo: false,
+    justificacionAceptacion: null, referenciaNia: null, creadoEn: '2026-10-13T12:00:00Z', version: 'v1',
+    ...extra,
+  })
+  const cargar = (...lista: unknown[]) => riesgos.lista.splice(0, riesgos.lista.length, ...lista)
+
+  it('plegada muestra las marcas; desplegada, los textos — también en solo lectura', async () => {
+    cargar(riesgo({
+      justificacionNivel: 'Las ventas son la cuenta más grande.\nY el corte falló el año pasado.',
+      estrategiaControl: 'Prueba de corte de los últimos diez días.',
+      comentarios: 'Pedir el detalle al contador.',
+    }))
+    const w = mount(MatrizRiesgos, { props: { faseId: 1, bloqueado: true } })
+
+    expect(w.find('[aria-label="Editar riesgo"]').exists()).toBe(false)
+    expect(w.find('[data-testid="marcas-riesgo"]').text()).toBe('Nivel justificadoEstrategiaComentarios')
+    expect(w.find('[data-testid="detalle-riesgo-1"]').exists()).toBe(false)
+
+    // La tabla vuelve a dibujar la fila al desplegarla: el botón se busca de nuevo cada vez.
+    const boton = () => w.find('[data-testid="desplegar-riesgo"]')
+    expect(boton().attributes('aria-expanded')).toBe('false')
+    await boton().trigger('click')
+
+    expect(boton().attributes('aria-expanded')).toBe('true')
+    const justificacion = w.find('[data-testid="texto-justificacionNivel"]')
+    expect(justificacion.find('dt').text()).toBe('Por qué ese nivel')
+    expect(justificacion.find('dd').text()).toBe('Las ventas son la cuenta más grande.\nY el corte falló el año pasado.')
+    expect(w.find('[data-testid="texto-estrategiaControl"]').text()).toContain('Prueba de corte de los últimos diez días.')
+    expect(w.find('[data-testid="texto-comentarios"]').text()).toContain('Pedir el detalle al contador.')
+
+    await boton().trigger('click')
+    expect(w.find('[data-testid="detalle-riesgo-1"]').exists()).toBe(false)
+  })
+
+  it('marca el riesgo puntuado que no justifica su nivel, y el que no tiene textos no se despliega', () => {
+    cargar(riesgo({ id: 1 }), riesgo({ id: 2, impacto: null, probabilidad: null, puntuacion: null }))
+    const w = mount(MatrizRiesgos, { props: { faseId: 1 } })
+
+    expect(w.findAll('[data-testid="falta-justificar"]')).toHaveLength(1)
+    expect(w.find('[data-testid="desplegar-riesgo"]').exists()).toBe(false)
+    expect(w.find('[data-testid="desplegar-todos"]').exists()).toBe(false)
+  })
+
+  it('«Desplegar todos» abre los que tienen textos y vuelve a plegarlos', async () => {
+    cargar(
+      riesgo({ id: 1, comentarios: 'Uno.' }),
+      riesgo({ id: 2, estrategiaControl: 'Dos.' }),
+      riesgo({ id: 3 }),
+    )
+    const w = mount(MatrizRiesgos, { props: { faseId: 1 } })
+    const todos = () => w.find('[data-testid="desplegar-todos"]')
+
+    expect(todos().text()).toBe('Desplegar todos')
+    await todos().trigger('click')
+    expect(w.find('[data-testid="detalle-riesgo-1"]').exists()).toBe(true)
+    expect(w.find('[data-testid="detalle-riesgo-2"]').exists()).toBe(true)
+    expect(w.find('[data-testid="detalle-riesgo-3"]').exists()).toBe(false)
+
+    expect(todos().text()).toBe('Plegar todos')
+    await todos().trigger('click')
+    expect(w.find('[data-testid="detalle-riesgo-1"]').exists()).toBe(false)
   })
 })

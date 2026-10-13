@@ -1448,6 +1448,37 @@ th.text-right .p-datatable-column-header-content {
 .atributo-hallazgo dt {
   color: var(--color-atributo);
 }
+
+/*
+ * Matriz de riesgos (4.3, 2026-10-13): la fila plegada dice qué textos tiene con una marca del color de su bloque, y
+ * lo que falta en ámbar. El botón de desplegar y su hueco miden lo mismo, para que las descripciones queden alineadas.
+ */
+.desplegar-riesgo {
+  width: 2rem;
+  height: 2rem;
+}
+.marca-texto-riesgo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-atributo);
+  background: var(--fondo-atributo);
+}
+.marca-falta-riesgo {
+  --color-atributo: var(--p-orange-800);
+  --fondo-atributo: var(--p-orange-50);
+}
+.app-dark .marca-falta-riesgo {
+  --color-atributo: var(--p-orange-300);
+  --fondo-atributo: color-mix(in srgb, var(--p-orange-400) 12%, transparent);
+}
+.detalle-riesgo {
+  padding: 0.25rem 0 0.25rem 2.5rem;
+}
 .segmento-hallazgo {
   width: 1.4rem;
   height: 0.4rem;

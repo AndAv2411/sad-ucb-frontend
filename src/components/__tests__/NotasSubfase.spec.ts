@@ -175,6 +175,24 @@ describe('NotasSubfase', () => {
     expect(enDialogo('#nota-editar-30')).toBeNull()
   })
 
+  /** De hoy en adelante (2026-10-13): el calendario no ofrece días pasados, y una nota vencida se edita sin perder su fecha. */
+  it('el calendario empieza hoy; una nota vencida se guarda conservando su fecha', async () => {
+    const DatePicker = (await import('primevue/datepicker')).default
+    const { hoy } = await import('@/lib/fecha')
+    notas.value = [nota({ id: 40, escritaPorMi: true, paraMi: false, fechaLimite: '2026-01-15' })]
+    await montarYAbrir()
+    const minimo = w!.findAllComponents(DatePicker)[0]!.props('minDate') as Date
+    expect(minimo.getTime()).toBe(hoy().getTime())
+
+    enDialogo('[data-testid="nota-40"] [aria-label="Editar la nota"]')!.click()
+    await flushPromises()
+    const guardar = [...enDialogo('[data-testid="nota-40"]')!.querySelectorAll('button')].find((b) => b.textContent?.includes('Guardar'))!
+    guardar.click()
+    await flushPromises()
+    expect(enDialogo('[data-testid="error-edicion"]')).toBeNull()
+    expect(editar).toHaveBeenCalledWith(expect.objectContaining({ id: 40, fechaLimite: '2026-01-15' }))
+  })
+
   it('Escape en la edición la cancela sin cerrar la ventana de notas', async () => {
     notas.value = [nota({ id: 31, escritaPorMi: true, paraMi: false })]
     await montarYAbrir()
