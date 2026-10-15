@@ -63,6 +63,8 @@ export function useBorrarCiclo(proyectoId: MaybeRefOrGetter<number>) {
       qc.invalidateQueries({ queryKey: CLAVE_EVIDENCIAS })
       // Sus preguntas del cuestionario (3.1) se borran con él (V48). La clave a mano, como `['mpa']` en useFases.
       qc.invalidateQueries({ queryKey: ['preguntas-cuestionario'] })
+      // Y sus secciones (V61).
+      qc.invalidateQueries({ queryKey: ['secciones-cuestionario'] })
     },
   })
 }

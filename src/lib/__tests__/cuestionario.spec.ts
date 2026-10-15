@@ -15,6 +15,8 @@ const pregunta = (estado: EstadoPregunta, cicloId = 1): PreguntaCuestionario => 
   faseId: 5,
   cicloId,
   cicloNombre: cicloId === 1 ? 'Ventas' : 'Compras',
+  seccionId: null,
+  orden: 1,
   texto: '¿Pregunta?',
   bancoPreguntaId: null,
   estado,

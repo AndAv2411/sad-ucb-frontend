@@ -87,11 +87,11 @@ export function contarTareasPor(
   return conteo
 }
 
-/** «1 tarea», «3 tareas · 1 vencida». */
+/** «1 pendiente», «3 pendientes · 1 vencido» (pedido de los docentes, 2026-10-13: «pendientes», no «tareas»). */
 export function textoConteoTareas(c: ConteoTareas): string {
-  const base = c.total === 1 ? '1 tarea' : `${c.total} tareas`
+  const base = c.total === 1 ? '1 pendiente' : `${c.total} pendientes`
   if (!c.vencidas) return base
-  return `${base} · ${c.vencidas === 1 ? '1 vencida' : `${c.vencidas} vencidas`}`
+  return `${base} · ${c.vencidas === 1 ? '1 vencido' : `${c.vencidas} vencidos`}`
 }
 
 /**

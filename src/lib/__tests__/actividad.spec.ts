@@ -23,7 +23,8 @@ const entrada = (tipo: string, detalle: Record<string, unknown> = {}, extra: Par
 const TIPOS = [
   'FASE_INICIADA', 'FASE_PREPARADA', 'FASE_REVISADA', 'REVISION_DESHECHA', 'FASE_APROBADA', 'FASE_OBSERVADA',
   'FASE_RETIRADA', 'RECORDATORIO_ENVIADO', 'PREGUNTA_ESCRITA', 'PREGUNTAS_DESDE_BANCO', 'PREGUNTA_EDITADA',
-  'PREGUNTA_BORRADA', 'PREGUNTA_APROBADA', 'PREGUNTA_RECHAZADA', 'ARCHIVO_SUBIDO', 'ARCHIVO_NUEVA_VERSION',
+  'PREGUNTA_BORRADA', 'PREGUNTA_APROBADA', 'PREGUNTA_RECHAZADA', 'SECCION_CREADA', 'SECCION_RENOMBRADA',
+  'SECCION_BORRADA', 'ARCHIVO_SUBIDO', 'ARCHIVO_NUEVA_VERSION',
   'ARCHIVO_BORRADO', 'CICLO_CREADO', 'CICLO_RENOMBRADO', 'CICLO_BORRADO', 'PROYECTO_CREADO', 'PROYECTO_EDITADO',
   'MIEMBRO_AGREGADO', 'MIEMBRO_ROL_CAMBIADO', 'MIEMBRO_QUITADO', 'INVITACION_ENVIADA', 'INVITACION_ACEPTADA',
   'INVITACION_RECHAZADA', 'INVITACION_CANCELADA', 'SUGERENCIA_IA_ACEPTADA', 'POBLACION_IMPORTADA', 'MUESTRA_SORTEADA',
@@ -36,6 +37,15 @@ describe('lib/actividad', () => {
     expect(d.icono).not.toBe('pi pi-circle')
     expect(d.frase).not.toContain('_')
     expect(d.frase).not.toMatch(/undefined|null/)
+  })
+
+  it('las secciones del cuestionario (V61): con su ciclo, y al borrarla, qué pasó con sus preguntas', () => {
+    expect(describirActividad(entrada('SECCION_CREADA', { nombre: 'Facturación', ciclo: 'Ventas' })).frase).toBe(
+      'creó la sección «Facturación» de Ventas',
+    )
+    expect(describirActividad(entrada('SECCION_BORRADA', { nombre: 'Facturación', preguntas: 3 })).frase).toBe(
+      'borró la sección «Facturación» sin ciclo; sus 3 preguntas quedaron sin sección',
+    )
   })
 
   it('las preguntas: el ciclo o «sin ciclo», el texto citado y el motivo aparte', () => {

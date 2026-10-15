@@ -3802,6 +3802,126 @@ details[open] > summary .chevron-desplegable .pi {
 }
 
 /*
+ * Orden y secciones del cuestionario (V61, P3 y P4): cada sección es un grupo con su cabecera; las preguntas se arrastran
+ * por su asa y una línea marca dónde caerían. La que se arrastra se distingue con un borde punteado, no atenuada.
+ */
+.grupo-cuestionario.con-seccion {
+  padding: 0.5rem;
+  border: 1px dashed var(--p-surface-300);
+  border-radius: 0.625rem;
+  transition: border-color var(--movimiento-rapido) var(--movimiento-curva-suave),
+    background-color var(--movimiento-rapido) var(--movimiento-curva-suave);
+}
+.grupo-cuestionario.soltar-aqui {
+  border-color: var(--p-primary-600);
+  background: var(--p-primary-50);
+}
+.seccion-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.seccion-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--p-primary-800);
+}
+.seccion-cuenta {
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--p-surface-700);
+  background: var(--p-surface-100);
+}
+.seccion-vacia {
+  padding: 0.5rem 0.75rem;
+}
+.pregunta-asa {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--p-surface-600);
+  cursor: grab;
+}
+.pregunta-asa:hover {
+  background: var(--p-surface-100);
+}
+.pregunta-asa:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+.pregunta-asa:active {
+  cursor: grabbing;
+}
+.pregunta {
+  position: relative;
+}
+.pregunta.pregunta-arrastrada {
+  border-style: dashed;
+  background: var(--p-primary-50);
+}
+.pregunta.soltar-antes::before,
+.pregunta.soltar-despues::after {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--p-primary-600);
+}
+.pregunta.soltar-antes::before {
+  top: -0.35rem;
+}
+.pregunta.soltar-despues::after {
+  bottom: -0.35rem;
+}
+/* El reacomodo después de mover: dentro del tope de 300 ms y neutralizado con `prefers-reduced-motion`. */
+.pregunta-mover-move {
+  transition: transform var(--movimiento-normal) var(--movimiento-curva);
+}
+.app-dark .grupo-cuestionario.con-seccion {
+  border-color: var(--p-surface-600);
+}
+.app-dark .grupo-cuestionario.soltar-aqui {
+  border-color: var(--p-primary-400);
+  background: color-mix(in srgb, var(--p-primary-400) 12%, transparent);
+}
+.app-dark .seccion-titulo {
+  color: var(--p-primary-200);
+}
+.app-dark .seccion-cuenta {
+  color: var(--p-surface-100);
+  background: var(--p-surface-700);
+}
+.app-dark .pregunta-asa {
+  color: var(--p-surface-300);
+}
+.app-dark .pregunta-asa:hover {
+  background: var(--p-surface-800);
+}
+.app-dark .pregunta.pregunta-arrastrada {
+  background: color-mix(in srgb, var(--p-primary-400) 12%, var(--p-surface-900));
+}
+.app-dark .pregunta.soltar-antes::before,
+.app-dark .pregunta.soltar-despues::after {
+  background: var(--p-primary-400);
+}
+
+/*
  * --- Editor de flujogramas de la 3.2 (`EditorFlujograma`, B4b) -----------------------------------------------------
  * draw.io en un iframe, casi a pantalla completa; mientras abre, un aviso encima del marco.
  */

@@ -33,6 +33,12 @@ vi.mock('@/composables/usePreguntasCuestionario', () => ({
   useAprobarPregunta: mutacion,
   useRechazarPregunta: mutacion,
   useAgregarDesdeBanco: mutacion,
+  // Secciones y orden (V61): acá no se prueban; cada bloque de preguntas las pide igual.
+  useSeccionesCuestionario: () => consulta([]),
+  useCrearSeccion: mutacion,
+  useRenombrarSeccion: mutacion,
+  useBorrarSeccion: mutacion,
+  useOrdenarCiclo: () => ({ mutate: vi.fn<() => void>(), isPending: ref(false) }),
 }))
 vi.mock('@/composables/useBancoPreguntas', () => ({ useBancoPreguntas: () => consulta([]) }))
 vi.mock('@/composables/useFases', () => ({ useIndiceFases: () => consulta([]) }))

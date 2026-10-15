@@ -100,9 +100,9 @@ describe('contarTareasPor', () => {
   })
 
   it('en palabras, en singular y en plural', () => {
-    expect(textoConteoTareas({ total: 1, vencidas: 0 })).toBe('1 tarea')
-    expect(textoConteoTareas({ total: 3, vencidas: 1 })).toBe('3 tareas · 1 vencida')
-    expect(textoConteoTareas({ total: 4, vencidas: 2 })).toBe('4 tareas · 2 vencidas')
+    expect(textoConteoTareas({ total: 1, vencidas: 0 })).toBe('1 pendiente')
+    expect(textoConteoTareas({ total: 3, vencidas: 1 })).toBe('3 pendientes · 1 vencido')
+    expect(textoConteoTareas({ total: 4, vencidas: 2 })).toBe('4 pendientes · 2 vencidos')
   })
 })
 

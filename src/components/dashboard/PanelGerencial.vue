@@ -127,7 +127,7 @@ const totalObservaciones = computed(() =>
 
       <!-- El desempeño por la nota (2026-10-05, pedido del autor): solo agregados, sin ningún nombre. -->
       <Card class="xl:col-span-2" data-testid="desempeno-estudiantes">
-        <template #title><i class="titulo-icono pi pi-graduation-cap" aria-hidden="true" />Desempeño de los estudiantes</template>
+        <template #title><i class="titulo-icono pi pi-graduation-cap" aria-hidden="true" />Desempeño del equipo</template>
         <template #content>
           <p v-if="!desempeno?.evaluaciones" class="text-sm texto-secundario">
             Todavía no hay evaluaciones con nota en este período.
@@ -157,7 +157,7 @@ const totalObservaciones = computed(() =>
             />
           </div>
           <p class="mt-3 text-xs texto-secundario">
-            Cada evaluación es un estudiante en un proyecto. Las notas con nombre siguen viéndolas solo la dirección de
+            Cada evaluación es un miembro del equipo en un proyecto. Las notas con nombre siguen viéndolas solo la dirección de
             cada proyecto.
           </p>
         </template>

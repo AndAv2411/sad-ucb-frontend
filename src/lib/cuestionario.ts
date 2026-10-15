@@ -1,4 +1,9 @@
-import type { EstadoPregunta, PreguntaCuestionario } from '@/api/preguntasCuestionario'
+import type {
+  EstadoPregunta,
+  OrdenCiclo,
+  PreguntaCuestionario,
+  SeccionCuestionario,
+} from '@/api/preguntasCuestionario'
 
 /**
  * Las preguntas del cuestionario de la 3.1 (B4, backend V48): cuántas hay en cada estado y qué firma bloquean. La regla
@@ -80,4 +85,127 @@ export function preguntasPorCiclo(
     else porCiclo.set(p.cicloId, [p])
   }
   return porCiclo
+}
+
+// --- Orden y secciones (V61, pedidos P3 y P4 de la presentación del 2026-10-13) ------------------------------------
+
+/** Un grupo del cuestionario de un ciclo: las preguntas sin sección (`seccion: null`) o las de una sección. */
+export interface GrupoCuestionario {
+  seccion: SeccionCuestionario | null
+  preguntas: { pregunta: PreguntaCuestionario; numero: number }[]
+}
+
+const porOrden = <T extends { orden: number; id: number }>(a: T, b: T) => a.orden - b.orden || a.id - b.id
+
+/**
+ * Un ciclo armado como se ve (V61): primero las preguntas sin sección y después cada sección en su orden, cada grupo
+ * con sus preguntas en orden. El número es **corrido en todo el ciclo** y sale de acá, no se guarda: al mover, agregar
+ * o quitar una pregunta, se recalcula solo. Una pregunta que apunta a una sección que ya no está cuenta como sin
+ * sección. `filtro` (P7: solo las aprobadas) deja fuera preguntas sin dejar huecos en la numeración.
+ */
+export function armarCuestionario(
+  preguntas: readonly PreguntaCuestionario[],
+  secciones: readonly SeccionCuestionario[],
+  filtro: (p: PreguntaCuestionario) => boolean = () => true,
+): GrupoCuestionario[] {
+  const ordenadas = [...secciones].sort(porOrden)
+  const ids = new Set(ordenadas.map((s) => s.id))
+  const grupos: GrupoCuestionario[] = [null, ...ordenadas].map((seccion) => ({ seccion, preguntas: [] }))
+  const indice = new Map<number | null, number>(grupos.map((g, i) => [g.seccion?.id ?? null, i]))
+  for (const p of [...preguntas].filter(filtro).sort(porOrden)) {
+    const clave = p.seccionId != null && ids.has(p.seccionId) ? p.seccionId : null
+    grupos[indice.get(clave)!]!.preguntas.push({ pregunta: p, numero: 0 })
+  }
+  let numero = 0
+  for (const g of grupos) for (const item of g.preguntas) item.numero = ++numero
+  return grupos
+}
+
+/** El orden de un ciclo, solo con ids: un grupo por sección, el primero el de sin sección (`seccionId: null`). */
+export type Disposicion = { seccionId: number | null; preguntas: number[] }[]
+
+export function disposicionDe(grupos: readonly GrupoCuestionario[]): Disposicion {
+  return grupos.map((g) => ({ seccionId: g.seccion?.id ?? null, preguntas: g.preguntas.map((i) => i.pregunta.id) }))
+}
+
+const copiar = (d: Disposicion): Disposicion => d.map((g) => ({ seccionId: g.seccionId, preguntas: [...g.preguntas] }))
+
+/** Dónde está una pregunta: el grupo y su lugar en él; `null` si no está. */
+function ubicar(d: Disposicion, preguntaId: number): [number, number] | null {
+  for (let g = 0; g < d.length; g++) {
+    const i = d[g]!.preguntas.indexOf(preguntaId)
+    if (i >= 0) return [g, i]
+  }
+  return null
+}
+
+/**
+ * Lleva una pregunta a una sección (`null`: sin sección) en el lugar `indice` de ese grupo, contado **sin** la pregunta
+ * que se mueve (lo que da arrastrar y soltar). Un índice fuera de rango la deja al final.
+ */
+export function moverPregunta(d: Disposicion, preguntaId: number, seccionId: number | null, indice: number): Disposicion {
+  const nueva = copiar(d)
+  const origen = ubicar(nueva, preguntaId)
+  const destino = nueva.find((g) => g.seccionId === seccionId)
+  if (!origen || !destino) return nueva
+  nueva[origen[0]]!.preguntas.splice(origen[1], 1)
+  destino.preguntas.splice(Math.max(0, Math.min(indice, destino.preguntas.length)), 0, preguntaId)
+  return nueva
+}
+
+/**
+ * Un lugar hacia arriba o hacia abajo, como con el teclado: dentro de su grupo, o al pasar el borde, al final del grupo
+ * anterior o al principio del siguiente. `null` si ya está en el extremo del ciclo.
+ */
+export function moverUnPaso(d: Disposicion, preguntaId: number, paso: -1 | 1): Disposicion | null {
+  const lugar = ubicar(d, preguntaId)
+  if (!lugar) return null
+  const [g, i] = lugar
+  const grupo = d[g]!
+  if (i + paso >= 0 && i + paso < grupo.preguntas.length) return moverPregunta(d, preguntaId, grupo.seccionId, i + paso)
+  const vecino = d[g + paso]
+  if (!vecino) return null
+  return moverPregunta(d, preguntaId, vecino.seccionId, paso === -1 ? vecino.preguntas.length : 0)
+}
+
+/** Una sección un lugar arriba o abajo entre las secciones; el grupo de sin sección queda siempre primero. */
+export function moverSeccion(d: Disposicion, seccionId: number, paso: -1 | 1): Disposicion | null {
+  const i = d.findIndex((g) => g.seccionId === seccionId)
+  const j = i + paso
+  if (i <= 0 || j <= 0 || j >= d.length) return null
+  const nueva = copiar(d)
+  ;[nueva[i], nueva[j]] = [nueva[j]!, nueva[i]!]
+  return nueva
+}
+
+/** El pedido para `PUT …/preguntas-cuestionario/orden`: las secciones en orden y todas las preguntas en orden. */
+export function pedidoDeOrden(cicloId: number | null, d: Disposicion): OrdenCiclo {
+  return {
+    cicloId,
+    secciones: d.flatMap((g) => (g.seccionId == null ? [] : [g.seccionId])),
+    preguntas: d.flatMap((g) => g.preguntas.map((id) => ({ id, seccionId: g.seccionId }))),
+  }
+}
+
+/**
+ * Lo que el servidor va a guardar, aplicado a la lista en memoria (para mostrarlo antes de que responda): cada pregunta
+ * del ciclo con su sección y su orden nuevos, y cada sección con su orden nuevo. Lo demás no cambia.
+ */
+export function aplicarOrden(
+  preguntas: readonly PreguntaCuestionario[],
+  secciones: readonly SeccionCuestionario[],
+  pedido: OrdenCiclo,
+): { preguntas: PreguntaCuestionario[]; secciones: SeccionCuestionario[] } {
+  const lugar = new Map(pedido.preguntas.map((p, i) => [p.id, { orden: i + 1, seccionId: p.seccionId }]))
+  const ordenSeccion = new Map(pedido.secciones.map((id, i) => [id, i + 1]))
+  return {
+    preguntas: preguntas.map((p) => {
+      const nuevo = lugar.get(p.id)
+      return nuevo ? { ...p, ...nuevo } : p
+    }),
+    secciones: secciones.map((s) => {
+      const orden = ordenSeccion.get(s.id)
+      return orden ? { ...s, orden } : s
+    }),
+  }
 }

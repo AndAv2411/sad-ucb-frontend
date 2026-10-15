@@ -250,10 +250,10 @@ async function confirmarCambio(n: Nota) {
   try {
     if (cambio.modo === 'devolver') {
       await devolver.mutateAsync({ id: n.id, motivo, destinatarioId: cambio.destinatarioId, version: n.version })
-      toastExito('Tarea devuelta.')
+      toastExito('Pendiente devuelto.')
     } else {
       await reasignar.mutateAsync({ id: n.id, destinatarioId: cambio.destinatarioId!, motivo: motivo || null, version: n.version })
-      toastExito('Tarea reasignada.')
+      toastExito('Pendiente reasignado.')
     }
     cambio.notaId = null
   } catch (e) {
@@ -443,7 +443,7 @@ function historialRestante(n: Nota) {
               <p class="text-sm nota-motivo">{{ devolucionVigente(n)!.motivo }}</p>
             </div>
 
-            <ul v-if="historialRestante(n).length" class="nota-historial" aria-label="Historial de la tarea" data-testid="historial">
+            <ul v-if="historialRestante(n).length" class="nota-historial" aria-label="Historial del pendiente" data-testid="historial">
               <!-- clave-por-posicion: el historial solo crece al final y es de solo lectura. -->
               <li v-for="(e, i) in historialRestante(n)" :key="i">
                 {{ textoEvento(e) }}<template v-if="e.motivo">: «{{ e.motivo }}»</template>
@@ -528,7 +528,7 @@ function historialRestante(n: Nota) {
                 rounded
                 size="small"
                 severity="secondary"
-                aria-label="Reasignar la tarea"
+                aria-label="Reasignar el pendiente"
                 v-tooltip.top="'Reasignar'"
                 data-testid="reasignar"
                 @click="abrirCambio(n, 'reasignar')"

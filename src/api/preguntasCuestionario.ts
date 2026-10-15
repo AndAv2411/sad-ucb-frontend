@@ -16,6 +16,10 @@ export interface PreguntaCuestionario {
   /** `null`: una pregunta sin ciclo (V58), en su sección aparte de la 3.1. */
   cicloId: number | null
   cicloNombre: string | null
+  /** Su sección dentro del ciclo (V61, P4), o `null`: sin sección. */
+  seccionId: number | null
+  /** Su posición en el ciclo (V61, P3). El número que se ve sale de `lib/cuestionario` (`armarCuestionario`). */
+  orden: number
   texto: string
   /** La pregunta del banco de la que se copió (V57); `null` si se escribió a mano o la borraron del banco. */
   bancoPreguntaId: number | null
@@ -41,7 +45,10 @@ export function listarPreguntas(faseId: number) {
  * Queda `PENDIENTE`. `cicloId: null` = sin ciclo (V58). 400 fuera de la 3.1 o con un ciclo ajeno; 409 con la sub-fase
  * revisada o aprobada.
  */
-export function crearPregunta(faseId: number, body: { cicloId: number | null; texto: string }) {
+export function crearPregunta(
+  faseId: number,
+  body: { cicloId: number | null; texto: string; seccionId?: number | null },
+) {
   return http
     .post<PreguntaCuestionario>(`/fases/${faseId}/preguntas-cuestionario`, body)
     .then((r) => r.data)
@@ -81,4 +88,50 @@ export function rechazarPregunta(id: number, motivo: string, version: string) {
   return http
     .post<PreguntaCuestionario>(`/preguntas-cuestionario/${id}/rechazar`, { motivo, version })
     .then((r) => r.data)
+}
+
+/**
+ * Una sección del cuestionario de la 3.1 (V61, P4 de la presentación del 2026-10-13): agrupa preguntas dentro de un
+ * ciclo (`cicloId: null`, de las preguntas sin ciclo) y tiene su propio orden. Borrarla deja sus preguntas sin
+ * sección, con su revisión.
+ */
+export interface SeccionCuestionario {
+  id: number
+  faseId: number
+  cicloId: number | null
+  nombre: string
+  orden: number
+  version: string
+}
+
+export function listarSecciones(faseId: number) {
+  return http.get<SeccionCuestionario[]>(`/fases/${faseId}/secciones-cuestionario`).then((r) => r.data)
+}
+
+/** 400 si el nombre ya existe en el ciclo (sin mirar mayúsculas ni tildes). */
+export function crearSeccion(faseId: number, body: { cicloId: number | null; nombre: string }) {
+  return http.post<SeccionCuestionario>(`/fases/${faseId}/secciones-cuestionario`, body).then((r) => r.data)
+}
+
+export function renombrarSeccion(id: number, body: { nombre: string; version: string }) {
+  return http.put<SeccionCuestionario>(`/secciones-cuestionario/${id}`, body).then((r) => r.data)
+}
+
+export function borrarSeccion(id: number) {
+  return http.delete(`/secciones-cuestionario/${id}`).then(() => undefined)
+}
+
+/**
+ * El orden completo de un ciclo (V61, P3): sus secciones en orden y todas sus preguntas en orden, cada una con su
+ * sección. Tiene que ser exactamente lo que el ciclo tiene; si alguien agregó o quitó algo mientras tanto, 409 «Orden
+ * desactualizado» y hay que recargar. No cambia el estado ni la versión de las preguntas: mover no es editar.
+ */
+export interface OrdenCiclo {
+  cicloId: number | null
+  secciones: number[]
+  preguntas: { id: number; seccionId: number | null }[]
+}
+
+export function ordenarCiclo(faseId: number, body: OrdenCiclo) {
+  return http.put(`/fases/${faseId}/preguntas-cuestionario/orden`, body).then(() => undefined)
 }

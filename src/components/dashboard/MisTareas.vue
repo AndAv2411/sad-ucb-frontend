@@ -31,7 +31,7 @@ const vencidas = computed(() => lista.value.filter((t) => vencimiento(t, hoyLoca
 async function marcarLista(t: Nota) {
   try {
     await marcar.mutateAsync({ id: t.id, lista: true })
-    toastExito('Tarea marcada como lista.')
+    toastExito('Pendiente marcado como listo.')
   } catch (e) {
     mostrarError(e)
   }
@@ -42,20 +42,20 @@ async function marcarLista(t: Nota) {
   <Card class="min-w-0">
     <template #title>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <span><i class="titulo-icono pi pi-check-square" aria-hidden="true" />Mis tareas</span>
+        <span><i class="titulo-icono pi pi-check-square" aria-hidden="true" />Mis pendientes</span>
         <span v-if="lista.length" class="text-sm font-normal texto-secundario" data-testid="resumen-tareas">
           {{ lista.length === 1 ? '1 pendiente' : `${lista.length} pendientes` }}<template v-if="vencidas">
-            · <span class="tarea-vencidas">{{ vencidas === 1 ? '1 vencida' : `${vencidas} vencidas` }}</span></template>
+            · <span class="tarea-vencidas">{{ vencidas === 1 ? '1 vencido' : `${vencidas} vencidos` }}</span></template>
         </span>
       </div>
     </template>
     <template #content>
       <EsqueletoLista v-if="tareas.isPending.value" :filas="3" :con-avatar="false" />
-      <ErrorDeCarga v-else-if="tareas.isError.value" :consulta="tareas" mensaje="No se pudieron cargar tus tareas." />
+      <ErrorDeCarga v-else-if="tareas.isError.value" :consulta="tareas" mensaje="No se pudieron cargar tus pendientes." />
       <EstadoVacio
         v-else-if="!lista.length"
         icono="pi pi-check-circle"
-        titulo="No tienes tareas pendientes"
+        titulo="No tienes pendientes"
         detalle="Las notas que te dejen en una sub-fase aparecen acá hasta que las marques como listas."
         compacto
       />

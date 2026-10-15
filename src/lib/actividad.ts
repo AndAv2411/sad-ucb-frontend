@@ -127,6 +127,20 @@ export function describirActividad(e: EntradaActividad): Descripcion {
         cita: texto(d.texto),
         nota: texto(d.motivo) ? `Motivo: ${d.motivo}` : null,
       }
+    // Secciones del cuestionario (V61, P4).
+    case 'SECCION_CREADA':
+      return base(`creó la sección «${texto(d.nombre) ?? '—'}» ${deCiclo(d)}`, 'pi pi-folder-plus')
+    case 'SECCION_RENOMBRADA':
+      return base(`renombró la sección «${texto(d.de) ?? '—'}» a «${texto(d.a) ?? '—'}» ${deCiclo(d)}`, 'pi pi-pencil')
+    case 'SECCION_BORRADA': {
+      const n = numero(d.preguntas)
+      return base(
+        `borró la sección «${texto(d.nombre) ?? '—'}» ${deCiclo(d)}` +
+          (n ? `; ${n === 1 ? 'su pregunta quedó' : `sus ${n} preguntas quedaron`} sin sección` : ''),
+        'pi pi-trash',
+        'peligro',
+      )
+    }
 
     // --- Archivos ---------------------------------------------------------------------------------------------------
     case 'ARCHIVO_SUBIDO':

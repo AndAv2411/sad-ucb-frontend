@@ -50,7 +50,7 @@ describe('MisTareas', () => {
   it('cada tarea lleva a su sub-fase y dice de dónde viene y cuándo vence', () => {
     tareas.value = [tarea({ id: 1, fechaLimite: '2026-10-01' }), tarea({ id: 2 })]
     const w = montar()
-    expect(w.find('[data-testid="resumen-tareas"]').text()).toBe('2 pendientes · 1 vencida')
+    expect(w.find('[data-testid="resumen-tareas"]').text()).toBe('2 pendientes · 1 vencido')
     const primera = w.find('[data-testid="tarea-1"]')
     expect(primera.text()).toContain('Auditoría Altiplano · 4.1 Materialidad · de Bruno Gerente')
     expect(primera.find('[data-testid="vence"]').text()).toBe('Venció el 01/10/2026')
@@ -90,6 +90,6 @@ describe('MisTareas', () => {
   })
 
   it('sin tareas, lo dice', () => {
-    expect(montar().text()).toContain('No tienes tareas pendientes')
+    expect(montar().text()).toContain('No tienes pendientes')
   })
 })

@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import type { EstadoPregunta, PreguntaCuestionario } from '@/api/preguntasCuestionario'
+import type { EstadoPregunta, PreguntaCuestionario, SeccionCuestionario } from '@/api/preguntasCuestionario'
 
 /**
  * Las preguntas del cuestionario de un ciclo en la 3.1 (B4 del Dr. Mendoza, backend V48). Lo que se fija es lo que la
  * pantalla promete: el estado en palabras, el motivo a la vista de quien corrige, que solo los revisores revisan, que se
  * manda la versión, y que rechazar exige un motivo.
  */
-const crear = vi.fn<(body: { cicloId: number; texto: string }) => Promise<unknown>>()
+const crear = vi.fn<(body: { cicloId: number; texto: string; seccionId: number | null }) => Promise<unknown>>()
+const crearSeccion = vi.fn<(body: { cicloId: number | null; nombre: string }) => Promise<unknown>>()
+const ordenar = vi.fn<(pedido: unknown, opciones: unknown) => void>()
+const secciones = ref<SeccionCuestionario[]>([])
 const editar = vi.fn<(v: { id: number; texto: string; version: string }) => Promise<unknown>>()
 const aprobar = vi.fn<(v: { id: number; version: string }) => Promise<unknown>>()
 const rechazar = vi.fn<(v: { id: number; motivo: string; version: string }) => Promise<unknown>>()
@@ -24,6 +27,11 @@ vi.mock('@/composables/usePreguntasCuestionario', () => ({
   useBorrarPregunta: () => mutacion(vi.fn<() => Promise<unknown>>() as never),
   useAprobarPregunta: () => mutacion(aprobar as never),
   useRechazarPregunta: () => mutacion(rechazar as never),
+  useSeccionesCuestionario: () => ({ data: secciones }),
+  useCrearSeccion: () => mutacion(crearSeccion as never),
+  useRenombrarSeccion: () => mutacion(vi.fn<() => Promise<unknown>>() as never),
+  useBorrarSeccion: () => mutacion(vi.fn<() => Promise<unknown>>() as never),
+  useOrdenarCiclo: () => ({ mutate: ordenar, isPending: ref(false) }),
 }))
 vi.mock('@tanstack/vue-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn<() => Promise<void>>() }),
@@ -37,6 +45,8 @@ const pregunta = (id: number, estado: EstadoPregunta, extra: Partial<PreguntaCue
   faseId: 5,
   cicloId: 3,
   cicloNombre: 'Ventas',
+  seccionId: null,
+  orden: id,
   texto: `¿Pregunta ${id}?`,
   bancoPreguntaId: null,
   estado,
@@ -64,6 +74,9 @@ const montar = (props: Record<string, unknown> = {}) => {
 
 beforeEach(() => {
   for (const fn of [crear, editar, aprobar, rechazar]) fn.mockReset().mockResolvedValue({})
+  crearSeccion.mockReset().mockResolvedValue({ id: 20, nombre: 'Cobranzas' })
+  ordenar.mockReset()
+  secciones.value = []
 })
 afterEach(() => {
   w?.unmount()
@@ -131,7 +144,7 @@ describe('PreguntasCuestionario', () => {
     await campo.setValue('  ¿Se concilian las ventas?  ')
     await w.find('form').trigger('submit')
     await flushPromises()
-    expect(crear).toHaveBeenCalledWith({ cicloId: 3, texto: '¿Se concilian las ventas?' })
+    expect(crear).toHaveBeenCalledWith({ cicloId: 3, texto: '¿Se concilian las ventas?', seccionId: null })
     expect((campo.element as HTMLTextAreaElement).value).toBe('')
   })
 
@@ -172,12 +185,127 @@ describe('PreguntasCuestionario', () => {
     await w.find('[data-testid="nueva-pregunta"]').setValue('¿Se archivan las actas?')
     await w.find('form').trigger('submit')
     await flushPromises()
-    expect(crear).toHaveBeenCalledWith({ cicloId: null, texto: '¿Se archivan las actas?' })
+    expect(crear).toHaveBeenCalledWith({ cicloId: null, texto: '¿Se archivan las actas?', seccionId: null })
     await w.find('[data-testid="abrir-desde-banco"]').trigger('click')
     expect(w.emitted('abrir-banco')).toEqual([[null]])
   })
 
   it('bloqueada no ofrece el banco', () => {
     expect(montar({ bloqueado: true }).find('[data-testid="abrir-desde-banco"]').exists()).toBe(false)
+  })
+  // --- Orden y secciones (V61, P3 y P4) ---------------------------------------------------------------------------
+
+  const seccion = (id: number, orden: number, nombre: string): SeccionCuestionario => ({
+    id,
+    faseId: 5,
+    cicloId: 3,
+    nombre,
+    orden,
+    version: 'vs',
+  })
+  const conSecciones = () => {
+    secciones.value = [
+      seccion(10, 1, 'Facturación'),
+      seccion(11, 2, 'Cobranzas'),
+      { ...seccion(12, 1, 'De otro ciclo'), cicloId: 4 },
+    ]
+    return [
+      pregunta(1, 'PENDIENTE', { orden: 5 }),
+      pregunta(2, 'PENDIENTE', { seccionId: 11, orden: 1 }),
+      pregunta(3, 'APROBADA', { seccionId: 10, orden: 9 }),
+    ]
+  }
+
+  it('agrupa por sección (primero las sin sección) y numera corrido en todo el ciclo', () => {
+    const w = montar({ preguntas: conSecciones() })
+    expect(w.findAll('[data-testid="numero-pregunta"]').map((n) => n.text())).toEqual(['1', '2', '3'])
+    expect(w.find('[data-testid="sin-seccion"]').text()).toContain('Sin sección')
+    expect(w.find('[data-testid="seccion-10"]').text()).toContain('Facturación')
+    expect(w.find('[data-testid="seccion-10"] [data-testid="pregunta-3"]').exists()).toBe(true)
+    expect(w.find('[data-testid="seccion-11"] [data-testid="pregunta-2"]').exists()).toBe(true)
+    expect(w.find('[data-testid="seccion-12"]').exists()).toBe(false)
+    expect(w.find('[data-testid="pregunta-2"] [data-testid="editar-pregunta"]').attributes('aria-label')).toBe(
+      'Editar la pregunta 3 de Ventas',
+    )
+  })
+
+  it('con el teclado, la flecha abajo pasa la última sin sección a la primera sección', async () => {
+    const w = montar({ preguntas: conSecciones() })
+    await w.find('[data-testid="mover-1"]').trigger('keydown', { key: 'ArrowDown' })
+    expect(ordenar).toHaveBeenCalledWith(
+      {
+        cicloId: 3,
+        secciones: [10, 11],
+        preguntas: [
+          { id: 1, seccionId: 10 },
+          { id: 3, seccionId: 10 },
+          { id: 2, seccionId: 11 },
+        ],
+      },
+      expect.anything(),
+    )
+  })
+
+  it('en el extremo no se mueve y lo anuncia', async () => {
+    const w = montar({ preguntas: conSecciones() })
+    await w.find('[data-testid="mover-1"]').trigger('keydown', { key: 'ArrowUp' })
+    expect(ordenar).not.toHaveBeenCalled()
+    expect(w.find('[data-testid="anuncio-orden"]').text()).toBe('Ya es la primera pregunta.')
+  })
+
+  it('arrastrar desde el asa y soltar sobre otra pregunta la deja junto a ella', async () => {
+    const w = montar({ preguntas: conSecciones() })
+    const asa = w.find('[data-testid="mover-2"]')
+    expect(asa.attributes('draggable')).toBe('true')
+    await asa.trigger('dragstart', { dataTransfer: { setData: () => {}, setDragImage: () => {}, effectAllowed: '' } })
+    const destino = w.find('[data-testid="pregunta-1"]')
+    await destino.trigger('dragover', { clientY: 100 })
+    await destino.trigger('drop')
+    expect(ordenar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        preguntas: [
+          { id: 1, seccionId: null },
+          { id: 2, seccionId: null },
+          { id: 3, seccionId: 10 },
+        ],
+      }),
+      expect.anything(),
+    )
+  })
+
+  it('el desplegable de sección arranca en «Sin sección», y la pregunta nueva va en la elegida', async () => {
+    const Select = (await import('primevue/select')).default
+    const w = montar({ preguntas: conSecciones() })
+    const desplegable = w.findComponent(Select)
+    expect(desplegable.props('modelValue')).toBe('sin-seccion')
+    desplegable.vm.$emit('update:modelValue', 11)
+    await w.find('[data-testid="nueva-pregunta"]').setValue('¿Se depositan los cobros el mismo día?')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(crear).toHaveBeenCalledWith({ cicloId: 3, texto: '¿Se depositan los cobros el mismo día?', seccionId: 11 })
+  })
+
+  it('una sección se crea en este ciclo', async () => {
+    const w = montar()
+    await w.find('[data-testid="agregar-seccion"]').trigger('click')
+    await w.find('[data-testid="nombre-seccion"]').setValue('  Cobranzas ')
+    await w.find('[data-testid="crear-seccion"]').trigger('click')
+    await flushPromises()
+    expect(crearSeccion).toHaveBeenCalledWith({ cicloId: 3, nombre: 'Cobranzas' })
+  })
+
+  it('las secciones se suben y bajan entre sí; la primera no sube', async () => {
+    const w = montar({ preguntas: conSecciones() })
+    expect(w.find('[aria-label="Subir la sección Facturación"]').attributes('disabled')).toBeDefined()
+    await w.find('[aria-label="Subir la sección Cobranzas"]').trigger('click')
+    expect(ordenar).toHaveBeenCalledWith(expect.objectContaining({ secciones: [11, 10] }), expect.anything())
+  })
+
+  it('bloqueada: sin asas, sin acciones de sección y sin agregar secciones', () => {
+    const w = montar({ preguntas: conSecciones(), bloqueado: true })
+    expect(w.find('[data-testid="mover-1"]').exists()).toBe(false)
+    expect(w.find('[data-testid="borrar-seccion"]').exists()).toBe(false)
+    expect(w.find('[data-testid="agregar-seccion"]').exists()).toBe(false)
+    expect(w.find('[draggable="true"]').exists()).toBe(false)
   })
 })
