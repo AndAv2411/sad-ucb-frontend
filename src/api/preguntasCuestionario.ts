@@ -1,3 +1,4 @@
+import { descargarArchivo } from '@/api/descargas'
 import { http } from '@/api/http'
 
 /**
@@ -134,4 +135,61 @@ export interface OrdenCiclo {
 
 export function ordenarCiclo(faseId: number, body: OrdenCiclo) {
   return http.put(`/fases/${faseId}/preguntas-cuestionario/orden`, body).then(() => undefined)
+}
+
+// --- Llenado del cuestionario (V62, P7) ----------------------------------------------------------------------------
+
+/** La respuesta a una pregunta aprobada, al llenar el cuestionario. */
+export type RespuestaCuestionario = 'SI' | 'NO' | 'NO_APLICA'
+
+export interface RespuestaGuardada {
+  preguntaId: number
+  /** `null` si se borró. */
+  respuesta: RespuestaCuestionario | null
+  respondidoPor: number | null
+  respondidoPorNombre: string | null
+  respondidoEn: string | null
+}
+
+/**
+ * Las observaciones de un grupo del cuestionario: una por sección, o por el grupo de sin sección (`seccionId: null`), de
+ * un ciclo o de las sin ciclo (`cicloId: null`). Sin observaciones (se borraron), `texto` y `version` vienen en `null`.
+ */
+export interface ObservacionGuardada {
+  cicloId: number | null
+  seccionId: number | null
+  texto: string | null
+  actualizadoPor: number | null
+  actualizadoPorNombre: string | null
+  version: string | null
+}
+
+export interface LlenadoCuestionario {
+  respuestas: RespuestaGuardada[]
+  observaciones: ObservacionGuardada[]
+}
+
+export function getLlenado(faseId: number) {
+  return http.get<LlenadoCuestionario>(`/fases/${faseId}/cuestionario/llenado`).then((r) => r.data)
+}
+
+/** Solo las preguntas aprobadas (400 si no); `null` borra la respuesta. 409 con la 3.1 revisada o aprobada. */
+export function responderPregunta(preguntaId: number, respuesta: RespuestaCuestionario | null) {
+  return http
+    .put<RespuestaGuardada>(`/preguntas-cuestionario/${preguntaId}/respuesta`, { respuesta })
+    .then((r) => r.data)
+}
+
+/** Un texto vacío las borra. Con otra versión, 409 «Conflicto de edición». */
+export function guardarObservacion(
+  faseId: number,
+  body: { cicloId: number | null; seccionId: number | null; texto: string; version: string | null },
+) {
+  return http.put<ObservacionGuardada>(`/fases/${faseId}/cuestionario/observaciones`, body).then((r) => r.data)
+}
+
+/** El cuestionario llenado en Word: todos los ciclos, o solo uno. */
+export function descargarLlenado(faseId: number, cicloId?: number) {
+  const consulta = cicloId == null ? '' : `?cicloId=${cicloId}`
+  return descargarArchivo(`/fases/${faseId}/cuestionario/llenado.docx${consulta}`, 'cuestionario-de-control-interno.docx')
 }

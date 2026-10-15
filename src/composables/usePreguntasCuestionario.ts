@@ -8,13 +8,18 @@ import {
   crearPregunta,
   crearSeccion,
   editarPregunta,
+  getLlenado,
+  guardarObservacion,
   listarPreguntas,
   listarSecciones,
   ordenarCiclo,
   rechazarPregunta,
   renombrarSeccion,
+  responderPregunta,
+  type LlenadoCuestionario,
   type OrdenCiclo,
   type PreguntaCuestionario,
+  type RespuestaCuestionario,
   type SeccionCuestionario,
 } from '@/api/preguntasCuestionario'
 import { aplicarOrden } from '@/lib/cuestionario'
@@ -62,7 +67,11 @@ export function useAgregarDesdeBanco(faseId: MaybeRefOrGetter<number>) {
 }
 
 export function useEditarPregunta(faseId: MaybeRefOrGetter<number>) {
-  const invalidar = useInvalidar(faseId)
+  const invalidarPreguntas = useInvalidar(faseId)
+  const qc = useQueryClient()
+  // Si el texto cambia, el servidor borra la respuesta del llenado (V62): se vuelve a pedir también.
+  const invalidar = () =>
+    Promise.all([invalidarPreguntas(), qc.invalidateQueries({ queryKey: [...CLAVE_LLENADO, toValue(faseId)] })])
   return useMutation({
     mutationFn: ({ id, texto, version }: { id: number; texto: string; version: string }) =>
       editarPregunta(id, { texto, version }),
@@ -116,6 +125,8 @@ function useInvalidarSecciones(faseId: MaybeRefOrGetter<number>) {
     Promise.all([
       qc.invalidateQueries({ queryKey: [...CLAVE_SECCIONES, toValue(faseId)] }),
       qc.invalidateQueries({ queryKey: [...CLAVE_PREGUNTAS, toValue(faseId)] }),
+      // Borrar una sección borra sus observaciones del llenado (V62).
+      qc.invalidateQueries({ queryKey: [...CLAVE_LLENADO, toValue(faseId)] }),
     ])
 }
 
@@ -168,5 +179,68 @@ export function useOrdenarCiclo(faseId: MaybeRefOrGetter<number>) {
       qc.setQueryData(claveSecciones(), nuevo.secciones)
     },
     onSettled: invalidar,
+  })
+}
+
+// --- Llenado del cuestionario (V62, P7) ----------------------------------------------------------------------------
+
+export const CLAVE_LLENADO = ['llenado-cuestionario'] as const
+
+export function useLlenado(faseId: MaybeRefOrGetter<number>, habilitar: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_LLENADO, toValue(faseId)]),
+    queryFn: () => getLlenado(toValue(faseId)),
+    enabled: computed(() => toValue(habilitar) && Number.isInteger(toValue(faseId)) && toValue(faseId) > 0),
+  })
+}
+
+/**
+ * Responder una pregunta. La marca se ve al instante (elegir una opción no puede esperar a la red); si el servidor la
+ * rechaza, se vuelve a pedir lo guardado. Con la respuesta del servidor queda quién respondió y cuándo.
+ */
+export function useResponder(faseId: MaybeRefOrGetter<number>) {
+  const qc = useQueryClient()
+  const clave = () => [...CLAVE_LLENADO, toValue(faseId)]
+  const poner = (preguntaId: number, cambio: (r: LlenadoCuestionario) => LlenadoCuestionario['respuestas']) =>
+    qc.setQueryData<LlenadoCuestionario>(clave(), (actual) =>
+      actual ? { ...actual, respuestas: cambio(actual) } : actual,
+    )
+  return useMutation({
+    mutationFn: ({ preguntaId, respuesta }: { preguntaId: number; respuesta: RespuestaCuestionario | null }) =>
+      responderPregunta(preguntaId, respuesta),
+    onMutate: async ({ preguntaId, respuesta }) => {
+      await qc.cancelQueries({ queryKey: clave() })
+      poner(preguntaId, (actual) => {
+        const otras = actual.respuestas.filter((r) => r.preguntaId !== preguntaId)
+        if (respuesta == null) return otras
+        const previa = actual.respuestas.find((r) => r.preguntaId === preguntaId)
+        return [...otras, { ...(previa ?? { respondidoPor: null, respondidoPorNombre: null, respondidoEn: null }), preguntaId, respuesta }]
+      })
+    },
+    onSuccess: (guardada) => {
+      poner(guardada.preguntaId, (actual) => {
+        const otras = actual.respuestas.filter((r) => r.preguntaId !== guardada.preguntaId)
+        return guardada.respuesta == null ? otras : [...otras, guardada]
+      })
+    },
+    onError: () => qc.invalidateQueries({ queryKey: clave() }),
+  })
+}
+
+/** Guardar las observaciones de un grupo; la respuesta trae la versión nueva, que va en el próximo guardado. */
+export function useGuardarObservacion(faseId: MaybeRefOrGetter<number>) {
+  const qc = useQueryClient()
+  const clave = () => [...CLAVE_LLENADO, toValue(faseId)]
+  return useMutation({
+    mutationFn: (body: { cicloId: number | null; seccionId: number | null; texto: string; version: string | null }) =>
+      guardarObservacion(toValue(faseId), body),
+    onSuccess: (guardada) =>
+      qc.setQueryData<LlenadoCuestionario>(clave(), (actual) => {
+        if (!actual) return actual
+        const otras = actual.observaciones.filter(
+          (o) => !(o.cicloId === guardada.cicloId && o.seccionId === guardada.seccionId),
+        )
+        return { ...actual, observaciones: guardada.texto == null ? otras : [...otras, guardada] }
+      }),
   })
 }

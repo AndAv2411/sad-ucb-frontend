@@ -2,6 +2,8 @@ import type {
   EstadoPregunta,
   OrdenCiclo,
   PreguntaCuestionario,
+  RespuestaCuestionario,
+  RespuestaGuardada,
   SeccionCuestionario,
 } from '@/api/preguntasCuestionario'
 
@@ -208,4 +210,44 @@ export function aplicarOrden(
       return orden ? { ...s, orden } : s
     }),
   }
+}
+
+// --- Llenado (V62, P7) -------------------------------------------------------------------------------------------
+
+/** Las tres respuestas, en el orden en que se muestran y con su texto. */
+export const OPCIONES_RESPUESTA: { valor: RespuestaCuestionario; etiqueta: string }[] = [
+  { valor: 'SI', etiqueta: 'Sí' },
+  { valor: 'NO', etiqueta: 'No' },
+  { valor: 'NO_APLICA', etiqueta: 'No aplica' },
+]
+
+export const esAprobada = (p: PreguntaCuestionario) => p.estado === 'APROBADA'
+
+/**
+ * Dónde se llena: cada ciclo con al menos una pregunta aprobada, en el orden en que llegan (el de la 3.1), y al final
+ * las sin ciclo si tienen alguna. Los que no tienen aprobadas no aparecen: no hay nada que responder.
+ */
+export function destinosDelLlenado(
+  preguntas: readonly PreguntaCuestionario[],
+  ciclos: readonly { id: number; nombre: string }[],
+): { cicloId: number | null; nombre: string }[] {
+  const conAprobadas = new Set(preguntas.filter(esAprobada).map((p) => p.cicloId))
+  const destinos: { cicloId: number | null; nombre: string }[] = ciclos
+    .filter((c) => conAprobadas.has(c.id))
+    .map((c) => ({ cicloId: c.id, nombre: c.nombre }))
+  if (conAprobadas.has(null)) destinos.push({ cicloId: null, nombre: 'Sin ciclo' })
+  return destinos
+}
+
+/** Cuántas de las preguntas de los grupos tienen respuesta. */
+export function avanceDelLlenado(grupos: readonly GrupoCuestionario[], respuestas: readonly RespuestaGuardada[]) {
+  const respondidas = new Set(respuestas.filter((r) => r.respuesta != null).map((r) => r.preguntaId))
+  const ids = grupos.flatMap((g) => g.preguntas.map((i) => i.pregunta.id))
+  return { respondidas: ids.filter((id) => respondidas.has(id)).length, total: ids.length }
+}
+
+/** «3 de 5 respondidas», o «Las 5 respondidas» cuando están todas. */
+export function textoAvance({ respondidas, total }: { respondidas: number; total: number }): string {
+  if (total > 0 && respondidas === total) return total === 1 ? 'La pregunta está respondida' : `Las ${total} respondidas`
+  return `${respondidas} de ${total} ${total === 1 ? 'respondida' : 'respondidas'}`
 }

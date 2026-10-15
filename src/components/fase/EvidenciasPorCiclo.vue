@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import { computed, reactive, ref, toRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import Card from 'primevue/card'
@@ -72,6 +73,7 @@ const props = defineProps<{
 }>()
 
 const confirm = useConfirm()
+const router = useRouter()
 const auth = useAuthStore()
 
 /**
@@ -393,6 +395,24 @@ const ETIQUETA_ESTADO = computed(() => ({
         El banco de preguntas (V57), destacado (pedido del autor, 2026-10-09): preguntas ya redactadas que se copian a
         un ciclo o sin ciclo. Aparece aunque el proyecto todavía no tenga ciclos.
       -->
+      <!-- El llenado (V62, P7): responder las aprobadas y descargarlo. Con la 3.1 bloqueada se puede entrar a leerlo. -->
+      <div v-if="ES_CUESTIONARIO" class="aviso-banco aviso-llenado mb-4" data-testid="aviso-llenado">
+        <span class="aviso-banco-icono" aria-hidden="true"><i class="pi pi-check-square" /></span>
+        <div class="min-w-0 flex-1">
+          <p class="aviso-banco-titulo">Llenar el cuestionario</p>
+          <p class="text-sm texto-secundario">
+            Responde Sí, No o No aplica a las preguntas aprobadas, con observaciones por sección, y descárgalo en Word.
+          </p>
+        </div>
+        <Button
+          :label="bloqueado ? 'Ver el cuestionario' : 'Llenar el cuestionario'"
+          :icon="bloqueado ? 'pi pi-eye' : 'pi pi-pen-to-square'"
+          outlined
+          data-testid="abrir-llenado"
+          @click="router.push({ name: 'llenado-cuestionario', params: { id: proyectoId, faseId } })"
+        />
+      </div>
+
       <div v-if="ES_CUESTIONARIO && !bloqueado" class="aviso-banco mb-4" data-testid="aviso-banco">
         <span class="aviso-banco-icono" aria-hidden="true"><i class="pi pi-list-check" /></span>
         <div class="min-w-0 flex-1">

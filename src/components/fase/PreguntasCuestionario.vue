@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
@@ -100,6 +101,18 @@ const numeroDe = computed(() => {
 })
 
 const resumen = computed(() => textoResumen(resumirPreguntas(props.preguntas)))
+
+// El llenado de este ciclo (V62, P7), si tiene preguntas aprobadas: la pantalla vive bajo la misma ruta de la sub-fase.
+const ruta = useRoute()
+const router = useRouter()
+const hayAprobadas = computed(() => props.preguntas.some((p) => p.estado === 'APROBADA'))
+function abrirLlenado() {
+  void router.push({
+    name: 'llenado-cuestionario',
+    params: { id: ruta.params.id, faseId: props.faseId },
+    query: { ciclo: props.ciclo ? String(props.ciclo.id) : 'sin' },
+  })
+}
 const revisa = computed(() => props.puedeRevisar && !props.bloqueado)
 
 const ESTADO: Record<EstadoPregunta, { texto: string; icono: string; severidad: string }> = {
@@ -456,7 +469,19 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
       >
         Preguntas del cuestionario
       </h4>
-      <span v-if="resumen" class="text-xs texto-secundario" data-testid="resumen-preguntas">{{ resumen }}</span>
+      <div class="flex items-center gap-2">
+        <span v-if="resumen" class="text-xs texto-secundario" data-testid="resumen-preguntas">{{ resumen }}</span>
+        <Button
+          v-if="hayAprobadas"
+          :label="bloqueado ? 'Ver llenado' : 'Llenar'"
+          icon="pi pi-check-square"
+          text
+          size="small"
+          :aria-label="`${bloqueado ? 'Ver el llenado' : 'Llenar el cuestionario'} ${deDonde}`"
+          data-testid="llenar-ciclo"
+          @click="abrirLlenado"
+        />
+      </div>
     </div>
 
     <p class="sr-only" aria-live="polite" data-testid="anuncio-orden">{{ anuncio }}</p>

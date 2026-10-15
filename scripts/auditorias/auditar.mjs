@@ -103,6 +103,10 @@ const MEDIR = `(() => {
   for (const el of document.body.querySelectorAll('button, a[href], input, select, [role=button]')) {
     if (!visible(el)) continue
     const r = el.getBoundingClientRect()
+    // Un radio o casilla con su <label> también se marca con un clic en la etiqueta: el blanco es la etiqueta (el
+    // llenado de la 3.1, V62, tiene el radio dentro de una pastilla de ~36 px).
+    const etiquetas = [...(el.labels ?? [])].map((l) => l.getBoundingClientRect())
+    if (etiquetas.some((b) => b.width >= 24 && b.height >= 24)) continue
     if (r.width < 24 || r.height < 24) {
       out.clicChico.push({ el: etiqueta(el), w: Math.round(r.width), h: Math.round(r.height), texto: (el.textContent || '').trim().slice(0, 24) })
     }

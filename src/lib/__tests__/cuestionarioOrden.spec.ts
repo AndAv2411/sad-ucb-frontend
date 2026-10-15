@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   aplicarOrden,
   armarCuestionario,
+  avanceDelLlenado,
+  destinosDelLlenado,
+  textoAvance,
   disposicionDe,
   moverPregunta,
   moverSeccion,
@@ -122,5 +125,30 @@ describe('mover preguntas y secciones', () => {
       [null, ['1:2']],
       [10, ['2:3', '3:1']],
     ])
+  })
+})
+
+describe('llenado (V62, P7)', () => {
+  it('se llena en los ciclos con aprobadas, en su orden, y al final las sin ciclo', () => {
+    const preguntas = [
+      { ...pregunta(1, 1, null, 'APROBADA'), cicloId: 2 },
+      { ...pregunta(2, 1, null, 'PENDIENTE'), cicloId: 3 },
+      { ...pregunta(3, 1, null, 'APROBADA'), cicloId: null },
+    ]
+    expect(destinosDelLlenado(preguntas, [{ id: 3, nombre: 'Compras' }, { id: 2, nombre: 'Ventas' }])).toEqual([
+      { cicloId: 2, nombre: 'Ventas' },
+      { cicloId: null, nombre: 'Sin ciclo' },
+    ])
+  })
+
+  it('el avance cuenta solo las preguntas de los grupos que tienen respuesta', () => {
+    const grupos = armarCuestionario([pregunta(1, 1, null, 'APROBADA'), pregunta(2, 2, null, 'APROBADA')], [])
+    const avance = avanceDelLlenado(grupos, [
+      { preguntaId: 1, respuesta: 'SI', respondidoPor: 1, respondidoPorNombre: 'Ana', respondidoEn: null },
+      { preguntaId: 9, respuesta: 'NO', respondidoPor: 1, respondidoPorNombre: 'Ana', respondidoEn: null },
+    ])
+    expect(avance).toEqual({ respondidas: 1, total: 2 })
+    expect(textoAvance(avance)).toBe('1 de 2 respondidas')
+    expect(textoAvance({ respondidas: 2, total: 2 })).toBe('Las 2 respondidas')
   })
 })

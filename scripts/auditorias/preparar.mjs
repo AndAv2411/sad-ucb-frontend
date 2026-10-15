@@ -138,8 +138,30 @@ for (const x of [
 // banco («Desde el banco»), que solo aparece dentro de un ciclo.
 const cicloVentas = await llamar(A, 'POST', `/proyectos/${P}/ciclos`, { json: { nombre: 'Ventas' } })
 const banco = await llamar(A, 'GET', '/banco-preguntas')
-await llamar(A, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario/desde-banco`, {
+const { creadas } = await llamar(A, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario/desde-banco`, {
   json: { cicloId: cicloVentas.id, preguntaIds: banco.slice(0, 2).map((p) => p.id) },
+})
+// El llenado (V62) solo muestra las aprobadas: la segunda va a una sección, se aprueban las dos y se responde la
+// primera, para medir la pantalla con una pregunta respondida, otra sin responder y una observación.
+const facturacion = await llamar(A, 'POST', `/fases/${fases['3.1']}/secciones-cuestionario`, {
+  json: { cicloId: cicloVentas.id, nombre: 'Facturación' },
+})
+await llamar(A, 'PUT', `/fases/${fases['3.1']}/preguntas-cuestionario/orden`, {
+  json: {
+    cicloId: cicloVentas.id,
+    secciones: [facturacion.id],
+    preguntas: [
+      { id: creadas[0].id, seccionId: null },
+      { id: creadas[1].id, seccionId: facturacion.id },
+    ],
+  },
+})
+for (const p of await llamar(A, 'GET', `/fases/${fases['3.1']}/preguntas-cuestionario`))
+  if (p.cicloId === cicloVentas.id)
+    await llamar(A, 'POST', `/preguntas-cuestionario/${p.id}/aprobar`, { json: { version: p.version } })
+await llamar(A, 'PUT', `/preguntas-cuestionario/${creadas[0].id}/respuesta`, { json: { respuesta: 'SI' } })
+await llamar(A, 'PUT', `/fases/${fases['3.1']}/cuestionario/observaciones`, {
+  json: { cicloId: cicloVentas.id, seccionId: null, texto: 'Sin novedades en la conciliación.', version: null },
 })
 // Y una sin ciclo (V58), para medir esa sección con contenido.
 await llamar(A, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario`, {

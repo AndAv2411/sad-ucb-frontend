@@ -106,6 +106,14 @@ const routes: RouteRecordRaw[] = [
         meta: { titulo: 'Sub-fase' },
       },
       {
+        // El llenado del cuestionario de la 3.1 (V62, P7): `?ciclo=12` o `?ciclo=sin` elige el ciclo.
+        path: 'proyectos/:id/fases/:faseId/cuestionario',
+        name: 'llenado-cuestionario',
+        component: () => import('@/views/fases/LlenadoCuestionarioView.vue'),
+        props: true,
+        meta: { titulo: 'Llenar el cuestionario' },
+      },
+      {
         path: 'usuarios',
         name: 'usuarios',
         component: () => import('@/views/usuarios/UsuariosListView.vue'),
