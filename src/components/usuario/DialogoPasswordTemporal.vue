@@ -93,7 +93,7 @@ async function copiar() {
       </div>
 
       <Message severity="warn" size="small" variant="simple">
-        Guárdala antes de cerrar: no se vuelve a mostrar. Si la pierdes, genera otra — la de ahora
+        Guárdala antes de cerrar: no se vuelve a mostrar. Si la pierdes, genera otra: la de ahora
         dejará de servir.
       </Message>
     </div>

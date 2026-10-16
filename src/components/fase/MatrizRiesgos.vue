@@ -382,7 +382,7 @@ const claseLabel = 'etiqueta-campo'
           <span class="chevron-desplegable" aria-hidden="true"><i class="pi pi-chevron-right" /></span>
           <i class="pi pi-table" aria-hidden="true" />
           De dónde salen los niveles de riesgo
-          <span class="hidden text-xs font-normal texto-secundario sm:inline">— impacto × probabilidad, e inherente × control</span>
+          <span class="hidden text-xs font-normal texto-secundario sm:inline">(impacto × probabilidad, e inherente × control)</span>
         </summary>
 
         <!-- `min-w-0` y desplazamiento propio: en un celular, la tabla de cuatro columnas no estira la pantalla. -->

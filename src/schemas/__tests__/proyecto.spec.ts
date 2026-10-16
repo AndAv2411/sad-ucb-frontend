@@ -42,16 +42,13 @@ describe('schemas/proyecto', () => {
     expect(proyectoSchema.safeParse(base).success).toBe(true)
   })
 
-  /** Pedido del autor (2026-10-01): lo que se planifica empieza de hoy en adelante. */
-  it('rechaza un inicio anterior a hoy, pero acepta que sea hoy', () => {
-    expect(errorDe({ ...base, fechaInicio: new Date(2025, 11, 14) }, 'fechaInicio')).toBe(
-      'La fecha de inicio no puede ser anterior a hoy',
-    )
-    expect(errorDe({ ...base, fechaInicio: new Date(2025, 11, 15) }, 'fechaInicio')).toBeUndefined()
+  /** Pedido de los docentes (2026-10-16): un encargo que ya empezó se puede planificar; solo el piso del 2000. */
+  it('acepta un inicio anterior a hoy, hasta el piso', () => {
+    expect(errorDe({ ...base, fechaInicio: new Date(2025, 0, 10) }, 'fechaInicio')).toBeUndefined()
+    expect(errorDe({ ...base, fechaInicio: new Date(1999, 11, 31) }, 'fechaInicio')).toBeDefined()
   })
 
-  /** Al editar, la regla la aplica el diálogo con la fecha que el proyecto ya tenía (`minimoParaInicio`). */
-  it('la edición no rechaza por sí sola un inicio pasado', () => {
+  it('la edición tampoco rechaza un inicio pasado', () => {
     const { rolCreador: _, ...edicion } = base
     expect(
       proyectoEditarSchema.safeParse({ ...edicion, fechaInicio: new Date(2025, 0, 1) }).success,

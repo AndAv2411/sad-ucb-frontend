@@ -69,14 +69,14 @@ const formasDeEntrar = computed(() => {
         class="mt-6 text-xs texto-secundario"
       >
         Entras solo con Google. Si un día no puedes usar esa cuenta, pídele a un administrador que
-        te genere una contraseña temporal — al entrar con ella elegirás una propia.
+        te genere una contraseña temporal; al entrar con ella elegirás una propia.
       </p>
       <p v-else class="mt-6 text-xs texto-secundario">
         <template v-if="auth.usuario.vinculadoConGoogle">
           Si olvidas tu contraseña, puedes seguir entrando con Google.
         </template>
         No hay recuperación automática de contraseña: el sistema no envía correos. Si la olvidas,
-        pídele a un administrador que te la restablezca — te dará una temporal y al entrar
+        pídele a un administrador que te la restablezca: te dará una temporal y al entrar
         elegirás una nueva.
       </p>
     </template>

@@ -184,7 +184,7 @@ function descargar(nombre: string, contenido: string, tipo: string) {
         <h3 id="formato-carga" class="text-sm font-semibold">Formato esperado</h3>
         <div class="grid gap-3 md:grid-cols-2">
           <div class="formato-carga">
-            <p class="text-sm"><span class="font-semibold">.txt</span> — una pregunta por línea; la numeración del
+            <p class="text-sm"><span class="font-semibold">.txt</span>: una pregunta por línea; la numeración del
               comienzo se quita sola.</p>
             <pre class="formato-ejemplo" data-testid="ejemplo-txt">{{ PLANTILLA_TXT }}</pre>
             <Button
@@ -197,7 +197,7 @@ function descargar(nombre: string, contenido: string, tipo: string) {
             />
           </div>
           <div class="formato-carga">
-            <p class="text-sm"><span class="font-semibold">.csv</span> — con encabezado y las columnas «categoria» y
+            <p class="text-sm"><span class="font-semibold">.csv</span>: con encabezado y las columnas «categoria» y
               «pregunta», separadas por punto y coma o coma, como lo guarda Excel.</p>
             <pre class="formato-ejemplo" data-testid="ejemplo-csv">{{ PLANTILLA_CSV }}</pre>
             <Button

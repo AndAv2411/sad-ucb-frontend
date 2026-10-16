@@ -18,9 +18,6 @@ import {
   aFechaIso,
   deFechaIso,
   duracionEntre,
-  errorInicioAnterior,
-  laMasTardia,
-  minimoParaInicio,
   PISO_FECHAS,
   techoFechas,
   topesDeRango,
@@ -56,8 +53,7 @@ import type { PeriodoCronograma } from '@/lib/cronograma'
  * moneda salen de los datos del encargo, que ya se cargaron al crearlo. Es una propuesta: no se guarda sola, ni
  * cuenta como cambio para avisar al salir, pero sí se guarda antes de preparar (`guardarAlPreparar`).
  *
- * **El inicio no puede ser anterior a hoy**, salvo una fecha que ya estaba fijada (guardada, o la del proyecto):
- * ver `minimoParaInicio`.
+ * El inicio puede ser anterior a hoy (pedido de los docentes, 2026-10-16), como en los datos del proyecto.
  */
 const props = defineProps<{ faseId: number; proyectoId?: number; bloqueado?: boolean }>()
 
@@ -150,14 +146,6 @@ watch(
 )
 watch(() => proyecto.data.value, traerDelProyecto)
 
-/** De hoy en adelante, salvo una fecha ya fijada: la guardada en la sub-fase o la del proyecto. */
-const minimoInicio = computed(() =>
-  minimoParaInicio(
-    deFechaIso(query.data.value?.fechaInicio),
-    deFechaIso(proyecto.data.value?.fechaInicio),
-  ),
-)
-
 function agregarSucursal() {
   form.sucursales.push(conClave({ nombreSucursal: '' }))
 }
@@ -185,9 +173,7 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
       errores.value[issue.path.join('.')] = issue.message
     }
   }
-  const errorInicio = errorInicioAnterior(form.fechaInicio, minimoInicio.value)
-  if (errorInicio) errores.value.fechaInicio ??= errorInicio
-  if (!resultado.success || errorInicio) return false
+  if (!resultado.success) return false
 
   const d = resultado.data
   const body: TiempoRecurso = {
@@ -240,8 +226,8 @@ type ClaveFecha =
  * puede ni elegir.
  *
  * Desde el 2026-10-01 todas tienen además piso (01/01/2000) y techo (diez años
- * desde hoy), cada par dura como mucho cinco años, y el inicio del encargo no va
- * antes de hoy salvo una fecha ya fijada (`topesDeRango`, `minimoInicio`).
+ * desde hoy) y cada par dura como mucho cinco años (`topesDeRango`). El inicio
+ * del encargo puede ser anterior a hoy (2026-10-16).
  *
  * **No se encadena nada más.** Que el trabajo de campo caiga dentro del
  * encargo, o que la reunión de cierre venga después, parece razonable, pero es
@@ -257,7 +243,7 @@ const FECHAS: { id: ClaveFecha; etiqueta: string }[] = [
 ]
 
 const topesEncargo = computed(() =>
-  topesDeRango(form.fechaInicio, form.fechaFin, laMasTardia(minimoInicio.value, PISO_FECHAS)),
+  topesDeRango(form.fechaInicio, form.fechaFin, PISO_FECHAS),
 )
 const topesCampo = computed(() =>
   topesDeRango(form.fechaTrabajoCampoInicio, form.fechaTrabajoCampoFin),

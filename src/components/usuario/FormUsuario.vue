@@ -191,7 +191,7 @@ const claseLabel = 'etiqueta-campo'
       <label for="usuarioActivo" class="text-sm">
         {{ form.activo ? 'Activo' : 'Inactivo' }}
         <span class="texto-secundario">
-          — {{ form.activo ? 'puede iniciar sesión' : 'no puede iniciar sesión' }}
+          ({{ form.activo ? 'puede iniciar sesión' : 'no puede iniciar sesión' }})
         </span>
       </label>
     </div>

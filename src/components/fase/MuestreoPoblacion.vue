@@ -233,7 +233,7 @@ const nombrePoblacion = ref('')
 const OPCIONES_FILA = computed(() =>
   filas.value.map((f) => ({
     valor: f.numeroFilaExcel,
-    etiqueta: `Fila ${f.numeroFilaExcel} — ${f.celdas.filter(Boolean).slice(0, 4).join(' · ') || '(vacía)'}`,
+    etiqueta: `Fila ${f.numeroFilaExcel}: ${f.celdas.filter(Boolean).slice(0, 4).join(' · ') || '(vacía)'}`,
   })),
 )
 

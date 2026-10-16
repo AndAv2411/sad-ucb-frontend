@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { FORMATO_PERIODO } from '@/lib/periodo'
-import { errorDuracion, errorFechaFueraDeRango, errorInicioAnterior, hoy } from '@/lib/fecha'
+import { errorDuracion, errorFechaFueraDeRango } from '@/lib/fecha'
 import { MAX_HORAS_PRESUPUESTADAS } from '@/schemas/limites'
 import type { Moneda, RolProyecto } from '@/types/domain'
 
@@ -92,12 +92,9 @@ export const proyectoSchema = z
     }),
   })
   .refine((d) => d.fechaFin >= d.fechaInicio, fechasCoherentes)
+  // El inicio puede ser anterior a hoy (pedido de los docentes, 2026-10-16: se planifican encargos que ya empezaron);
+  // la regla de «de hoy en adelante» del 2026-10-01 se quitó. Quedan el piso, el techo y la duración.
   .superRefine(fechasRazonables)
-  // Un encargo nuevo se planifica de hoy en adelante (2026-10-01). Al editar no aplica igual: ver EditarProyecto.
-  .refine((d) => !errorInicioAnterior(d.fechaInicio, hoy()), {
-    message: 'La fecha de inicio no puede ser anterior a hoy',
-    path: ['fechaInicio'],
-  })
 
 /**
  * Edición de datos generales. Dos diferencias con el alta, las dos del backend:

@@ -11,15 +11,7 @@ import CampoNumero from '@/components/CampoNumero.vue'
 import SelectorPeriodo from '@/components/proyecto/SelectorPeriodo.vue'
 import { MONEDAS, proyectoEditarSchema } from '@/schemas/proyecto'
 import { useActualizarProyecto } from '@/composables/useProyectos'
-import {
-  aFechaIso,
-  deFechaIso,
-  errorInicioAnterior,
-  laMasTardia,
-  minimoParaInicio,
-  PISO_FECHAS,
-  topesDeRango,
-} from '@/lib/fecha'
+import { aFechaIso, deFechaIso, topesDeRango } from '@/lib/fecha'
 import { periodoActual } from '@/lib/periodo'
 import { mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
@@ -82,11 +74,8 @@ watch(() => props.proyecto, sembrar, { immediate: true })
 
 const guardando = computed(() => actualizar.isPending.value)
 
-/** De hoy en adelante, salvo la fecha que el proyecto ya tenía: un encargo en curso se tiene que poder editar. */
-const minimoInicio = computed(() =>
-  laMasTardia(minimoParaInicio(deFechaIso(props.proyecto.fechaInicio)), PISO_FECHAS)!,
-)
-const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, minimoInicio.value))
+/** Piso y techo, cada punta por la otra y hasta cinco años; el inicio puede ser anterior a hoy (2026-10-16). */
+const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin))
 
 async function guardar() {
   errores.value = {}
@@ -98,10 +87,8 @@ async function guardar() {
   })
   if (!r.success) {
     for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
+    return
   }
-  const errorInicio = errorInicioAnterior(form.fechaInicio, minimoInicio.value)
-  if (errorInicio) errores.value.fechaInicio ??= errorInicio
-  if (!r.success || errorInicio) return
 
   try {
     await actualizar.mutateAsync({
@@ -141,7 +128,7 @@ const claseLabel = 'etiqueta-campo'
 
       <div class="flex flex-col gap-2 pb-4 border-b border-surface-200 dark:border-surface-800">
         <p class="text-xs texto-secundario">
-          Registro del sistema, no un dato del encargo de auditoría — va aparte del resto.
+          Registro del sistema, no un dato del encargo de auditoría: va aparte del resto.
         </p>
         <div class="flex items-center gap-2">
           <Checkbox v-model="conPeriodo" input-id="editConPeriodo" binary />

@@ -189,7 +189,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                   }}</span>
                   <span class="block text-xs opacity-80">{{ celda.puntuacion }}</span>
                   <span class="sr-only">
-                    {{ ETIQUETA_BANDA[celda.banda] }} — impacto {{ celda.impacto }}, probabilidad
+                    {{ ETIQUETA_BANDA[celda.banda] }}: impacto {{ celda.impacto }}, probabilidad
                     {{ celda.probabilidad }}.
                     {{
                       celda.cantidadRiesgos
@@ -216,7 +216,7 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
 
           <p class="texto-secundario">
             Los cortes entre bandas los define esta aplicación: no hay una norma que los fije. Se
-            eligió el criterio prudente — un riesgo de impacto máximo con probabilidad media (5 × 3 =
+            eligió el criterio prudente: un riesgo de impacto máximo con probabilidad media (5 × 3 =
             15) ya cuenta como alto.
           </p>
 

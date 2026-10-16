@@ -180,15 +180,6 @@ export function hoy(): Date {
 }
 
 /**
- * El mínimo para la fecha de inicio de un encargo: hoy, porque lo que se planifica empieza de hoy en adelante
- * (pedido del autor, 2026-10-01). Pero una fecha anterior **que ya estaba fijada** —guardada antes, o traída del
- * proyecto— se puede conservar: si no, un encargo que empezó la semana pasada no se podría volver a guardar.
- */
-export function minimoParaInicio(...yaFijadas: (Date | null | undefined)[]): Date {
-  return [hoy(), ...yaFijadas].reduce<Date>((min, d) => (d && d < min ? d : min), hoy())
-}
-
-/**
  * La fecha límite de una nota va de hoy en adelante (pedido del autor, 2026-10-13), salvo la que ya tenía: una nota
  * vencida se sigue pudiendo editar sin tocarle la fecha. La misma regla que `FechasRazonables.validarDesdeHoy` del
  * backend. `null` si está bien o no hay fecha.
@@ -201,14 +192,6 @@ export function errorFechaLimiteAnterior(
   if (!valor) return null
   if (yaFijada && valor.getTime() === yaFijada.getTime()) return null
   return valor < hoyDia ? 'La fecha límite no puede ser anterior a hoy.' : null
-}
-
-/** El mensaje si `valor` cae antes de `minimo`; `null` si está bien (o si no hay fecha). */
-export function errorInicioAnterior(valor: Date | null | undefined, minimo: Date): string | null {
-  if (!valor || valor >= minimo) return null
-  return minimo < hoy()
-    ? `La fecha de inicio no puede ser anterior al ${formatearFecha(minimo)}`
-    : 'La fecha de inicio no puede ser anterior a hoy'
 }
 
 /*

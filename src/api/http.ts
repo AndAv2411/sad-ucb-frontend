@@ -43,17 +43,26 @@ export const TIMEOUT_ARCHIVOS_MS = 5 * 60_000
  */
 export const TIMEOUT_IA_MS = 6 * 60_000
 
+/**
+ * Con el backend detrás de un túnel de ngrok (la prueba piloto del 2026-10-19, en la PC del autor), el plan gratuito
+ * contesta a los navegadores con una página de aviso en lugar de la API, salvo que la petición traiga esta cabecera.
+ * Solo se manda en ese caso; el backend la admite en su CORS.
+ */
+export const CABECERAS_DEL_TUNEL: Record<string, string> = /\.ngrok(-free)?\.(app|dev|io)\b/.test(BASE_URL)
+  ? { 'ngrok-skip-browser-warning': '1' }
+  : {}
+
 /** Cliente principal: lleva el Authorization y reintenta tras refrescar. */
 export const http: AxiosInstance = axios.create({
   baseURL: BASE_URL,
-  headers: { Accept: 'application/json' },
+  headers: { Accept: 'application/json', ...CABECERAS_DEL_TUNEL },
   timeout: TIMEOUT_MS,
 })
 
 /** Cliente sin interceptores, para /auth (login, register, refresh, logout). */
 export const httpAuth: AxiosInstance = axios.create({
   baseURL: BASE_URL,
-  headers: { Accept: 'application/json' },
+  headers: { Accept: 'application/json', ...CABECERAS_DEL_TUNEL },
   timeout: TIMEOUT_MS,
 })
 

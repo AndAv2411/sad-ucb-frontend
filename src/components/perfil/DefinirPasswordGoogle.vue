@@ -59,7 +59,7 @@ const claseLabel = 'etiqueta-campo'
       <div class="flex flex-col gap-4 mt-2 max-w-md" data-testid="definir-password-google">
         <p class="text-sm text-surface-700 dark:text-surface-300">
           Entras con Google y tu cuenta no tiene contraseña. Si quieres poder entrar también con tu correo y una
-          contraseña —por ejemplo, si un día Google no está disponible—, escríbela y confirma con tu cuenta de Google.
+          contraseña, por si un día Google no está disponible, escríbela y confirma con tu cuenta de Google.
         </p>
 
         <template v-if="habilitado">

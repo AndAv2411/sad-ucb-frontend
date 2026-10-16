@@ -71,6 +71,8 @@ docs/
 
 bajar-todo.ps1
 levantar-todo.ps1
+levantar-piloto.ps1
+bajar-piloto.ps1
 
 # Material de referencia (planillas, documentos de la cátedra, informes): vive en la carpeta, no en el repositorio
 /*.pdf
@@ -79,3 +81,7 @@ levantar-todo.ps1
 /*.xlsx
 /*.xls
 /*.csv
+
+# Firebase Hosting (prueba piloto): la caché del CLI y el script de despliegue, con rutas de esta máquina
+.firebase/
+desplegar-frontend.ps1

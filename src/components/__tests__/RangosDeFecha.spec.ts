@@ -55,7 +55,7 @@ const ORDEN = [
 const PISO = new Date(2000, 0, 1)
 const TECHO = new Date(2036, 9, 1)
 
-/** "Hoy" fijo: la regla del inicio depende de la fecha. */
+/** "Hoy" fijo: el techo (diez años desde hoy) depende de la fecha. */
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 9, 1, 15, 30))
@@ -127,20 +127,14 @@ describe('TiempoRecursoForm · rangos de fecha', () => {
     expect(p.fechaTrabajoCampoInicio.props('minDate')).toEqual(new Date(2029, 5, 30))
   })
 
-  it('el inicio del encargo no deja elegir nada anterior a hoy', () => {
+  /** Pedido de los docentes (2026-10-16): un encargo que ya empezó se planifica igual; solo el piso del 2000. */
+  it('el inicio del encargo puede ser anterior a hoy: solo tiene el piso', () => {
     const p = montar()
 
-    expect(p.fechaInicio.props('minDate')).toEqual(new Date(2026, 9, 1))
+    expect(p.fechaInicio.props('minDate')).toEqual(PISO)
   })
 
-  /** Un encargo que ya empezó tiene que poder volver a guardarse sin moverle la fecha. */
-  it('un inicio ya guardado en el pasado se puede conservar', () => {
-    const p = montar({ fechaInicio: '2026-03-10' })
-
-    expect(p.fechaInicio.props('minDate')).toEqual(new Date(2026, 2, 10))
-  })
-
-  it('no guarda un inicio anterior a hoy escrito a mano', async () => {
+  it('guarda un inicio anterior a hoy', async () => {
     const w = montarFormulario()
     const picker = w.findAllComponents(DatePicker)[0]!
     picker.vm.$emit('update:modelValue', new Date(2026, 8, 15))
@@ -148,8 +142,7 @@ describe('TiempoRecursoForm · rangos de fecha', () => {
     await w.find('form').trigger('submit')
     await w.vm.$nextTick()
 
-    expect(guardar).not.toHaveBeenCalled()
-    expect(w.text()).toContain('La fecha de inicio no puede ser anterior a hoy')
+    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ fechaInicio: '2026-09-15' }))
   })
 
   it('la reunión de cierre solo tiene el piso y el techo', () => {
@@ -194,7 +187,7 @@ describe('los demas rangos de fecha llevan sus topes', () => {
     {
       archivo: 'views/proyectos/ProyectoNuevoView.vue',
       campo: 'topes',
-      tope: 'topesDeRango(form.fechaInicio, form.fechaFin, hoy())',
+      tope: 'topesDeRango(form.fechaInicio, form.fechaFin)',
     },
     {
       archivo: 'components/proyecto/EditarProyecto.vue',
@@ -268,11 +261,13 @@ describe('TiempoRecursoForm · valores del proyecto', () => {
     expect(w.find('[data-testid="traido-del-proyecto"]').exists()).toBe(false)
   })
 
-  /** El proyecto empezó antes de hoy: su fecha es la del encargo, no un error del usuario. */
-  it('el inicio del proyecto, aunque sea pasado, se puede conservar', () => {
+  /** El proyecto empezó antes de hoy: se trae igual, y el calendario no lo corta en hoy. */
+  it('el inicio del proyecto, aunque sea pasado, se trae y se puede mover', () => {
     proyectoActual = { ...PROYECTO, fechaInicio: '2026-09-01' }
     const p = montar({ version: null })
 
-    expect(p.fechaInicio.props('minDate')).toEqual(new Date(2026, 8, 1))
+    expect(p.fechaInicio.props('modelValue')).toEqual(new Date(2026, 8, 1))
+    // No hoy: hasta cinco años antes del fin que también se trajo (26/02/2027).
+    expect(p.fechaInicio.props('minDate')).toEqual(new Date(2022, 1, 26))
   })
 })

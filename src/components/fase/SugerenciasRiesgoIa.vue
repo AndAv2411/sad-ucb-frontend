@@ -336,7 +336,7 @@ function puntuacion(s: SugerenciaRiesgo) {
           La IA no pudo leer {{ resultado.cuestionariosOmitidos.length === 1 ? 'un cuestionario' : `${resultado.cuestionariosOmitidos.length} cuestionarios` }}:
           <ul class="mt-1 list-disc pl-5">
             <li v-for="o in resultado.cuestionariosOmitidos" :key="o.nombreArchivo">
-              <span class="font-medium">{{ o.nombreArchivo }}</span> — {{ o.motivo }}
+              <span class="font-medium">{{ o.nombreArchivo }}</span>: {{ o.motivo }}
             </li>
           </ul>
         </Message>

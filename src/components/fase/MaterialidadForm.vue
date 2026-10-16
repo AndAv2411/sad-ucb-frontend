@@ -488,7 +488,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
             <span class="chevron-desplegable" aria-hidden="true"><i class="pi pi-chevron-right" /></span>
             <i class="pi pi-table" aria-hidden="true" />
             Rangos de referencia por base
-            <span class="hidden text-xs font-normal texto-secundario sm:inline">— de dónde salen los porcentajes</span>
+            <span class="hidden text-xs font-normal texto-secundario sm:inline">(de dónde salen los porcentajes)</span>
           </summary>
           <table class="w-full mt-2 text-xs border-collapse" data-testid="tabla-rangos">
             <thead>
@@ -546,7 +546,7 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
               <label for="empresaPie" class="text-sm">
                 Empresa PIE o listada en bolsa
                 <span class="texto-secundario">
-                  — decide qué columna de la tabla de rangos aplica</span
+                  (decide qué columna de la tabla de rangos aplica)</span
                 >
               </label>
             </div>

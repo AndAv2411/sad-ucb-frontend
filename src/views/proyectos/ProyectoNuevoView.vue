@@ -17,7 +17,7 @@ import { invitarAProyecto } from '@/api/invitaciones'
 import { MONEDAS, ROLES_PROYECTO, proyectoSchema } from '@/schemas/proyecto'
 import { mensajeError } from '@/lib/errores'
 import { toastAdvertencia, toastExito } from '@/lib/toast'
-import { aFechaIso, duracionEntre, formatearFecha, hoy, topesDeRango } from '@/lib/fecha'
+import { aFechaIso, duracionEntre, formatearFecha, topesDeRango } from '@/lib/fecha'
 import { etiquetaPeriodo, periodoActual } from '@/lib/periodo'
 import { ETIQUETA_ROL_PROYECTO, type Moneda, type RolProyecto } from '@/types/domain'
 
@@ -144,8 +144,8 @@ async function onSubmit() {
 
 const claseLabel = 'etiqueta-campo'
 
-/** Topes del calendario: de hoy en adelante, cada punta por la otra, techo de diez años y encargo de hasta cinco. */
-const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin, hoy()))
+/** Topes del calendario: piso y techo, cada punta por la otra y encargo de hasta cinco años (el inicio puede ser pasado). */
+const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin))
 </script>
 
 <template>

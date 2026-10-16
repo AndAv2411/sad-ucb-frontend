@@ -354,7 +354,7 @@ const claseTenue = 'texto-secundario'
 
       <Message v-if="matrizVacia && !soloLectura" severity="secondary" size="small" class="mb-4">
         La matriz de riesgos de 4.3 está vacía. Puedes agregar procedimientos generales, pero para
-        vincularlos a un riesgo —y para las sugerencias de la IA— primero hay que registrar riesgos.
+        vincularlos a un riesgo, y para las sugerencias de la IA, primero hay que registrar riesgos.
       </Message>
 
       <EsqueletoTabla v-if="query.isPending.value" :filas="3" />
@@ -649,7 +649,7 @@ const claseTenue = 'texto-secundario'
             id="procRefPt"
             v-model="form.referenciaPapelTrabajo"
             fluid
-            placeholder="Opcional — C-1"
+            placeholder="Opcional: C-1"
             :invalid="!!errores.referenciaPapelTrabajo"
           />
           <Message v-if="errores.referenciaPapelTrabajo" severity="error" size="small" variant="simple">
