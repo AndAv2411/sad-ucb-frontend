@@ -141,6 +141,8 @@ export type ContextoEvidencia =
   | 'MPA_FINAL'
   | 'PROGRAMA_AUDITORIA'
   | 'OTRO'
+  /** Subido a un hallazgo (V65, P6): sin sub-fase ni versiones. */
+  | 'HALLAZGO'
 
 /** MIME aceptados al subir una evidencia (whitelist del backend, 25 MB máx). */
 export const MIME_EVIDENCIA = [

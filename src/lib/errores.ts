@@ -42,6 +42,12 @@ export function esConflictoDeEdicion(error: unknown): boolean {
   return e.status === 409 && /conflicto de edición/i.test(e.title ?? '')
 }
 
+/** El 409 de quien revisó el flujograma de un ciclo (3.2, V63) mirando archivos que ya cambiaron. */
+export function esFlujogramaDesactualizado(error: unknown): boolean {
+  const e = normalizarError(error)
+  return e.status === 409 && /flujograma desactualizado/i.test(e.title ?? '')
+}
+
 /**
  * ¿El 403 es el candado de contraseña temporal?
  *

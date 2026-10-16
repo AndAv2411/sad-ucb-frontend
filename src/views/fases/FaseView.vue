@@ -28,8 +28,10 @@ import EvidenciasPorCiclo from '@/components/fase/EvidenciasPorCiclo.vue'
 import NotasSubfase from '@/components/fase/NotasSubfase.vue'
 import { useFase } from '@/composables/useFases'
 import { useEvidencias } from '@/composables/useEvidencias'
-import { usePreguntasCuestionario } from '@/composables/usePreguntasCuestionario'
+import { useLlenado, usePreguntasCuestionario } from '@/composables/usePreguntasCuestionario'
 import { bloqueosDeFirma } from '@/lib/cuestionario'
+import { bloqueosDeFirmaFlujogramas } from '@/lib/flujogramas'
+import { useFlujogramas } from '@/composables/useFlujogramas'
 import { proveerFormulariosDeFase } from '@/composables/useCambiosSinGuardar'
 import { useRolEnProyecto } from '@/composables/useProyectos'
 import { usePermisos } from '@/composables/usePermisos'
@@ -136,13 +138,23 @@ const confirmacionPreparar = computed(() =>
 
 /**
  * En la 3.1, las preguntas del cuestionario sin resolver bloquean firmas (B4, backend V48): el encabezado deshabilita el
- * botón y dice por qué. Es la misma query que lista `EvidenciasPorCiclo`; en el resto de sub-fases no se pide.
+ * botón y dice por qué. Es la misma query que lista `EvidenciasPorCiclo`; en el resto de sub-fases no se pide. Con el
+ * llenado (V62), también las aprobadas sin responder.
  */
 const esCuestionario = computed(() => fase.data.value?.codigo === '3.1')
 const preguntas = usePreguntasCuestionario(faseId, esCuestionario)
-const bloqueosFirma = computed(() =>
-  esCuestionario.value ? bloqueosDeFirma(preguntas.data.value ?? []) : null,
+const llenado = useLlenado(faseId, esCuestionario)
+const respondidas = computed(() =>
+  llenado.data.value ? new Set(llenado.data.value.respuestas.map((r) => r.preguntaId)) : undefined,
 )
+/** En la 3.2, el flujograma de cada ciclo (V63, P8): la misma query que la revisión de `EvidenciasPorCiclo`. */
+const esFlujogramas = computed(() => fase.data.value?.codigo === '3.2')
+const flujogramas = useFlujogramas(faseId, esFlujogramas)
+const bloqueosFirma = computed(() => {
+  if (esCuestionario.value) return bloqueosDeFirma(preguntas.data.value ?? [], respondidas.value)
+  if (esFlujogramas.value) return bloqueosDeFirmaFlujogramas(flujogramas.data.value ?? [])
+  return null
+})
 
 const subtitulo = computed(() => {
   const padre = fase.data.value?.fasePadre

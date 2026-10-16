@@ -56,7 +56,7 @@ const indice = useIndiceFases(proyectoId)
 // Hallazgos y evaluación piden ser miembro; el listado de evaluaciones, además,
 // solo se le muestra a los revisores (ver la nota de `PanelEvaluaciones`).
 const { rol } = useRolEnProyecto(proyectoId)
-const { esMiembro, puedeDirigir, soloLecturaPorAdministracion } = usePermisos(rol)
+const { esMiembro, puedeDirigir, puedeRevisar, soloLecturaPorAdministracion } = usePermisos(rol)
 
 /** Sin revisor o sin socio las sub-fases no se pueden cerrar: se avisa en amarillo (2026-09-30). */
 const miembros = useMiembros(proyectoId)
@@ -282,7 +282,7 @@ const { porFase: tareasPorFase } = useConteoDeTareas()
           </template>
         </Card>
 
-        <PanelHallazgos v-if="esMiembro" :proyecto-id="proyectoId" :puede-editar="esMiembro" />
+        <PanelHallazgos v-if="esMiembro" :proyecto-id="proyectoId" :puede-editar="esMiembro" :puede-revisar="puedeRevisar" />
 
         <!-- El panel del proyecto y los riesgos de la 4.3 en números (B3), debajo de los hallazgos (pedido del autor). -->
         <PanelProyecto

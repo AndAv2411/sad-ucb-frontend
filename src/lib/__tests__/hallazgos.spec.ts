@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { completitudDe, numerosDeHallazgo, titularDe } from '@/lib/hallazgos'
+import { archivosParaVincular, completitudDe, numerosDeHallazgo, resumenRevision, titularDe } from '@/lib/hallazgos'
+import type { Evidencia } from '@/api/evidencias'
+import type { FaseResumen } from '@/api/fases'
 import type { HallazgoCampos } from '@/api/hallazgos'
 
 /** La tarjeta de un hallazgo guardado (2026-10-02). */
@@ -34,5 +36,49 @@ describe('lib/hallazgos', () => {
       [7, 2],
       [9, 3],
     ])
+  })
+})
+
+describe('resumen de la revisión (V64, P5)', () => {
+  it('cuenta cada estado, en singular y plural, sin los que están en cero', () => {
+    expect(
+      resumenRevision([{ estado: 'ACEPTADO' }, { estado: 'ACEPTADO' }, { estado: 'RECHAZADO' }, { estado: 'PENDIENTE' }]),
+    ).toBe('2 aceptados · 1 rechazado · 1 pendiente')
+    expect(resumenRevision([{ estado: 'PENDIENTE' }, { estado: 'PENDIENTE' }])).toBe('2 pendientes')
+    expect(resumenRevision([])).toBe('')
+  })
+})
+
+describe('archivos para vincular a un hallazgo (V65, P6)', () => {
+  const fase = (id: number, codigo: string, orden: number): FaseResumen => ({
+    id,
+    codigo,
+    nombre: `Sub-fase ${codigo}`,
+    fasePadre: Number(codigo[0]),
+    orden,
+    estado: null,
+  })
+  const archivo = (id: number, faseId: number, nombre: string, contexto: Evidencia['contexto'] = 'OTRO') =>
+    ({ id, faseId, nombreArchivo: nombre, contexto }) as Evidencia
+  const fases = [fase(20, '3.2', 6), fase(10, '1.1', 1)]
+  const evidencias = [
+    archivo(1, 10, 'Acta del directorio.pdf'),
+    archivo(2, 20, 'Flujograma ventas.png', 'FLUJOGRAMA'),
+    archivo(3, 20, 'Flujograma compras.png', 'FLUJOGRAMA'),
+    archivo(4, 99, 'De una sub-fase que no está.pdf'),
+    archivo(5, 10, 'Subido a un hallazgo.pdf', 'HALLAZGO'),
+  ]
+
+  it('por sub-fase en el orden del catálogo, sin los de hallazgos ni los ya vinculados', () => {
+    const grupos = archivosParaVincular(evidencias, fases, new Set([3]))
+    expect(grupos.map((g) => [g.fase.codigo, g.archivos.map((a) => a.id)])).toEqual([
+      ['1.1', [1]],
+      ['3.2', [2]],
+    ])
+  })
+
+  it('filtra por nombre sin mayúsculas ni tildes, y deja fuera las sub-fases sin coincidencias', () => {
+    expect(archivosParaVincular(evidencias, fases, new Set(), 'ACTA').map((g) => g.fase.codigo)).toEqual(['1.1'])
+    expect(archivosParaVincular(evidencias, fases, new Set(), 'flujograma')[0]!.archivos).toHaveLength(2)
   })
 })

@@ -25,10 +25,11 @@ const TIPOS = [
   'FASE_RETIRADA', 'RECORDATORIO_ENVIADO', 'PREGUNTA_ESCRITA', 'PREGUNTAS_DESDE_BANCO', 'PREGUNTA_EDITADA',
   'PREGUNTA_BORRADA', 'PREGUNTA_APROBADA', 'PREGUNTA_RECHAZADA', 'SECCION_CREADA', 'SECCION_RENOMBRADA',
   'SECCION_BORRADA', 'ARCHIVO_SUBIDO', 'ARCHIVO_NUEVA_VERSION',
-  'ARCHIVO_BORRADO', 'CICLO_CREADO', 'CICLO_RENOMBRADO', 'CICLO_BORRADO', 'PROYECTO_CREADO', 'PROYECTO_EDITADO',
+  'ARCHIVO_BORRADO', 'FLUJOGRAMA_APROBADO', 'FLUJOGRAMA_RECHAZADO', 'CICLO_CREADO', 'CICLO_RENOMBRADO', 'CICLO_BORRADO', 'PROYECTO_CREADO', 'PROYECTO_EDITADO',
   'MIEMBRO_AGREGADO', 'MIEMBRO_ROL_CAMBIADO', 'MIEMBRO_QUITADO', 'INVITACION_ENVIADA', 'INVITACION_ACEPTADA',
   'INVITACION_RECHAZADA', 'INVITACION_CANCELADA', 'SUGERENCIA_IA_ACEPTADA', 'POBLACION_IMPORTADA', 'MUESTRA_SORTEADA',
-  'MUESTREO_BORRADO', 'HALLAZGO_CREADO', 'HALLAZGO_BORRADO',
+  'MUESTREO_BORRADO', 'HALLAZGO_CREADO', 'HALLAZGO_BORRADO', 'HALLAZGO_ACEPTADO', 'HALLAZGO_RECHAZADO',
+  'HALLAZGO_ARCHIVO_AGREGADO', 'HALLAZGO_ARCHIVO_QUITADO',
 ]
 
 describe('lib/actividad', () => {
@@ -105,6 +106,12 @@ describe('lib/actividad', () => {
     expect(describirActividad(entrada('ARCHIVO_NUEVA_VERSION', { nombre: 'flujo.png', version: 3 })).frase).toBe(
       'subió la versión 3 de «flujo.png»',
     )
+    expect(describirActividad(entrada('HALLAZGO_ARCHIVO_AGREGADO', { nombre: 'acta.pdf', fase: '1.1' })).frase).toBe(
+      'vinculó «acta.pdf» de la 1.1 a un hallazgo',
+    )
+    const rechazo = describirActividad(entrada('FLUJOGRAMA_RECHAZADO', { ciclo: 'Compras', motivo: 'Incompleto' }))
+    expect(rechazo.frase).toBe('rechazó el flujograma de Compras')
+    expect(rechazo.nota).toBe('Motivo: Incompleto')
     expect(describirActividad(entrada('CICLO_BORRADO', { nombre: 'Compras', preguntas: 4 })).frase).toBe(
       'borró el ciclo «Compras» con sus 4 preguntas',
     )

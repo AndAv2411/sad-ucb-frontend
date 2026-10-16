@@ -341,9 +341,23 @@ try {
   r = await llamar(E, 'POST', `/proyectos/${P}/ciclos`, { json: { nombre: 'Ventas' } })
   ok('ciclo con nombre repetido → 409', r.status === 409, det(r))
   await subir('3.1', 'CUESTIONARIO_CI', '3.1-cuestionario-ci-ventas.pdf', { cicloId: ciclo })
-  await subir('3.2', 'FLUJOGRAMA', '3.2-flujograma-ventas.pdf', { cicloId: ciclo })
+  const flujo = await subir('3.2', 'FLUJOGRAMA', '3.2-flujograma-ventas.pdf', { cicloId: ciclo })
   r = await llamar(E, 'GET', `/proyectos/${P}/evidencias`, { params: { cicloId: ciclo } })
   ok('3.x cuestionario y flujograma emparejados por ciclo', r.data?.length === 2, det(r))
+
+  // El flujograma de cada ciclo se aprueba o se rechaza (V63, P8); sin aprobar, la 3.2 no se revisaría.
+  const revisarFlujo = (token, accion, json) =>
+    llamar(token, 'POST', `/fases/${fases['3.2']}/flujogramas/${ciclo}/${accion}`, { json })
+  r = await llamar(E, 'GET', `/fases/${fases['3.2']}/flujogramas`)
+  ok('3.2 el ciclo con flujograma arranca pendiente', r.data?.length === 1 && r.data[0].estado === 'PENDIENTE', det(r))
+  r = await revisarFlujo(E, 'aprobar', { evidenciaIds: [flujo?.id] })
+  ok('3.2 el estudiante no revisa flujogramas (403)', r.status === 403, det(r))
+  r = await revisarFlujo(D, 'rechazar', { evidenciaIds: [flujo?.id], motivo: 'Falta quién autoriza cada paso' })
+  ok('3.2 el gerente rechaza el flujograma con motivo', r.data?.estado === 'RECHAZADO', det(r))
+  r = await revisarFlujo(D, 'aprobar', { evidenciaIds: [] })
+  ok('3.2 aprobar mirando otros archivos → 409', r.status === 409 && r.data?.title === 'Flujograma desactualizado', det(r))
+  r = await revisarFlujo(D, 'aprobar', { evidenciaIds: [flujo?.id] })
+  ok('3.2 el gerente lo aprueba', r.data?.estado === 'APROBADO' && r.data?.revisadoPorNombre != null, det(r))
 
   // Preguntas del cuestionario de la 3.1 (B4, V48): las escribe el equipo, las revisa el gerente, y bloquean firmas.
   r = await llamar(E, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario`, {
@@ -372,6 +386,16 @@ try {
   ok('3.1 aprobar con una versión vieja → 409', r.status === 409, det(r))
   r = await llamar(D, 'POST', `/preguntas-cuestionario/${pregunta.id}/aprobar`, { json: { version: pregunta.version } })
   ok('3.1 el gerente la aprueba', r.data?.estado === 'APROBADA' && r.data?.revisadoPorNombre != null, det(r))
+
+  // Llenado del cuestionario (V62, P7): solo las aprobadas se responden; sin responder, la 3.1 no se revisaría.
+  r = await llamar(E, 'GET', `/fases/${fases['3.1']}/cuestionario/llenado`)
+  ok('3.1 el llenado arranca vacío', r.status === 200 && r.data?.respuestas?.length === 0, det(r))
+  r = await llamar(E, 'PUT', `/preguntas-cuestionario/${pregunta.id}/respuesta`, { json: { respuesta: 'NO' } })
+  ok('3.1 el senior responde la aprobada', r.status === 200 && r.data?.respuesta === 'NO', det(r))
+  r = await llamar(E, 'PUT', `/fases/${fases['3.1']}/cuestionario/observaciones`, {
+    json: { cicloId: ciclo, seccionId: null, texto: 'Las conciliaciones no llevan firma.', version: null },
+  })
+  ok('3.1 deja observaciones del ciclo', r.status === 200 && r.data?.version != null, det(r))
 
   // Banco de preguntas (V57, V58): se copian al ciclo elegido, o sin ciclo, como pendientes; repetirlas no las duplica.
   r = await llamar(E, 'GET', '/banco-preguntas')
@@ -871,6 +895,37 @@ try {
   r = await llamar(E, 'GET', `/proyectos/${P}/hallazgos`)
   ok('hallazgo listado', r.data?.length === 1, det(r))
 
+  // Revisión de los hallazgos (V64, P5): el gerente acepta o rechaza; el rechazado queda como registro.
+  const versionHz = r.data?.[0]?.version
+  r = await llamar(E, 'POST', `/hallazgos/${hz}/aceptar`, { json: { version: versionHz } })
+  ok('el estudiante no revisa hallazgos (403)', r.status === 403, det(r))
+  r = await llamar(D, 'POST', `/hallazgos/${hz}/aceptar`, { json: { version: versionHz } })
+  ok('el gerente acepta el hallazgo', r.data?.estado === 'ACEPTADO' && r.data?.revisadoPorNombre != null, det(r))
+
+  // Archivos del hallazgo (V65, P6): uno subido y el flujograma de la 3.2 vinculado; aceptado, no vuelve a pendiente.
+  r = await llamar(E, 'POST', `/hallazgos/${hz}/archivos`, { form: archivo('3.1-cuestionario-ci-ventas.pdf', PDF) })
+  ok('sube un archivo al hallazgo', r.status === 201 && r.data?.[0]?.propio === true, det(r))
+  r = await llamar(E, 'POST', `/hallazgos/${hz}/vinculos`, { json: { evidenciaId: flujo?.id } })
+  ok(
+    'vincula el flujograma de la 3.2 al hallazgo',
+    r.data?.length === 2 && r.data[1].faseCodigo === '3.2' && r.data[1].propio === false,
+    det(r),
+  )
+  r = await llamar(E, 'GET', `/proyectos/${P}/hallazgos`)
+  ok(
+    'el hallazgo sigue aceptado, con sus dos archivos',
+    r.data?.find((h) => h.id === hz)?.estado === 'ACEPTADO' && r.data.find((h) => h.id === hz).archivos.length === 2,
+    det(r),
+  )
+  r = await llamar(E, 'POST', `/proyectos/${P}/hallazgos`, { json: { condicion: 'Propuesta que no es un hallazgo' } })
+  const descartado = r.data
+  r = await llamar(D, 'POST', `/hallazgos/${descartado?.id}/rechazar`, {
+    json: { motivo: 'Es una política del directorio', version: descartado?.version },
+  })
+  ok('el gerente rechaza otro con motivo', r.data?.estado === 'RECHAZADO', det(r))
+  r = await llamar(E, 'DELETE', `/hallazgos/${descartado?.id}`)
+  ok('un hallazgo rechazado no se borra (409)', r.status === 409 && r.data?.title === 'Hallazgo rechazado', det(r))
+
   r = await llamar(D, 'POST', `/proyectos/${P}/evaluaciones`, {
     json: { usuarioId: estId, nota: 87.5, comentario: 'Buen trabajo en muestreo' },
   })
@@ -897,7 +952,7 @@ try {
   const esperados = [
     'PROYECTO_CREADO', 'INVITACION_ACEPTADA', 'FASE_INICIADA', 'FASE_PREPARADA', 'FASE_OBSERVADA', 'FASE_APROBADA',
     'PREGUNTA_ESCRITA', 'PREGUNTA_RECHAZADA', 'PREGUNTA_APROBADA', 'PREGUNTAS_DESDE_BANCO', 'ARCHIVO_SUBIDO',
-    'HALLAZGO_CREADO',
+    'HALLAZGO_CREADO', 'HALLAZGO_ACEPTADO', 'HALLAZGO_RECHAZADO', 'HALLAZGO_ARCHIVO_AGREGADO',
   ]
   ok(
     'bitácora del proyecto: equipo, firmas, preguntas, archivos y hallazgos',

@@ -75,6 +75,22 @@ describe('bloqueos de las firmas', () => {
   it('una sola rechazada, en singular', () => {
     expect(bloqueosDeFirma([pregunta('RECHAZADA')]).preparar).toContain('1 pregunta rechazada en el cuestionario: corrígela')
   })
+
+  it('con el llenado (V62), las aprobadas sin responder dejan preparar, pero no revisar ni aprobar', () => {
+    const [a, b, c] = [pregunta('APROBADA'), pregunta('APROBADA'), pregunta('APROBADA')]
+    const b1 = bloqueosDeFirma([a!, b!, c!], new Set([a!.id]))
+    expect(b1.preparar).toBeNull()
+    expect(b1.revisar).toBe('Quedan 2 preguntas aprobadas sin responder en el llenado del cuestionario.')
+    expect(b1.aprobar).toBe(b1.revisar)
+    expect(bloqueosDeFirma([a!, b!, c!], new Set([a!.id, b!.id, c!.id]))).toEqual(SIN_BLOQUEOS)
+  })
+
+  it('pendientes y sin responder, las dos razones', () => {
+    const a = pregunta('APROBADA')
+    expect(bloqueosDeFirma([a, pregunta('PENDIENTE')], new Set()).revisar).toBe(
+      'Queda 1 pregunta del cuestionario sin aprobar. Queda 1 pregunta aprobada sin responder en el llenado del cuestionario.',
+    )
+  })
 })
 
 describe('preguntas por ciclo', () => {

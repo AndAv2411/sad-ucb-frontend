@@ -19,6 +19,7 @@ import VersionesArchivo from '@/components/fase/VersionesArchivo.vue'
 import PreguntasCuestionario from '@/components/fase/PreguntasCuestionario.vue'
 import AgregarDesdeBanco from '@/components/fase/AgregarDesdeBanco.vue'
 import EditorFlujograma from '@/components/fase/EditorFlujograma.vue'
+import RevisionFlujograma from '@/components/fase/RevisionFlujograma.vue'
 import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
 import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
 import {
@@ -29,6 +30,7 @@ import {
 } from '@/composables/useCiclos'
 import { useEvidencias, useSubirEvidencia, useBorrarEvidencia } from '@/composables/useEvidencias'
 import { usePreguntasCuestionario } from '@/composables/usePreguntasCuestionario'
+import { useFlujogramas } from '@/composables/useFlujogramas'
 import { preguntasPorCiclo, resumirPreguntas, textoResumen } from '@/lib/cuestionario'
 import { useIndiceFases } from '@/composables/useFases'
 import { useMiembros } from '@/composables/useProyectos'
@@ -68,7 +70,7 @@ const props = defineProps<{
   bloqueado?: boolean
   /** Por qué, en palabras (`avisoArchivosBloqueados`); sin texto no se muestra aviso. */
   avisoBloqueo?: string | null
-  /** Gerente, supervisor o socio: aprueban o rechazan las preguntas del cuestionario (3.1, B4). */
+  /** Gerente, supervisor o socio: aprueban o rechazan las preguntas (3.1, B4) y los flujogramas de cada ciclo (3.2, V63). */
   puedeRevisar?: boolean
 }>()
 
@@ -269,6 +271,13 @@ function onBorrarArchivo(evidencia: Evidencia) {
  * no salió del editor no lleva el diagrama adentro: el editor lo detecta al abrirlo y lo dice.
  */
 const enEditor = ref<{ ciclo: CicloAuditoria; evidencia: Evidencia | null } | null>(null)
+
+/** La revisión del flujograma de cada ciclo (V63, P8): solo en la 3.2. */
+const flujogramas = useFlujogramas(
+  () => props.faseId,
+  () => !ES_CUESTIONARIO.value,
+)
+const revisionDe = computed(() => new Map((flujogramas.data.value ?? []).map((f) => [f.cicloId, f])))
 const editorVisible = computed({
   get: () => enEditor.value !== null,
   set: (abierto) => {
@@ -551,6 +560,17 @@ const ETIQUETA_ESTADO = computed(() => ({
           >
             {{ c.ciclo.descripcion }}
           </p>
+
+          <!-- El flujograma del ciclo se aprueba o se rechaza (V63, P8), como las preguntas de la 3.1. -->
+          <RevisionFlujograma
+            v-if="!ES_CUESTIONARIO && c.propias.length"
+            :fase-id="faseId"
+            :ciclo="c.ciclo"
+            :evidencia-ids="c.propias.map((e) => e.id)"
+            :revision="revisionDe.get(c.ciclo.id)"
+            :puede-revisar="puedeRevisar"
+            :bloqueado="bloqueado"
+          />
 
           <PreguntasCuestionario
             v-if="ES_CUESTIONARIO && preguntas.isSuccess.value"

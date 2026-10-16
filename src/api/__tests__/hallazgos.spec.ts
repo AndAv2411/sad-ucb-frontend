@@ -21,7 +21,8 @@ vi.mock('@/api/http', () => ({
   },
 }))
 
-const { listarHallazgos, crearHallazgo, actualizarHallazgo, borrarHallazgo } = await import(
+const { listarHallazgos, crearHallazgo, actualizarHallazgo, borrarHallazgo, aceptarHallazgo, rechazarHallazgo } =
+  await import(
   '@/api/hallazgos'
 )
 
@@ -49,23 +50,32 @@ describe('api/hallazgos', () => {
     put.mockResolvedValue({ data: {} })
     del.mockResolvedValue({ data: undefined })
 
-    await actualizarHallazgo(12, campos)
-    expect(put).toHaveBeenCalledWith('/hallazgos/12', campos)
+    await actualizarHallazgo(12, { ...campos, version: 'v1' })
+    expect(put).toHaveBeenCalledWith('/hallazgos/12', { ...campos, version: 'v1' })
 
     await borrarHallazgo(12)
     expect(del).toHaveBeenCalledWith('/hallazgos/12')
   })
 
-  /** Los cinco campos se mandan siempre: omitir uno en el PUT lo dejaría sin tocar. */
-  it('manda los cinco campos aunque estén en null', async () => {
+  /** Los cinco campos se mandan siempre: omitir uno en el PUT lo dejaría sin tocar. Y la versión (V64). */
+  it('manda los cinco campos aunque estén en null, con la versión', async () => {
     put.mockResolvedValue({ data: {} })
-    await actualizarHallazgo(3, campos)
-    expect(Object.keys(put.mock.calls[0]![1] as object).sort()).toEqual([
+    await actualizarHallazgo(3, { ...campos, version: 'v1' })
+    expect(Object.keys(put.mock.lastCall![1] as object).sort()).toEqual([
       'causa',
       'condicion',
       'criterio',
       'efecto',
       'recomendacion',
+      'version',
     ])
+  })
+
+  it('acepta y rechaza por el id del hallazgo, con la versión (V64)', async () => {
+    post.mockResolvedValue({ data: {} })
+    await aceptarHallazgo(12, 'v2')
+    expect(post).toHaveBeenCalledWith('/hallazgos/12/aceptar', { version: 'v2' })
+    await rechazarHallazgo(12, 'No aplica', 'v2')
+    expect(post).toHaveBeenCalledWith('/hallazgos/12/rechazar', { motivo: 'No aplica', version: 'v2' })
   })
 })

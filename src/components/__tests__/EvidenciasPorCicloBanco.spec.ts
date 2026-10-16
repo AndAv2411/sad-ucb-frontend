@@ -41,6 +41,10 @@ vi.mock('@/composables/usePreguntasCuestionario', () => ({
   useOrdenarCiclo: () => ({ mutate: vi.fn<() => void>(), isPending: ref(false) }),
 }))
 vi.mock('@/composables/useBancoPreguntas', () => ({ useBancoPreguntas: () => consulta([]) }))
+vi.mock('@/composables/useFlujogramas', () => ({
+  useFlujogramas: () => consulta([]),
+  useRevisarFlujograma: mutacion,
+}))
 vi.mock('@/composables/useFases', () => ({ useIndiceFases: () => consulta([]) }))
 vi.mock('@/composables/useProyectos', () => ({ useMiembros: () => consulta([]) }))
 vi.mock('@tanstack/vue-query', async (original) => ({

@@ -3,6 +3,7 @@
  * y con los botones de firma, no en solo lectura. Contenido en 1.1, 3.1 (un ciclo con preguntas del banco y una sin
  * ciclo), 4.2 (un
  * muestreo con población y sorteo) y 4.3;
+ * 3.2 (V63) con un flujograma pendiente en Ventas y uno rechazado en Compras; un hallazgo pendiente y uno rechazado (V64).
  * 1.1 queda Preparada (botones de revisar/aprobar/observar) y el resto entre Por iniciar y En proceso.
  *
  * Además, una cuenta descartable con contraseña temporal, para medir /definir-password.
@@ -166,6 +167,34 @@ await llamar(A, 'PUT', `/fases/${fases['3.1']}/cuestionario/observaciones`, {
 // Y una sin ciclo (V58), para medir esa sección con contenido.
 await llamar(A, 'POST', `/fases/${fases['3.1']}/preguntas-cuestionario`, {
   json: { cicloId: null, texto: '¿Se archivan las actas del directorio?' },
+})
+
+// Flujogramas en la 3.2 (V63, P8): Ventas pendiente de revisión y Compras rechazado, para medir los dos estados con
+// los botones de revisar (el administrador es socio).
+const cicloCompras = await llamar(A, 'POST', `/proyectos/${P}/ciclos`, { json: { nombre: 'Compras' } })
+const subirFlujograma = async (cicloId, nombre) => {
+  const f = new FormData()
+  f.append('archivo', new Blob(['%PDF-1.4\n% flujograma de prueba\n'], { type: 'application/pdf' }), nombre)
+  return llamar(A, 'POST', '/evidencias', {
+    form: f,
+    params: { faseId: fases['3.2'], contexto: 'FLUJOGRAMA', cicloId },
+  })
+}
+await subirFlujograma(cicloVentas.id, 'flujograma-ventas.pdf')
+const deCompras = await subirFlujograma(cicloCompras.id, 'flujograma-compras.pdf')
+await llamar(A, 'POST', `/fases/${fases['3.2']}/flujogramas/${cicloCompras.id}/rechazar`, {
+  json: { evidenciaIds: [deCompras.id], motivo: 'No muestra quién autoriza las órdenes de compra.' },
+})
+
+// Hallazgos (V64, P5): uno pendiente y uno rechazado, para medir la revisión en la pantalla del proyecto.
+await llamar(A, 'POST', `/proyectos/${P}/hallazgos`, {
+  json: { condicion: 'Las facturas de venta no se numeran correlativamente.', criterio: 'Reglamento de facturación' },
+})
+const descartado = await llamar(A, 'POST', `/proyectos/${P}/hallazgos`, {
+  json: { condicion: 'El gerente aprueba sus propios viáticos.' },
+})
+await llamar(A, 'POST', `/hallazgos/${descartado.id}/rechazar`, {
+  json: { motivo: 'Es una política aprobada por el directorio, no una deficiencia.', version: descartado.version },
 })
 
 // Cuenta descartable con contraseña temporal: /definir-password solo se ve con esa marca.

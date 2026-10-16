@@ -155,6 +155,14 @@ export function describirActividad(e: EntradaActividad): Descripcion {
       )
     case 'ARCHIVO_BORRADO':
       return base(`borró «${texto(d.nombre) ?? 'un archivo'}»`, 'pi pi-trash', 'peligro')
+    // El flujograma de un ciclo de la 3.2 (V63, P8).
+    case 'FLUJOGRAMA_APROBADO':
+      return base(`aprobó el flujograma ${texto(d.ciclo) ? `de ${d.ciclo}` : 'de un ciclo'}`, 'pi pi-check-circle', 'exito')
+    case 'FLUJOGRAMA_RECHAZADO':
+      return {
+        ...base(`rechazó el flujograma ${texto(d.ciclo) ? `de ${d.ciclo}` : 'de un ciclo'}`, 'pi pi-times-circle', 'aviso'),
+        nota: texto(d.motivo) ? `Motivo: ${d.motivo}` : null,
+      }
 
     // --- Ciclos -----------------------------------------------------------------------------------------------------
     case 'CICLO_CREADO':
@@ -234,6 +242,31 @@ export function describirActividad(e: EntradaActividad): Descripcion {
       return { ...base('registró un hallazgo', 'pi pi-flag'), cita: texto(d.condicion) }
     case 'HALLAZGO_BORRADO':
       return { ...base('borró un hallazgo', 'pi pi-trash', 'peligro'), cita: texto(d.condicion) }
+    // La revisión de los hallazgos (V64, P5).
+    case 'HALLAZGO_ACEPTADO':
+      return { ...base('aceptó un hallazgo', 'pi pi-check-circle', 'exito'), cita: texto(d.condicion) }
+    case 'HALLAZGO_RECHAZADO':
+      return {
+        ...base('rechazó un hallazgo', 'pi pi-times-circle', 'aviso'),
+        cita: texto(d.condicion),
+        nota: texto(d.motivo) ? `Motivo: ${d.motivo}` : null,
+      }
+    // Sus archivos (V65, P6).
+    case 'HALLAZGO_ARCHIVO_AGREGADO':
+      return {
+        ...base(
+          texto(d.fase)
+            ? `vinculó «${texto(d.nombre) ?? 'un archivo'}» de la ${d.fase} a un hallazgo`
+            : `agregó «${texto(d.nombre) ?? 'un archivo'}» a un hallazgo`,
+          'pi pi-paperclip',
+        ),
+        cita: texto(d.condicion),
+      }
+    case 'HALLAZGO_ARCHIVO_QUITADO':
+      return {
+        ...base(`quitó «${texto(d.nombre) ?? 'un archivo'}» de un hallazgo`, 'pi pi-times'),
+        cita: texto(d.condicion),
+      }
 
     default:
       return base(crudo(e.tipo), 'pi pi-circle')

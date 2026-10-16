@@ -27,7 +27,7 @@ export function esAutorDeEvidencia(
  * `EvidenciaService.SIN_VERSIONES`): la población del muestreo se vuelve a cargar por su flujo, y el
  * MPA ya es una lista de versiones subidas.
  */
-const SIN_VERSIONES: ContextoEvidencia[] = ['POBLACION_MUESTREO', 'MPA_BORRADOR', 'MPA_FINAL']
+const SIN_VERSIONES: ContextoEvidencia[] = ['POBLACION_MUESTREO', 'MPA_BORRADOR', 'MPA_FINAL', 'HALLAZGO']
 
 export function admiteVersiones(contexto: ContextoEvidencia): boolean {
   return !SIN_VERSIONES.includes(contexto)

@@ -55,8 +55,14 @@ export const SIN_BLOQUEOS: BloqueosDeFirma = { preparar: null, revisar: null, ap
 /**
  * «Preparado» no se puede con preguntas rechazadas (hay que corregirlas antes de entregar); «Revisado» y «Aprobado» no
  * se pueden con pendientes o rechazadas. Las pendientes sí dejan preparar: son lo que el revisor revisa después.
+ *
+ * Con `respondidas` (los ids con respuesta en el llenado, V62), tampoco se revisa ni se aprueba con aprobadas sin
+ * responder: después de «Revisado» ya no se podrían responder. Sin el llenado cargado, eso lo decide el servidor.
  */
-export function bloqueosDeFirma(preguntas: readonly PreguntaCuestionario[]): BloqueosDeFirma {
+export function bloqueosDeFirma(
+  preguntas: readonly PreguntaCuestionario[],
+  respondidas?: ReadonlySet<number>,
+): BloqueosDeFirma {
   const r = resumirPreguntas(preguntas)
   const rechazadas = r.rechazadas
     ? `${plural(r.rechazadas, 'pregunta rechazada', 'preguntas rechazadas')} en el cuestionario`
@@ -66,13 +72,20 @@ export function bloqueosDeFirma(preguntas: readonly PreguntaCuestionario[]): Blo
   const pendientes = sinResolver
     ? `${una ? 'Queda' : 'Quedan'} ${plural(sinResolver, 'pregunta', 'preguntas')} del cuestionario sin aprobar`
     : null
+  const sinResponder = respondidas
+    ? preguntas.filter((p) => p.estado === 'APROBADA' && !respondidas.has(p.id)).length
+    : 0
+  const faltaResponder = sinResponder
+    ? `${sinResponder === 1 ? 'Queda' : 'Quedan'} ${plural(sinResponder, 'pregunta aprobada', 'preguntas aprobadas')} sin responder en el llenado del cuestionario`
+    : null
+  const paraRevisar = [pendientes, faltaResponder].filter(Boolean).map((t) => `${t}.`).join(' ') || null
   return {
     preparar: rechazadas
       ? `Hay ${rechazadas}: ${r.rechazadas === 1 ? 'corrígela' : 'corrígelas'} antes de marcar la sub-fase como preparada.`
       : null,
     // A secas (pedido del autor, 2026-10-09): el botón deshabilitado ya dice que no se puede firmar.
-    revisar: pendientes ? `${pendientes}.` : null,
-    aprobar: pendientes ? `${pendientes}.` : null,
+    revisar: paraRevisar,
+    aprobar: paraRevisar,
   }
 }
 

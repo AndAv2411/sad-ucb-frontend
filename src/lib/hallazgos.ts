@@ -1,4 +1,7 @@
-import type { Hallazgo, HallazgoCampos } from '@/api/hallazgos'
+import type { EstadoHallazgo, Hallazgo, HallazgoCampos } from '@/api/hallazgos'
+import type { Evidencia } from '@/api/evidencias'
+import type { FaseResumen } from '@/api/fases'
+import { normalizar } from '@/lib/busquedaRapida'
 import { CAMPOS_HALLAZGO } from '@/schemas/hallazgo'
 
 /**
@@ -31,4 +34,53 @@ export function completitudDe(h: HallazgoCampos): { llenos: number; total: numbe
  */
 export function numerosDeHallazgo(hallazgos: Pick<Hallazgo, 'id'>[]): Map<number, number> {
   return new Map([...hallazgos].sort((a, b) => a.id - b.id).map((h, i) => [h.id, i + 1]))
+}
+
+/** La revisión (V64, P5), en palabras y con ícono, no solo en color. */
+export const ESTADO_HALLAZGO: Record<EstadoHallazgo, { texto: string; icono: string; severidad: string }> = {
+  PENDIENTE: { texto: 'Pendiente de revisión', icono: 'pi pi-clock', severidad: 'secondary' },
+  ACEPTADO: { texto: 'Aceptado', icono: 'pi pi-check-circle', severidad: 'success' },
+  RECHAZADO: { texto: 'Rechazado', icono: 'pi pi-times-circle', severidad: 'danger' },
+}
+
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+
+/** «2 aceptados · 1 rechazado · 3 pendientes», sin los estados en cero; vacío sin hallazgos. */
+export function resumenRevision(hallazgos: readonly Pick<Hallazgo, 'estado'>[]): string {
+  const cuenta = (e: EstadoHallazgo) => hallazgos.filter((h) => h.estado === e).length
+  return [
+    [cuenta('ACEPTADO'), 'aceptado', 'aceptados'],
+    [cuenta('RECHAZADO'), 'rechazado', 'rechazados'],
+    [cuenta('PENDIENTE'), 'pendiente', 'pendientes'],
+  ]
+    .filter(([n]) => n)
+    .map(([n, uno, varios]) => plural(n as number, uno as string, varios as string))
+    .join(' · ')
+}
+
+/**
+ * Lo que se puede vincular a un hallazgo (V65, P6): los archivos vigentes de las sub-fases, agrupados por sub-fase en
+ * el orden del catálogo, sin los de otros hallazgos ni los que ya tiene, y filtrados por nombre (sin mayúsculas ni
+ * tildes). Un archivo de una sub-fase que no está en el índice no se ofrece.
+ */
+export function archivosParaVincular(
+  evidencias: readonly Evidencia[],
+  fases: readonly FaseResumen[],
+  yaVinculados: ReadonlySet<number>,
+  filtro = '',
+): { fase: FaseResumen; archivos: Evidencia[] }[] {
+  const buscado = normalizar(filtro)
+  return [...fases]
+    .sort((a, b) => a.orden - b.orden)
+    .map((fase) => ({
+      fase,
+      archivos: evidencias.filter(
+        (e) =>
+          e.faseId === fase.id &&
+          e.contexto !== 'HALLAZGO' &&
+          !yaVinculados.has(e.id) &&
+          (!buscado || normalizar(e.nombreArchivo).includes(buscado)),
+      ),
+    }))
+    .filter((g) => g.archivos.length)
 }
