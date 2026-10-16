@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 const Vacio = defineComponent({ render: () => h('div') })
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['dashboard', 'proyectos', 'diccionario', 'usuarios', 'auditoria', 'banco-preguntas'].map((name) => ({
+  routes: ['dashboard', 'proyectos', 'diccionario', 'usuarios', 'auditoria', 'banco-preguntas', 'sistema'].map((name) => ({
     path: `/${name}`,
     name,
     component: Vacio,
@@ -47,9 +47,12 @@ describe('menú de arriba', () => {
       'Usuarios',
       'Bitácora',
       'Preguntas',
+      'Sistema',
     ])
     expect(enlaces[5]!.attributes('href')).toBe('/banco-preguntas')
     expect(enlaces[5]!.find('span').classes()).toContain('hidden')
+    // «Estado del sistema» (V66), también solo para el administrador.
+    expect(enlaces[6]!.attributes('href')).toBe('/sistema')
   })
 
   it('los demás no lo tienen, y su menú no cambia', async () => {

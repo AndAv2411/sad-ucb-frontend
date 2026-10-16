@@ -156,6 +156,22 @@ describe('normalizarError', () => {
     const err = new AxiosError('Network Error', 'ERR_NETWORK', cfg)
     expect(normalizarError(err).detail).toMatch(/no se pudo conectar/i)
   })
+
+  /** «Estado del sistema» (V66): un 5xx trae la referencia, y el mensaje la dice para que el usuario la pueda dar. */
+  it('en un 5xx, el mensaje lleva el código de referencia; en un 4xx no', () => {
+    const respuesta = (status: number) =>
+      new AxiosError('Request failed', 'ERR_BAD_RESPONSE', cfg, {}, {
+        status,
+        statusText: '',
+        headers: {},
+        config: cfg,
+        data: { title: 'Error interno', detail: 'Ocurrió un error inesperado.', referencia: 'A7F3K2QD' },
+      })
+    const n = normalizarError(respuesta(500))
+    expect(n.detail).toBe('Ocurrió un error inesperado. Código de referencia: A7F3K2QD.')
+    expect(n.referencia).toBe('A7F3K2QD')
+    expect(normalizarError(respuesta(409)).detail).toBe('Ocurrió un error inesperado.')
+  })
 })
 
 describe('timeout', () => {

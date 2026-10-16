@@ -4639,3 +4639,38 @@ details[open] > summary .chevron-desplegable .pi {
   border-color: var(--p-surface-700);
   background: color-mix(in srgb, var(--p-surface-800) 60%, transparent);
 }
+
+/* «Estado del sistema» (V66): los datos de cada servicio, la referencia de un error y su traza. */
+.datos-servicio {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+}
+.datos-servicio dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.referencia-error {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.detalle-registro {
+  max-height: 20rem;
+  overflow: auto;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--p-surface-200);
+  background: var(--p-surface-50);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app-dark .detalle-registro {
+  border-color: var(--p-surface-700);
+  background: var(--p-surface-900);
+}

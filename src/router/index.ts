@@ -126,6 +126,13 @@ const routes: RouteRecordRaw[] = [
         meta: { titulo: 'Bitácora', soloAdministrador: true },
       },
       {
+        // «Estado del sistema» (V66, pedido del panelista del 2026-10-16): salud de los servicios y errores recientes.
+        path: 'sistema',
+        name: 'sistema',
+        component: () => import('@/views/sistema/EstadoSistemaView.vue'),
+        meta: { titulo: 'Estado del sistema', soloAdministrador: true },
+      },
+      {
         // El banco de preguntas de control interno (V57): los miembros lo usan desde la 3.1, en un popup.
         path: 'banco-preguntas',
         name: 'banco-preguntas',

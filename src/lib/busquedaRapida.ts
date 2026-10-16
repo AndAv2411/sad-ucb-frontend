@@ -53,6 +53,13 @@ export function paginasDisponibles(esAdministrador: boolean): DestinoRapido[] {
         icono: 'pi pi-history',
         to: { name: 'auditoria' },
       },
+      {
+        clave: 'p-sistema',
+        etiqueta: 'Estado del sistema',
+        detalle: 'Servicios y errores recientes',
+        icono: 'pi pi-server',
+        to: { name: 'sistema' },
+      },
     )
   }
   return paginas

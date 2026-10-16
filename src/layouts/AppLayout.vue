@@ -30,6 +30,7 @@ const nav = computed(() => {
     items.push({ label: 'Usuarios', icon: 'pi pi-users', to: { name: 'usuarios' } })
     items.push({ label: 'Bitácora', icon: 'pi pi-history', to: { name: 'auditoria' } })
     items.push({ label: 'Preguntas', icon: 'pi pi-list-check', to: { name: 'banco-preguntas' } })
+    items.push({ label: 'Sistema', icon: 'pi pi-server', to: { name: 'sistema' } })
   }
   return items
 })

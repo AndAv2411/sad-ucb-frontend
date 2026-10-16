@@ -7,7 +7,7 @@
  *
  * Salidas (seed.json, capturas, hallazgos) en AUDITORIA_DIR, o en la carpeta temporal del sistema.
  *
- * Las 28 pantallas, para las cuatro auditorías. Tercer campo: qué sesión usa (`false` sin sesión, `true` el
+ * Las 29 pantallas, para las cuatro auditorías. Tercer campo: qué sesión usa (`false` sin sesión, `true` el
  * administrador, `'temporal'` la cuenta con contraseña temporal). Cuarto, opcional: JS a correr después de cargar
  * (en 4.2, abrir el muestreo para ver la muestra con las columnas del Excel; en 4.1 y 4.3, desplegar la rúbrica, que
  * arranca plegada y si no, no se mide).
@@ -62,6 +62,7 @@ export const PANTALLAS = [
   ['usuarios', '/usuarios', true],
   ['bitacora', '/auditoria', true],
   ['banco-preguntas', '/banco-preguntas', true],
+  ['sistema', '/sistema', true],
   ['diccionario', '/diccionario', true],
   ['notificaciones', '/notificaciones', true],
   ['perfil', '/perfil', true],

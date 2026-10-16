@@ -134,6 +134,11 @@ export interface ErrorApi {
   /** Errores de validacion por campo, si el backend los envio. */
   errores?: Record<string, string>
   problem?: ProblemDetail
+  /**
+   * La referencia del error en el backend (V66), solo en los 5xx que la traen: el mensaje ya la incluye, para que el
+   * usuario se la pueda dar a quien administre el sistema y este la encuentre en «Estado del sistema».
+   */
+  referencia?: string
 }
 
 /** Normaliza cualquier error de axios a una forma unica para la UI. */
@@ -184,12 +189,17 @@ export function normalizarError(error: unknown): ErrorApi {
       }
     }
 
+    const referencia =
+      status >= 500 && typeof problem?.referencia === 'string' ? problem.referencia : undefined
+    if (referencia) detail = `${detail} Código de referencia: ${referencia}.`
+
     return {
       status,
       title: problem?.title ?? tituloPorStatus(status) ?? (esTimeout(error) ? 'Sin respuesta' : 'Error'),
       detail,
       errores,
       problem,
+      ...(referencia ? { referencia } : {}),
     }
   }
   return {

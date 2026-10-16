@@ -17,6 +17,7 @@ import { aplicarTemaGuardado } from '@/composables/useTema'
 import { instalarEscapeEnDialogos } from '@/lib/escapeEnDialogos'
 import { instalarContadorEnTextareas } from '@/lib/contadorTextareas'
 import { instalarSinAutocompletado } from '@/lib/sinAutocompletado'
+import { instalarReporteDeErrores } from '@/lib/reporteErrores'
 
 aplicarTemaGuardado()
 instalarEscapeEnDialogos()
@@ -24,6 +25,8 @@ instalarContadorEnTextareas()
 instalarSinAutocompletado()
 
 const app = createApp(App)
+// Los errores del navegador van a «Estado del sistema» (V66); solo con sesión, sin repetirse y con tope.
+instalarReporteDeErrores(app)
 
 app.use(createPinia())
 app.use(router)
