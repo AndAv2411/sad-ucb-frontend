@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { correoAdmitido, dominiosParaMostrar, dominiosRegistro } from '@/lib/dominiosRegistro'
 
 /**
  * Esquemas de validación de los formularios de autenticación.
@@ -40,10 +41,17 @@ export const loginSchema = z.object({
 })
 export type LoginForm = z.infer<typeof loginSchema>
 
+const DOMINIOS_REGISTRO = dominiosRegistro()
+
 export const registroSchema = z
   .object({
     nombre: z.string().trim().min(1, 'Ingresa tu nombre').max(150, 'Máximo 150 caracteres'),
-    email: z.email('Correo inválido').max(150, 'Máximo 150 caracteres'),
+    email: z
+      .email('Correo inválido')
+      .max(150, 'Máximo 150 caracteres')
+      .refine((v) => correoAdmitido(v, DOMINIOS_REGISTRO), {
+        message: `Usa tu correo institucional (${dominiosParaMostrar(DOMINIOS_REGISTRO)})`,
+      }),
     password: passwordNueva,
     confirmarPassword: z.string(),
   })

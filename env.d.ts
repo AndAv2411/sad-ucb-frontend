@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string
   /** El editor de flujogramas de la 3.2 (draw.io en su contenedor); sin la variable, http://localhost:8090. */
   readonly VITE_DRAWIO_URL?: string
+  /** Dominios de correo con que se crea una cuenta, separados por coma; sin la variable, ucb.edu.bo; vacía, cualquiera. */
+  readonly VITE_DOMINIOS_REGISTRO?: string
 }
 
 interface ImportMeta {

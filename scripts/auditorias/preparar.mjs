@@ -198,7 +198,7 @@ await llamar(A, 'POST', `/hallazgos/${descartado.id}/rechazar`, {
 })
 
 // Cuenta descartable con contraseña temporal: /definir-password solo se ve con esa marca.
-const temporalEmail = `auditoria.ui.${MARCA}@ejemplo.com`
+const temporalEmail = `auditoria.ui.${MARCA}@ucb.edu.bo`
 await llamar(null, 'POST', '/auth/register', {
   json: { nombre: 'Cuenta de auditoría', email: temporalEmail, password: 'Clave12345' },
 })

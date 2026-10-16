@@ -13,7 +13,9 @@ import { useAuthStore } from '@/stores/auth'
 import { normalizarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { registroSchema, type RegistroForm } from '@/schemas/auth'
+import { dominiosParaMostrar, dominiosRegistro } from '@/lib/dominiosRegistro'
 
+const dominios = dominiosRegistro()
 const auth = useAuthStore()
 const router = useRouter()
 
@@ -71,7 +73,12 @@ const claseLabel = 'etiqueta-campo'
         </div>
 
         <div class="flex flex-col gap-1.5">
-          <label for="email" :class="claseLabel">Correo</label>
+          <div class="flex items-baseline justify-between gap-3">
+            <label for="email" :class="claseLabel">Correo</label>
+            <span v-if="dominios.length" class="text-xs texto-secundario whitespace-nowrap" data-testid="dominios-registro">
+              institucional ({{ dominiosParaMostrar(dominios) }})
+            </span>
+          </div>
           <InputText id="email" name="email" type="email" autocomplete="email" size="large" fluid />
           <Message v-if="$form.email?.invalid" severity="error" size="small" variant="simple">
             {{ $form.email.error?.message }}
