@@ -2,8 +2,8 @@
  * Auditorías automáticas de la interfaz (visual, contraste, teclado, movimiento), contra la app y el backend reales.
  *
  *   1. Backend en :8080 (perfil dev), Vite en :5173 y Edge con `--remote-debugging-port=9222`.
- *   2. node scripts/auditorias/preparar.mjs     (crea el proyecto de prueba y escribe seed.json)
- *   3. node scripts/auditorias/auditar.mjs | contraste.mjs | teclado.mjs | movimiento.mjs
+ *   2. node tests/regresion/preparar.mjs     (crea el proyecto de prueba y escribe seed.json)
+ *   3. node tests/regresion/auditar.mjs | contraste.mjs | teclado.mjs | movimiento.mjs
  *
  * Salidas (seed.json, capturas, hallazgos) en AUDITORIA_DIR, o en la carpeta temporal del sistema.
  *
@@ -19,7 +19,7 @@ import path from 'node:path'
 export const SP = process.env.AUDITORIA_DIR ?? path.join(os.tmpdir(), 'sad-ucb-auditorias')
 const SEED = path.join(SP, 'seed.json')
 if (!fs.existsSync(SEED))
-  throw new Error(`falta ${SEED}: correr antes node scripts/auditorias/preparar.mjs`)
+  throw new Error(`falta ${SEED}: correr antes node tests/regresion/preparar.mjs`)
 export const seed = JSON.parse(fs.readFileSync(SEED, 'utf8'))
 const P = seed.proyectoId
 const F = seed.fases

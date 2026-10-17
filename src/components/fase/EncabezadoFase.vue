@@ -493,9 +493,10 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
       </Message>
 
       <Message v-if="aprobada" severity="success" class="mt-4" :closable="false">
+        <!-- La hora termina en «a. m.»: con un punto detrás quedaba «a. m..». -->
         Aprobada por {{ fase.aprobadoPorNombre ?? 'el socio' }} el
-        {{ formatearFechaHora(fase.aprobadoEn) }}. El contenido queda bloqueado: aprobar es una
-        acción sin vuelta atrás.
+        {{ formatearFechaHora(fase.aprobadoEn) }}: el contenido queda bloqueado, porque aprobar no
+        tiene vuelta atrás.
       </Message>
 
       <Message v-else-if="revisada" severity="info" class="mt-4" :closable="false">

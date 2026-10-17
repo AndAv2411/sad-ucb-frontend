@@ -56,13 +56,13 @@ los tests. El ensayo del ciclo completo sí lo necesita, y por eso queda fuera d
 ## Tests
 
 Unit + component con Vitest, **870 tests** (sin E2E por ahora — ver `NEXT_STEPS.md`, decisión F1c).
-Sí hay un **ensayo del ciclo completo contra el backend real**, `scripts/ensayo-ciclo.mjs`, con 125
+Sí hay un **ensayo del ciclo completo contra el backend real**, `tests/integracion/ensayo-ciclo.mjs`, con 125
 comprobaciones: no es E2E de navegador, es la API de punta a punta con dos usuarios y roles reales.
 Cada módulo de lógica (`lib/`, `schemas/`, `stores/`, `composables/`, `api/`) tiene su
 `__tests__/*.spec.ts` al lado. Las vistas todavía no se testean sistemáticamente — cambian mucho
 sprint a sprint; se testean los componentes y las funciones puras que extraen su lógica.
 
-`src/test/setup.ts` mockea lo que jsdom no trae (`matchMedia`, `URL.createObjectURL`), registra el
+`tests/unitarias/setup.ts` mockea lo que jsdom no trae (`matchMedia`, `URL.createObjectURL`), registra el
 plugin de PrimeVue global (sus componentes leen `$primevue` al renderizar) y limpia
 `localStorage`/clases del `<html>` antes de cada test. `vitest.config.ts` tiene `clearMocks: true`
 — indispensable al usar `vi.mock`, si no las llamadas se acumulan entre tests del mismo archivo.

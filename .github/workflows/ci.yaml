@@ -32,7 +32,7 @@ jobs:
         run: npm run type-check
 
       # Los tests no necesitan backend: la API está mockeada. El ensayo del ciclo completo
-      # (scripts/ensayo-ciclo.mjs) sí lo necesita y por eso no corre acá.
+      # (tests/integracion/ensayo-ciclo.mjs) sí lo necesita y por eso no corre acá.
       - name: Tests unitarios (vitest)
         run: npx vitest run
 

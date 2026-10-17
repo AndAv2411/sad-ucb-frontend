@@ -84,6 +84,12 @@ app.use(PrimeVue, {
     clear: 'Limpiar',
     emptyMessage: 'Sin resultados',
     emptySearchMessage: 'Sin resultados',
+    // Los del campo de contraseña: con la barra de fortaleza apagada no se ven, pero el lector de pantalla anunciaba
+    // «Enter a password» (visto al relevar el Perfil para el manual, 2026-10-17).
+    passwordPrompt: 'Escribe una contraseña',
+    weak: 'Débil',
+    medium: 'Media',
+    strong: 'Fuerte',
     /**
      * Textos que **solo lee un lector de pantalla**. PrimeVue los trae en
      * inglés y no se ven en la interfaz, así que pasan desapercibidos: el botón
