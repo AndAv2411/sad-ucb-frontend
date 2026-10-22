@@ -36,7 +36,7 @@ import { useCiclos } from '@/composables/useCiclos'
 import SugerenciasRiesgoIa from '@/components/fase/SugerenciasRiesgoIa.vue'
 import { claveConsulta, consultaIa } from '@/lib/consultasIa'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
-import { MAXIMO_JUSTIFICACION, avisoJustificacion, sinRespaldoNormativo } from '@/lib/ia'
+import { MAXIMO_JUSTIFICACION, avisoJustificacion, iaHabilitada, sinRespaldoNormativo } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import {
   ETIQUETA_MANEJO_RIESGO,
@@ -239,6 +239,8 @@ const sugerenciasAbiertas = ref(false)
  */
 const consultandoIa = computed(() => consultaIa(claveConsulta('riesgos', props.faseId)).consultando)
 const dialogoSugerencias = ref<InstanceType<typeof SugerenciasRiesgoIa> | null>(null)
+/** En un despliegue sin IA (la prueba piloto) el botón no se ofrece. */
+const conIa = iaHabilitada()
 
 /** «Editar y aceptar»: se deja el diálogo de sugerencias y se abre el del riesgo con sus datos. */
 function editarSugerencia(sugerencia: SugerenciaRiesgo, clave: number) {
@@ -349,7 +351,7 @@ const claseLabel = 'etiqueta-campo'
             sugerencia es agregar un riesgo, y ahí no se puede.
           -->
           <Button
-            v-if="!soloLectura"
+            v-if="!soloLectura && conIa"
             :label="consultandoIa ? 'IA consultando…' : 'Sugerencias IA'"
             :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"

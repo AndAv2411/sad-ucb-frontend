@@ -22,7 +22,7 @@ import {
 import { CAMPOS_ASUNTO, completitudAsunto, textoCompletitud, type CampoAsunto } from '@/lib/asuntosClave'
 import { claveConsulta, consultaIa } from '@/lib/consultasIa'
 import { esConflictoDeEdicion, mensajeError, mostrarError, normalizarError } from '@/lib/errores'
-import { MAXIMO_JUSTIFICACION, avisoJustificacion, sinRespaldoNormativo } from '@/lib/ia'
+import { MAXIMO_JUSTIFICACION, avisoJustificacion, iaHabilitada, sinRespaldoNormativo } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import { MAX_FUENTE_ASUNTO_CLAVE, MAX_TEXTO_LARGO, MAX_TITULO_ASUNTO_CLAVE } from '@/schemas/limites'
 import type { AsuntoClave, SugerenciaAsunto } from '@/api/asuntosClave'
@@ -94,6 +94,8 @@ const sugerenciasAbiertas = ref(false)
 /** Consulta a la IA en curso para esta sub-fase, aunque se haya pedido antes de salir y volver. */
 const consultandoIa = computed(() => consultaIa(claveConsulta('asuntos', props.faseId)).consultando)
 const dialogoSugerencias = ref<InstanceType<typeof SugerenciasAsuntoIa> | null>(null)
+/** En un despliegue sin IA (la prueba piloto) el botón no se ofrece. */
+const conIa = iaHabilitada()
 
 watch(abierto, (v) => {
   if (v) sembrar()
@@ -247,6 +249,7 @@ const claseLabel = 'etiqueta-campo'
         <div v-if="!soloLectura" class="flex flex-wrap items-center gap-2">
           <!-- Punto 3 del candado pedagógico (B7c). Sin datos del proyecto, la consulta lo dice (409). -->
           <Button
+            v-if="conIa"
             :label="consultandoIa ? 'IA consultando…' : 'Sugerir asuntos con IA'"
             :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"

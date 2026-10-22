@@ -73,6 +73,8 @@ bajar-todo.ps1
 levantar-todo.ps1
 levantar-piloto.ps1
 bajar-piloto.ps1
+respaldar-piloto.ps1
+vigilar-piloto.ps1
 
 # Material de referencia (planillas, documentos de la cátedra, informes): vive en la carpeta, no en el repositorio
 /*.pdf

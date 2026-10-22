@@ -7,6 +7,16 @@
  */
 import { mensajeError } from '@/lib/errores'
 
+/**
+ * Si este despliegue ofrece la asistencia de IA (pedido del autor del 2026-10-20: la prueba piloto con estudiantes es
+ * sin IA, y un botón que responde «no disponible» solo confunde). `VITE_IA_HABILITADA=false` oculta los tres botones de
+ * sugerencias (4.3, 5.1 y 5.3); sin la variable, o con cualquier otro valor, se muestran. El backend sigue respondiendo
+ * 503 si la IA no está configurada: esto es solo para no ofrecer lo que no hay.
+ */
+export function iaHabilitada(valor: string | undefined = import.meta.env.VITE_IA_HABILITADA): boolean {
+  return (valor ?? '').trim().toLowerCase() !== 'false'
+}
+
 export const MINIMO_JUSTIFICACION = 10
 export const MAXIMO_JUSTIFICACION = 2000
 

@@ -201,6 +201,17 @@ describe('AsuntosClave', { timeout: 20_000 }, () => {
     w.unmount()
   })
 
+  it('en un despliegue sin IA (VITE_IA_HABILITADA=false) no se ofrece «Sugerir asuntos con IA»', () => {
+    vi.stubEnv('VITE_IA_HABILITADA', 'false')
+    try {
+      const w = mount(AsuntosClave, { props: { faseId: 51, bloqueado: false } })
+      expect(w.find('[data-testid="abrir-sugerencias-asuntos"]').exists()).toBe(false)
+      expect(w.find('[data-testid="agregar-asunto"]').exists()).toBe(true)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('en solo lectura no hay botones de alta, edición ni borrado', () => {
     asuntos.value = [asunto({})]
     const w = mount(AsuntosClave, { props: { faseId: 51, bloqueado: true } })

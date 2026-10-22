@@ -161,3 +161,16 @@ describe('MatrizRiesgos · detalle desplegable de cada riesgo', () => {
     expect(w.find('[data-testid="detalle-riesgo-1"]').exists()).toBe(false)
   })
 })
+
+describe('MatrizRiesgos en un despliegue sin IA', () => {
+  it('con VITE_IA_HABILITADA=false no se ofrece «Sugerencias IA»; con la IA, sí', () => {
+    expect(montar().find('[data-testid="abrir-sugerencias"]').exists()).toBe(true)
+    vi.stubEnv('VITE_IA_HABILITADA', 'false')
+    try {
+      expect(montar().find('[data-testid="abrir-sugerencias"]').exists()).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
+

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AxiosError } from 'axios'
-import { avisoRespaldo, mensajeAlAceptar, sinRespaldoNormativo } from '@/lib/ia'
+import { avisoRespaldo, iaHabilitada, mensajeAlAceptar, sinRespaldoNormativo } from '@/lib/ia'
 
 /** Reglas de la asistencia de IA que comparten la 4.3 y la 5.3. */
 describe('respaldo normativo (2026-10-08)', () => {
@@ -32,5 +32,19 @@ describe('mensajeAlAceptar', () => {
     expect(mensajeAlAceptar(error400('cicloId: no es un ciclo de este proyecto'))).toContain(
       'El ciclo de esta sugerencia ya no existe',
     )
+  })
+})
+
+describe('iaHabilitada (despliegues sin IA, 2026-10-20)', () => {
+  it('sin la variable, la IA se ofrece', () => {
+    expect(iaHabilitada(undefined)).toBe(true)
+    expect(iaHabilitada('')).toBe(true)
+  })
+
+  it('solo «false» la oculta, sin importar mayúsculas ni espacios', () => {
+    expect(iaHabilitada('false')).toBe(false)
+    expect(iaHabilitada(' FALSE ')).toBe(false)
+    expect(iaHabilitada('true')).toBe(true)
+    expect(iaHabilitada('0')).toBe(true)
   })
 })

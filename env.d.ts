@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_DRAWIO_URL?: string
   /** Dominios de correo con que se crea una cuenta, separados por coma; sin la variable, ucb.edu.bo; vacía, cualquiera. */
   readonly VITE_DOMINIOS_REGISTRO?: string
+  /** `false` oculta los botones de sugerencias de la IA (despliegues sin IA, como la prueba piloto); sin la variable, se muestran. */
+  readonly VITE_IA_HABILITADA?: string
 }
 
 interface ImportMeta {

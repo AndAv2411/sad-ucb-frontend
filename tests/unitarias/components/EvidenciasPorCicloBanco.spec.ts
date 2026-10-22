@@ -145,3 +145,38 @@ describe('EvidenciasPorCiclo · banco de preguntas', { timeout: 20_000 }, () => 
     expect(w.find('[data-testid="seccion-sin-ciclo"]').exists()).toBe(false)
   })
 })
+
+// Piloto, 2026-10-22: en el celular el editor de draw.io no se puede usar bien; ahí se pide la foto del flujograma.
+describe('EvidenciasPorCiclo · editor de flujogramas según la pantalla', { timeout: 20_000 }, () => {
+  const pantalla = (celular: boolean) =>
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes('max-width') ? celular : false,
+          media: query,
+          addEventListener: vi.fn<() => void>(),
+          removeEventListener: vi.fn<() => void>(),
+        }) as unknown as MediaQueryList,
+    )
+  afterEach(() => vi.restoreAllMocks())
+
+  it('en la computadora, el botón para dibujar', () => {
+    pantalla(false)
+    const w = montar({ contexto: 'FLUJOGRAMA', faseId: 32 })
+    expect(w.find('[data-testid="dibujar-flujograma"]').exists()).toBe(true)
+    expect(w.find('[data-testid="flujograma-en-celular"]').exists()).toBe(false)
+  })
+
+  it('en el celular, la indicación de subir una foto en lugar del editor', () => {
+    pantalla(true)
+    const w = montar({ contexto: 'FLUJOGRAMA', faseId: 32 })
+    expect(w.find('[data-testid="dibujar-flujograma"]').exists()).toBe(false)
+    expect(w.find('[data-testid="flujograma-en-celular"]').text()).toContain('sube una foto del flujograma')
+  })
+
+  it('con la sub-fase firmada, ni el botón ni la indicación', () => {
+    pantalla(true)
+    const w = montar({ contexto: 'FLUJOGRAMA', faseId: 32, bloqueado: true })
+    expect(w.find('[data-testid="flujograma-en-celular"]').exists()).toBe(false)
+  })
+})

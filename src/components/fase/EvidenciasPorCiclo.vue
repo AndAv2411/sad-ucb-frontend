@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { computed, reactive, ref, toRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, toRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
@@ -285,6 +285,16 @@ const editorVisible = computed({
   },
 })
 const esPng = (e: Evidencia) => e.tipoMime === 'image/png'
+
+/**
+ * En el celular el editor de draw.io abre, pero con datos móviles va muy lento y en esa pantalla no se puede usar bien
+ * (piloto, 2026-10-22): ahí no se ofrece, y en su lugar se indica subir la foto del flujograma en papel, como la guía.
+ */
+const consultaCelular = window.matchMedia?.('(max-width: 767px)')
+const enCelular = ref(consultaCelular?.matches ?? false)
+const alCambiarAncho = (e: MediaQueryListEvent) => (enCelular.value = e.matches)
+onMounted(() => consultaCelular?.addEventListener?.('change', alCambiarAncho))
+onBeforeUnmount(() => consultaCelular?.removeEventListener?.('change', alCambiarAncho))
 
 // --- Catálogo de ciclos ----------------------------------------------------
 
@@ -610,7 +620,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                       :bloqueado="bloqueado"
                     />
                     <Button
-                      v-if="!ES_CUESTIONARIO && !bloqueado && esPng(archivo)"
+                      v-if="!ES_CUESTIONARIO && !bloqueado && esPng(archivo) && !enCelular"
                       icon="pi pi-pen-to-square"
                       text
                       rounded
@@ -659,7 +669,7 @@ const ETIQUETA_ESTADO = computed(() => ({
                 @elegir="(archivo: File) => recibirArchivo(c.ciclo.id, archivo)"
               />
               <Button
-                v-if="!ES_CUESTIONARIO && !bloqueado"
+                v-if="!ES_CUESTIONARIO && !bloqueado && !enCelular"
                 label="Dibujar flujograma"
                 icon="pi pi-sitemap"
                 size="small"
@@ -668,6 +678,14 @@ const ETIQUETA_ESTADO = computed(() => ({
                 data-testid="dibujar-flujograma"
                 @click="enEditor = { ciclo: c.ciclo, evidencia: null }"
               />
+              <p
+                v-else-if="!ES_CUESTIONARIO && !bloqueado"
+                class="text-sm texto-secundario"
+                data-testid="flujograma-en-celular"
+              >
+                Para dibujar el flujograma usa una computadora; desde el celular, sube una foto del flujograma hecho en
+                papel.
+              </p>
             </div>
 
             <!-- Lo de la otra sub-fase, para saber si el ciclo ya está completo. Solo lectura. -->

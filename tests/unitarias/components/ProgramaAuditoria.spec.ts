@@ -233,6 +233,17 @@ describe('ProgramaAuditoria', { timeout: 20_000 }, () => {
     expect(boton.attributes('disabled')).toBeDefined()
   })
 
+  it('en un despliegue sin IA (VITE_IA_HABILITADA=false) no se ofrece «Sugerir procedimientos con IA»', () => {
+    vi.stubEnv('VITE_IA_HABILITADA', 'false')
+    try {
+      const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7 } })
+      expect(w.find('[data-testid="abrir-sugerencias-procedimientos"]').exists()).toBe(false)
+      expect(w.find('[data-testid="agregar-procedimiento"]').exists()).toBe(true)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('en solo lectura no hay botones de alta ni de IA', () => {
     const w = mount(ProgramaAuditoria, { props: { faseId: 51, proyectoId: 7, bloqueado: true } })
     expect(w.find('[data-testid="agregar-procedimiento"]').exists()).toBe(false)

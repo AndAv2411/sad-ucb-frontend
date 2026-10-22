@@ -38,7 +38,7 @@ import {
   gruposResponsables,
 } from '@/lib/responsables'
 import { esConflictoDeEdicion, mensajeError, mostrarError } from '@/lib/errores'
-import { MAXIMO_JUSTIFICACION, avisoJustificacion, sinRespaldoNormativo } from '@/lib/ia'
+import { MAXIMO_JUSTIFICACION, avisoJustificacion, iaHabilitada, sinRespaldoNormativo } from '@/lib/ia'
 import { toastExito, toastInfo } from '@/lib/toast'
 import { agruparProcedimientos, cuentasConocidas } from '@/lib/programa'
 import { MAX_CUENTA_PROCEDIMIENTO, MAX_REFERENCIA_NIA } from '@/schemas/limites'
@@ -166,6 +166,8 @@ const consultandoIa = computed(
   () => consultaIa(claveConsulta('procedimientos', props.faseId)).consultando,
 )
 const dialogoSugerencias = ref<InstanceType<typeof SugerenciasProcedimientoIa> | null>(null)
+/** En un despliegue sin IA (la prueba piloto) el botón no se ofrece. */
+const conIa = iaHabilitada()
 
 watch(abierto, (v) => {
   if (v) sembrar()
@@ -320,6 +322,7 @@ const claseTenue = 'texto-secundario'
             propone respuestas a riesgos, y sin riesgos no hay a qué responder.
           -->
           <Button
+            v-if="conIa"
             :label="consultandoIa ? 'IA consultando…' : 'Sugerir procedimientos con IA'"
             :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"
