@@ -3,7 +3,21 @@
 Dos scripts para sacar los resultados del piloto (tareas y SUS) apenas termina, para la sección de resultados de la
 tesis. Solo usan la biblioteca estándar de Python; se corren con `uv run python` desde la carpeta del frontend.
 
-## Tareas (eficacia y tiempos), desde la base
+## Pasos de la ruta individual (el piloto que se hizo, 22 y 23 de octubre), desde la base
+
+```powershell
+uv run python tests/usabilidad/pasos.py --desde 2026-10-22 --excluir 8,9 --codigos codigos.csv --salida informe-pasos.md
+```
+
+- Mide los 10 pasos de `docs/guia-rapida/guia-rapida.html` por participante (completado, hora y duración) y la parte en
+  equipo como una línea de tiempo por rol. Los criterios de cada paso están en el docstring.
+- `--codigos` es un CSV `email,codigo` que une nombre y código: va **fuera del repo**. El informe identifica solo por
+  código (E01…) y por rol.
+- Necesita la base arriba. Basta Docker con el contenedor de la base (`docker compose up -d db` en el backend): no hace
+  falta el backend ni ngrok.
+- Los proyectos 8 y 9 son pruebas del autor.
+
+## Tareas por equipo (T1 a T8, el plan del 19 de octubre que no se hizo), desde la base
 
 ```powershell
 uv run python tests/usabilidad/tareas.py --desde 2026-10-19 --fin-sesion "2026-10-19 12:00" --salida informe-tareas.md

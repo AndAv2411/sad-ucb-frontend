@@ -112,6 +112,17 @@ describe('MuestreoConfiguracion · sorteo aleatorio simple', () => {
     expect(w.find('[data-testid="pueden-salir"]').text()).toContain('Pueden salir 162')
   })
 
+  /** Piloto, 2026-10-23: la ayuda dice qué es la semilla, no solo para qué sirve. */
+  it('la ayuda de la semilla explica qué es', () => {
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
+    const ayuda = w.find('[data-testid="ayuda-semilla"]').text()
+    expect(ayuda).toContain('Número que fija el sorteo')
+    // Cómo se llena: a mano, con «Generar» o vacía (la genera el sistema al sortear).
+    expect(ayuda).toContain('cualquier número entero')
+    expect(ayuda).toContain('«Generar»')
+    expect(ayuda).toContain('se genera al sortear')
+  })
+
   it('"Generar" pone una semilla entera', async () => {
     const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
     await w.find('[data-testid="generar-semilla"]').trigger('click')

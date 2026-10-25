@@ -251,3 +251,38 @@ describe('MuestreoPoblacion · carga a medio hacer', () => {
     expect(montar().find('[data-testid="carga-retomada"]').exists()).toBe(false)
   })
 })
+
+/** Piloto, 2026-10-25: con la cabecera de la guía, las columnas vienen sugeridas y se avisa que hay que revisarlas. */
+describe('MuestreoPoblacion · columnas sugeridas por la cabecera', () => {
+  type VmMapeo = { mapeo: Record<'filaCabecera' | 'colNumeroFila' | 'colCodigo' | 'colCliente' | 'colSaldo', number | null> }
+
+  it('las sugiere y avisa que se revisen', async () => {
+    vistaPreviaMock.mockResolvedValue({
+      ...tanda(1, 2, 3),
+      filas: [
+        { numeroFilaExcel: 1, celdas: ['N°', 'Fecha', 'Código', 'Cliente', 'Saldo (Bs)'] },
+        { numeroFilaExcel: 2, celdas: ['1', '03/03/2026', 'F-1001', 'Colegio San Andrés', '7508,10'] },
+      ],
+    })
+    const w = montar()
+    await elegirArchivo(w, 'poblacion-ventas.xlsx')
+    const m = (w.vm as unknown as VmMapeo).mapeo
+    expect(m).toMatchObject({ filaCabecera: 1, colNumeroFila: 0, colCodigo: 2, colCliente: 3, colSaldo: 4 })
+    expect(w.find('[data-testid="columnas-sugeridas"]').text()).toContain('Se sugirieron 4 columnas')
+  })
+
+  it('sin títulos reconocibles no sugiere nada ni avisa', async () => {
+    vistaPreviaMock.mockResolvedValue({
+      ...tanda(1, 2, 3),
+      filas: [
+        { numeroFilaExcel: 1, celdas: ['Campo A', 'Campo B', 'Campo C'] },
+        { numeroFilaExcel: 2, celdas: ['x', 'y', '100,00'] },
+      ],
+    })
+    const w = montar()
+    await elegirArchivo(w, 'cartera.xlsx')
+    const m = (w.vm as unknown as VmMapeo).mapeo
+    expect([m.colNumeroFila, m.colCodigo, m.colCliente, m.colSaldo]).toEqual([null, null, null, null])
+    expect(w.find('[data-testid="columnas-sugeridas"]').exists()).toBe(false)
+  })
+})

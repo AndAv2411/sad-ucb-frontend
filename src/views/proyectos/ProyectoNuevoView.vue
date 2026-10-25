@@ -44,7 +44,9 @@ const form = reactive({
   moneda: 'BOB' as Moneda,
   // Preseleccionado al semestre en curso: es el que se va a usar casi siempre.
   periodo: periodoActual(),
-  rolCreador: null as RolProyecto | null,
+  // Socio de entrada (piloto, 2026-10-25): quien trabaja solo necesita aprobar, y una participante que eligió
+  // supervisor no pudo terminar. Se cambia si el encargo lo pide.
+  rolCreador: 'SOCIO' as RolProyecto | null,
 })
 
 const errores = ref<Record<string, string>>({})
@@ -74,6 +76,14 @@ function agregarInvitacion(datos: InvitacionPendiente) {
 function quitarInvitacion(indice: number) {
   invitaciones.value.splice(indice, 1)
 }
+
+/**
+ * Nadie del equipo, ni quien crea ni los invitados, es socio: nadie podría aprobar. La página del proyecto lo avisa
+ * también, pero ya creado; acá se ve mientras todavía se puede elegir.
+ */
+const sinSocio = computed(
+  () => form.rolCreador != null && ![form.rolCreador, ...invitaciones.value.map((i) => i.rol)].includes('SOCIO'),
+)
 
 // --- Envío ----------------------------------------------------------------
 
@@ -293,6 +303,10 @@ const topes = computed(() => topesDeRango(form.fechaInicio, form.fechaFin))
               </Select>
               <Message v-if="errores.rolCreador" severity="error" size="small" variant="simple">
                 {{ errores.rolCreador }}
+              </Message>
+              <Message v-else-if="sinSocio" severity="warn" size="small" data-testid="aviso-sin-socio">
+                Sin un socio en el equipo nadie podrá aprobar las sub-fases: elige «Socio» o invita a alguien con ese
+                rol.
               </Message>
               <p v-else class="text-xs texto-secundario">
                 El rol es por proyecto: puedes tener uno distinto en cada encargo.

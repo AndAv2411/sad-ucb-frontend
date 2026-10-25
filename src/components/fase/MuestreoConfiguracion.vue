@@ -295,8 +295,11 @@ const claseAyuda = 'text-xs texto-secundario'
               />
             </div>
             <Message v-if="errores.semilla" severity="error" size="small" variant="simple">{{ errores.semilla }}</Message>
-            <p v-else :class="claseAyuda">
-              Para reproducir una muestra anterior, escribe la semilla que se usó entonces.
+            <!-- Piloto, 2026-10-23: una participante no entendió qué es la semilla; la ayuda decía solo para qué sirve. -->
+            <p v-else :class="claseAyuda" data-testid="ayuda-semilla">
+              Número que fija el sorteo: con la misma semilla y los mismos datos sale siempre la misma muestra, así
+              cualquiera puede repetirla. Puedes escribir cualquier número entero o pulsar «Generar» para que el sistema
+              elija uno al azar; si lo dejas vacío, se genera al sortear.
             </p>
           </div>
 

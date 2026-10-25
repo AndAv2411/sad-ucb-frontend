@@ -193,22 +193,27 @@ async function ejecutarPreparar() {
 
 // --- Retirar de revisión ---------------------------------------------------
 
+/**
+ * Preparada no bloquea: el contenido se bloquea al revisar. Solo la 5.2 se bloquea al preparar (el MPA, `lib/mpa`).
+ * En el piloto (2026-10-23), dos participantes prepararon y enseguida retiraron, como si preparar no dejara editar.
+ */
+const editablePreparada = computed(() => props.fase.codigo !== '5.2')
+
 function onRetirar() {
   const destino = estadoAlRetirar(props.fase)
   const vuelve =
-    destino === 'OBSERVADO'
-      ? 'Vuelve a "Observada", con la observación a la vista,'
-      : 'Vuelve a "En proceso"'
+    destino === 'OBSERVADO' ? 'Vuelve a "Observada", con la observación a la vista,' : 'Vuelve a "En proceso"'
   confirm.require({
     header: 'Retirar de revisión',
-    message: `${vuelve} y se puede seguir editando. Se avisará a los revisores de que ya no está esperando su revisión.`,
+    // Antes decía «y se puede seguir editando», como si preparada no se pudiera: sí se puede (2026-10-25).
+    message: `${vuelve} y deja de esperar la revisión. Se avisará a los revisores.`,
     icon: 'pi pi-undo',
     acceptProps: { label: 'Retirar de revisión' },
     rejectProps: { label: 'Cancelar', text: true, severity: 'secondary' },
     accept: async () => {
       try {
         await retirar.mutateAsync()
-        toastExito('Se puede seguir editando.', 'Retirada de revisión')
+        toastExito('Ya no espera la revisión.', 'Retirada de revisión')
       } catch (e) {
         // El caso típico es que un revisor la revisó u observó justo antes: el 409 lo explica.
         mostrarError(e)
@@ -526,9 +531,21 @@ function etiquetaVueltaAtras(h: FaseHistorial): string | null {
         :closable="false"
       >
         Esperando la revisión de un gerente, un supervisor o el socio.
+        <template v-if="editablePreparada">Mientras tanto, puedes seguir editándola.</template>
         <template v-if="puedeRetirarAhora">
           Si la marcaste por error, puedes retirarla de revisión.
         </template>
+      </Message>
+
+      <!-- Quien puede revisar también la ve preparada: sin esto, retiraban para poder seguir editando (piloto). -->
+      <Message
+        v-else-if="estado === 'PREPARADO' && editablePreparada"
+        severity="info"
+        class="mt-4"
+        :closable="false"
+        data-testid="preparada-editable"
+      >
+        Preparada: puedes seguir editándola mientras nadie la revise; el contenido se bloquea al marcarla Revisado.
       </Message>
     </template>
   </Card>

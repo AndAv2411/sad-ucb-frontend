@@ -24,6 +24,7 @@ import {
   avisoSaldosIlegibles,
   columnaParaApi,
   columnasDeLaPoblacion,
+  columnasProbables,
   etiquetaColumna,
   filaCabeceraProbable,
   filaHeaderDesdeCabecera,
@@ -73,6 +74,8 @@ import { LOCALE_NUMEROS, formatearMonto } from '@/lib/formato'
  * larga en pantalla.
  */
 const props = defineProps<{ faseId: number; muestreoId: number; bloqueado?: boolean }>()
+/** «Siguiente: sortear la muestra»: el panel cambia de paso (piloto, 2026-10-25: dos importaron y no sortearon). */
+const emit = defineEmits<{ irAlSorteo: [] }>()
 
 const soloLectura = computed(() => props.bloqueado === true)
 
@@ -390,12 +393,22 @@ async function previsualizar(indice: number | null) {
   filas.value = vista.filas
   hastaFila.value = vista.hastaFila
   totalFilas.value = vista.totalFilas
-  mapeo.colNumeroFila = null
-  mapeo.colCodigo = null
-  mapeo.colCliente = null
-  mapeo.colSaldo = null
   // Suposición razonable y editable (`lib/muestreo`): una fila de títulos seguida de datos con números.
   mapeo.filaCabecera = filaCabeceraProbable(filas.value)
+  sugerirColumnas()
+}
+
+/** Cuántas columnas se sugirieron por la cabecera: se avisa para que se revisen antes de importar. */
+const sugeridas = ref(0)
+
+/** Las columnas, sugeridas por el texto de la cabecera elegida (piloto, 2026-10-25). Las que no se reconocen, vacías. */
+function sugerirColumnas() {
+  const s = columnasProbables(cabecera.value)
+  mapeo.colNumeroFila = s.colNumeroFila ?? null
+  mapeo.colCodigo = s.colCodigo ?? null
+  mapeo.colCliente = s.colCliente ?? null
+  mapeo.colSaldo = s.colSaldo ?? null
+  sugeridas.value = Object.keys(s).length
 }
 
 /** La tanda siguiente, agregada: el desplegable de la cabecera sigue ofreciendo las de antes. */
@@ -762,6 +775,7 @@ const claseLabel = 'etiqueta-campo'
             option-label="etiqueta"
             option-value="valor"
             fluid
+            @change="sugerirColumnas"
           />
           <p class="text-xs texto-secundario">
             Los datos empiezan en la fila siguiente.
@@ -774,6 +788,17 @@ const claseLabel = 'etiqueta-campo'
           <InputText id="nombrePoblacion" v-model="nombrePoblacion" fluid :invalid="!!errorNombre" />
           <Message v-if="errorNombre" severity="error" size="small" variant="simple">{{ errorNombre }}</Message>
         </div>
+
+        <Message
+          v-if="sugeridas"
+          severity="info"
+          size="small"
+          class="sm:col-span-2"
+          data-testid="columnas-sugeridas"
+        >
+          {{ sugeridas === 1 ? 'Se sugirió una columna' : `Se sugirieron ${sugeridas} columnas` }} por el texto de la
+          cabecera: revísalas antes de importar.
+        </Message>
 
         <div v-for="campo in CAMPOS_COLUMNA" :key="campo.clave" class="flex flex-col gap-1.5">
           <label :for="campo.clave" :class="claseLabel">{{ campo.etiqueta }}</label>
@@ -845,6 +870,25 @@ const claseLabel = 'etiqueta-campo'
         Señalan, no marcan: marcar una partida específica es decisión del auditor.
       </p>
     </section>
+
+    <!-- El siguiente paso, a la vista: después de importar, la pantalla sigue en «Población». -->
+    <div
+      v-if="hayPoblacion && !filas.length && !soloLectura"
+      class="flex flex-wrap items-center justify-end gap-3"
+      data-testid="siguiente-sorteo"
+    >
+      <span class="text-sm texto-secundario">
+        Cuando termines de revisar la población y de marcar las partidas específicas, sigue con el sorteo.
+      </span>
+      <Button
+        label="Siguiente: sortear la muestra"
+        icon="pi pi-arrow-right"
+        icon-pos="right"
+        size="small"
+        data-testid="ir-al-sorteo"
+        @click="emit('irAlSorteo')"
+      />
+    </div>
 
     <!-- ---------- Población cargada + partidas específicas ---------- -->
     <section v-if="hayPoblacion" class="flex flex-col gap-3">

@@ -59,6 +59,49 @@ export function letraColumna(indice: number): string {
   return salida
 }
 
+/** Sin tildes ni mayúsculas, y sin los signos con que se abrevia el número («N°», «Nº», «Nro.», «#»). */
+function normalizarTitulo(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[°º#.:()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Palabras que delatan cada campo en la cabecera. El número de registro tiene que ser el título entero. */
+const PISTAS: Record<keyof MapeoColumnas, (t: string) => boolean> = {
+  colSaldo: (t) => /\b(saldo|importe|monto|valor|total|precio)\b/.test(t),
+  colNumeroFila: (t) => /^(n|no|nro|num|numero|item|reg|registro|correlativo)?$/.test(t),
+  colCodigo: (t) => /\b(codigo|cod|factura|comprobante|documento|referencia|id)\b/.test(t),
+  colCliente: (t) =>
+    /\b(cliente|proveedor|descripcion|nombre|detalle|articulo|razon social|concepto|glosa|producto|deudor)\b/.test(t),
+}
+
+/**
+ * Las columnas que parece tener el Excel según el texto de su cabecera. Solo es una sugerencia: la persona la confirma
+ * o la corrige antes de importar. En el piloto (2026-10-23), con las cuatro columnas en «Elegir», dos de siete
+ * participantes importaron y no llegaron a sortear. Cada columna va a un solo campo; el importe se busca primero y el
+ * número de registro antes que el código, para que «N° de factura» quede como código y no como número.
+ */
+export function columnasProbables(cabecera?: FilaPreview): Partial<MapeoColumnas> {
+  if (!cabecera) return {}
+  const titulos = cabecera.celdas.map((c) => normalizarTitulo(c ?? ''))
+  const usadas = new Set<number>()
+  const sugeridas: Partial<MapeoColumnas> = {}
+  for (const campo of ['colSaldo', 'colNumeroFila', 'colCodigo', 'colCliente'] as const) {
+    const i = titulos.findIndex(
+      (t, j) => !usadas.has(j) && cabecera.celdas[j]?.trim() && PISTAS[campo](t),
+    )
+    if (i >= 0) {
+      sugeridas[campo] = i
+      usadas.add(i)
+    }
+  }
+  return sugeridas
+}
+
 /**
  * Por qué no se puede importar con este mapeo, o `null`. Cada desplegable tiene que tener una
  * elección (aunque sea "no tiene"), al menos una columna tiene que ser real, y dos campos no pueden

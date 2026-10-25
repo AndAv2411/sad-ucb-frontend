@@ -8,6 +8,7 @@ import {
   SEMILLA_MAXIMA,
   SIN_COLUMNA,
   columnaParaApi,
+  columnasProbables,
   etiquetaColumna,
   filaHeaderDesdeCabecera,
   letraColumna,
@@ -220,5 +221,39 @@ describe('avisoSaldosIlegibles', () => {
   it('con muchas, las diez primeras y cuántas más', () => {
     const muchas = Array.from({ length: 13 }, (_, i) => ({ fila: i + 2, valor: 'N/A' }))
     expect(avisoSaldosIlegibles(muchas)).toMatch(/^Las filas 2 \(«N\/A»\), .* 11 \(«N\/A»\) y 3 más tenían/)
+  })
+})
+
+/** Piloto, 2026-10-25: las columnas se sugieren por la cabecera; antes aparecían las cuatro en «Elegir». */
+describe('columnasProbables', () => {
+  const cab = (...celdas: string[]) => ({ numeroFilaExcel: 1, celdas })
+
+  it('reconoce las cuatro de la población de la guía', () => {
+    expect(columnasProbables(cab('N°', 'Fecha', 'Código', 'Cliente', 'Saldo (Bs)'))).toEqual({
+      colNumeroFila: 0,
+      colCodigo: 2,
+      colCliente: 3,
+      colSaldo: 4,
+    })
+  })
+
+  it('con otros nombres habituales y sin tildes ni mayúsculas', () => {
+    expect(columnasProbables(cab('Nro.', 'Nº de factura', 'Descripcion', 'IMPORTE'))).toEqual({
+      colNumeroFila: 0,
+      colCodigo: 1,
+      colCliente: 2,
+      colSaldo: 3,
+    })
+  })
+
+  it('«N° de factura» es el código, no el número de registro', () => {
+    expect(columnasProbables(cab('N° de factura', 'Proveedor', 'Monto'))).toEqual({ colCodigo: 0, colCliente: 1, colSaldo: 2 })
+  })
+
+  it('cada columna va a un solo campo, y lo que no reconoce queda sin sugerir', () => {
+    // «Total factura» es el importe; no vuelve a usarse como código.
+    expect(columnasProbables(cab('Total factura', 'Fecha', 'Observaciones'))).toEqual({ colSaldo: 0 })
+    expect(columnasProbables(cab('A', 'B', 'C'))).toEqual({})
+    expect(columnasProbables(undefined)).toEqual({})
   })
 })

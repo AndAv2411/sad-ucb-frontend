@@ -228,3 +228,35 @@ describe('EncabezadoFase · firmas bloqueadas por el contenido', () => {
     expect(w.find('[data-testid="bloqueo-firma"]').text()).toContain('no se puede aprobar')
   })
 })
+
+/**
+ * Piloto, 2026-10-23: dos participantes marcaron Preparado y enseguida retiraron la sub-fase de revisión, como si
+ * preparada no se pudiera editar. Sí se puede (el contenido se bloquea al revisar), salvo la 5.2, donde preparar
+ * bloquea el MPA.
+ */
+describe('EncabezadoFase · preparada sigue siendo editable', () => {
+  it('quien puede revisar ve que puede seguir editándola', () => {
+    const w = montar(PREPARADA, 'SOCIO')
+    expect(w.find('[data-testid="preparada-editable"]').text()).toContain('puedes seguir editándola')
+  })
+
+  it('quien no revisa lo ve junto al «esperando la revisión»', () => {
+    const w = montar(PREPARADA, 'SENIOR')
+    expect(w.text()).toContain('Esperando la revisión')
+    expect(w.text()).toContain('Mientras tanto, puedes seguir editándola.')
+  })
+
+  it('en la 5.2 no lo dice: preparar bloquea el MPA', () => {
+    const mpa = fase({ ...PREPARADA, codigo: '5.2' })
+    expect(montar(mpa, 'SOCIO').find('[data-testid="preparada-editable"]').exists()).toBe(false)
+    expect(montar(mpa, 'SENIOR').text()).not.toContain('puedes seguir editándola')
+  })
+
+  it('retirar de revisión no da a entender que hace falta para editar', async () => {
+    const w = montar(PREPARADA, 'SOCIO')
+    await boton(w, 'Retirar de revisión')!.trigger('click')
+    const mensaje = confirmar.mock.calls[0]![0].message
+    expect(mensaje).toContain('deja de esperar la revisión')
+    expect(mensaje).not.toContain('seguir editando')
+  })
+})

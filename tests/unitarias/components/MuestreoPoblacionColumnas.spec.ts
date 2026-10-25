@@ -83,6 +83,18 @@ describe('MuestreoPoblacion · columnas del Excel', () => {
     expect(w.find('[data-testid="total-poblacion"]').text()).toContain('Total de «Valor total»')
   })
 
+  // Piloto, 2026-10-25: dos participantes importaron y no llegaron a sortear; el siguiente paso queda a la vista.
+  it('con la población cargada ofrece seguir al sorteo; firmada, no', async () => {
+    poblacion.value = inventario(true)
+    const w = await montar()
+    await w.find('[data-testid="ir-al-sorteo"]').trigger('click')
+    expect(w.emitted('irAlSorteo')).toHaveLength(1)
+
+    const firmada = mount(MuestreoPoblacion, { props: { faseId: 1, muestreoId: 7, bloqueado: true } })
+    await flushPromises()
+    expect(firmada.find('[data-testid="ir-al-sorteo"]').exists()).toBe(false)
+  })
+
   // Un muestreo de atributos (sin importe): un «Saldo total: 0,00» diría algo que el Excel no dice.
   it('sin columna de importe no muestra un total', async () => {
     poblacion.value = inventario(false)

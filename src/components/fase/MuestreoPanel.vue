@@ -260,6 +260,7 @@ function onBorrar() {
             :fase-id="faseId"
             :muestreo-id="seleccionadoId"
             :bloqueado="bloqueado"
+            @ir-al-sorteo="paso = 1"
           />
           <MuestreoConfiguracion
             v-else-if="paso === 1"

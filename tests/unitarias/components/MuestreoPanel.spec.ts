@@ -85,6 +85,16 @@ describe('MuestreoPanel · cambiar de paso', () => {
     expect(w.find('[data-test="paso-configuracion"]').exists()).toBe(true)
   })
 
+  /** Piloto, 2026-10-25: «Siguiente: sortear la muestra», desde la población, lleva al sorteo. */
+  it('el botón de la población para seguir lleva al paso del sorteo', async () => {
+    const w = montar()
+    w.findComponent({ name: 'MuestreoPoblacion' }).vm.$emit('irAlSorteo')
+    await nextTick()
+    await nextTick()
+    expect(w.find('[data-test="paso-configuracion"]').exists()).toBe(true)
+    expect(pasoMarcado(w)).toBe(1)
+  })
+
   /** El caso que se perdía en silencio. */
   it('con cambios pendientes pregunta antes de cambiar', async () => {
     hayCambios.mockReturnValue(true)
