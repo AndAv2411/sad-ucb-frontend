@@ -11,6 +11,12 @@ import { mount } from '@vue/test-utils'
  */
 const riesgos = vi.hoisted(() => ({ lista: [] as unknown[] }))
 
+vi.mock('@/composables/useConsultasIa', async () => {
+  const { ref } = await import('vue')
+  return {
+    useUsoConsultasIa: () => ({ uso: ref(undefined), agotadas: ref(false), refrescar: () => undefined }),
+  }
+})
 vi.mock('@/composables/useCiclos', () => ({
   useCiclos: () => ({ data: ref([{ id: 5, nombre: 'Ventas' }]) }),
 }))

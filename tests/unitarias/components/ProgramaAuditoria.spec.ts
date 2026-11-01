@@ -15,6 +15,12 @@ const riesgos = ref<{ id: number; descripcion: string }[]>([])
 const crear = vi.fn<(body: ProcedimientoCreate) => Promise<unknown>>()
 const sugerir = vi.fn<() => Promise<SugerenciasProcedimiento>>()
 
+vi.mock('@/composables/useConsultasIa', async () => {
+  const { ref } = await import('vue')
+  return {
+    useUsoConsultasIa: () => ({ uso: ref(undefined), agotadas: ref(false), refrescar: () => undefined }),
+  }
+})
 vi.mock('@/composables/useProgramaAuditoria', () => ({
   useProcedimientos: () => ({
     data: procedimientos,

@@ -10,6 +10,8 @@ import type { RiesgoCreate, SugerenciasRiesgo } from '@/api/riesgos'
  * se edita antes de aceptarla o se descarta; y la pantalla dice qué leyó la IA y qué no, para que una
  * sugerencia floja se pueda distinguir de un contexto pobre.
  */
+const refrescarUso = vi.fn<() => void>()
+const agotadas = ref(false)
 const sugerir = vi.fn<() => Promise<SugerenciasRiesgo>>()
 const crear = vi.fn<(body: RiesgoCreate) => Promise<unknown>>()
 
@@ -17,6 +19,9 @@ vi.mock('@/composables/useRiesgos', () => ({
   useCrearRiesgo: () => ({ mutateAsync: crear, isPending: ref(false) }),
 }))
 vi.mock('@/api/riesgos', () => ({ sugerirRiesgos: () => sugerir() }))
+vi.mock('@/composables/useConsultasIa', () => ({
+  useUsoConsultasIa: () => ({ uso: ref(undefined), agotadas, refrescar: refrescarUso }),
+}))
 vi.mock('@/lib/toast', () => ({ toastExito: vi.fn<() => void>() }))
 
 const SugerenciasRiesgoIa = (await import('@/components/fase/SugerenciasRiesgoIa.vue')).default
@@ -87,6 +92,8 @@ beforeEach(() => {
   // El estado de las consultas vive fuera del componente: sin esto, un test vería el resultado del anterior.
   limpiarConsultasIa()
   document.body.innerHTML = ''
+  agotadas.value = false
+  refrescarUso.mockReset()
   sugerir.mockReset()
   crear.mockReset()
   crear.mockResolvedValue({})
@@ -330,5 +337,17 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
     await click($('[data-testid="reconsultar"]'))
     expect(sugerir).toHaveBeenCalledTimes(2)
     expect($$('[data-testid="sugerencia"]')).toHaveLength(1)
+  })
+
+  it('al terminar una consulta actualiza las que le quedan al proyecto', async () => {
+    await abrir()
+    expect(refrescarUso).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin consultas disponibles no deja volver a consultar', async () => {
+    await abrir()
+    agotadas.value = true
+    await nextTick()
+    expect(($('[data-testid="reconsultar"]') as HTMLButtonElement).disabled).toBe(true)
   })
 })

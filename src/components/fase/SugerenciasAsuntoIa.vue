@@ -5,7 +5,9 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import EsperaIa from '@/components/fase/EsperaIa.vue'
+import UsoConsultasIa from '@/components/fase/UsoConsultasIa.vue'
 import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
+import { useUsoConsultasIa } from '@/composables/useConsultasIa'
 import { useCrearAsuntoClave } from '@/composables/useAsuntosClave'
 import {
   claveConsulta,
@@ -38,6 +40,7 @@ const crear = useCrearAsuntoClave(() => props.faseId)
 const clave = computed(() => claveConsulta('asuntos', props.faseId))
 const consulta = computed(() => consultaIa<SugerenciasAsunto>(clave.value))
 const consultando = computed(() => consulta.value.consultando)
+const { uso, agotadas, refrescar } = useUsoConsultasIa(() => props.faseId)
 const resultado = computed(() => consulta.value.resultado)
 /** El error de aceptar una sugerencia; el de la consulta lo guarda la propia consulta. */
 const errorAccion = ref('')
@@ -95,7 +98,7 @@ onBeforeUnmount(pararReloj)
 function consultar() {
   errorAccion.value = ''
   justificando.value = null
-  void consultarIa(clave.value, () => sugerirAsuntosClave(props.faseId))
+  void consultarIa(clave.value, () => sugerirAsuntosClave(props.faseId)).finally(refrescar)
 }
 
 // La primera vez que se abre, consulta sola: para eso se apretó el botón.
@@ -155,6 +158,7 @@ defineExpose({ marcarAceptada })
         La IA sugiere; tú decides. Nada se guarda hasta que aceptes una sugerencia y expliques por qué, y lo que
         aceptes queda marcado como «IA» en los asuntos clave.
       </Message>
+      <UsoConsultasIa v-if="!error" :uso="uso" />
 
       <EsperaIa
         v-if="consultando"
@@ -170,7 +174,14 @@ defineExpose({ marcarAceptada })
           <span class="block mt-1">Puedes seguir escribiendo los asuntos clave a mano.</span>
         </Message>
         <div>
-          <Button label="Reintentar" icon="pi pi-refresh" size="small" outlined @click="consultar" />
+          <Button
+            label="Reintentar"
+            icon="pi pi-refresh"
+            size="small"
+            outlined
+            :disabled="agotadas"
+            @click="consultar"
+          />
         </div>
       </template>
 
@@ -304,6 +315,7 @@ defineExpose({ marcarAceptada })
         size="small"
         text
         severity="secondary"
+        :disabled="agotadas"
         data-testid="reconsultar"
         @click="consultar"
       />

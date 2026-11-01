@@ -5,7 +5,9 @@ import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import EsperaIa from '@/components/fase/EsperaIa.vue'
+import UsoConsultasIa from '@/components/fase/UsoConsultasIa.vue'
 import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
+import { useUsoConsultasIa } from '@/composables/useConsultasIa'
 import { useCrearRiesgo } from '@/composables/useRiesgos'
 import { sugerirRiesgos } from '@/api/riesgos'
 import {
@@ -49,6 +51,7 @@ const crear = useCrearRiesgo(() => props.faseId)
 const clave = computed(() => claveConsulta('riesgos', props.faseId))
 const consulta = computed(() => consultaIa<SugerenciasRiesgo>(clave.value))
 const consultando = computed(() => consulta.value.consultando)
+const { uso, agotadas, refrescar } = useUsoConsultasIa(() => props.faseId)
 const resultado = computed(() => consulta.value.resultado)
 /** El error de aceptar una sugerencia; el de la consulta lo guarda la propia consulta. */
 const errorAccion = ref('')
@@ -111,7 +114,7 @@ onBeforeUnmount(pararReloj)
 function consultar() {
   errorAccion.value = ''
   justificando.value = null
-  void consultarIa(clave.value, () => sugerirRiesgos(props.faseId))
+  void consultarIa(clave.value, () => sugerirRiesgos(props.faseId)).finally(refrescar)
 }
 
 // La primera vez que se abre, consulta sola: para eso se apretó el botón.
@@ -186,6 +189,7 @@ function puntuacion(s: SugerenciaRiesgo) {
         La IA sugiere; tú decides. Nada se guarda hasta que aceptes una sugerencia, y lo que aceptes
         queda marcado como «IA» en la matriz.
       </Message>
+      <UsoConsultasIa v-if="!error" :uso="uso" />
 
       <EsperaIa
         v-if="consultando"
@@ -201,7 +205,14 @@ function puntuacion(s: SugerenciaRiesgo) {
           <span class="block mt-1">Puedes seguir registrando los riesgos a mano.</span>
         </Message>
         <div>
-          <Button label="Reintentar" icon="pi pi-refresh" size="small" outlined @click="consultar" />
+          <Button
+            label="Reintentar"
+            icon="pi pi-refresh"
+            size="small"
+            outlined
+            :disabled="agotadas"
+            @click="consultar"
+          />
         </div>
       </template>
 
@@ -381,6 +392,7 @@ function puntuacion(s: SugerenciaRiesgo) {
         size="small"
         text
         severity="secondary"
+        :disabled="agotadas"
         data-testid="reconsultar"
         @click="consultar"
       />

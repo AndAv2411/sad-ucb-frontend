@@ -102,6 +102,17 @@ export function prepararFase(faseId: number) {
  * Vuelve a `OBSERVADO` si venía de una observación, o a "Por iniciar" si no
  * (ver `estadoAlRetirar`). 409 desde cualquier otro estado, incluido `APROBADO`.
  */
+/** Consultas a la IA del proyecto de una sub-fase. `limite` 0: sin límite. */
+export interface UsoConsultasIa {
+  usadas: number
+  limite: number
+  restantes: number
+}
+
+export function getUsoConsultasIa(faseId: number) {
+  return http.get<UsoConsultasIa>(`/fases/${faseId}/consultas-ia`).then((r) => r.data)
+}
+
 export function retirarFase(faseId: number) {
   return http.post<Fase>(`/fases/${faseId}/retirar`).then((r) => r.data)
 }

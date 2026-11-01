@@ -12,6 +12,12 @@ const asuntos = ref<AsuntoClave[]>([])
 const crear = vi.fn<(body: AsuntoClaveAlta) => Promise<unknown>>()
 const actualizar = vi.fn<(v: { id: number; body: AsuntoClaveCampos & { version: string } }) => Promise<unknown>>()
 
+vi.mock('@/composables/useConsultasIa', async () => {
+  const { ref } = await import('vue')
+  return {
+    useUsoConsultasIa: () => ({ uso: ref(undefined), agotadas: ref(false), refrescar: () => undefined }),
+  }
+})
 vi.mock('@/composables/useAsuntosClave', () => ({
   useAsuntosClave: () => ({
     data: asuntos,

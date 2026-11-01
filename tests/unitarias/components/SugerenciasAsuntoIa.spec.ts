@@ -10,6 +10,8 @@ import type { AsuntoClaveAlta, SugerenciasAsunto } from '@/api/asuntosClave'
  * su fuente y su porqué; aceptarla pide la justificación y la manda con su procedencia; y el 409 de un proyecto sin
  * datos se lee tal cual.
  */
+const refrescarUso = vi.fn<() => void>()
+const agotadas = ref(false)
 const sugerir = vi.fn<() => Promise<SugerenciasAsunto>>()
 const crear = vi.fn<(body: AsuntoClaveAlta) => Promise<unknown>>()
 
@@ -17,6 +19,9 @@ vi.mock('@/composables/useAsuntosClave', () => ({
   useCrearAsuntoClave: () => ({ mutateAsync: crear, isPending: ref(false) }),
 }))
 vi.mock('@/api/asuntosClave', () => ({ sugerirAsuntosClave: () => sugerir() }))
+vi.mock('@/composables/useConsultasIa', () => ({
+  useUsoConsultasIa: () => ({ uso: ref(undefined), agotadas, refrescar: refrescarUso }),
+}))
 vi.mock('@/lib/toast', () => ({ toastExito: vi.fn<() => void>() }))
 
 const SugerenciasAsuntoIa = (await import('@/components/fase/SugerenciasAsuntoIa.vue')).default
@@ -77,6 +82,8 @@ async function escribir(texto: string) {
 beforeEach(() => {
   limpiarConsultasIa()
   document.body.innerHTML = ''
+  agotadas.value = false
+  refrescarUso.mockReset()
   sugerir.mockReset()
   crear.mockReset()
   crear.mockResolvedValue({})
@@ -155,5 +162,17 @@ describe('SugerenciasAsuntoIa', { timeout: 20_000 }, () => {
     )
     expect($('[data-testid="error-consulta"]')?.textContent).toContain('todavía no tiene datos del proyecto')
     expect($('[data-testid="error-consulta"]')?.textContent).toContain('a mano')
+  })
+
+  it('al terminar una consulta actualiza las que le quedan al proyecto', async () => {
+    await abrir()
+    expect(refrescarUso).toHaveBeenCalledTimes(1)
+  })
+
+  it('sin consultas disponibles no deja volver a consultar', async () => {
+    await abrir()
+    agotadas.value = true
+    await nextTick()
+    expect(($('[data-testid="reconsultar"]') as HTMLButtonElement).disabled).toBe(true)
   })
 })
