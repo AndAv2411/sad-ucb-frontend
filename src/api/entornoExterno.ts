@@ -20,6 +20,8 @@ export interface EntornoExterno {
   marcoNormativo: string | null
   factoresEconomicosActuales: string | null
   objetivosEstrategias: string | null
+  /** V69 (NIA 250): cómo cumple la entidad sus leyes y regulaciones, y el riesgo de incumplirlas. */
+  cumplimientoLeyes?: string | null
   competidores: Competidor[]
   /**
    * Marca de versión para el bloqueo optimista. Es un **timestamp ISO**, no un

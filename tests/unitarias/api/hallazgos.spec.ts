@@ -32,6 +32,8 @@ const campos = {
   causa: null,
   efecto: null,
   recomendacion: null,
+  impacto: 'ALTO' as const,
+  debilidadControlInterno: true,
 }
 
 describe('api/hallazgos', () => {
@@ -57,7 +59,10 @@ describe('api/hallazgos', () => {
     expect(del).toHaveBeenCalledWith('/hallazgos/12')
   })
 
-  /** Los cinco campos se mandan siempre: omitir uno en el PUT lo dejaría sin tocar. Y la versión (V64). */
+  /**
+   * Los cinco campos se mandan siempre: omitir uno en el PUT lo dejaría sin tocar. Y la versión (V64), el impacto y la
+   * marca de debilidad (V67).
+   */
   it('manda los cinco campos aunque estén en null, con la versión', async () => {
     put.mockResolvedValue({ data: {} })
     await actualizarHallazgo(3, { ...campos, version: 'v1' })
@@ -65,7 +70,9 @@ describe('api/hallazgos', () => {
       'causa',
       'condicion',
       'criterio',
+      'debilidadControlInterno',
       'efecto',
+      'impacto',
       'recomendacion',
       'version',
     ])

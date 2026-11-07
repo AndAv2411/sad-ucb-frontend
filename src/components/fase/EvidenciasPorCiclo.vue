@@ -20,6 +20,7 @@ import PreguntasCuestionario from '@/components/fase/PreguntasCuestionario.vue'
 import AgregarDesdeBanco from '@/components/fase/AgregarDesdeBanco.vue'
 import EditorFlujograma from '@/components/fase/EditorFlujograma.vue'
 import RevisionFlujograma from '@/components/fase/RevisionFlujograma.vue'
+import EntendimientoCiclo from '@/components/fase/EntendimientoCiclo.vue'
 import ArchivoItem from '@/components/archivos/ArchivoItem.vue'
 import ZonaSubida from '@/components/archivos/ZonaSubida.vue'
 import {
@@ -570,6 +571,9 @@ const ETIQUETA_ESTADO = computed(() => ({
           >
             {{ c.ciclo.descripcion }}
           </p>
+
+          <!-- La narrativa del proceso y la prueba de recorrido del ciclo (V70, NIA 315), junto a su flujograma. -->
+          <EntendimientoCiclo v-if="!ES_CUESTIONARIO" :fase-id="faseId" :ciclo="c.ciclo" :bloqueado="bloqueado" />
 
           <!-- El flujograma del ciclo se aprueba o se rechaza (V63, P8), como las preguntas de la 3.1. -->
           <RevisionFlujograma

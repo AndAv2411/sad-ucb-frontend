@@ -17,6 +17,10 @@ export interface NaturalezaEntidad {
   actividadPrincipal: string | null
   estructuraPropiedad: string | null
   principalesClientes: string | null
+  /** V69 (NIA 315): los sistemas de información de la entidad y su complejidad. */
+  entornoTi?: string | null
+  /** V69 (NIA 550): las partes relacionadas y sus transacciones con la entidad. */
+  partesRelacionadas?: string | null
   /**
    * Marca de versión para el bloqueo optimista. Es un **timestamp ISO**, no un
    * contador — el backend usa `@Version` sobre `actualizadoEn`.

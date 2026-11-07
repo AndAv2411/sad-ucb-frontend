@@ -39,6 +39,7 @@ const form = reactive({
   marcoNormativo: '',
   factoresEconomicosActuales: '',
   objetivosEstrategias: '',
+  cumplimientoLeyes: '',
   competidores: [] as ConClave<{ razonSocial: string }>[],
 })
 
@@ -69,6 +70,7 @@ watch(
     form.marcoNormativo = datos.marcoNormativo ?? ''
     form.factoresEconomicosActuales = datos.factoresEconomicosActuales ?? ''
     form.objetivosEstrategias = datos.objetivosEstrategias ?? ''
+    form.cumplimientoLeyes = datos.cumplimientoLeyes ?? ''
     form.competidores = conClaves(datos.competidores.map((c) => ({ razonSocial: c.razonSocial })))
     marcarGuardado()
   },
@@ -114,6 +116,7 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     marcoNormativo: resultado.data.marcoNormativo || null,
     factoresEconomicosActuales: resultado.data.factoresEconomicosActuales || null,
     objetivosEstrategias: resultado.data.objetivosEstrategias || null,
+    cumplimientoLeyes: resultado.data.cumplimientoLeyes || null,
     competidores: resultado.data.competidores,
     version: versionCargada.value,
   }
@@ -162,6 +165,7 @@ type ClaveTexto =
   | 'marcoNormativo'
   | 'factoresEconomicosActuales'
   | 'objetivosEstrategias'
+  | 'cumplimientoLeyes'
 
 const CAMPOS = [
   {
@@ -184,6 +188,14 @@ const CAMPOS = [
     icono: 'pi pi-book',
     pareja: true,
     ayuda: 'Las normas con que se preparan y se auditan los estados financieros. Las leyes del sector van en «Marco regulatorio».',
+  },
+  // V69 (NIA 250): junto a los marcos, pero no es lo mismo que el regulatorio: aquel dice qué normas aplican.
+  {
+    id: 'cumplimientoLeyes',
+    etiqueta: 'Cumplimiento de leyes y regulaciones',
+    icono: 'pi pi-verified',
+    pareja: false,
+    ayuda: 'Cómo cumple la entidad las leyes y regulaciones que le aplican, y qué riesgo hay de que las incumpla.',
   },
   {
     id: 'factoresEconomicosActuales',
@@ -243,7 +255,7 @@ function guardarAntesDeMarcar(): Promise<boolean> {
   <Card>
     <template #title><i class="titulo-icono pi pi-globe" aria-hidden="true" />Entorno externo</template>
     <template #content>
-      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="5" con-lista />
+      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="6" con-lista />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 

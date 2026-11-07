@@ -19,6 +19,13 @@ export interface CicloAuditoria {
   nombre: string
   descripcion: string | null
   creadoEn: string
+  /**
+   * El entendimiento del ciclo en la 3.2 (V70, NIA 315): la narrativa del proceso y la prueba de recorrido, con su
+   * versión para editarlos y para revisar el flujograma. Se escriben con `guardarEntendimiento` de `api/flujogramas`.
+   */
+  narrativaProceso?: string | null
+  pruebaRecorrido?: string | null
+  entendimientoVersion?: string | null
 }
 
 export interface CicloAuditoriaCreate {

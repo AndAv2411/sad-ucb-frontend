@@ -1,4 +1,4 @@
-import type { EstadoHallazgo, Hallazgo, HallazgoCampos } from '@/api/hallazgos'
+import type { EstadoHallazgo, Hallazgo, HallazgoCampos, ImpactoHallazgo } from '@/api/hallazgos'
 import type { Evidencia } from '@/api/evidencias'
 import type { FaseResumen } from '@/api/fases'
 import { normalizar } from '@/lib/busquedaRapida'
@@ -42,6 +42,21 @@ export const ESTADO_HALLAZGO: Record<EstadoHallazgo, { texto: string; icono: str
   ACEPTADO: { texto: 'Aceptado', icono: 'pi pi-check-circle', severidad: 'success' },
   RECHAZADO: { texto: 'Rechazado', icono: 'pi pi-times-circle', severidad: 'danger' },
 }
+
+/** El impacto (V67), en palabras y con el color de la escala de riesgos; en el orden en que se ofrece. */
+export const IMPACTO_HALLAZGO: Record<ImpactoHallazgo, { texto: string; severidad: string }> = {
+  BAJO: { texto: 'Impacto bajo', severidad: 'success' },
+  MEDIO: { texto: 'Impacto medio', severidad: 'warn' },
+  ALTO: { texto: 'Impacto alto', severidad: 'danger' },
+}
+
+/** Las opciones del selector de impacto, con «Sin definir» primero: el impacto es opcional. */
+export const OPCIONES_IMPACTO: { valor: ImpactoHallazgo | null; etiqueta: string }[] = [
+  { valor: null, etiqueta: 'Sin definir' },
+  { valor: 'BAJO', etiqueta: 'Bajo' },
+  { valor: 'MEDIO', etiqueta: 'Medio' },
+  { valor: 'ALTO', etiqueta: 'Alto' },
+]
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 

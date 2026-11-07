@@ -37,6 +37,8 @@ const form = reactive({
   actividadPrincipal: '',
   estructuraPropiedad: '',
   principalesClientes: '',
+  entornoTi: '',
+  partesRelacionadas: '',
 })
 
 const errores = ref<Record<string, string>>({})
@@ -63,6 +65,8 @@ watch(
     form.actividadPrincipal = datos.actividadPrincipal ?? ''
     form.estructuraPropiedad = datos.estructuraPropiedad ?? ''
     form.principalesClientes = datos.principalesClientes ?? ''
+    form.entornoTi = datos.entornoTi ?? ''
+    form.partesRelacionadas = datos.partesRelacionadas ?? ''
     marcarGuardado()
   },
   { immediate: true },
@@ -89,6 +93,8 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     actividadPrincipal: resultado.data.actividadPrincipal || null,
     estructuraPropiedad: resultado.data.estructuraPropiedad || null,
     principalesClientes: resultado.data.principalesClientes || null,
+    entornoTi: resultado.data.entornoTi || null,
+    partesRelacionadas: resultado.data.partesRelacionadas || null,
     version: versionCargada.value,
   }
 
@@ -142,6 +148,21 @@ const CAMPOS = [
     pareja: true,
     ayuda: 'Clientes más relevantes y su peso en los ingresos.',
   },
+  // V69 (NIA 315 y 550): opcionales, como los demás; van lado a lado en una pantalla ancha.
+  {
+    id: 'entornoTi',
+    etiqueta: 'Entorno de tecnología de la información',
+    icono: 'pi pi-desktop',
+    pareja: true,
+    ayuda: 'Los sistemas con que la entidad procesa su información contable y qué tan complejos son.',
+  },
+  {
+    id: 'partesRelacionadas',
+    etiqueta: 'Partes relacionadas',
+    icono: 'pi pi-link',
+    pareja: true,
+    ayuda: 'Las personas y empresas vinculadas a la entidad y las transacciones que tiene con ellas.',
+  },
 ] as const
 
 /*
@@ -171,7 +192,7 @@ function guardarAntesDeMarcar(): Promise<boolean> {
   <Card>
     <template #title><i class="titulo-icono pi pi-building" aria-hidden="true" />Naturaleza de la entidad</template>
     <template #content>
-      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="3" />
+      <EsqueletoFormulario v-if="query.isPending.value || cargandoMarcas" :campos="5" />
 
       <ErrorDeCarga v-else-if="query.isError.value" :consulta="query" mensaje="No se pudo cargar el contenido de la fase." />
 

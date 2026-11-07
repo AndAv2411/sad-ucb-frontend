@@ -4,6 +4,7 @@ import {
   MAX_PUNTO_REFERENCIA,
   maximo,
   MAX_SALDO_ESPECIFICO,
+  MAX_TEXTO_LARGO,
 } from '@/schemas/limites'
 import {
   motivoDesempenoFueraDeRango,
@@ -68,6 +69,15 @@ export const materialidadSchema = z
       .number({ error: 'Debe ser un número' })
       .gt(0, 'Tiene que ser mayor que cero')
       .nullable(),
+    /** V68 (NIA 320): opcional. */
+    justificacion: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)).default(''),
+    /** V68 (NIA 450): % de la materialidad global, entre 1 % y 5 % (lo mismo que exige el backend). */
+    porcentajeInsignificante: z
+      .number()
+      .min(1, 'Mínimo 1 %')
+      .max(5, 'Máximo 5 %')
+      .nullable()
+      .default(null),
     /**
      * Una fila por cuenta.
      *

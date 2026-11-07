@@ -33,6 +33,8 @@ export const entornoExternoSchema = z.object({
   marcoNormativo: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   factoresEconomicosActuales: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   objetivosEstrategias: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
+  /** V69 (NIA 250). */
+  cumplimientoLeyes: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)).default(''),
   competidores: z.array(competidorSchema),
 })
 

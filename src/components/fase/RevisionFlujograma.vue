@@ -22,7 +22,8 @@ import { MAX_TEXTO_LARGO } from '@/schemas/limites'
  */
 const props = defineProps<{
   faseId: number
-  ciclo: { id: number; nombre: string }
+  /** Con la versión del entendimiento que se tiene a la vista (V70): si cambió, el servidor responde 409. */
+  ciclo: { id: number; nombre: string; entendimientoVersion?: string | null }
   /** Los flujogramas del ciclo que se ven en pantalla. */
   evidenciaIds: number[]
   /** Lo que dice el servidor del ciclo; sin cargar, nada. */
@@ -51,7 +52,11 @@ const firma = computed(() => {
 
 async function onAprobar() {
   try {
-    await revisar.mutateAsync({ cicloId: props.ciclo.id, evidenciaIds: props.evidenciaIds })
+    await revisar.mutateAsync({
+      cicloId: props.ciclo.id,
+      evidenciaIds: props.evidenciaIds,
+      entendimientoVersion: props.ciclo.entendimientoVersion ?? null,
+    })
     toastExito(`Se aprobó el flujograma de ${props.ciclo.nombre}.`)
   } catch (e) {
     mostrarError(e)
@@ -75,7 +80,12 @@ async function confirmarRechazo() {
     return
   }
   try {
-    await revisar.mutateAsync({ cicloId: props.ciclo.id, evidenciaIds: props.evidenciaIds, motivo: texto })
+    await revisar.mutateAsync({
+      cicloId: props.ciclo.id,
+      evidenciaIds: props.evidenciaIds,
+      motivo: texto,
+      entendimientoVersion: props.ciclo.entendimientoVersion ?? null,
+    })
     rechazando.value = false
   } catch (e) {
     mostrarError(e)

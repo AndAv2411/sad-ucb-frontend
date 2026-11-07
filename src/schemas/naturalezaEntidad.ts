@@ -20,6 +20,9 @@ export const naturalezaEntidadSchema = z.object({
   actividadPrincipal: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   estructuraPropiedad: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
   principalesClientes: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)),
+  /** V69 (NIA 315 y 550). */
+  entornoTi: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)).default(''),
+  partesRelacionadas: z.string().trim().max(MAX_TEXTO_LARGO, maximo(MAX_TEXTO_LARGO)).default(''),
 })
 
 export type NaturalezaEntidadForm = z.infer<typeof naturalezaEntidadSchema>

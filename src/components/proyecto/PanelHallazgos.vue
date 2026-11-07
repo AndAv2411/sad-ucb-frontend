@@ -5,6 +5,8 @@ import EsqueletoLista from '@/components/esqueleto/EsqueletoLista.vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
+import Select from 'primevue/select'
+import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import { useConfirm } from 'primevue/useconfirm'
@@ -20,8 +22,16 @@ import { CAMPOS_HALLAZGO, hallazgoSchema, type HallazgoForm } from '@/schemas/ha
 import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFechaHora } from '@/lib/fecha'
-import type { Hallazgo } from '@/api/hallazgos'
-import { completitudDe, ESTADO_HALLAZGO, numerosDeHallazgo, resumenRevision, titularDe } from '@/lib/hallazgos'
+import type { Hallazgo, ImpactoHallazgo } from '@/api/hallazgos'
+import {
+  completitudDe,
+  ESTADO_HALLAZGO,
+  IMPACTO_HALLAZGO,
+  numerosDeHallazgo,
+  OPCIONES_IMPACTO,
+  resumenRevision,
+  titularDe,
+} from '@/lib/hallazgos'
 import { MAX_TEXTO_LARGO } from '@/schemas/limites'
 import { inicialesDe } from '@/lib/notificaciones'
 import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
@@ -95,6 +105,9 @@ const form = reactive<Record<keyof HallazgoForm, string>>({
   efecto: '',
   recomendacion: '',
 })
+/** V67: opcionales; cambiarlos en uno aceptado lo vuelve a pendiente, como el texto. */
+const impacto = ref<ImpactoHallazgo | null>(null)
+const debilidadControlInterno = ref(false)
 
 watch(abierto, (v) => {
   if (!v) return
@@ -102,6 +115,8 @@ watch(abierto, (v) => {
   errores.value = {}
   errorServidor.value = ''
   for (const campo of CAMPOS_HALLAZGO) form[campo.clave] = h?.[campo.clave] ?? ''
+  impacto.value = h?.impacto ?? null
+  debilidadControlInterno.value = h?.debilidadControlInterno ?? false
 })
 
 function abrirAlta() {
@@ -124,10 +139,11 @@ async function guardar() {
     return
   }
 
+  const body = { ...r.data, impacto: impacto.value, debilidadControlInterno: debilidadControlInterno.value }
   try {
     if (enEdicion.value)
-      await actualizar.mutateAsync({ id: enEdicion.value.id, body: { ...r.data, version: enEdicion.value.version } })
-    else await crear.mutateAsync(r.data)
+      await actualizar.mutateAsync({ id: enEdicion.value.id, body: { ...body, version: enEdicion.value.version } })
+    else await crear.mutateAsync(body)
     abierto.value = false
     toastExito(enEdicion.value ? 'Se guardó el hallazgo.' : 'Se agregó el hallazgo.', 'Hallazgos')
   } catch (e) {
@@ -313,6 +329,20 @@ async function confirmarRechazo() {
                 · falta {{ completitudDe(hallazgo).faltan.join(', ').toLocaleLowerCase('es') }}
               </template>
             </span>
+            <!-- V67: el impacto y si es una debilidad de control interno, solo si se indicaron. -->
+            <Tag
+              v-if="hallazgo.impacto"
+              :value="IMPACTO_HALLAZGO[hallazgo.impacto].texto"
+              :severity="IMPACTO_HALLAZGO[hallazgo.impacto].severidad"
+              data-testid="impacto-hallazgo"
+            />
+            <Tag
+              v-if="hallazgo.debilidadControlInterno"
+              value="Debilidad de control interno"
+              icon="pi pi-shield"
+              severity="secondary"
+              data-testid="debilidad-hallazgo"
+            />
           </div>
 
           <dl class="mt-4 grid gap-3 md:grid-cols-2">
@@ -425,6 +455,26 @@ async function confirmarRechazo() {
         <Message v-if="errores[campo.clave]" severity="error" size="small" variant="simple">
           {{ errores[campo.clave] }}
         </Message>
+      </div>
+
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-6">
+        <div class="flex flex-col gap-1.5">
+          <label for="hallazgo-impacto" :class="claseLabel">Impacto</label>
+          <Select
+            v-model="impacto"
+            input-id="hallazgo-impacto"
+            :options="OPCIONES_IMPACTO"
+            option-label="etiqueta"
+            option-value="valor"
+            class="sm:w-48"
+            data-testid="campo-impacto"
+          />
+          <small class="text-xs texto-secundario">Qué tan grave es el efecto del hallazgo en los estados financieros.</small>
+        </div>
+        <div class="flex items-center gap-2 sm:pb-6">
+          <Checkbox v-model="debilidadControlInterno" input-id="hallazgo-debilidad" binary data-testid="campo-debilidad" />
+          <label for="hallazgo-debilidad" class="text-sm">Es una debilidad de control interno</label>
+        </div>
       </div>
 
       <div class="flex justify-end gap-2 pt-1">

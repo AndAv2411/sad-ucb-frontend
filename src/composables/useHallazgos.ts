@@ -10,6 +10,7 @@ import {
   vincularArchivoHallazgo,
   crearHallazgo,
   listarHallazgos,
+  type ClasificacionHallazgo,
   type HallazgoCampos,
 } from '@/api/hallazgos'
 
@@ -28,7 +29,7 @@ export function useHallazgos(proyectoId: MaybeRefOrGetter<number>) {
 export function useCrearHallazgo(proyectoId: MaybeRefOrGetter<number>) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: HallazgoCampos) => crearHallazgo(toValue(proyectoId), body),
+    mutationFn: (body: HallazgoCampos & ClasificacionHallazgo) => crearHallazgo(toValue(proyectoId), body),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: [...CLAVE_HALLAZGOS, toValue(proyectoId)] }),
   })
@@ -37,7 +38,7 @@ export function useCrearHallazgo(proyectoId: MaybeRefOrGetter<number>) {
 export function useActualizarHallazgo(proyectoId: MaybeRefOrGetter<number>) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: HallazgoCampos & { version: string } }) =>
+    mutationFn: ({ id, body }: { id: number; body: HallazgoCampos & ClasificacionHallazgo & { version: string } }) =>
       actualizarHallazgo(id, body),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: [...CLAVE_HALLAZGOS, toValue(proyectoId)] }),

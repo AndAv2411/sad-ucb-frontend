@@ -57,7 +57,8 @@ describe('RevisionFlujograma', () => {
     expect(w.find('[data-testid="estado-flujograma"]').text()).toBe('Pendiente de revisión')
     expect(w.text()).toContain('Espera la revisión')
     await w.find('[data-testid="aprobar-flujograma"]').trigger('click')
-    expect(revisar).toHaveBeenCalledWith({ cicloId: 3, evidenciaIds: [11, 12] })
+    // Sin entendimiento escrito, la versión va en null (V70): el servidor no la compara.
+    expect(revisar).toHaveBeenCalledWith({ cicloId: 3, evidenciaIds: [11, 12], entendimientoVersion: null })
   })
 
   it('rechazado: quién y por qué, y se puede aprobar directamente pero no volver a rechazar', () => {
@@ -89,7 +90,12 @@ describe('RevisionFlujograma', () => {
     motivo.dispatchEvent(new Event('input'))
     confirmar.click()
     await flushPromises()
-    expect(revisar).toHaveBeenCalledWith({ cicloId: 3, evidenciaIds: [11, 12], motivo: 'Falta el ciclo de cobranza' })
+    expect(revisar).toHaveBeenCalledWith({
+      cicloId: 3,
+      evidenciaIds: [11, 12],
+      motivo: 'Falta el ciclo de cobranza',
+      entendimientoVersion: null,
+    })
   })
 
   it('sin la revisión cargada no muestra nada', () => {

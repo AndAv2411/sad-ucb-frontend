@@ -183,7 +183,7 @@ describe('EntornoExternoForm por apartados', () => {
     ;(w.find('#factoresEconomicosActuales').element as HTMLTextAreaElement).focus()
     await nextTick()
     expect(estadoDe(w, 'marcoRegulatorio')).toBe('En redacción')
-    expect(w.find('[data-testid="indice-ficha"]').text()).toContain('0 de 6 apartados completos')
+    expect(w.find('[data-testid="indice-ficha"]').text()).toContain('0 de 7 apartados completos')
     w.unmount()
   })
 
@@ -197,7 +197,7 @@ describe('EntornoExternoForm por apartados', () => {
     expect(guardarEntorno).toHaveBeenCalledOnce()
     expect(marcarApartado).toHaveBeenCalledWith({ clave: 'marcoRegulatorio', huella: huellaDe('Ley 393') })
     expect(estadoDe(w, 'marcoRegulatorio')).toBe('Completo')
-    expect(w.find('[data-testid="indice-ficha"]').text()).toContain('1 de 6 apartados completos')
+    expect(w.find('[data-testid="indice-ficha"]').text()).toContain('1 de 7 apartados completos')
   })
 
   it('sin cambios, marcar no vuelve a guardar', async () => {

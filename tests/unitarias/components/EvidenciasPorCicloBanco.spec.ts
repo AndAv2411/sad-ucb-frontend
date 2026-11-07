@@ -44,6 +44,7 @@ vi.mock('@/composables/useBancoPreguntas', () => ({ useBancoPreguntas: () => con
 vi.mock('@/composables/useFlujogramas', () => ({
   useFlujogramas: () => consulta([]),
   useRevisarFlujograma: mutacion,
+  useGuardarEntendimiento: mutacion,
 }))
 vi.mock('@/composables/useFases', () => ({ useIndiceFases: () => consulta([]) }))
 vi.mock('@/composables/useProyectos', () => ({ useMiembros: () => consulta([]) }))

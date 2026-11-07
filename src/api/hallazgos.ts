@@ -27,6 +27,15 @@ export interface HallazgoCampos {
   recomendacion: string | null
 }
 
+/** V67 (lote 1 de la revisión de AuditBrain, 2026-11-07): opcional. */
+export type ImpactoHallazgo = 'BAJO' | 'MEDIO' | 'ALTO'
+
+/** El impacto y si es una debilidad de control interno (V67). Editarlos en uno aceptado lo vuelve a pendiente. */
+export interface ClasificacionHallazgo {
+  impacto: ImpactoHallazgo | null
+  debilidadControlInterno: boolean
+}
+
 /**
  * Un archivo de un hallazgo (V65, P6), en su versión vigente. `propio`: se subió al hallazgo (quitarlo lo borra); si no,
  * es de la sub-fase `faseCodigo` y quitarlo solo lo desvincula.
@@ -43,7 +52,7 @@ export interface ArchivoHallazgo {
   subidoEn: string
 }
 
-export interface Hallazgo extends HallazgoCampos {
+export interface Hallazgo extends HallazgoCampos, ClasificacionHallazgo {
   id: number
   proyectoId: number
   estado: EstadoHallazgo
@@ -63,12 +72,12 @@ export function listarHallazgos(proyectoId: number) {
   return http.get<Hallazgo[]>(`/proyectos/${proyectoId}/hallazgos`).then((r) => r.data)
 }
 
-export function crearHallazgo(proyectoId: number, body: HallazgoCampos) {
+export function crearHallazgo(proyectoId: number, body: HallazgoCampos & ClasificacionHallazgo) {
   return http.post<Hallazgo>(`/proyectos/${proyectoId}/hallazgos`, body).then((r) => r.data)
 }
 
 /** Ojo con la ruta: la edición **no** cuelga del proyecto, va por el id suelto. Uno rechazado, 409. */
-export function actualizarHallazgo(id: number, body: HallazgoCampos & { version: string }) {
+export function actualizarHallazgo(id: number, body: HallazgoCampos & ClasificacionHallazgo & { version: string }) {
   return http.put<Hallazgo>(`/hallazgos/${id}`, body).then((r) => r.data)
 }
 

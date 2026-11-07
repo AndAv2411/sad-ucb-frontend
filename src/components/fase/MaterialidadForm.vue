@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import Textarea from 'primevue/textarea'
 import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import CampoNumero from '@/components/CampoNumero.vue'
@@ -105,7 +106,12 @@ const form = reactive({
   resultadoNormalizadoDesempeno: null as number | null,
   baseMaterialidadEspecifica: null as number | null,
   especificas: [] as ConClave<FilaEspecifica>[],
+  justificacion: '',
+  porcentajeInsignificante: null as number | null,
 })
+
+/** El % sugerido del umbral de errores claramente insignificantes (V68): se precarga solo en una materialidad nueva. */
+const INSIGNIFICANTE_SUGERIDO = 5
 
 const { marcarGuardado } = useCambiosSinGuardar(form, () =>
   guardarFormulario({ silencioso: true }),
@@ -137,6 +143,11 @@ watch(
         resultadoNormalizado: e.resultadoNormalizado ?? null,
       })),
     )
+    form.justificacion = d.justificacion ?? ''
+    form.porcentajeInsignificante =
+      d.version == null && d.porcentajeInsignificante == null
+        ? INSIGNIFICANTE_SUGERIDO
+        : fraccionAPorcentaje(d.porcentajeInsignificante ?? null)
     marcarGuardado()
   },
   { immediate: true },
@@ -158,6 +169,13 @@ const desempenoCalculado = computed(() =>
   calcularMaterialidad(
     baseDeDesempeno(form.valorRedondeado, calculado.value),
     porcentajeAFraccion(form.porcentajeDesempeno),
+  ),
+)
+/** V68: sobre la misma materialidad global que el desempeño (la redondeada si la hay). Misma regla que el backend. */
+const umbralInsignificante = computed(() =>
+  calcularMaterialidad(
+    baseDeDesempeno(form.valorRedondeado, calculado.value),
+    porcentajeAFraccion(form.porcentajeInsignificante),
   ),
 )
 const difGlobal = computed(() => diferenciaRedondeo(calculado.value, form.valorRedondeado))
@@ -367,6 +385,8 @@ async function guardarFormulario({ silencioso = false } = {}): Promise<boolean> 
     valorDesempenoRedondeado: form.valorDesempenoRedondeado,
     resultadoNormalizadoDesempeno: form.resultadoNormalizadoDesempeno,
     baseMaterialidadEspecifica: form.baseMaterialidadEspecifica,
+    justificacion: form.justificacion.trim() || null,
+    porcentajeInsignificante: porcentajeAFraccion(form.porcentajeInsignificante),
     // Las filas vacías no se guardan: agregar una y no llenarla es lo más fácil del mundo.
     materialidadesEspecificas: form.especificas
       .filter((e) => e.cuenta.trim() !== '' || e.saldo != null)
@@ -979,6 +999,58 @@ const monto = (v: number | null) => (v == null ? '—' : fmt.format(v))
                 data-testid="agregar-especifica"
                 @click="agregarEspecifica"
               />
+            </div>
+          </section>
+
+          <!-- ---------- Paso 4: umbral y justificación (V68, NIA 450 y 320) ---------- -->
+          <section class="flex flex-col gap-4 border-t border-surface-200 dark:border-surface-700 pt-5">
+            <h3 class="paso-materialidad"><span class="numero-fase" data-numero="4" aria-hidden="true" />Umbral y justificación</h3>
+
+            <div class="flex flex-col gap-1.5 sm:max-w-xs">
+              <label for="porcentajeInsignificante" :class="claseLabel">% errores claramente insignificantes</label>
+              <CampoNumero
+                input-id="porcentajeInsignificante"
+                v-model="form.porcentajeInsignificante"
+                :max-fraction-digits="DECIMALES_PORCENTAJE"
+                unidad="porcentaje"
+                :disabled="soloLectura"
+                :invalid="!!errores.porcentajeInsignificante"
+              />
+              <small class="text-xs texto-secundario">
+                Porcentaje de la materialidad global, entre 1 % y 5 %, bajo el cual un error no se acumula.
+              </small>
+              <Message v-if="errores.porcentajeInsignificante" severity="error" size="small" variant="simple">
+                {{ errores.porcentajeInsignificante }}
+              </Message>
+            </div>
+
+            <div class="resultado-materialidad" data-testid="umbral-insignificante">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span class="text-sm font-semibold text-surface-800 dark:text-surface-100">Umbral</span>
+                <span class="formula-materialidad">materialidad global × % errores claramente insignificantes</span>
+              </div>
+              <strong class="resultado-cifra">{{ monto(umbralInsignificante) }}</strong>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="justificacionMaterialidad" :class="claseLabel">
+                Justificación del punto de referencia y del porcentaje
+              </label>
+              <Textarea
+                id="justificacionMaterialidad"
+                v-model="form.justificacion"
+                rows="3"
+                auto-resize
+                fluid
+                :disabled="soloLectura"
+                :invalid="!!errores.justificacion"
+              />
+              <small class="text-xs texto-secundario">
+                Por qué se eligieron ese punto de referencia y ese porcentaje para esta entidad.
+              </small>
+              <Message v-if="errores.justificacion" severity="error" size="small" variant="simple">
+                {{ errores.justificacion }}
+              </Message>
             </div>
           </section>
 

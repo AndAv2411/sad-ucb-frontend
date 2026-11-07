@@ -40,6 +40,8 @@ const hallazgo = (id: number, estado: EstadoHallazgo): Hallazgo => ({
   causa: null,
   efecto: null,
   recomendacion: null,
+  impacto: null,
+  debilidadControlInterno: false,
   estado,
   motivoRechazo: estado === 'RECHAZADO' ? 'Es una política, no un hallazgo' : null,
   revisadoPor: estado === 'PENDIENTE' ? null : 9,
@@ -117,5 +119,30 @@ describe('PanelHallazgos · revisión', () => {
     confirmar.click()
     await flushPromises()
     expect(revisar).toHaveBeenCalledWith({ id: 1, version: 'v1', motivo: 'Duplica el hallazgo 2' })
+  })
+})
+
+describe('PanelHallazgos · impacto y debilidad de control interno (V67)', () => {
+  it('la ficha los muestra solo si se indicaron', () => {
+    hallazgos.value = [{ ...hallazgo(3, 'PENDIENTE'), impacto: 'ALTO', debilidadControlInterno: true }, hallazgo(2, 'PENDIENTE')]
+    montar()
+    const [conClasificacion, sinClasificacion] = w!.findAll('[data-testid="hallazgo"]')
+    expect(conClasificacion!.find('[data-testid="impacto-hallazgo"]').text()).toBe('Impacto alto')
+    expect(conClasificacion!.find('[data-testid="debilidad-hallazgo"]').text()).toBe('Debilidad de control interno')
+    expect(sinClasificacion!.find('[data-testid="impacto-hallazgo"]').exists()).toBe(false)
+    expect(sinClasificacion!.find('[data-testid="debilidad-hallazgo"]').exists()).toBe(false)
+  })
+
+  it('editar manda los dos con el texto y la versión', async () => {
+    hallazgos.value = [{ ...hallazgo(3, 'ACEPTADO'), impacto: 'MEDIO', debilidadControlInterno: true }]
+    montar()
+    await w!.find('[aria-label="Editar hallazgo"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(actualizar).toHaveBeenCalledWith({
+      id: 3,
+      body: expect.objectContaining({ condicion: 'Condición 3', impacto: 'MEDIO', debilidadControlInterno: true, version: 'v3' }),
+    })
   })
 })

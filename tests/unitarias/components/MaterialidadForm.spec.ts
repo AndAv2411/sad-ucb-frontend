@@ -403,3 +403,55 @@ describe('MaterialidadForm · materialidad específica por cuenta', () => {
     expect(w.text()).toContain('mayor que cero')
   })
 })
+
+/** Umbral de errores claramente insignificantes y justificación (V68, NIA 450 y 320). */
+describe('MaterialidadForm · umbral y justificación', () => {
+  type Vm = {
+    form: {
+      valorBase: number | null
+      porcentajeSeleccionado: number | null
+      valorRedondeado: number | null
+      justificacion: string
+      porcentajeInsignificante: number | null
+    }
+  }
+  const montar = () => {
+    const w = mount(MaterialidadForm, { props: { faseId: 1 } })
+    return { w, vm: w.vm as unknown as Vm }
+  }
+
+  it('calcula el umbral sobre la materialidad global redondeada y lo guarda en fracción, con la justificación', async () => {
+    const { w, vm } = montar()
+    vm.form.valorBase = 296266
+    vm.form.porcentajeSeleccionado = 5
+    vm.form.valorRedondeado = 15000
+    vm.form.porcentajeInsignificante = 5
+    vm.form.justificacion = '  Los ingresos son la cifra más estable.  '
+    await w.vm.$nextTick()
+
+    // 15.000 × 5 % = 750
+    expect(w.find('[data-testid="umbral-insignificante"]').text()).toMatch(/750/)
+    await w.find('form').trigger('submit')
+    expect(guardarMaterialidad).toHaveBeenCalledWith(
+      expect.objectContaining({ porcentajeInsignificante: 0.05, justificacion: 'Los ingresos son la cifra más estable.' }),
+    )
+  })
+
+  it('fuera de 1 % a 5 % no se guarda y lo dice junto al campo', async () => {
+    const { w, vm } = montar()
+    vm.form.porcentajeInsignificante = 6
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Máximo 5 %')
+  })
+
+  it('sin justificación ni umbral manda los dos vacíos', async () => {
+    const { w } = montar()
+    await w.find('form').trigger('submit')
+
+    expect(guardarMaterialidad).toHaveBeenCalledWith(
+      expect.objectContaining({ porcentajeInsignificante: null, justificacion: null }),
+    )
+  })
+})

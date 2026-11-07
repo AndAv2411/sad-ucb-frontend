@@ -65,6 +65,10 @@ export interface MaterialidadCampos {
    * activo, cuyo punto de referencia era otro. Es una sola base para todas las cuentas.
    */
   baseMaterialidadEspecifica: number | null
+  /** V68 (NIA 320): por qué ese punto de referencia y ese porcentaje. */
+  justificacion?: string | null
+  /** V68 (NIA 450): en **fracción** de la materialidad global, entre 0,01 y 0,05. */
+  porcentajeInsignificante?: number | null
   /** Reemplazo completo: llega la lista entera. Omitirla (`undefined`) deja la guardada. */
   materialidadesEspecificas?: MaterialidadEspecificaCampos[]
   /**
@@ -81,6 +85,8 @@ export interface Materialidad extends MaterialidadCampos {
   materialidadCriterioMax: number | null
   valorCalculado: number | null
   valorDesempenoCalculado: number | null
+  /** V68: el umbral de errores claramente insignificantes, sobre la materialidad global. */
+  valorInsignificante: number | null
   /** Siempre viene, aunque sea vacía: quien la recorra no tiene que preguntar. */
   materialidadesEspecificas: MaterialidadEspecifica[]
 }

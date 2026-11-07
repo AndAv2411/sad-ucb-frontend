@@ -52,12 +52,14 @@ vi.mock('@/composables/useMarcasApartados', () => ({
 const EntornoExternoForm = (await import('@/components/fase/EntornoExternoForm.vue')).default
 
 describe('EntornoExternoForm', () => {
-  it('muestra los cinco campos de texto con su ayuda', () => {
+  it('muestra los seis campos de texto con su ayuda', () => {
     const w = mount(EntornoExternoForm, { props: { faseId: 1 } })
-    expect(w.findAll('textarea')).toHaveLength(5)
+    expect(w.findAll('textarea')).toHaveLength(6)
     expect(w.text()).toContain('Marco regulatorio')
     expect(w.text()).toContain('Marco normativo')
     expect(w.text()).toContain('Objetivos, estrategias y riesgos del negocio')
+    // V69 (NIA 250).
+    expect(w.text()).toContain('Cumplimiento de leyes y regulaciones')
   })
 
   /**
@@ -77,6 +79,7 @@ describe('EntornoExternoForm', () => {
     await w.find('#marcoRegulatorio').setValue('Ley 393 y circulares de ASFI')
     await w.find('#marcoNormativo').setValue('NIIF para las PYMES')
     await w.find('#objetivosEstrategias').setValue('Crecer en cartera PYME')
+    await w.find('#cumplimientoLeyes').setValue('Sin sanciones de ASFI')
     await w.find('form').trigger('submit')
 
     expect(guardarEntorno).toHaveBeenCalledOnce()
@@ -84,6 +87,7 @@ describe('EntornoExternoForm', () => {
       marcoRegulatorio: 'Ley 393 y circulares de ASFI',
       marcoNormativo: 'NIIF para las PYMES',
       objetivosEstrategias: 'Crecer en cartera PYME',
+      cumplimientoLeyes: 'Sin sanciones de ASFI',
     })
   })
 })
