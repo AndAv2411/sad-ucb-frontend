@@ -231,3 +231,21 @@ describe('tramosDeAvance', () => {
     expect(tramosDeAvance([])).toEqual([])
   })
 })
+
+describe('estadoIndependencia (V71)', () => {
+  it('pendiente, declarada o con una situación informada, en palabras y con ícono', async () => {
+    const { estadoIndependencia } = await import('@/lib/proyectos')
+    expect(estadoIndependencia({ independenciaDeclaradaEn: null })).toEqual({
+      texto: 'Independencia pendiente',
+      icono: 'pi pi-clock',
+    })
+    expect(estadoIndependencia({ independenciaDeclaradaEn: '2026-11-07T10:00:00Z', independenciaConSituacion: false }).texto).toBe(
+      'Independencia declarada',
+    )
+    expect(estadoIndependencia({ independenciaDeclaradaEn: '2026-11-07T10:00:00Z', independenciaConSituacion: true }).texto).toBe(
+      'Informó una situación',
+    )
+    // Un miembro sin los campos (respuesta de antes de V71) cuenta como pendiente.
+    expect(estadoIndependencia({}).texto).toBe('Independencia pendiente')
+  })
+})

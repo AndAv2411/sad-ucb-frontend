@@ -257,3 +257,16 @@ export function tramosDeAvance(fases: { estado: EstadoFase }[]): TramoAvance[] {
     }))
     .filter((t) => t.cantidad > 0)
 }
+
+/**
+ * La declaración de independencia de un miembro (V71; NIA 220), en palabras y con ícono, no solo en color: pendiente,
+ * declarada sin situaciones, o con una situación informada (cuyo texto solo llega a quien puede verlo).
+ */
+export function estadoIndependencia(m: {
+  independenciaDeclaradaEn?: string | null
+  independenciaConSituacion?: boolean
+}): { texto: string; icono: string } {
+  if (!m.independenciaDeclaradaEn) return { texto: 'Independencia pendiente', icono: 'pi pi-clock' }
+  if (m.independenciaConSituacion) return { texto: 'Informó una situación', icono: 'pi pi-exclamation-circle' }
+  return { texto: 'Independencia declarada', icono: 'pi pi-shield' }
+}

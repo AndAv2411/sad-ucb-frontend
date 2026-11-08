@@ -97,6 +97,19 @@ export interface Miembro {
   nombre: string
   email: string
   rol: RolProyecto
+  /**
+   * La declaración de independencia (V71; NIA 220): cuándo la hizo (`null`, pendiente) y si informó una situación. El
+   * texto de la situación solo llega al propio miembro, a la dirección del proyecto y al administrador.
+   */
+  independenciaDeclaradaEn?: string | null
+  independenciaConSituacion?: boolean
+  independenciaSituacion?: string | null
+}
+
+/** Lo que manda quien declara su independencia (V71). Con situación, el texto es obligatorio (400 sin él). */
+export interface DeclaracionIndependencia {
+  conSituacion: boolean
+  situacion: string | null
 }
 
 export interface FiltrosProyectos extends PageQuery {
@@ -169,6 +182,11 @@ export function borrarProyecto(id: number) {
 
 export function listarMiembros(proyectoId: number) {
   return http.get<Miembro[]>(`/proyectos/${proyectoId}/miembros`).then((r) => r.data)
+}
+
+/** Declara la independencia de quien llama (V71). Se puede volver a declarar; queda la última. */
+export function declararIndependencia(proyectoId: number, body: DeclaracionIndependencia) {
+  return http.put<Miembro>(`/proyectos/${proyectoId}/independencia`, body).then((r) => r.data)
 }
 
 /**

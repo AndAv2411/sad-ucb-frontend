@@ -192,6 +192,11 @@ export function describirActividad(e: EntradaActividad): Descripcion {
       return texto(d.nombre) && d.nombre === e.usuarioNombre
         ? base('salió del proyecto', 'pi pi-sign-out', 'peligro')
         : base(`quitó a ${texto(d.nombre) ?? 'alguien'} del equipo`, 'pi pi-user-minus', 'peligro')
+    case 'INDEPENDENCIA_DECLARADA':
+      // V71: sin el texto de la situación, que solo ve la dirección en el equipo.
+      return d.conSituacion === true
+        ? base('declaró su independencia e informó una situación', 'pi pi-exclamation-circle', 'aviso')
+        : base('declaró su independencia', 'pi pi-shield')
     case 'INVITACION_ENVIADA':
       return base(`invitó a ${texto(d.nombre) ?? 'alguien'} como ${rol(d.rol)}`, 'pi pi-send')
     case 'INVITACION_ACEPTADA':

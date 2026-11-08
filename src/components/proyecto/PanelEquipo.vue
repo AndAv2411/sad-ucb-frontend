@@ -20,7 +20,7 @@ import { useAuthStore } from '@/stores/auth'
 import { mensajeError, mostrarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { formatearFecha } from '@/lib/fecha'
-import { motivoBloqueoCambiarRol, motivoRolDejariaSinCobertura } from '@/lib/proyectos'
+import { estadoIndependencia, motivoBloqueoCambiarRol, motivoRolDejariaSinCobertura } from '@/lib/proyectos'
 import {
   ETIQUETA_ESTADO_INVITACION,
   ETIQUETA_ROL_PROYECTO,
@@ -243,6 +243,17 @@ function onSalir() {
               </span>
             </p>
             <p class="text-xs texto-secundario truncate">{{ m.email }}</p>
+            <!-- V71: su declaración de independencia; lo informado, solo para quien puede verlo. -->
+            <p class="mt-0.5 flex items-center gap-1 text-xs texto-secundario" data-testid="independencia-miembro">
+              <i :class="estadoIndependencia(m).icono" aria-hidden="true" />{{ estadoIndependencia(m).texto }}
+            </p>
+            <p
+              v-if="m.independenciaSituacion"
+              class="mt-0.5 text-xs break-words text-surface-800 dark:text-surface-100"
+              data-testid="situacion-independencia"
+            >
+              «{{ m.independenciaSituacion }}»
+            </p>
           </div>
 
           <div class="flex items-center gap-1 shrink-0">

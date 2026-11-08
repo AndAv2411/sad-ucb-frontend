@@ -19,6 +19,8 @@ import BorrarProyecto from '@/components/proyecto/BorrarProyecto.vue'
 import EditarProyecto from '@/components/proyecto/EditarProyecto.vue'
 import PanelHallazgos from '@/components/proyecto/PanelHallazgos.vue'
 import PanelEvaluaciones from '@/components/proyecto/PanelEvaluaciones.vue'
+import DialogoIndependencia from '@/components/proyecto/DialogoIndependencia.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useMiembros, useProyecto, useRolEnProyecto } from '@/composables/useProyectos'
 import { avisosDelEquipo, faltantesDelEquipo } from '@/lib/proyectos'
 import { useIndiceFases } from '@/composables/useFases'
@@ -65,6 +67,12 @@ const fase43 = computed(() => indice.data.value?.flatMap((g) => g.fases).find((f
 const avisosEquipo = computed(() =>
   miembros.data.value ? avisosDelEquipo(faltantesDelEquipo(miembros.data.value.map((m) => m.rol))) : [],
 )
+
+/** Quien mira, si es del equipo y todavía no declaró su independencia (V71): se le pide, sin bloquear nada. */
+const auth = useAuthStore()
+const yo = computed(() => miembros.data.value?.find((m) => m.usuarioId === auth.usuario?.id) ?? null)
+const independenciaPendiente = computed(() => !!yo.value && !yo.value.independenciaDeclaradaEn)
+const declarandoIndependencia = ref(false)
 
 /**
  * El progreso mide **contenido cargado** (sub-fases con estado != null), no
@@ -148,6 +156,26 @@ const { porFase: tareasPorFase } = useConteoDeTareas()
     >
       {{ aviso }} Se agrega o invita desde el panel del equipo.
     </Message>
+
+    <!-- V71 (NIA 220): la propia declaración de independencia, mientras esté pendiente. -->
+    <Message v-if="independenciaPendiente" severity="info" :closable="false" class="mb-4" data-testid="aviso-independencia">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span>Todavía no declaraste tu independencia respecto de la entidad auditada en este proyecto.</span>
+        <Button
+          label="Declarar mi independencia"
+          icon="pi pi-shield"
+          size="small"
+          data-testid="abrir-independencia"
+          @click="declarandoIndependencia = true"
+        />
+      </div>
+    </Message>
+    <DialogoIndependencia
+      v-model:visible="declarandoIndependencia"
+      :proyecto-id="proyectoId"
+      :razon-social="proyecto.data.value.razonSocial"
+      :actual="yo"
+    />
 
     <!--
       `min-w-0` en las dos columnas no es decorativo: un item de grid tiene

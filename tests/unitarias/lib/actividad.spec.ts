@@ -26,7 +26,7 @@ const TIPOS = [
   'PREGUNTA_BORRADA', 'PREGUNTA_APROBADA', 'PREGUNTA_RECHAZADA', 'SECCION_CREADA', 'SECCION_RENOMBRADA',
   'SECCION_BORRADA', 'ARCHIVO_SUBIDO', 'ARCHIVO_NUEVA_VERSION',
   'ARCHIVO_BORRADO', 'FLUJOGRAMA_APROBADO', 'FLUJOGRAMA_RECHAZADO', 'CICLO_CREADO', 'CICLO_RENOMBRADO', 'CICLO_BORRADO', 'PROYECTO_CREADO', 'PROYECTO_EDITADO',
-  'MIEMBRO_AGREGADO', 'MIEMBRO_ROL_CAMBIADO', 'MIEMBRO_QUITADO', 'INVITACION_ENVIADA', 'INVITACION_ACEPTADA',
+  'MIEMBRO_AGREGADO', 'MIEMBRO_ROL_CAMBIADO', 'MIEMBRO_QUITADO', 'INDEPENDENCIA_DECLARADA', 'INVITACION_ENVIADA', 'INVITACION_ACEPTADA',
   'INVITACION_RECHAZADA', 'INVITACION_CANCELADA', 'SUGERENCIA_IA_ACEPTADA', 'POBLACION_IMPORTADA', 'MUESTRA_SORTEADA',
   'MUESTREO_BORRADO', 'HALLAZGO_CREADO', 'HALLAZGO_BORRADO', 'HALLAZGO_ACEPTADO', 'HALLAZGO_RECHAZADO',
   'HALLAZGO_ARCHIVO_AGREGADO', 'HALLAZGO_ARCHIVO_QUITADO',
@@ -91,6 +91,13 @@ describe('lib/actividad', () => {
     )
     expect(describirActividad(entrada('MIEMBRO_QUITADO', { nombre: 'Ana Quispe' })).frase).toBe('salió del proyecto')
     expect(describirActividad(entrada('MIEMBRO_QUITADO', { nombre: 'Diego' })).frase).toBe('quitó a Diego del equipo')
+    // V71: sin el texto de la situación.
+    expect(describirActividad(entrada('INDEPENDENCIA_DECLARADA', { conSituacion: false })).frase).toBe(
+      'declaró su independencia',
+    )
+    expect(describirActividad(entrada('INDEPENDENCIA_DECLARADA', { conSituacion: true })).frase).toBe(
+      'declaró su independencia e informó una situación',
+    )
   })
 
   it('lo demás: IA con su justificación, muestreo con su semilla, archivos y ciclos con su nombre', () => {

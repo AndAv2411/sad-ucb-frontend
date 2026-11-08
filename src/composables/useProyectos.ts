@@ -11,11 +11,13 @@ import {
   borrarProyecto,
   cambiarRolMiembro,
   crearProyecto,
+  declararIndependencia,
   getProyecto,
   listarMiembros,
   listarPeriodos,
   listarProyectos,
   quitarMiembro,
+  type DeclaracionIndependencia,
   type ProyectoCreate,
   type ProyectoUpdate,
 } from '@/api/proyectos'
@@ -218,6 +220,18 @@ export function useCambiarRolMiembro(proyectoId: MaybeRefOrGetter<number>) {
     onSuccess: () => {
       // Por prefijo: alcanza a la lista de miembros y al detalle del proyecto.
       qc.invalidateQueries({ queryKey: CLAVE_PROYECTOS })
+    },
+  })
+}
+
+/** Declarar la propia independencia (V71): después se vuelven a pedir el equipo y la bitácora. */
+export function useDeclararIndependencia(proyectoId: MaybeRefOrGetter<number>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: DeclaracionIndependencia) => declararIndependencia(toValue(proyectoId), body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, toValue(proyectoId), 'miembros'] })
+      qc.invalidateQueries({ queryKey: ['actividad'] })
     },
   })
 }
