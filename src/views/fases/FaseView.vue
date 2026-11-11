@@ -18,6 +18,7 @@ import MpaPanel from '@/components/fase/MpaPanel.vue'
 import NavegacionFases from '@/components/fase/NavegacionFases.vue'
 import BarraCambiosSinGuardar from '@/components/fase/BarraCambiosSinGuardar.vue'
 import MatrizRiesgos from '@/components/fase/MatrizRiesgos.vue'
+import FactoresFraude from '@/components/fase/FactoresFraude.vue'
 import AsuntosClave from '@/components/fase/AsuntosClave.vue'
 import ProgramaAuditoria from '@/components/fase/ProgramaAuditoria.vue'
 import MapaCalorRiesgos from '@/components/fase/MapaCalorRiesgos.vue'
@@ -273,9 +274,13 @@ const subtitulo = computed(() => {
         :bloqueado="bloqueado"
       />
 
-      <!-- 4.3 son tres bloques: la tabla que alimenta el mapa, el mapa, y los riesgos en números (B3). -->
+      <!--
+        4.3 son cuatro bloques: la tabla que alimenta el mapa, los factores de fraude de la NIA 240 (V72), que
+        alimentan la tabla, el mapa, y los riesgos en números (B3).
+      -->
       <template v-else-if="contenido.formulario === 'matriz-riesgos'">
         <MatrizRiesgos :fase-id="faseId" :proyecto-id="proyectoId" :bloqueado="bloqueado" />
+        <FactoresFraude :fase-id="faseId" :bloqueado="bloqueado" />
         <MapaCalorRiesgos :fase-id="faseId" :proyecto-id="proyectoId" />
         <TarjetaRiesgos :fase-id="faseId" />
       </template>

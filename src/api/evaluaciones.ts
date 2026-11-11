@@ -4,7 +4,8 @@ import { http } from '@/api/http'
  * Evaluación del desempeño de los miembros del proyecto.
  *
  * Es la parte pedagógica del sistema: un **revisor** (docente o supervisor) le
- * pone nota de 0 a 100 a cada integrante del equipo.
+ * pone nota de 0 a 100 a cada integrante del equipo, con una rúbrica de cuatro criterios
+ * de 0 a 25 desde el 2026-11-11 (V73).
  *
  * Comportamiento verificado contra el backend el 2026-09-08:
  *
@@ -31,6 +32,17 @@ import { http } from '@/api/http'
  * Igual no se llega desde la UI: el miembro se elige de una lista.
  */
 
+/**
+ * La rúbrica (backend V73, 2026-11-11, aprobada por el Dr. Mendoza): cuatro criterios de 0 a 25. La nota es la suma
+ * y la calcula el backend. Los criterios, con su nombre, están en `lib/rubrica`.
+ */
+export interface PuntajesRubrica {
+  conocimiento: number
+  papeles: number
+  equipo: number
+  plazos: number
+}
+
 export interface Evaluacion {
   id: number
   proyectoId: number
@@ -38,14 +50,18 @@ export interface Evaluacion {
   usuarioId: number
   /** Quién puso la nota. */
   evaluadoPor: number
+  /** Con la rúbrica, la suma de los cuatro criterios. */
   nota: number
+  /** `null` en una evaluación anterior a la rúbrica, que solo tiene la nota. */
+  puntajes: PuntajesRubrica | null
   comentario: string | null
   creadoEn: string
 }
 
+/** Se califica con la rúbrica: el backend todavía acepta una `nota` directa, pero la pantalla ya no la usa. */
 export interface EvaluacionCreate {
   usuarioId: number
-  nota: number
+  puntajes: PuntajesRubrica
   comentario: string | null
 }
 

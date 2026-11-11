@@ -1,25 +1,31 @@
 import { z } from 'zod'
+import { MAXIMO_CRITERIO } from '@/lib/rubrica'
 
 /**
- * Nota de desempeño de un miembro del proyecto. Espejo de `EvaluacionRequest`.
- *
- * `nota` es `@Min(0) @Max(100)` en el backend y la columna es `NUMERIC(5,2)`
- * desde la migración V5, así que **se redondea a dos decimales al guardar**:
- * mandar 85.555 devuelve 85.555 en la respuesta del POST —que solo hace eco del
- * objeto en memoria— pero al releer el registro figura 85.56. Para que lo que
- * se ve sea lo que quedó guardado, el frontend no deja escribir más de dos
- * decimales en vez de aceptarlos y perderlos en silencio.
+ * Un criterio de la rúbrica (V73): de 0 a 25. La columna es `NUMERIC(4,2)`, así que **se redondea a dos decimales al
+ * guardar**; el frontend no deja escribir más de dos en vez de aceptarlos y perderlos en silencio.
+ */
+const criterio = z
+  .number({ error: `Escribe un puntaje del 0 al ${MAXIMO_CRITERIO}` })
+  .min(0, 'El puntaje mínimo es 0')
+  .max(MAXIMO_CRITERIO, `El puntaje máximo es ${MAXIMO_CRITERIO}`)
+  // La tolerancia es por el punto flotante: `22.55 * 100` da 2254.999…, no 2255.
+  .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, {
+    message: 'Como máximo dos decimales',
+  })
+
+/**
+ * Evaluación de un miembro del proyecto con la rúbrica (V73, 2026-11-11). Espejo de `EvaluacionRequest` con
+ * `puntajes`: la nota es la suma de los cuatro criterios y la calcula el backend.
  */
 export const evaluacionSchema = z.object({
   usuarioId: z.number({ error: 'Elige a quién evaluar' }).int().positive(),
-  nota: z
-    .number({ error: 'Escribe una nota del 0 al 100' })
-    .min(0, 'La nota mínima es 0')
-    .max(100, 'La nota máxima es 100')
-    // La tolerancia es por el punto flotante: `85.55 * 100` da 8554.999…, no 8555.
-    .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, {
-      message: 'Como máximo dos decimales',
-    }),
+  puntajes: z.object({
+    conocimiento: criterio,
+    papeles: criterio,
+    equipo: criterio,
+    plazos: criterio,
+  }),
   comentario: z
     .string()
     .trim()

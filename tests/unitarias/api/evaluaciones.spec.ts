@@ -24,12 +24,13 @@ describe('api/evaluaciones', () => {
     expect(get).toHaveBeenCalledWith('/proyectos/75/evaluaciones')
   })
 
-  it('guarda con POST, mandando a quién y con qué nota', async () => {
+  it('guarda con POST, mandando a quién y los puntajes de la rúbrica (V73)', async () => {
     post.mockResolvedValue({ data: {} })
-    await guardarEvaluacion(75, { usuarioId: 68, nota: 78.5, comentario: 'Buen trabajo' })
+    const puntajes = { conocimiento: 25, papeles: 20, equipo: 22.5, plazos: 15 }
+    await guardarEvaluacion(75, { usuarioId: 68, puntajes, comentario: 'Buen trabajo' })
     expect(post).toHaveBeenCalledWith('/proyectos/75/evaluaciones', {
       usuarioId: 68,
-      nota: 78.5,
+      puntajes,
       comentario: 'Buen trabajo',
     })
   })
