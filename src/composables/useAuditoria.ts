@@ -1,5 +1,6 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+import { finDelDiaEnBolivia, inicioDelDiaEnBolivia } from '@/lib/fecha'
 import { listarAccionesBitacora, listarBitacora } from '@/api/auditoria'
 
 export const CLAVE_BITACORA = ['auditoria'] as const
@@ -48,8 +49,8 @@ export function useBitacora(
         f.q.trim(),
         f.soloAdministradores,
         f.accion,
-        iso(f.desde),
-        iso(f.hasta),
+        inicioDelDiaEnBolivia(f.desde),
+        finDelDiaEnBolivia(f.hasta),
       ]
     }),
     queryFn: () => {
@@ -60,10 +61,10 @@ export function useBitacora(
         q: f.q,
         soloAdministradores: f.soloAdministradores,
         accion: f.accion,
-        desde: iso(f.desde),
+        desde: inicioDelDiaEnBolivia(f.desde),
         // El selector de fecha da medianoche: sin esto, elegir el mismo día en
         // "desde" y "hasta" no devolvería nada de ese día.
-        hasta: iso(finDelDia(f.hasta)),
+        hasta: finDelDiaEnBolivia(f.hasta),
       })
     },
     placeholderData: keepPreviousData,
@@ -77,15 +78,4 @@ export function useAccionesBitacora() {
     queryFn: listarAccionesBitacora,
     staleTime: 5 * 60 * 1000,
   })
-}
-
-function iso(fecha: Date | null | undefined) {
-  return fecha ? fecha.toISOString() : null
-}
-
-function finDelDia(fecha: Date | null) {
-  if (!fecha) return null
-  const fin = new Date(fecha)
-  fin.setHours(23, 59, 59, 999)
-  return fin
 }

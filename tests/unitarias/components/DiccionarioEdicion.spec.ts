@@ -211,4 +211,19 @@ describe('TarjetaDocumento', () => {
     await w.find('[data-testid="editar"]').trigger('click')
     expect(w.emitted('editar')?.[0]).toEqual([doc()])
   })
+
+  /**
+   * Revisión del 2026-11-29: el «Abrir» de un video no incrustable era un botón dentro de un `<a>` (dos elementos
+   * interactivos anidados). Ahora es un solo enlace con aspecto de botón, que sigue abriendo aparte y sin `opener`.
+   */
+  it('el enlace de un video no incrustable es un solo elemento interactivo', () => {
+    const w = montar(doc({ categoria: 'VIDEO', url: 'https://videos.example.org/clase-1' }))
+    const enlace = w.find('a[href="https://videos.example.org/clase-1"]')
+
+    expect(enlace.exists()).toBe(true)
+    expect(enlace.text()).toContain('Abrir')
+    expect(enlace.attributes('target')).toBe('_blank')
+    expect(enlace.attributes('rel')).toBe('noopener noreferrer')
+    expect(enlace.find('button').exists(), 'sin un botón adentro').toBe(false)
+  })
 })

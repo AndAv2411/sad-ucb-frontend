@@ -187,7 +187,8 @@ const BANDAS: BandaRiesgo[] = ['BAJO', 'MODERADO', 'ALTO']
                   <span class="block font-semibold text-lg sm:text-xl leading-tight">{{
                     celda.cantidadRiesgos
                   }}</span>
-                  <span class="block text-xs opacity-80">{{ celda.puntuacion }}</span>
+                  <!-- Sin `opacity` (regla de estilo): atenuada perdía contraste sobre el color de la banda. -->
+                  <span class="block text-xs">{{ celda.puntuacion }}</span>
                   <span class="sr-only">
                     {{ ETIQUETA_BANDA[celda.banda] }}: impacto {{ celda.impacto }}, probabilidad
                     {{ celda.probabilidad }}.

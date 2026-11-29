@@ -140,16 +140,22 @@ async function onDescargar() {
         />
         <!--
           `rel="noopener noreferrer"` porque `target="_blank"` sin eso le da a la
-          pestaña abierta acceso a `window.opener`.
+          pestaña abierta acceso a `window.opener`. El `Button` se dibuja como el
+          propio enlace (`as="a"`): antes iba un botón dentro de un `<a>`, dos
+          elementos interactivos anidados (dos paradas de tabulación para una
+          sola acción, y «enlace, botón» en el lector de pantalla).
         -->
-        <a
+        <Button
           v-else-if="enlaceExterno"
+          as="a"
           :href="enlaceExterno"
           target="_blank"
           rel="noopener noreferrer"
-        >
-          <Button label="Abrir" icon="pi pi-external-link" size="small" outlined />
-        </a>
+          label="Abrir"
+          icon="pi pi-external-link"
+          size="small"
+          outlined
+        />
         <span v-else class="text-xs texto-secundario">Enlace inválido</span>
       </template>
 
@@ -213,9 +219,17 @@ async function onDescargar() {
     </Message>
 
     <template #footer>
-      <a v-if="enlaceExterno" :href="enlaceExterno" target="_blank" rel="noopener noreferrer">
-        <Button label="Abrir en el sitio original" icon="pi pi-external-link" text size="small" />
-      </a>
+      <Button
+        v-if="enlaceExterno"
+        as="a"
+        :href="enlaceExterno"
+        target="_blank"
+        rel="noopener noreferrer"
+        label="Abrir en el sitio original"
+        icon="pi pi-external-link"
+        text
+        size="small"
+      />
     </template>
   </Dialog>
 </template>

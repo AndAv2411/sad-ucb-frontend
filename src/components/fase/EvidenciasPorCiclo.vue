@@ -575,17 +575,6 @@ const ETIQUETA_ESTADO = computed(() => ({
           <!-- La narrativa del proceso y la prueba de recorrido del ciclo (V70, NIA 315), junto a su flujograma. -->
           <EntendimientoCiclo v-if="!ES_CUESTIONARIO" :fase-id="faseId" :ciclo="c.ciclo" :bloqueado="bloqueado" />
 
-          <!-- El flujograma del ciclo se aprueba o se rechaza (V63, P8), como las preguntas de la 3.1. -->
-          <RevisionFlujograma
-            v-if="!ES_CUESTIONARIO && c.propias.length"
-            :fase-id="faseId"
-            :ciclo="c.ciclo"
-            :evidencia-ids="c.propias.map((e) => e.id)"
-            :revision="revisionDe.get(c.ciclo.id)"
-            :puede-revisar="puedeRevisar"
-            :bloqueado="bloqueado"
-          />
-
           <PreguntasCuestionario
             v-if="ES_CUESTIONARIO && preguntas.isSuccess.value"
             :fase-id="faseId"
@@ -736,6 +725,23 @@ const ETIQUETA_ESTADO = computed(() => ({
               </RouterLink>
             </div>
           </div>
+
+          <!--
+            El flujograma del ciclo se aprueba o se rechaza (V63, P8), como las preguntas de la 3.1. Va después de los
+            archivos y del cuestionario (2026-11-18, pedido del autor): primero se ve qué se revisa. Fuera de las dos
+            columnas, a todo el ancho: en la de la derecha quedaba bajo el título de la otra sub-fase, que es de solo
+            lectura. Sin clase propia: el componente tiene dos raíces (el recuadro y su diálogo) y no la heredaría; el
+            espacio lo da el `gap` de la ficha.
+          -->
+          <RevisionFlujograma
+            v-if="!ES_CUESTIONARIO && c.propias.length"
+            :fase-id="faseId"
+            :ciclo="c.ciclo"
+            :evidencia-ids="c.propias.map((e) => e.id)"
+            :revision="revisionDe.get(c.ciclo.id)"
+            :puede-revisar="puedeRevisar"
+            :bloqueado="bloqueado"
+          />
         </section>
 
         <!--

@@ -6,8 +6,10 @@ import {
   clearTokens,
   getAccessToken,
   haySesion,
+  registrarOnCambioEnOtraPestana,
   registrarOnSesionExpirada,
   setTokens,
+  usuarioDelToken,
 } from '@/api/session'
 import { toastAdvertencia } from '@/lib/toast'
 import { normalizarError, sesionRechazada } from '@/lib/errores'
@@ -165,17 +167,36 @@ export const useAuthStore = defineStore('auth', () => {
 
   const sesionExpiro = ref(false)
 
-  // Cuando el refresh falla de forma irrecuperable (interceptor de http.ts).
-  // La redirección a /login la hace App.vue observando `autenticado`.
-  registrarOnSesionExpirada(() => {
+  /**
+   * Termina la sesión **en esta pestaña** sin tocar los tokens (ya no están, o son de otra persona) y manda al login
+   * vía App.vue. Si quedaron los tokens de otra cuenta, el guard del router la rehidrata y entra al panel con ella.
+   */
+  function terminarEnEstaPestana(mensaje: string) {
     usuario.value = null
-    // La caché también se vacía acá: una sesión que expira termina igual que
+    // La caché también se vacía acá: una sesión que termina así acaba igual que
     // una cerrada a mano, y este camino no pasa por `limpiar()`.
     queryClient.clear()
     limpiarConsultasIa()
     limpiarBorradoresPoblacion()
     sesionExpiro.value = true
-    toastAdvertencia('Tu sesión expiró. Inicia sesión de nuevo.', 'Sesión')
+    toastAdvertencia(mensaje, 'Sesión')
+  }
+
+  // Cuando el refresh falla de forma irrecuperable (interceptor de http.ts).
+  // La redirección a /login la hace App.vue observando `sesionExpiro`.
+  registrarOnSesionExpirada(() => terminarEnEstaPestana('Tu sesión expiró. Inicia sesión de nuevo.'))
+
+  // Cuando otra pestaña cierra la sesión o entra con otra cuenta. Si solo renovó los tokens de la misma persona, nada.
+  registrarOnCambioEnOtraPestana(() => {
+    if (!usuario.value) return
+    if (!haySesion()) {
+      terminarEnEstaPestana('La sesión se cerró en otra pestaña.')
+      return
+    }
+    const id = usuarioDelToken(getAccessToken())
+    if (id !== null && id !== String(usuario.value.id)) {
+      terminarEnEstaPestana('Se inició sesión con otra cuenta en otra pestaña.')
+    }
   })
 
   function reconocerExpiracion() {

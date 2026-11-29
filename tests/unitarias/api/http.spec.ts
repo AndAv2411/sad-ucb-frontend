@@ -115,6 +115,84 @@ describe('interceptor de refresh', () => {
     await expect(http.get('/protegido')).rejects.toBeDefined()
     expect(notificar).toHaveBeenCalledOnce()
   })
+
+  /**
+   * Revisión del 2026-11-29: cualquier falla del refresh cerraba la sesión, también un corte de red. Con el piloto
+   * detrás de ngrok, un parpadeo del túnel justo al vencer el access token expulsaba al estudiante con tokens válidos.
+   */
+  it('si el refresh no llega al servidor, NO cierra la sesión ni borra los tokens', async () => {
+    const notificar = vi.spyOn(session, 'notificarSesionExpirada')
+    http.defaults.adapter = adaptadorFake([() => ({ status: 401, data: {} })]).adapter
+    httpAuth.defaults.adapter = async (config) =>
+      Promise.reject(Object.assign(new Error('Network Error'), { config, code: 'ERR_NETWORK', isAxiosError: true }))
+
+    await expect(http.get('/protegido')).rejects.toBeDefined()
+    expect(notificar).not.toHaveBeenCalled()
+    expect(session.getRefreshToken()).toBe('rt-1')
+  })
+
+  it('un 500 del refresh tampoco cierra la sesión', async () => {
+    const notificar = vi.spyOn(session, 'notificarSesionExpirada')
+    http.defaults.adapter = adaptadorFake([() => ({ status: 401, data: {} })]).adapter
+    httpAuth.defaults.adapter = adaptadorFake([() => ({ status: 500, data: {} })]).adapter
+
+    await expect(http.get('/protegido')).rejects.toBeDefined()
+    expect(notificar).not.toHaveBeenCalled()
+    expect(session.haySesion()).toBe(true)
+  })
+
+  /**
+   * Dos pestañas canjean el mismo refresh a la vez: el backend acepta el de la otra y a esta le responde 401. Como la
+   * otra ya guardó el par nuevo en `localStorage`, la sesión sigue viva: se reintenta con él y no se borra nada.
+   */
+  it('si otra pestaña ganó el refresh, sigue con el par que ella guardó', async () => {
+    const notificar = vi.spyOn(session, 'notificarSesionExpirada')
+    const api = adaptadorFake([
+      () => ({ status: 401, data: {} }),
+      () => ({ status: 200, data: { ok: true } }),
+    ])
+    http.defaults.adapter = api.adapter
+    httpAuth.defaults.adapter = adaptadorFake([
+      () => {
+        session.setTokens({ accessToken: 'de-la-otra', refreshToken: 'rt-otra' })
+        return { status: 401, data: {} }
+      },
+    ]).adapter
+
+    const res = await http.get('/algo')
+
+    expect(res.data).toEqual({ ok: true })
+    expect(notificar).not.toHaveBeenCalled()
+    expect(session.getRefreshToken()).toBe('rt-otra')
+  })
+
+  /** Si el token ya se renovó mientras la petición viajaba, se repite con el vigente sin gastar otro refresh. */
+  it('un 401 de una petición con el token viejo se repite con el vigente, sin refrescar', async () => {
+    const autorizaciones: string[] = []
+    let n = 0
+    http.defaults.adapter = async (config) => {
+      autorizaciones.push(String(AxiosHeaders.from(config.headers).get('Authorization')))
+      if (n++ === 0) {
+        session.setTokens({ accessToken: 'ya-renovado', refreshToken: 'rt-2' })
+        return Promise.reject(
+          Object.assign(new Error('401'), {
+            config,
+            response: { status: 401, data: {}, statusText: '', headers: {}, config },
+            isAxiosError: true,
+          }),
+        )
+      }
+      return { data: { ok: true }, status: 200, statusText: '', headers: {}, config }
+    }
+    const refreshApi = adaptadorFake([() => ({ status: 200, data: { accessToken: 'x', refreshToken: 'y' } })])
+    httpAuth.defaults.adapter = refreshApi.adapter
+
+    const res = await http.get('/algo')
+
+    expect(res.data).toEqual({ ok: true })
+    expect(autorizaciones).toEqual(['Bearer viejo', 'Bearer ya-renovado'])
+    expect(refreshApi.llamadas).toHaveLength(0)
+  })
 })
 
 describe('normalizarError', () => {

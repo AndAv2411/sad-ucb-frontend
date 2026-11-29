@@ -441,7 +441,7 @@ function guardarAntesDeMarcar(): Promise<boolean> {
               :id="idApartado('equipo')"
               icono="pi pi-users"
               titulo="Equipo del encargo"
-              ayuda="Quiénes trabajan en el encargo. No da permisos en el sistema."
+              ayuda="Quiénes trabajan en el encargo, sin que eso dé permisos en el sistema."
               v-bind="propsDe('equipo')"
               :editable="!soloLectura"
             >

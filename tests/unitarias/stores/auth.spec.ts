@@ -218,6 +218,66 @@ describe('stores/auth', () => {
 })
 
 /**
+ * Otras pestañas (revisión del 2026-11-29). Los tokens se comparten por `localStorage`, el perfil y la caché no: si en
+ * otra pestaña se cerraba la sesión y entraba otra persona, esta seguía mostrando los datos de la primera.
+ */
+describe('stores/auth — otras pestañas', () => {
+  /** Un JWT con solo lo que se lee: el `sub` (la firma no se verifica en el cliente). */
+  const jwt = (sub: string) =>
+    `e30.${btoa(JSON.stringify({ sub })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.firma`
+  const avisarCambio = (key: string | null) => window.dispatchEvent(new StorageEvent('storage', { key }))
+
+  it('si otra pestaña cierra la sesión, esta también la termina', async () => {
+    vi.mocked(authApi.login).mockResolvedValueOnce({ ...TOKENS, accessToken: jwt('7') })
+    const store = useAuthStore()
+    await store.login('ana@ucb.edu.bo', 'secreta12')
+    queryClient.setQueryData(['dashboard'], { de: 'Ana' })
+
+    session.clearTokens()
+    avisarCambio('sad_ucb.access_token')
+
+    expect(store.usuario).toBeNull()
+    expect(store.sesionExpiro).toBe(true)
+    expect(queryClient.getQueryData(['dashboard'])).toBeUndefined()
+  })
+
+  it('si otra pestaña entra con otra cuenta, esta deja la de antes', async () => {
+    vi.mocked(authApi.login).mockResolvedValueOnce({ ...TOKENS, accessToken: jwt('7') })
+    const store = useAuthStore()
+    await store.login('ana@ucb.edu.bo', 'secreta12')
+
+    session.setTokens({ accessToken: jwt('8'), refreshToken: 'ref-de-otra' })
+    avisarCambio('sad_ucb.access_token')
+
+    expect(store.usuario).toBeNull()
+    expect(store.sesionExpiro).toBe(true)
+    expect(session.haySesion(), 'los tokens de la otra cuenta quedan').toBe(true)
+  })
+
+  it('si otra pestaña solo renovó los tokens de la misma persona, no pasa nada', async () => {
+    vi.mocked(authApi.login).mockResolvedValueOnce({ ...TOKENS, accessToken: jwt('7') })
+    const store = useAuthStore()
+    await store.login('ana@ucb.edu.bo', 'secreta12')
+
+    session.setTokens({ accessToken: jwt('7'), refreshToken: 'ref-2' })
+    avisarCambio('sad_ucb.access_token')
+
+    expect(store.usuario).toEqual(USUARIO)
+    expect(store.sesionExpiro).toBe(false)
+  })
+
+  it('ignora los cambios de otras claves', async () => {
+    const store = useAuthStore()
+    await store.login('ana@ucb.edu.bo', 'secreta12')
+
+    session.clearTokens()
+    avisarCambio('sad_ucb.tema')
+
+    expect(store.usuario).toEqual(USUARIO)
+  })
+})
+
+/**
  * Vaciado de la caché de consultas al cambiar de sesión.
  *
  * Es una regresión reportada por el usuario: tras iniciar sesión, el panel

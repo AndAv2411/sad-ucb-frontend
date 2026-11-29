@@ -89,13 +89,39 @@ async function refrescarToken(): Promise<string> {
   const refreshToken = getRefreshToken()
   if (!refreshToken) throw new Error('No hay refresh token')
 
-  // El refresh es rotativo: guardamos el par nuevo y descartamos el anterior.
-  const { data } = await httpAuth.post<{ accessToken: string; refreshToken: string }>(
-    '/auth/refresh',
-    { refreshToken },
-  )
-  setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken })
-  return data.accessToken
+  try {
+    // El refresh es rotativo: guardamos el par nuevo y descartamos el anterior.
+    const { data } = await httpAuth.post<{ accessToken: string; refreshToken: string }>(
+      '/auth/refresh',
+      { refreshToken },
+    )
+    setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken })
+    return data.accessToken
+  } catch (e) {
+    // Dos pestañas pueden canjear el mismo refresh a la vez (revisión del 2026-11-29): el backend acepta uno y rechaza
+    // el otro. Si mientras tanto la otra pestaña ya guardó un par nuevo, la sesión sigue viva: se usa ese, en vez de
+    // cerrarla y borrarle a la otra pestaña los tokens que acaba de recibir.
+    const actual = getRefreshToken()
+    const acceso = getAccessToken()
+    if (actual && actual !== refreshToken && acceso) return acceso
+    throw e
+  }
+}
+
+/** El status de un error de axios (o de algo con su forma), si lo trae. */
+function statusDe(error: unknown): number | undefined {
+  return (error as { response?: { status?: number } } | null)?.response?.status
+}
+
+/**
+ * ¿El refresh falló porque el servidor dice que la sesión ya no vale (401/403), o porque no hay refresh guardado?
+ * Un corte de red, un timeout o un 5xx no dicen nada sobre la sesión (el mismo criterio que `restaurar()` del store):
+ * cerrarla ahí borraba tokens válidos, por ejemplo con un parpadeo del túnel de ngrok en el piloto.
+ */
+function refreshRechazado(error: unknown): boolean {
+  const status = statusDe(error)
+  if (status === undefined) return !(error as { isAxiosError?: boolean } | null)?.isAxiosError
+  return status === 401 || status === 403
 }
 
 http.interceptors.response.use(
@@ -108,16 +134,25 @@ http.interceptors.response.use(
 
     if (status === 401 && original && !original._reintentado && !esRefresh && getRefreshToken()) {
       original._reintentado = true
+      original.headers = AxiosHeaders.from(original.headers)
+      // Si el token guardado ya no es el que llevó esta petición, alguien lo renovó mientras viajaba (otra petición de
+      // esta pestaña u otra pestaña): basta con repetirla con el nuevo, sin gastar otro refresh.
+      const vigente = getAccessToken()
+      if (vigente && original.headers.get('Authorization') !== `Bearer ${vigente}`) {
+        original.headers.set('Authorization', `Bearer ${vigente}`)
+        return http(original)
+      }
       try {
         refrescando ??= refrescarToken().finally(() => {
           refrescando = null
         })
         const nuevoToken = await refrescando
-        original.headers = AxiosHeaders.from(original.headers)
         original.headers.set('Authorization', `Bearer ${nuevoToken}`)
         return http(original)
-      } catch {
-        notificarSesionExpirada()
+      } catch (e) {
+        // Solo se cierra la sesión si de verdad ya no vale; ante una falla de red se rechaza la petición original y los
+        // tokens quedan, para que la siguiente vuelva a intentar.
+        if (refreshRechazado(e)) notificarSesionExpirada()
       }
     }
 

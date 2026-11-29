@@ -1,5 +1,6 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+import { finDelDiaEnBolivia, inicioDelDiaEnBolivia } from '@/lib/fecha'
 import { getEstadoSistema, listarRegistros, type OrigenRegistro } from '@/api/sistema'
 
 export const CLAVE_SISTEMA = ['sistema'] as const
@@ -33,7 +34,7 @@ export function useRegistrosSistema(
   return useQuery({
     queryKey: computed(() => {
       const f = toValue(filtros)
-      return [...CLAVE_SISTEMA, 'registros', toValue(pagina), size, f.origen, f.q.trim(), iso(f.desde), iso(f.hasta)]
+      return [...CLAVE_SISTEMA, 'registros', toValue(pagina), size, f.origen, f.q.trim(), inicioDelDiaEnBolivia(f.desde), finDelDiaEnBolivia(f.hasta)]
     }),
     queryFn: () => {
       const f = toValue(filtros)
@@ -42,22 +43,11 @@ export function useRegistrosSistema(
         size,
         origen: f.origen,
         q: f.q,
-        desde: iso(f.desde),
+        desde: inicioDelDiaEnBolivia(f.desde),
         // El selector de fecha da medianoche: sin esto, elegir el mismo día en «desde» y «hasta» no traería nada.
-        hasta: iso(finDelDia(f.hasta)),
+        hasta: finDelDiaEnBolivia(f.hasta),
       })
     },
     placeholderData: keepPreviousData,
   })
-}
-
-function iso(fecha: Date | null | undefined) {
-  return fecha ? fecha.toISOString() : null
-}
-
-function finDelDia(fecha: Date | null) {
-  if (!fecha) return null
-  const fin = new Date(fecha)
-  fin.setHours(23, 59, 59, 999)
-  return fin
 }
