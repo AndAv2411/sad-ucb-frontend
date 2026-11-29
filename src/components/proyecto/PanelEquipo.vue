@@ -25,6 +25,7 @@ import {
   ETIQUETA_ESTADO_INVITACION,
   ETIQUETA_ROL_PROYECTO,
   SEVERIDAD_ESTADO_INVITACION,
+  esDireccion,
   esRevisor,
   esSocio,
   type RolProyecto,
@@ -69,6 +70,15 @@ const soyMiembro = computed(() =>
 /** Mi rol en ESTE proyecto: el RBAC es por proyecto, no global. */
 const miRol = computed<RolProyecto | null>(
   () => miembros.data.value?.find((m) => m.usuarioId === auth.usuario?.id)?.rol ?? null,
+)
+
+/**
+ * Invitar con un rol de dirección (revisión del 2026-11-29): si el proyecto ya tiene dirección, solo la dirección. Si
+ * todavía no tiene, cualquiera, para que un proyecto creado por un junior pueda sumar a su gerente o socio. Espeja
+ * `ReglasDeMiembros` del backend, que responde 403 «Rol de dirección».
+ */
+const soloRolesOperativos = computed(
+  () => !esDireccion(miRol.value) && (miembros.data.value ?? []).some((m) => esDireccion(m.rol)),
 )
 
 async function onInvitar(datos: { email: string; rol: RolProyecto }) {
@@ -279,7 +289,12 @@ function onSalir() {
 
       <div class="mt-6 pt-5 border-t border-surface-200 dark:border-surface-800">
         <h3 class="text-sm font-semibold mb-3">Invitar a alguien más</h3>
-        <FormInvitacion ref="formulario" :cargando="invitar.isPending.value" @invitar="onInvitar" />
+        <FormInvitacion
+          ref="formulario"
+          :cargando="invitar.isPending.value"
+          :solo-operativos="soloRolesOperativos"
+          @invitar="onInvitar"
+        />
       </div>
 
       <div v-if="historialInvitaciones.length" class="mt-5">

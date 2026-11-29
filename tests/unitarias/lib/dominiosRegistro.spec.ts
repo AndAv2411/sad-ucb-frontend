@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { correoAdmitido, dominiosParaMostrar, dominiosRegistro } from '@/lib/dominiosRegistro'
+import { correoAdmitido, dominiosParaMostrar, dominiosRegistro, registroConPassword } from '@/lib/dominiosRegistro'
 import { registroSchema } from '@/schemas/auth'
 
 /** Solo correos institucionales crean cuenta (2026-10-16), espejo de sad-ucb.registro.dominios-permitidos. */
@@ -29,5 +29,17 @@ describe('lib/dominiosRegistro', () => {
     const r = registroSchema.safeParse({ ...base, email: 'ana@gmail.com' })
     expect(r.success).toBe(false)
     expect(r.error?.issues[0]?.message).toBe('Usa tu correo institucional (@ucb.edu.bo)')
+  })
+
+  /**
+   * Revisión del 2026-11-29: el registro con contraseña no comprobaba que la persona fuera dueña del correo. Mientras no
+   * haya verificación por correo, las cuentas nuevas se crean con Google: sin la variable, el formulario no se ofrece.
+   * Espejo de sad-ucb.registro.con-password del backend, que es el que manda.
+   */
+  it('el registro con contraseña está apagado salvo VITE_REGISTRO_CON_PASSWORD=true', () => {
+    expect(registroConPassword(undefined)).toBe(false)
+    expect(registroConPassword('')).toBe(false)
+    expect(registroConPassword('false')).toBe(false)
+    expect(registroConPassword(' TRUE ')).toBe(true)
   })
 })

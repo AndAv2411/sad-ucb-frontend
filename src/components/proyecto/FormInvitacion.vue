@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Button from 'primevue/button'
@@ -14,9 +14,26 @@ import type { RolProyecto } from '@/types/domain'
  * invitaciones se acumulan en memoria (todavía no existe el `proyectoId`), y en
  * un proyecto ya creado se mandan de a una.
  */
-defineProps<{ cargando?: boolean; etiquetaBoton?: string }>()
+const props = defineProps<{
+  cargando?: boolean
+  etiquetaBoton?: string
+  /**
+   * Solo roles operativos (revisión del 2026-11-29): en un proyecto con dirección, un rol de dirección lo da la
+   * dirección, y el backend responde 403 «Rol de dirección». Los demás quedan visibles, deshabilitados y con su motivo.
+   */
+  soloOperativos?: boolean
+}>()
 
 const emit = defineEmits<{ invitar: [{ email: string; rol: RolProyecto }] }>()
+
+const MOTIVO_DIRECCION = 'Lo da la dirección del proyecto'
+
+const opciones = computed(() =>
+  ROLES_PROYECTO.map((r) => {
+    const deshabilitado = !!props.soloOperativos && r.grupo !== 'Operativo'
+    return { ...r, deshabilitado, motivo: deshabilitado ? MOTIVO_DIRECCION : null }
+  }),
+)
 
 const email = ref('')
 const rol = ref<RolProyecto | null>(null)
@@ -27,6 +44,10 @@ function enviar() {
   const r = invitacionSchema.safeParse({ email: email.value.trim(), rol: rol.value })
   if (!r.success) {
     for (const issue of r.error.issues) errores.value[String(issue.path[0])] = issue.message
+    return
+  }
+  if (opciones.value.find((o) => o.valor === r.data.rol)?.deshabilitado) {
+    errores.value.rol = MOTIVO_DIRECCION
     return
   }
   emit('invitar', r.data)
@@ -76,17 +97,21 @@ const claseLabel = 'etiqueta-campo'
         <Select
           input-id="rolInvitado"
           v-model="rol"
-          :options="ROLES_PROYECTO"
+          :options="opciones"
           option-label="etiqueta"
           option-value="valor"
+          option-disabled="deshabilitado"
           placeholder="Elegir"
           fluid
           :invalid="!!errores.rol"
         >
           <template #option="{ option }">
-            <div class="flex items-center justify-between gap-3 w-full">
-              <span>{{ option.etiqueta }}</span>
-              <span class="text-xs texto-secundario">{{ option.grupo }}</span>
+            <div class="flex flex-col w-full">
+              <div class="flex items-center justify-between gap-3">
+                <span>{{ option.etiqueta }}</span>
+                <span class="text-xs texto-secundario">{{ option.grupo }}</span>
+              </div>
+              <small v-if="option.motivo" class="text-xs texto-secundario">{{ option.motivo }}</small>
             </div>
           </template>
         </Select>

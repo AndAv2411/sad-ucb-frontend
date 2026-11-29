@@ -71,4 +71,37 @@ describe('FormInvitacion', () => {
 
     expect((w.find('input[type="email"]').element as HTMLInputElement).value).toBe('')
   })
+
+  /**
+   * Revisión del 2026-11-29: en un proyecto con dirección, un rol de dirección solo lo da la dirección (el backend
+   * responde 403 «Rol de dirección»). Las opciones siguen visibles, deshabilitadas y con su motivo, como en el cambio
+   * de rol: esconderlas dejaría a la persona preguntándose si existen.
+   */
+  it('con soloOperativos, los roles de dirección quedan deshabilitados con su motivo', () => {
+    const w = mount(FormInvitacion, { props: { soloOperativos: true } })
+    const opciones = w.findComponent({ name: 'Select' }).props('options') as {
+      valor: string
+      deshabilitado: boolean
+      motivo: string | null
+    }[]
+
+    expect(opciones.filter((o) => o.deshabilitado).map((o) => o.valor)).toEqual(['SOCIO', 'GERENTE', 'SUPERVISOR'])
+    expect(opciones.find((o) => o.valor === 'SOCIO')?.motivo).toContain('dirección')
+    expect(opciones.filter((o) => !o.deshabilitado).map((o) => o.valor)).toEqual(['SENIOR', 'JUNIOR'])
+    expect(w.findComponent({ name: 'Select' }).props('optionDisabled')).toBe('deshabilitado')
+  })
+
+  it('sin soloOperativos, todos los roles se pueden elegir', () => {
+    const opciones = montar().findComponent({ name: 'Select' }).props('options') as { deshabilitado: boolean }[]
+    expect(opciones.every((o) => !o.deshabilitado)).toBe(true)
+  })
+
+  it('con soloOperativos, un rol de dirección no se emite aunque llegue al modelo', async () => {
+    const w = mount(FormInvitacion, { props: { soloOperativos: true } })
+    await w.find('input[type="email"]').setValue('ana@ucb.edu.bo')
+    await w.findComponent({ name: 'Select' }).setValue('SOCIO')
+    await w.find('form').trigger('submit')
+
+    expect(w.emitted('invitar')).toBeUndefined()
+  })
 })

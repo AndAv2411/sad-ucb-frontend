@@ -13,9 +13,10 @@ import { useAuthStore } from '@/stores/auth'
 import { normalizarError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import { registroSchema, type RegistroForm } from '@/schemas/auth'
-import { dominiosParaMostrar, dominiosRegistro } from '@/lib/dominiosRegistro'
+import { dominiosParaMostrar, dominiosRegistro, registroConPassword } from '@/lib/dominiosRegistro'
 
 const dominios = dominiosRegistro()
+const conPassword = registroConPassword()
 const auth = useAuthStore()
 const router = useRouter()
 
@@ -55,7 +56,28 @@ const claseLabel = 'etiqueta-campo'
     <template #subtitle>Regístrate para empezar a trabajar en proyectos</template>
     <template #content>
       <AccesoGoogle texto="signup_with" />
+      <!--
+        Sin el formulario de contraseña mientras no haya verificación por correo (revisión del 2026-11-29): no comprobaba
+        que la persona fuera dueña del correo. Ver `registroConPassword`.
+      -->
+      <template v-if="!conPassword">
+        <p class="mt-4 text-sm texto-secundario" data-testid="registro-solo-google">
+          La cuenta se crea con tu cuenta de Google del correo institucional{{
+            dominios.length ? ` (${dominiosParaMostrar(dominios)})` : ''
+          }}.
+        </p>
+        <p class="mt-4 text-sm text-center texto-secundario">
+          ¿Ya tienes cuenta?
+          <RouterLink
+            :to="{ name: 'login' }"
+            class="inline-block py-1 -my-1 text-primary-600 dark:text-primary-400 font-medium"
+          >
+            Inicia sesión
+          </RouterLink>
+        </p>
+      </template>
       <Form
+        v-else
         v-slot="$form"
         :resolver="resolver"
         :initial-values="{ nombre: '', email: '', password: '', confirmarPassword: '' }"

@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_DOMINIOS_REGISTRO?: string
   /** `false` oculta los botones de sugerencias de la IA (despliegues sin IA, como la prueba piloto); sin la variable, se muestran. */
   readonly VITE_IA_HABILITADA?: string
+  /** `true` vuelve a ofrecer el registro con correo y contraseña (2026-11-29); sin la variable, las cuentas nuevas son con Google. */
+  readonly VITE_REGISTRO_CON_PASSWORD?: string
 }
 
 interface ImportMeta {
