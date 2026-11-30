@@ -52,7 +52,7 @@ const RESPUESTA: SugerenciasAsunto = {
   modelo: 'ollama/llama3.1:8b',
 }
 
-async function abrir(respuesta: SugerenciasAsunto | Error = RESPUESTA) {
+async function abrir(respuesta: SugerenciasAsunto | Error = RESPUESTA, confirmar = true) {
   if (respuesta instanceof Error) sugerir.mockRejectedValue(respuesta)
   else sugerir.mockResolvedValue(respuesta)
   const w = mount(SugerenciasAsuntoIa, {
@@ -62,6 +62,9 @@ async function abrir(respuesta: SugerenciasAsunto | Error = RESPUESTA) {
   await w.setProps({ visible: true })
   await flushPromises()
   await nextTick()
+  // Desde el 2026-11-30 se confirma antes de consultar: cada consulta gasta una de las del proyecto.
+  const confirmacion = $('[data-testid="confirmar-consulta"]')
+  if (confirmar && confirmacion) await click(confirmacion)
   return w
 }
 
@@ -90,7 +93,13 @@ beforeEach(() => {
 })
 
 describe('SugerenciasAsuntoIa', { timeout: 20_000 }, () => {
-  it('consulta sola al abrirse y no guarda nada por consultar', async () => {
+  it('no consulta hasta que se confirma', async () => {
+    await abrir(RESPUESTA, false)
+    expect(sugerir).not.toHaveBeenCalled()
+    expect($('[data-testid="confirmar-consulta-ia"]')?.textContent).toContain('La IA va a proponer los asuntos clave')
+  })
+
+  it('al confirmar consulta, y no guarda nada por consultar', async () => {
     await abrir()
     expect(sugerir).toHaveBeenCalledTimes(1)
     expect($('[data-testid="candado"]')?.textContent).toContain('Nada se guarda hasta que aceptes')

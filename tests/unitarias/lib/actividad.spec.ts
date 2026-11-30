@@ -107,6 +107,15 @@ describe('lib/actividad', () => {
     expect(ia.frase).toBe('aceptó un riesgo de la IA, sin respaldo normativo')
     expect(ia.cita).toBe('Ventas ficticias')
     expect(ia.nota).toBe('Justificación: Lo confirma')
+    // Las preguntas de la 3.1 (V74) traen su texto en `texto`.
+    const pregunta = describirActividad(
+      entrada('SUGERENCIA_IA_ACEPTADA', { que: 'PREGUNTA_CONTROL', texto: '¿Se aprueban las compras?', ciclo: 'Compras' }),
+    )
+    expect(pregunta.frase).toBe('aceptó de la IA una pregunta del cuestionario de control interno de Compras')
+    expect(
+      describirActividad(entrada('SUGERENCIA_IA_ACEPTADA', { que: 'PREGUNTA_CONTROL', texto: '¿Hay código de ética?' })).frase,
+    ).toBe('aceptó de la IA una pregunta del cuestionario de control interno sin ciclo')
+    expect(pregunta.cita).toBe('¿Se aprueban las compras?')
     expect(describirActividad(entrada('MUESTRA_SORTEADA', { muestreo: 'Cuentas por cobrar', tamano: 25, semilla: 1234 })).frase).toBe(
       'sorteó la muestra de «Cuentas por cobrar»: 25 registros, semilla 1234',
     )

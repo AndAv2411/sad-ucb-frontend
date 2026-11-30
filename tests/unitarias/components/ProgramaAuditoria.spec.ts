@@ -320,6 +320,12 @@ describe('SugerenciasProcedimientoIa', () => {
     await w.setProps({ visible: true })
     await flushPromises()
     await nextTick()
+    // Desde el 2026-11-30 se confirma antes de consultar.
+    const confirmar = document.body.querySelector('[data-testid="confirmar-consulta"]') as HTMLElement | null
+    expect(sugerir).not.toHaveBeenCalled()
+    confirmar?.click()
+    await flushPromises()
+    await nextTick()
     return w
   }
 

@@ -18,6 +18,7 @@ import {
   responderPregunta,
   type LlenadoCuestionario,
   type OrdenCiclo,
+  type PreguntaAlta,
   type PreguntaCuestionario,
   type RespuestaCuestionario,
   type SeccionCuestionario,
@@ -50,8 +51,7 @@ function useInvalidar(faseId: MaybeRefOrGetter<number>) {
 export function useCrearPregunta(faseId: MaybeRefOrGetter<number>) {
   const invalidar = useInvalidar(faseId)
   return useMutation({
-    mutationFn: (body: { cicloId: number | null; texto: string; seccionId?: number | null }) =>
-      crearPregunta(toValue(faseId), body),
+    mutationFn: (body: PreguntaAlta) => crearPregunta(toValue(faseId), body),
     onSuccess: invalidar,
   })
 }

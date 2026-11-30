@@ -6,6 +6,7 @@ import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import EsperaIa from '@/components/fase/EsperaIa.vue'
 import UsoConsultasIa from '@/components/fase/UsoConsultasIa.vue'
+import ConfirmarConsultaIa from '@/components/fase/ConfirmarConsultaIa.vue'
 import JustificarAceptacion from '@/components/fase/JustificarAceptacion.vue'
 import { useUsoConsultasIa } from '@/composables/useConsultasIa'
 import { useCrearAsuntoClave } from '@/composables/useAsuntosClave'
@@ -96,14 +97,19 @@ onBeforeUnmount(pararReloj)
 
 /** Si ya hay una en curso para esta sub-fase, no lanza otra. */
 function consultar() {
+  confirmando.value = false
   errorAccion.value = ''
   justificando.value = null
   void consultarIa(clave.value, () => sugerirAsuntosClave(props.faseId)).finally(refrescar)
 }
 
-// La primera vez que se abre, consulta sola: para eso se apretó el botón.
+/**
+ * Antes de consultar se confirma (pedido del autor, 2026-11-30): cada consulta gasta una de las del proyecto. Al abrir
+ * sin sugerencias, la confirmación se ve sola; «Volver a consultar» y «Reintentar» la vuelven a mostrar.
+ */
+const confirmando = ref(false)
 watch(visible, (v) => {
-  if (v && !resultado.value && !consultando.value) consultar()
+  if (!v) confirmando.value = false
 })
 
 // --- Decisiones ---------------------------------------------------------------
@@ -158,7 +164,16 @@ defineExpose({ marcarAceptada })
         La IA sugiere; tú decides. Nada se guarda hasta que aceptes una sugerencia y expliques por qué, y lo que
         aceptes queda marcado como «IA» en los asuntos clave.
       </Message>
-      <UsoConsultasIa v-if="!error" :uso="uso" />
+      <UsoConsultasIa v-if="!error && resultado" :uso="uso" />
+      <ConfirmarConsultaIa
+        v-if="!consultando && (confirmando || (!resultado && !error))"
+        tarea="proponer los asuntos clave de esta auditoría"
+        :uso="uso"
+        :agotadas="agotadas"
+        :nueva="confirmando && !!resultado"
+        @consultar="consultar"
+        @cancelar="confirmando = false"
+      />
 
       <EsperaIa
         v-if="consultando"
@@ -173,14 +188,15 @@ defineExpose({ marcarAceptada })
           {{ error }}
           <span class="block mt-1">Puedes seguir escribiendo los asuntos clave a mano.</span>
         </Message>
-        <div>
+        <div v-if="!confirmando">
           <Button
             label="Reintentar"
             icon="pi pi-refresh"
             size="small"
             outlined
             :disabled="agotadas"
-            @click="consultar"
+            data-testid="reintentar"
+            @click="confirmando = true"
           />
         </div>
       </template>
@@ -309,7 +325,7 @@ defineExpose({ marcarAceptada })
 
     <template #footer>
       <Button
-        v-if="resultado && !consultando"
+        v-if="resultado && !consultando && !confirmando"
         label="Volver a consultar"
         icon="pi pi-refresh"
         size="small"
@@ -317,7 +333,7 @@ defineExpose({ marcarAceptada })
         severity="secondary"
         :disabled="agotadas"
         data-testid="reconsultar"
-        @click="consultar"
+        @click="confirmando = true"
       />
       <Button label="Cerrar" size="small" text @click="visible = false" />
     </template>

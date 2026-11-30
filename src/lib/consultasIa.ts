@@ -19,7 +19,7 @@ import { mensajeError } from '@/lib/errores'
  * ({@link limpiarConsultasIa}, que llama el store de sesión junto con `queryClient.clear()`).
  */
 
-export type TipoConsultaIa = 'riesgos' | 'procedimientos' | 'asuntos'
+export type TipoConsultaIa = 'riesgos' | 'procedimientos' | 'asuntos' | 'preguntas'
 export type DecisionSugerencia = 'pendiente' | 'aceptada' | 'descartada'
 
 export interface ConsultaIa<T> {
@@ -79,6 +79,17 @@ export async function consultar<T>(clave: string, pedir: () => Promise<T>): Prom
     c.consultando = false
     c.iniciadaEn = null
   }
+}
+
+/**
+ * Si alguna consulta cuya clave empieza con `prefijo` está en curso. Para las preguntas de la 3.1 (V74): el frontend
+ * guarda una consulta por ciclo, pero el backend admite una sola a la vez por sub-fase.
+ */
+export function hayConsultando(prefijo: string): boolean {
+  for (const [clave, c] of consultas) {
+    if (clave.startsWith(prefijo) && c.consultando) return true
+  }
+  return false
 }
 
 export function decidirSugerencia(clave: string, indice: number, decision: DecisionSugerencia): void {

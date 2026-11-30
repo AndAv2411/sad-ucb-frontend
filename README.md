@@ -84,7 +84,7 @@ Están **por tipo** en `tests/` (detalle en [`tests/README.md`](tests/README.md)
 
 | Carpeta | Qué hay |
 |---|---|
-| `tests/unitarias/` | **1423 tests** en 166 archivos `*.spec.ts` (Vitest, jsdom), con el mismo árbol que `src/`: la lógica pura de `lib/`, los esquemas, los clientes de la API (cómo se arma cada request) y los componentes y vistas montados con la API simulada. Un spec nuevo va ahí. |
+| `tests/unitarias/` | **1447 tests** en 168 archivos `*.spec.ts` (Vitest, jsdom), con el mismo árbol que `src/`: la lógica pura de `lib/`, los esquemas, los clientes de la API (cómo se arma cada request) y los componentes y vistas montados con la API simulada. Un spec nuevo va ahí. |
 | `tests/integracion/` | `ensayo-ciclo.mjs`: el ciclo completo de un proyecto contra el backend real, con varios usuarios y roles (196 comprobaciones). No es E2E de navegador. |
 | `tests/regresion/` | Auditorías automáticas sobre las pantallas, en tema claro y oscuro: contraste WCAG AA, desbordes, teclado y movimiento. Tienen que dar cero. |
 | `tests/usabilidad/` | Análisis de la prueba piloto con estudiantes (eficacia por tarea y puntaje SUS). |

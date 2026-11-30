@@ -60,7 +60,7 @@ const RESPUESTA: SugerenciasRiesgo = {
 }
 
 /** Monta cerrado y lo abre, que es lo que dispara la consulta. `attachTo` porque el Dialog se teletransporta. */
-async function abrir(respuesta: SugerenciasRiesgo | Error = RESPUESTA) {
+async function abrir(respuesta: SugerenciasRiesgo | Error = RESPUESTA, confirmar = true) {
   if (respuesta instanceof Error) sugerir.mockRejectedValue(respuesta)
   else sugerir.mockResolvedValue(respuesta)
   const w = mount(SugerenciasRiesgoIa, {
@@ -70,6 +70,9 @@ async function abrir(respuesta: SugerenciasRiesgo | Error = RESPUESTA) {
   await w.setProps({ visible: true })
   await flushPromises()
   await nextTick()
+  // Desde el 2026-11-30 se confirma antes de consultar: cada consulta gasta una de las del proyecto.
+  const confirmacion = $('[data-testid="confirmar-consulta"]')
+  if (confirmar && confirmacion) await click(confirmacion)
   return w
 }
 
@@ -105,7 +108,16 @@ beforeEach(() => {
  * montaje en frío llegó a pasar de 5 s. Solo, el archivo entero tarda unos 3 s.
  */
 describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
-  it('consulta sola al abrirse, y una sola vez aunque se cierre y se reabra', async () => {
+  it('no consulta hasta que se confirma: dice qué hará la IA', async () => {
+    await abrir(RESPUESTA, false)
+    expect(sugerir).not.toHaveBeenCalled()
+    expect($('[data-testid="confirmar-consulta-ia"]')?.textContent).toContain('La IA va a proponer riesgos')
+    await click($('[data-testid="confirmar-consulta"]'))
+    expect(sugerir).toHaveBeenCalledTimes(1)
+    expect($('[data-testid="confirmar-consulta-ia"]')).toBeNull()
+  })
+
+  it('consulta una sola vez aunque se cierre y se reabra', async () => {
     const w = await abrir()
     expect(sugerir).toHaveBeenCalledTimes(1)
     await w.setProps({ visible: false })
@@ -260,6 +272,8 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
       props: { faseId: 7, visible: true },
       attachTo: document.body,
     })
+    await flushPromises()
+    await click($('[data-testid="confirmar-consulta"]'))
     await w.setProps({ visible: false })
     await w.setProps({ visible: true })
     await flushPromises()
@@ -335,6 +349,12 @@ describe('SugerenciasRiesgoIa', { timeout: 20_000 }, () => {
     await abrir()
     sugerir.mockResolvedValue({ ...RESPUESTA, sugerencias: [RESPUESTA.sugerencias[1]!] })
     await click($('[data-testid="reconsultar"]'))
+    // Volver a consultar también se confirma, y se puede cancelar.
+    expect(sugerir).toHaveBeenCalledTimes(1)
+    await click($('[data-testid="cancelar-consulta"]'))
+    expect($('[data-testid="confirmar-consulta-ia"]')).toBeNull()
+    await click($('[data-testid="reconsultar"]'))
+    await click($('[data-testid="confirmar-consulta"]'))
     expect(sugerir).toHaveBeenCalledTimes(2)
     expect($$('[data-testid="sugerencia"]')).toHaveLength(1)
   })

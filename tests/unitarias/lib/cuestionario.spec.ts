@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { AxiosError } from 'axios'
 import {
   bloqueosDeFirma,
+  clavePreguntasIa,
+  mensajeAlAgregarSugerencia,
+  prefijoPreguntasIa,
   preguntasPorCiclo,
   resumirPreguntas,
   SIN_BLOQUEOS,
@@ -19,6 +23,10 @@ const pregunta = (estado: EstadoPregunta, cicloId = 1): PreguntaCuestionario => 
   orden: 1,
   texto: '¿Pregunta?',
   bancoPreguntaId: null,
+  sugeridoPorIa: false,
+  sinRespaldoNormativo: false,
+  justificacionAceptacion: null,
+  fuente: null,
   estado,
   motivoRechazo: estado === 'RECHAZADA' ? 'Ambigua' : null,
   revisadoPor: null,
@@ -102,5 +110,29 @@ describe('preguntas por ciclo', () => {
     expect(porCiclo.get(1)).toEqual([a, c])
     expect(porCiclo.get(2)).toEqual([b])
     expect(porCiclo.get(3)).toBeUndefined()
+  })
+})
+
+describe('consulta de preguntas a la IA (V74)', () => {
+  it('va aparte por ciclo, y las sin ciclo tienen la suya', () => {
+    expect(clavePreguntasIa(31, 7)).toBe('preguntas:31:7')
+    expect(clavePreguntasIa(31, null)).toBe('preguntas:31:sin-ciclo')
+    expect(clavePreguntasIa(31, 7)).not.toBe(clavePreguntasIa(31, 8))
+    expect(clavePreguntasIa(31, 7).startsWith(prefijoPreguntasIa(31))).toBe(true)
+    expect(clavePreguntasIa(310, 7).startsWith(prefijoPreguntasIa(31))).toBe(false)
+  })
+
+  it('el error al agregar una sugerencia, en palabras del diálogo', () => {
+    const error = (detail: string) =>
+      new AxiosError('400', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 400,
+        data: { title: 'Datos inválidos', detail },
+      } as never)
+    expect(mensajeAlAgregarSugerencia(error('seccionId: no es una sección de este ciclo'))).toContain(
+      'La sección elegida ya no existe',
+    )
+    expect(mensajeAlAgregarSugerencia(error('cicloId: no es un ciclo de este proyecto'))).toContain(
+      'Este ciclo ya no existe',
+    )
   })
 })

@@ -23,9 +23,14 @@ import {
   useRenombrarSeccion,
   useSeccionesCuestionario,
 } from '@/composables/usePreguntasCuestionario'
+import SugerenciasPreguntaIa from '@/components/fase/SugerenciasPreguntaIa.vue'
+import { consultaIa, hayConsultando } from '@/lib/consultasIa'
+import { iaHabilitada } from '@/lib/ia'
 import {
   armarCuestionario,
+  clavePreguntasIa,
   disposicionDe,
+  prefijoPreguntasIa,
   moverPregunta,
   moverSeccion,
   moverUnPaso,
@@ -165,6 +170,22 @@ watch(seccionesDelCiclo, (lista) => {
 })
 /** El popup del banco de preguntas (V57). */
 const emit = defineEmits<{ 'abrir-banco': [cicloId: number | null] }>()
+
+// --- Sugerencias de la IA (V74) ----------------------------------------------------------------------------------
+
+/** Con la IA apagada en este despliegue, el botón no aparece. */
+const conIa = iaHabilitada()
+const sugerenciasAbiertas = ref(false)
+/** El diálogo se monta la primera vez que se abre: no hace falta uno oculto por cada ciclo. */
+const sugerenciasMontadas = ref(false)
+function abrirSugerencias() {
+  sugerenciasMontadas.value = true
+  sugerenciasAbiertas.value = true
+}
+/** La consulta sigue aunque se cierre el diálogo: el botón lo dice. */
+const consultandoIa = computed(() => consultaIa(clavePreguntasIa(props.faseId, cicloId.value)).consultando)
+/** El backend admite una consulta de preguntas a la vez por sub-fase: mientras otro ciclo consulta, este espera. */
+const otroCicloConsultando = computed(() => !consultandoIa.value && hayConsultando(prefijoPreguntasIa(props.faseId)))
 
 /** Para los ids y los textos: el ciclo, o «sin ciclo». */
 const clave = computed(() => props.ciclo?.id ?? 'sin-ciclo')
@@ -632,7 +653,37 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
 
             <template v-else>
               <p class="pregunta-texto">{{ p.texto }}</p>
-              <p v-if="p.bancoPreguntaId != null" class="text-xs texto-secundario" data-testid="del-banco">
+              <template v-if="p.sugeridoPorIa">
+                <p class="flex flex-wrap items-center gap-1.5 text-xs texto-secundario" data-testid="de-la-ia">
+                  <Tag
+                    value="IA"
+                    severity="info"
+                    class="text-xs"
+                    v-tooltip.top="'Sugerida por la IA y agregada por el equipo'"
+                    data-testid="marca-ia"
+                  />
+                  <Tag
+                    v-if="p.sinRespaldoNormativo"
+                    value="Sin respaldo normativo"
+                    severity="warn"
+                    class="text-xs"
+                    v-tooltip.top="'La IA la sugirió sin una fuente de la base de conocimientos'"
+                    data-testid="marca-sin-respaldo"
+                  />
+                  <span>
+                    Sugerida por la IA · agregada por {{ p.creadoPorNombre }} el {{ formatearFecha(p.creadoEn) }}
+                    <template v-if="p.fuente"> · Fuente: {{ p.fuente }}</template>
+                  </span>
+                </p>
+                <p
+                  v-if="p.justificacionAceptacion"
+                  class="text-xs text-surface-700 dark:text-surface-300"
+                  data-testid="justificacion-ia"
+                >
+                  <span class="font-medium">Agregada porque:</span> {{ p.justificacionAceptacion }}
+                </p>
+              </template>
+              <p v-else-if="p.bancoPreguntaId != null" class="text-xs texto-secundario" data-testid="del-banco">
                 <i class="pi pi-list-check mr-1 text-[0.7rem]" aria-hidden="true" />Del banco de preguntas · agregada
                 por {{ p.creadoPorNombre }} el {{ formatearFecha(p.creadoEn) }}
               </p>
@@ -788,6 +839,21 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
           data-testid="abrir-desde-banco"
           @click="emit('abrir-banco', ciclo?.id ?? null)"
         />
+        <!-- Preguntas sugeridas por la IA (V74), con el mismo candado que en 4.3, 5.1 y 5.3. -->
+        <Button
+          v-if="conIa"
+          type="button"
+          :label="consultandoIa ? 'IA consultando…' : 'Sugerir con IA'"
+          :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
+          size="small"
+          outlined
+          class="shrink-0"
+          :aria-label="`Sugerir con IA preguntas ${ciclo ? `para el ciclo ${ciclo.nombre}` : 'sin ciclo'}`"
+          :disabled="otroCicloConsultando"
+          v-tooltip.top="consultandoIa ? 'La IA sigue trabajando: ábrelo para ver el avance' : undefined"
+          data-testid="abrir-sugerencias-preguntas"
+          @click="abrirSugerencias"
+        />
         <Button
           v-if="!creandoSeccion"
           type="button"
@@ -801,6 +867,11 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
         />
       </div>
     </form>
+
+    <p v-if="!bloqueado && conIa && otroCicloConsultando" class="text-xs texto-secundario" data-testid="ia-en-otro-ciclo">
+      <i class="pi pi-spin pi-spinner mr-1 text-[0.7rem]" aria-hidden="true" />La IA está sugiriendo preguntas para otro
+      ciclo de esta sub-fase: cuando termine, puedes pedirlas para este.
+    </p>
 
     <form v-if="!bloqueado && creandoSeccion" class="nueva-seccion flex flex-wrap items-center gap-2" @submit.prevent="guardarSeccion">
       <label :for="`nueva-seccion-${clave}`" class="text-sm font-medium">Nueva sección</label>
@@ -818,6 +889,13 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
       <Button type="button" label="Cancelar" size="small" text severity="secondary" @click="creandoSeccion = false" />
     </form>
   </section>
+
+  <SugerenciasPreguntaIa
+    v-if="conIa && !bloqueado && sugerenciasMontadas"
+    v-model:visible="sugerenciasAbiertas"
+    :fase-id="faseId"
+    :ciclo="ciclo"
+  />
 
   <Dialog
     v-model:visible="dialogoRechazo"

@@ -1,5 +1,6 @@
+import type { RespaldoNormativo } from '@/lib/ia'
 import { descargarArchivo } from '@/api/descargas'
-import { http } from '@/api/http'
+import { http, TIMEOUT_IA_MS } from '@/api/http'
 
 /**
  * Las preguntas del cuestionario de control interno de la 3.1, por ciclo (B4 del Dr. Mendoza, backend V48). Cualquier
@@ -24,6 +25,11 @@ export interface PreguntaCuestionario {
   texto: string
   /** La pregunta del banco de la que se copió (V57); `null` si se escribió a mano o la borraron del banco. */
   bancoPreguntaId: number | null
+  /** Agregada desde una sugerencia de la IA (V74): lleva la justificación de quien la agregó y la fuente que trajo. */
+  sugeridoPorIa: boolean
+  sinRespaldoNormativo: boolean
+  justificacionAceptacion: string | null
+  fuente: string | null
   /** Editar el texto de una aprobada o rechazada la devuelve a `PENDIENTE` (lo hace el backend). */
   estado: EstadoPregunta
   /** Solo en las rechazadas. */
@@ -43,13 +49,24 @@ export function listarPreguntas(faseId: number) {
 }
 
 /**
+ * El alta de una pregunta. Una sugerencia de la IA (V74) va con `sugeridoPorIa`, la `fuente` que trajo y la
+ * `justificacionAceptacion` (al menos 10 caracteres; 400 si falta).
+ */
+export interface PreguntaAlta {
+  cicloId: number | null
+  texto: string
+  seccionId?: number | null
+  sugeridoPorIa?: boolean
+  sinRespaldoNormativo?: boolean
+  justificacionAceptacion?: string | null
+  fuente?: string | null
+}
+
+/**
  * Queda `PENDIENTE`. `cicloId: null` = sin ciclo (V58). 400 fuera de la 3.1 o con un ciclo ajeno; 409 con la sub-fase
  * revisada o aprobada.
  */
-export function crearPregunta(
-  faseId: number,
-  body: { cicloId: number | null; texto: string; seccionId?: number | null },
-) {
+export function crearPregunta(faseId: number, body: PreguntaAlta) {
   return http
     .post<PreguntaCuestionario>(`/fases/${faseId}/preguntas-cuestionario`, body)
     .then((r) => r.data)
@@ -65,6 +82,39 @@ export function agregarDesdeBanco(faseId: number, body: { cicloId: number | null
     .post<{ creadas: PreguntaCuestionario[]; omitidas: number }>(
       `/fases/${faseId}/preguntas-cuestionario/desde-banco`,
       body,
+    )
+    .then((r) => r.data)
+}
+
+/** Una pregunta sugerida por la IA para la 3.1 (V74): cerrada, entre signos, con «Sí» como respuesta favorable. */
+export interface SugerenciaPregunta {
+  pregunta: string
+  /** La norma o el documento del fragmento que la inspiró; `null` si no citó uno entregado. */
+  fuente: string | null
+  /** Por qué la sugiere: se muestra y no se guarda. */
+  justificacion: string | null
+}
+
+export interface SugerenciasPregunta {
+  sugerencias: SugerenciaPregunta[]
+  /** Lo que la IA leyó del proyecto, en palabras: «Perfil de la entidad de 1.1 y 1.2», «Entendimiento del ciclo…». */
+  fuentesConsultadas: string[]
+  normasConsultadas: string[]
+  respaldo: RespaldoNormativo
+  modelo: string
+}
+
+/**
+ * Preguntas sugeridas por la IA para un ciclo, o sin ciclo con `cicloId: null` (V74). No guarda nada y cuenta para el
+ * límite de consultas del proyecto. 409 «Sin datos del proyecto» si no hay perfil (1.1, 1.2) ni entendimiento del ciclo
+ * (3.2); 503 si la IA no está disponible.
+ */
+export function sugerirPreguntas(faseId: number, cicloId: number | null) {
+  return http
+    .post<SugerenciasPregunta>(
+      `/fases/${faseId}/preguntas-cuestionario/sugerencias-ia`,
+      { cicloId },
+      { timeout: TIMEOUT_IA_MS },
     )
     .then((r) => r.data)
 }

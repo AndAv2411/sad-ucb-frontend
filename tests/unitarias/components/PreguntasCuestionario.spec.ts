@@ -49,6 +49,10 @@ const pregunta = (id: number, estado: EstadoPregunta, extra: Partial<PreguntaCue
   orden: id,
   texto: `¿Pregunta ${id}?`,
   bancoPreguntaId: null,
+  sugeridoPorIa: false,
+  sinRespaldoNormativo: false,
+  justificacionAceptacion: null,
+  fuente: null,
   estado,
   motivoRechazo: estado === 'RECHAZADA' ? 'Muy general' : null,
   revisadoPor: estado === 'PENDIENTE' ? null : 9,
@@ -177,6 +181,54 @@ describe('PreguntasCuestionario', () => {
     expect(w.find('[data-testid="pregunta-2"] [data-testid="del-banco"]').exists()).toBe(false)
     await w.find('[data-testid="abrir-desde-banco"]').trigger('click')
     expect(w.emitted('abrir-banco')).toEqual([[3]])
+  })
+
+  it('una pregunta sugerida por la IA (V74) lleva la marca, su fuente y por qué se agregó', () => {
+    const w = montar({
+      preguntas: [
+        pregunta(1, 'PENDIENTE', {
+          sugeridoPorIa: true,
+          fuente: 'NIA 315',
+          justificacionAceptacion: 'Las compras no tienen otro control.',
+        }),
+        pregunta(2, 'PENDIENTE', { sugeridoPorIa: true, sinRespaldoNormativo: true }),
+        pregunta(3, 'PENDIENTE'),
+      ],
+    })
+    const primera = w.find('[data-testid="pregunta-1"]')
+    expect(primera.find('[data-testid="marca-ia"]').exists()).toBe(true)
+    expect(primera.find('[data-testid="de-la-ia"]').text()).toContain('Sugerida por la IA · agregada por Ana Quispe')
+    expect(primera.find('[data-testid="de-la-ia"]').text()).toContain('Fuente: NIA 315')
+    expect(primera.find('[data-testid="justificacion-ia"]').text()).toContain('Las compras no tienen otro control.')
+    expect(primera.find('[data-testid="marca-sin-respaldo"]').exists()).toBe(false)
+    expect(w.find('[data-testid="pregunta-2"] [data-testid="marca-sin-respaldo"]').exists()).toBe(true)
+    expect(w.find('[data-testid="pregunta-3"] [data-testid="marca-ia"]').exists()).toBe(false)
+  })
+
+  it('mientras la IA consulta otro ciclo de la sub-fase, este espera (el backend admite una a la vez)', async () => {
+    const { consultaIa, limpiarConsultasIa } = await import('@/lib/consultasIa')
+    consultaIa('preguntas:5:99').consultando = true
+    try {
+      const w = montar({ preguntas: [] })
+      expect(w.find('[data-testid="abrir-sugerencias-preguntas"]').attributes('disabled')).toBeDefined()
+      expect(w.find('[data-testid="ia-en-otro-ciclo"]').text()).toContain('otro ciclo de esta sub-fase')
+      // Otra sub-fase no lo frena.
+      consultaIa('preguntas:5:99').consultando = false
+      consultaIa('preguntas:6:1').consultando = true
+      await w.vm.$nextTick()
+      expect(w.find('[data-testid="abrir-sugerencias-preguntas"]').attributes('disabled')).toBeUndefined()
+    } finally {
+      limpiarConsultasIa()
+    }
+  })
+
+  it('«Sugerir con IA» está junto al banco, y no aparece con la sub-fase bloqueada', () => {
+    expect(montar({ preguntas: [] }).find('[data-testid="abrir-sugerencias-preguntas"]').attributes('aria-label')).toBe(
+      'Sugerir con IA preguntas para el ciclo Ventas',
+    )
+    expect(montar({ preguntas: [], bloqueado: true }).find('[data-testid="abrir-sugerencias-preguntas"]').exists()).toBe(
+      false,
+    )
   })
 
   it('sin ciclo (V58): escribe sin ciclo, lo dice, y pide el banco sin ciclo', async () => {

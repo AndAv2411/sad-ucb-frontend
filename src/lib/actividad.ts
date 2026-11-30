@@ -50,6 +50,7 @@ const QUE_IA: Record<string, string> = {
   RIESGO: 'un riesgo',
   PROCEDIMIENTO: 'un procedimiento',
   ASUNTO_CLAVE: 'un asunto clave',
+  PREGUNTA_CONTROL: 'una pregunta del cuestionario de control interno',
 }
 
 /** El tipo crudo, legible: `ALGO_NUEVO` → «algo nuevo». */
@@ -210,12 +211,16 @@ export function describirActividad(e: EntradaActividad): Descripcion {
     case 'SUGERENCIA_IA_ACEPTADA':
       return {
         ...base(
-          `aceptó ${QUE_IA[texto(d.que) ?? ''] ?? 'una sugerencia'} de la IA` +
+          // Las preguntas de la 3.1 (V74) dicen a qué ciclo fueron: «aceptó de la IA una pregunta … de Compras».
+          (d.que === 'PREGUNTA_CONTROL'
+            ? `aceptó de la IA ${QUE_IA.PREGUNTA_CONTROL} ${deCiclo(d)}`
+            : `aceptó ${QUE_IA[texto(d.que) ?? ''] ?? 'una sugerencia'} de la IA`) +
             (d.sinRespaldo === true ? ', sin respaldo normativo' : ''),
           'pi pi-sparkles',
           'marca',
         ),
-        cita: texto(d.titulo),
+        // Las preguntas de la 3.1 (V74) traen su texto en `texto`; lo demás, en `titulo`.
+        cita: texto(d.titulo) ?? texto(d.texto),
         nota: texto(d.justificacion) ? `Justificación: ${d.justificacion}` : null,
       }
 

@@ -6,6 +6,8 @@ import type {
   RespuestaGuardada,
   SeccionCuestionario,
 } from '@/api/preguntasCuestionario'
+import { claveConsulta } from '@/lib/consultasIa'
+import { mensajeError } from '@/lib/errores'
 
 /**
  * Las preguntas del cuestionario de la 3.1 (B4, backend V48): cuántas hay en cada estado y qué firma bloquean. La regla
@@ -263,4 +265,35 @@ export function avanceDelLlenado(grupos: readonly GrupoCuestionario[], respuesta
 export function textoAvance({ respondidas, total }: { respondidas: number; total: number }): string {
   if (total > 0 && respondidas === total) return total === 1 ? 'La pregunta está respondida' : `Las ${total} respondidas`
   return `${respondidas} de ${total} ${total === 1 ? 'respondida' : 'respondidas'}`
+}
+
+/**
+ * La clave de la consulta de preguntas sugeridas por la IA (V74) en `lib/consultasIa`: una por ciclo, y otra para las
+ * sin ciclo, porque cada ciclo pide sus propias preguntas.
+ */
+export function clavePreguntasIa(faseId: number, cicloId: number | null): string {
+  return `${prefijoPreguntasIa(faseId)}${cicloId ?? 'sin-ciclo'}`
+}
+
+/**
+ * El comienzo de las claves de todos los ciclos de una 3.1. El backend admite una sola consulta de preguntas a la vez
+ * por sub-fase (`ConsultasIaEnCurso`): con este prefijo, los demás ciclos saben que tienen que esperar.
+ */
+export function prefijoPreguntasIa(faseId: number): string {
+  return `${claveConsulta('preguntas', faseId)}:`
+}
+
+/**
+ * El error al agregar una pregunta sugerida, en palabras de este diálogo (no tiene «Editar y aceptar»): una sección
+ * elegida en «Agregar a» que otro borró, o un ciclo que ya no está.
+ */
+export function mensajeAlAgregarSugerencia(error: unknown): string {
+  const mensaje = mensajeError(error)
+  if (mensaje.startsWith('seccionId:')) {
+    return 'La sección elegida ya no existe en este ciclo. Elige otra en «Agregar a» y vuelve a agregarla.'
+  }
+  if (mensaje.startsWith('cicloId:')) {
+    return 'Este ciclo ya no existe en el proyecto. Cierra el diálogo y vuelve a cargar la 3.1.'
+  }
+  return mensaje
 }
