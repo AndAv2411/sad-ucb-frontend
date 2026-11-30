@@ -54,6 +54,11 @@ watch(
 
 <template>
   <span :class="destacando ? 'destacar inline-flex' : 'inline-flex'">
-    <Tag :value="etiquetaEstadoFase(estado)" :severity="severidadEstadoFase(estado)" />
+    <!-- «En proceso», en morado como en los gráficos (estilo-marca.css, 2026-11-30). -->
+    <Tag
+      :value="etiquetaEstadoFase(estado)"
+      :severity="severidadEstadoFase(estado)"
+      :class="estado === 'EN_PROCESO' ? 'tag-en-proceso' : undefined"
+    />
   </span>
 </template>

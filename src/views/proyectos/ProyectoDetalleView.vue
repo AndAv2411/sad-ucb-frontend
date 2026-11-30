@@ -268,8 +268,8 @@ const { porFase: tareasPorFase } = useConteoDeTareas()
                 <ProgressBar
                   :value="grupo.progresoPorcentaje"
                   :show-value="false"
-                  style="height: 4px"
-                  class="mb-3"
+                  style="height: 6px"
+                  class="progreso-fase mb-3"
                 />
 
                 <ul class="flex flex-col divide-y divide-surface-200 dark:divide-surface-800">

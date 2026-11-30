@@ -42,13 +42,10 @@ const descripcion = computed(() => {
       :aria-valuenow="p.porcentaje"
       :aria-valuetext="descripcion"
       :title="descripcion"
-      class="flex h-1.5 w-full overflow-hidden rounded-full bg-surface-200 dark:bg-surface-700"
+      class="progreso-pista flex h-2 w-full overflow-hidden rounded-full"
     >
-      <div class="h-full bg-primary-500" :style="{ width: `${p.porcentaje}%` }" />
-      <div
-        class="h-full bg-primary-300 dark:bg-primary-800"
-        :style="{ width: `${p.porcentajeEnCurso}%` }"
-      />
+      <div class="progreso-aprobado h-full" :style="{ width: `${p.porcentaje}%` }" />
+      <div class="progreso-en-curso h-full" :style="{ width: `${p.porcentajeEnCurso}%` }" />
     </div>
   </div>
 </template>

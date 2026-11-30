@@ -93,7 +93,22 @@
   border-top-color: var(--color-estado) !important;
 }
 .encabezado-fase.estado-EN_PROCESO {
-  --color-estado: var(--p-sky-500);
+  --color-estado: #7c3aed;
+}
+.app-dark .encabezado-fase.estado-EN_PROCESO {
+  --color-estado: #8b5cf6;
+}
+/*
+ * «En proceso» en morado también en su etiqueta (2026-11-30), como en los gráficos y el filo: antes era el cian de la
+ * marca, el mismo de los botones y los enlaces, y un proyecto recién empezado se veía de un solo color.
+ */
+.tag-en-proceso.p-tag {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.app-dark .tag-en-proceso.p-tag {
+  background: rgb(139 92 246 / 0.22);
+  color: #ddd6fe;
 }
 .encabezado-fase.estado-PREPARADO {
   --color-estado: var(--p-orange-500);
@@ -1095,7 +1110,12 @@
 }
 
 /* --- El anillo de avance del proyecto (`AnilloAvance`, 2026-10-02) ----------------------------------------------- */
-/* Los colores de cada estado: los mismos del filo del encabezado de la sub-fase. */
+/*
+ * Los colores de cada estado en los gráficos: el anillo, «Avance por fase» del panel del proyecto y los del panel
+ * gerencial. «En proceso» era el cian de la marca, el mismo del fondo y de los botones, y un proyecto recién empezado se
+ * veía todo de ese color (fotos del Dr. Mendoza, 2026-11-29): desde el 2026-11-30 es morado, validado contra cada uno de
+ * los otros estados en los dos temas. Las etiquetas de estado de las listas siguen con su color.
+ */
 .tramo-APROBADO {
   --color-tramo: var(--p-green-600);
 }
@@ -1109,7 +1129,10 @@
   --color-tramo: var(--p-red-500);
 }
 .tramo-EN_PROCESO {
-  --color-tramo: var(--p-sky-500);
+  --color-tramo: #7c3aed;
+}
+.app-dark .tramo-EN_PROCESO {
+  --color-tramo: #8b5cf6;
 }
 .tramo-POR_INICIAR {
   --color-tramo: var(--p-surface-300);
@@ -1917,7 +1940,8 @@ th.text-right .p-datatable-column-header-content {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--color-ficha);
+  /* 2026-11-30: el degradado de las barras de avance (era el color de la ficha, cian claro en el tema oscuro). */
+  background: linear-gradient(90deg, #7c3aed, #c026d3);
   transition: width var(--movimiento-lento) var(--movimiento-curva);
 }
 .app-dark .ficha-materialidad {
@@ -1939,6 +1963,9 @@ th.text-right .p-datatable-column-header-content {
 }
 .app-dark .ficha-proporcion {
   background: var(--p-surface-700);
+}
+.app-dark .ficha-proporcion > span {
+  background: linear-gradient(90deg, #8b5cf6, #d946ef);
 }
 
 /*
@@ -2686,9 +2713,10 @@ section:has(> .paso-materialidad) ~ section:has(> .paso-materialidad) {
     left var(--movimiento-normal) var(--movimiento-curva),
     width var(--movimiento-normal) var(--movimiento-curva);
 }
+/* El encargo, en el degradado morado–fucsia de las barras de avance (2026-11-30: era del cian de la marca). */
 .barra-encargo {
-  background: linear-gradient(90deg, var(--p-primary-500), var(--p-primary-700));
-  box-shadow: 0 2px 6px -2px rgb(5 68 112 / 0.5);
+  background: linear-gradient(90deg, #7c3aed, #c026d3);
+  box-shadow: 0 2px 6px -2px rgb(124 58 237 / 0.5);
 }
 .barra-campo {
   background: linear-gradient(90deg, var(--color-amarillo-300), var(--color-amarillo-500));
@@ -2752,7 +2780,7 @@ section:has(> .paso-materialidad) ~ section:has(> .paso-materialidad) {
   background: var(--p-surface-600);
 }
 .app-dark .barra-encargo {
-  background: linear-gradient(90deg, var(--p-primary-400), var(--p-primary-600));
+  background: linear-gradient(90deg, #8b5cf6, #d946ef);
 }
 .app-dark .cronograma-hito {
   background: var(--p-primary-200);
@@ -3118,8 +3146,13 @@ details[open] > summary .chevron-desplegable .pi {
 /*
  * Gráficos propios (`components/graficos/BarrasApiladas`, B3, 2026-10-05). Barras de 18 px con la punta redondeada y
  * la base recta, 2 px de aire entre tramos, y los textos siempre en colores de texto. Los colores de las series,
- * validados con la guía de visualización en los dos temas (verde, ámbar y rosa para los niveles; azul y fucsia para
- * «del equipo / de la IA»); sus etiquetas, la leyenda y la tabla cubren a quien no los distingue.
+ * validados con la guía de visualización en los dos temas (verde, ámbar y rosa para los niveles); sus etiquetas, la
+ * leyenda y la tabla cubren a quien no los distingue.
+ *
+ * 2026-11-30 (pedido del Dr. Mendoza: «colores más llamativos en las gráficas de barra», naranja o morado): las series
+ * que eran azules —casi del color de la marca, y apagadas en el tema oscuro— pasan a morado, y «del equipo» a naranja
+ * frente al fucsia de la IA. Morado y fucsia **no** van juntos: el validador los da por iguales para un daltónico.
+ * Validados naranja/morado y naranja/fucsia en los dos temas (superficie #FFFFFF y #0F1C29).
  */
 .serie-BAJO {
   --color-serie: #16a34a;
@@ -3173,25 +3206,62 @@ details[open] > summary .chevron-desplegable .pi {
   --color-serie: #16a34a;
 }
 .serie-UNICA,
-.serie-PROPIO,
 .serie-SORTEADOS {
-  --color-serie: #006da3;
+  --color-serie: #7c3aed;
 }
-.serie-IA,
+.serie-PROPIO,
 .serie-ESPECIFICAS {
+  --color-serie: #ea580c;
+}
+.serie-IA {
   --color-serie: #c026d3;
 }
 .app-dark .serie-SIN {
   --color-serie: var(--p-surface-600);
 }
 .app-dark .serie-UNICA,
-.app-dark .serie-PROPIO,
 .app-dark .serie-SORTEADOS {
-  --color-serie: #008dbe;
+  --color-serie: #8b5cf6;
 }
-.app-dark .serie-IA,
-.app-dark .serie-ESPECIFICAS {
+.app-dark .serie-IA {
   --color-serie: #d946ef;
+}
+
+/*
+ * Las barras de avance (2026-11-30, pedido del Dr. Mendoza: «para que haya contraste, cambiar el color… para que sea
+ * más vistoso»). Eran del azul de la marca y, en el tema oscuro, casi no se veían sobre el fondo. Ahora: lo aprobado,
+ * en un degradado de morado a fucsia; lo que está en curso, el mismo morado más suave; y la pista, gris. Lo usan
+ * `ProgresoProyecto` (listado, panel, proyectos recientes) y el avance de cada fase en la página del proyecto.
+ */
+.progreso-pista {
+  background: var(--p-surface-200);
+}
+.progreso-aprobado {
+  background: linear-gradient(90deg, #7c3aed, #c026d3);
+}
+.progreso-en-curso {
+  background: #a78bfa;
+}
+.app-dark .progreso-pista {
+  background: var(--p-surface-700);
+}
+.app-dark .progreso-aprobado {
+  background: linear-gradient(90deg, #8b5cf6, #d946ef);
+}
+.app-dark .progreso-en-curso {
+  background: #6d28d9;
+}
+.progreso-fase.p-progressbar {
+  background: var(--p-surface-200);
+}
+.progreso-fase .p-progressbar-value {
+  background: linear-gradient(90deg, #7c3aed, #c026d3);
+}
+.app-dark .progreso-fase.p-progressbar {
+  background: var(--p-surface-700);
+}
+.app-dark .progreso-fase .p-progressbar-value {
+  background: linear-gradient(90deg, #8b5cf6, #d946ef);
 }
 
 .grafico-leyenda {
@@ -3498,8 +3568,8 @@ details[open] > summary .chevron-desplegable .pi {
 }
 
 /*
- * La escalera de umbrales de 4.1 (`EscaleraUmbrales`, 2026-10-05): una sola gama de azul, más oscura cuanto más amplio
- * el umbral; el nombre de cada escalón está escrito, así que el color no identifica nada. Barras de 18 px con la punta
+ * La escalera de umbrales de 4.1 (`EscaleraUmbrales`, 2026-10-05): una sola gama, más intensa cuanto más amplio el
+ * umbral (desde el 2026-11-30, morado: el azul de antes se perdía en el tema oscuro); el nombre de cada escalón está escrito, así que el color no identifica nada. Barras de 18 px con la punta
  * redondeada, como el resto de los gráficos.
  */
 .escalera-umbrales {
@@ -3512,13 +3582,13 @@ details[open] > summary .chevron-desplegable .pi {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.3rem;
-  --color-escalon: var(--p-primary-800);
+  --color-escalon: #5b21b6;
 }
 .escalon-desempeno {
-  --color-escalon: var(--p-primary-600);
+  --color-escalon: #7c3aed;
 }
 .escalon-especifica {
-  --color-escalon: var(--p-primary-400);
+  --color-escalon: #a78bfa;
 }
 .escalon-etiqueta {
   min-width: 0;
@@ -3574,13 +3644,13 @@ details[open] > summary .chevron-desplegable .pi {
   background: var(--p-surface-900);
 }
 .app-dark .escalon {
-  --color-escalon: var(--p-primary-200);
+  --color-escalon: #a78bfa;
 }
 .app-dark .escalon-desempeno {
-  --color-escalon: var(--p-primary-400);
+  --color-escalon: #8b5cf6;
 }
 .app-dark .escalon-especifica {
-  --color-escalon: var(--p-primary-600);
+  --color-escalon: #6d28d9;
 }
 .app-dark .escalon-etiqueta {
   color: var(--p-surface-100);
