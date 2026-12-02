@@ -86,4 +86,4 @@ vigilar-piloto.ps1
 
 # Firebase Hosting (prueba piloto): la caché del CLI y el script de despliegue, con rutas de esta máquina
 .firebase/
-desplegar-frontend.ps1
+/desplegar-frontend.ps1
