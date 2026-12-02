@@ -326,7 +326,7 @@ const claseTenue = 'texto-secundario'
             :label="consultandoIa ? 'IA consultando…' : 'Sugerir procedimientos con IA'"
             :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"
-            outlined
+            class="boton-ia"
             :disabled="matrizVacia"
             v-tooltip.top="
               matrizVacia

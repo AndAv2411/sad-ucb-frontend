@@ -253,7 +253,7 @@ const claseLabel = 'etiqueta-campo'
             :label="consultandoIa ? 'IA consultando…' : 'Sugerir asuntos con IA'"
             :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
             size="small"
-            outlined
+            class="boton-ia"
             v-tooltip.top="consultandoIa ? 'La IA sigue trabajando: ábrelo para ver el avance' : undefined"
             data-testid="abrir-sugerencias-asuntos"
             @click="sugerenciasAbiertas = true"

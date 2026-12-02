@@ -4744,3 +4744,52 @@ details[open] > summary .chevron-desplegable .pi {
   border-color: var(--p-surface-700);
   background: var(--p-surface-900);
 }
+
+/*
+ * Botón de la IA (2026-12-02, pedido del autor): en 4.3, 5.1, 5.3 y 3.1 era contorneado como «Agregar» y quedaba
+ * escondido (en la 3.1, detrás de «Desde el banco», que es relleno). Ahora tiene identidad propia: el degradado morado
+ * → fucsia de las barras de avance (2026-11-30), con letra blanca (contraste 5,7:1 sobre el morado y 4,7:1 sobre el
+ * fucsia, AA en los dos temas). Deshabilitado no se atenúa con opacity: pasa a un gris legible.
+ */
+.boton-ia.p-button {
+  color: #ffffff;
+  border-color: transparent;
+  background: linear-gradient(90deg, #7c3aed, #c026d3);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, #7c3aed 60%, transparent);
+  font-weight: 600;
+  transition:
+    box-shadow var(--movimiento-rapido) var(--movimiento-curva-suave),
+    transform var(--movimiento-rapido) var(--movimiento-curva);
+}
+.boton-ia.p-button:not(:disabled):hover {
+  color: #ffffff;
+  border-color: transparent;
+  background: linear-gradient(90deg, #6d28d9, #a21caf);
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, #c026d3 55%, transparent);
+  transform: translateY(-1px);
+}
+.boton-ia.p-button:not(:disabled):active {
+  color: #ffffff;
+  background: linear-gradient(90deg, #5b21b6, #86198f);
+  transform: none;
+}
+.boton-ia.p-button:focus-visible {
+  outline: 2px solid #c026d3;
+  outline-offset: 2px;
+}
+.boton-ia.p-button:disabled {
+  opacity: 1;
+  color: var(--p-surface-600);
+  background: var(--p-surface-200);
+  box-shadow: none;
+}
+.app-dark .boton-ia.p-button {
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, #a78bfa 45%, transparent);
+}
+.app-dark .boton-ia.p-button:focus-visible {
+  outline-color: #e879f9;
+}
+.app-dark .boton-ia.p-button:disabled {
+  color: var(--p-surface-300);
+  background: var(--p-surface-700);
+}

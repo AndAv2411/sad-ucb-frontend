@@ -76,7 +76,9 @@ function Lanzar([string]$carpeta, [string]$comando, [string]$log) {
     if ($enWindows) {
         Start-Process cmd -WindowStyle Hidden -WorkingDirectory $carpeta -ArgumentList '/c', "$comando > `"$log`" 2>&1" | Out-Null
     } else {
-        Start-Process /bin/bash -ArgumentList '-c', "cd '$carpeta' && nohup $comando > '$log' 2>&1 &" | Out-Null
+        # En macOS/Linux, Start-Process une -ArgumentList con espacios y lo vuelve a partir: sin las comillas dobles,
+        # «bash -c» recibe solo «cd» y el resto se pierde sin error (2026-12-02, primera prueba en la Mac).
+        Start-Process /bin/bash -ArgumentList '-c', "`"cd '$carpeta' && nohup $comando > '$log' 2>&1 &`"" | Out-Null
     }
 }
 function Leer-SecretoGemini {

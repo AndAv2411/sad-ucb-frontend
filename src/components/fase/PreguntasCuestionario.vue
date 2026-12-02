@@ -817,6 +817,23 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
         </div>
       </div>
       <div class="flex flex-wrap gap-2">
+        <!--
+          Preguntas sugeridas por la IA (V74), con el mismo candado que en 4.3, 5.1 y 5.3. Primero y con el estilo
+          propio de la IA (`boton-ia`, 2026-12-02): al final y contorneado quedaba escondido junto a «Desde el banco».
+        -->
+        <Button
+          v-if="conIa"
+          type="button"
+          :label="consultandoIa ? 'IA consultando…' : 'Sugerir con IA'"
+          :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
+          size="small"
+          class="boton-ia shrink-0"
+          :aria-label="`Sugerir con IA preguntas ${ciclo ? `para el ciclo ${ciclo.nombre}` : 'sin ciclo'}`"
+          :disabled="otroCicloConsultando"
+          v-tooltip.top="consultandoIa ? 'La IA sigue trabajando: ábrelo para ver el avance' : undefined"
+          data-testid="abrir-sugerencias-preguntas"
+          @click="abrirSugerencias"
+        />
         <Button
           type="submit"
           label="Agregar pregunta"
@@ -838,21 +855,6 @@ const posicionSeccion = (s: SeccionCuestionario) => seccionesDelCiclo.value.find
           :aria-label="`Desde el banco: agregar preguntas ${ciclo ? `al ciclo ${ciclo.nombre}` : 'sin ciclo'}`"
           data-testid="abrir-desde-banco"
           @click="emit('abrir-banco', ciclo?.id ?? null)"
-        />
-        <!-- Preguntas sugeridas por la IA (V74), con el mismo candado que en 4.3, 5.1 y 5.3. -->
-        <Button
-          v-if="conIa"
-          type="button"
-          :label="consultandoIa ? 'IA consultando…' : 'Sugerir con IA'"
-          :icon="consultandoIa ? 'pi pi-spin pi-spinner' : 'pi pi-sparkles'"
-          size="small"
-          outlined
-          class="shrink-0"
-          :aria-label="`Sugerir con IA preguntas ${ciclo ? `para el ciclo ${ciclo.nombre}` : 'sin ciclo'}`"
-          :disabled="otroCicloConsultando"
-          v-tooltip.top="consultandoIa ? 'La IA sigue trabajando: ábrelo para ver el avance' : undefined"
-          data-testid="abrir-sugerencias-preguntas"
-          @click="abrirSugerencias"
         />
         <Button
           v-if="!creandoSeccion"
