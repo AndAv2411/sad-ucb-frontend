@@ -23,12 +23,12 @@ Qué leer según lo que necesites:
 | Resolver un error conocido | Capítulo 8 |
 | Consultar una variable de configuración | Capítulo 9 |
 
-> **Qué está probado.** Los capítulos 3 y 4 se probaron en Windows y en macOS. Los scripts del capítulo 6 se usaron en
-> Windows; en macOS se probaron el estado (`nube.ps1`) y las simulaciones de los despliegues, pero no publicar de
-> verdad ni encender o apagar la base. El capítulo 5 (desplegar desde cero en una cuenta nueva) reconstruye, a partir de los scripts y de las notas del
-> despliegue del 01/12/2026, los pasos que se siguieron ese día. **No se repitió en una cuenta limpia**: si un comando
-> falla, el mensaje de `gcloud` suele decir qué falta, y la consola web de Google Cloud permite hacer lo mismo con
-> botones.
+> **Qué está probado.** Los capítulos 3, 4 y 6 se usaron en Windows y en macOS: el 16/12/2026 se publicó desde una
+> Mac con los scripts (encender la base, desplegar el backend y el frontend, y apagarla). El capítulo 5 (desplegar
+> desde cero en una cuenta nueva) reconstruye los pasos del despliegue del 01/12/2026 a partir de los scripts y de sus
+> notas, y la configuración que resulta (base, bucket, secretos, permisos y servicios) se comparó el 16/12/2026 con la
+> del proyecto en uso. **No se repitió en una cuenta limpia**: si un comando falla, el mensaje de `gcloud` suele decir
+> qué falta, y la consola web de Google Cloud permite hacer lo mismo con botones.
 
 ## 2. Arquitectura
 
@@ -218,7 +218,8 @@ Las descargas son una redirección a una **URL firmada** de 15 minutos, y el nav
 eso el bucket necesita una regla de CORS que permita `GET` desde cualquier origen. Crea `cors.json`:
 
 ```
-[{ "origin": ["*"], "method": ["GET"], "maxAgeSeconds": 3600 }]
+[{ "origin": ["*"], "method": ["GET"], "maxAgeSeconds": 3600,
+   "responseHeader": ["Content-Type", "Content-Disposition", "Content-Length"] }]
 ```
 
 y aplícala con `gcloud storage buckets update gs://<PROYECTO>-archivos --cors-file=cors.json`. El bucket sigue sin
@@ -247,8 +248,7 @@ printf '%s' '<VALOR>' | gcloud secrets create <NOMBRE> --data-file=-
 postgresql://app:<CONTRASEÑA-APP>@/sad_ucb?host=/cloudsql/<PROYECTO>:us-central1:sad-ucb-db
 ```
 
-Este formato se reconstruyó de la forma en que se conecta la IA (psycopg, con el socket de Cloud SQL): el valor real
-no se leyó. Si la contraseña tiene caracteres como `@`, `/`, `:` o `?`, escríbelos codificados (`%40`, `%2F`, `%3A`, `%3F`), o
+Si la contraseña tiene caracteres como `@`, `/`, `:` o `?`, escríbelos codificados (`%40`, `%2F`, `%3A`, `%3F`), o
 genera una contraseña que solo tenga letras y números.
 
 > Para cambiar un secreto más adelante: `printf '%s' '<NUEVO>' | gcloud secrets versions add <NOMBRE> --data-file=-`,
@@ -262,12 +262,19 @@ Cada servicio de Cloud Run corre con su propia cuenta, con los permisos justos:
 gcloud iam service-accounts create sad-ucb-backend
 gcloud iam service-accounts create sad-ucb-ia
 
+# Las dos llegan a la base
 for SA in sad-ucb-backend sad-ucb-ia; do
-  for ROL in roles/cloudsql.client roles/secretmanager.secretAccessor; do
-    gcloud projects add-iam-policy-binding <PROYECTO> \
-      --member=serviceAccount:$SA@<PROYECTO>.iam.gserviceaccount.com --role=$ROL
-  done
+  gcloud projects add-iam-policy-binding <PROYECTO> \
+    --member=serviceAccount:$SA@<PROYECTO>.iam.gserviceaccount.com --role=roles/cloudsql.client
 done
+
+# Cada una lee solo sus secretos
+leer() {
+  gcloud secrets add-iam-policy-binding $1 \
+    --member=serviceAccount:$2@<PROYECTO>.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+}
+for S in db-password-app jwt-secret bootstrap-admin-password ia-token; do leer $S sad-ucb-backend; done
+for S in ia-database-url gemini-clave ia-token; do leer $S sad-ucb-ia; done
 
 # El backend lee y escribe los archivos del bucket
 gcloud storage buckets add-iam-policy-binding gs://<PROYECTO>-archivos \
@@ -280,8 +287,8 @@ gcloud iam service-accounts add-iam-policy-binding sad-ucb-backend@<PROYECTO>.ia
   --role=roles/iam.serviceAccountTokenCreator
 ```
 
-> Estos roles se reconstruyeron del código (el backend usa `signUrl` con firma V4) y de las notas del 01/12/2026, no
-> se leyeron de la configuración real. Si un despliegue falla por permisos, el registro de Cloud Run dice cuál falta.
+> Estos permisos son los del proyecto en uso, comprobados el 16/12/2026. Si un despliegue falla por permisos, el
+> registro de Cloud Run dice cuál falta.
 
 ### 5.6 Valores que hay que cambiar en los repositorios
 
