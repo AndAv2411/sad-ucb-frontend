@@ -18,6 +18,8 @@ vi.mock('@/composables/useMuestreo', () => ({
   // El sorteo de prueba (B6) no es lo que se prueba acá: sin prueba.
   usePruebaMuestreo: () => ({ data: ref(null) }),
   useEjecutarPrueba: () => ({ mutateAsync: vi.fn<() => Promise<unknown>>(), isPending: ref(false) }),
+  // El historial (V75) tiene su propio spec: acá, vacío.
+  useHistorialSorteos: () => ({ data: ref([]), isPending: ref(false), isError: ref(false) }),
 }))
 const descargarResultado = vi.fn<(id: number, nombre: string) => Promise<void>>()
 vi.mock('@/api/muestreo', () => ({

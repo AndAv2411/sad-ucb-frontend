@@ -310,3 +310,29 @@ export function sumaDeImporte<R>(registros: R[], valor: (r: R) => ValorCelda): n
     return typeof v === 'number' && Number.isFinite(v) ? total + v : total
   }, 0)
 }
+
+/**
+ * Lo mínimo que pide «Sortear» en la justificación del tamaño (V75, sugerencia del tribunal, 2026-12-10). El backend
+ * pide lo mismo (`MuestreoService.MINIMO_JUSTIFICACION`).
+ */
+export const MINIMO_JUSTIFICACION_SORTEO = 20
+
+/** Por qué la justificación no alcanza para sortear, o `null` si alcanza. Cuentan los caracteres sin los espacios de los bordes. */
+export function motivoJustificacionInsuficiente(texto: string | null | undefined): string | null {
+  const largo = (texto ?? '').trim().length
+  if (largo === 0) return 'Antes de sortear, explica por qué elegiste ese tamaño de muestra'
+  if (largo < MINIMO_JUSTIFICACION_SORTEO) {
+    return `Explícalo con un poco más de detalle: al menos ${MINIMO_JUSTIFICACION_SORTEO} caracteres (van ${largo})`
+  }
+  return null
+}
+
+/**
+ * Los registros de un sorteo del historial, para leerlos de un vistazo: «3, 7, 12» o, si son muchos, los primeros y
+ * cuántos más («3, 7, 12, 15, 20, 31, 44, 52 y 17 más»). En el orden del sorteo, con repeticiones si las hubo.
+ */
+export function resumirRegistros(posiciones: readonly number[], maximo = 8): string {
+  if (posiciones.length === 0) return '—'
+  if (posiciones.length <= maximo) return posiciones.join(', ')
+  return `${posiciones.slice(0, maximo).join(', ')} y ${posiciones.length - maximo} más`
+}

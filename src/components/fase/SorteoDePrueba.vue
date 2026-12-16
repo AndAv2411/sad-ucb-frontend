@@ -89,7 +89,7 @@ async function probar(conSemilla: number | null | 'campo') {
     </div>
     <p class="mt-1 text-xs texto-secundario">
       Los mismos parámetros que la muestra, con otra semilla o con la principal para comprobar que el sorteo se
-      reproduce. Se guarda la última prueba.
+      reproduce. Aquí se ve la última; todas quedan en el historial de sorteos.
     </p>
 
     <div v-if="!soloLectura" class="mt-3 flex flex-wrap items-end gap-2">

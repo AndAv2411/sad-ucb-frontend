@@ -71,6 +71,9 @@ En Windows, desde PowerShell, `npm` a secas puede fallar con «no es una aplicac
 build de un despliegue se hace con su modo de Vite (`vite build --mode <modo>`, que lee `.env.<modo>`; esos
 archivos están fuera de git). La prueba piloto se publicó así, con el backend y la IA en un servidor propio.
 
+Cómo desplegar los tres repositorios (en local y en Google Cloud, también desde cero en una cuenta nueva), operar el
+servidor y entregarlo: [`MANUAL-DESPLIEGUE.md`](MANUAL-DESPLIEGUE.md). Los scripts están en [`scripts/`](scripts/README.md).
+
 ## Integración continua
 
 `.github/workflows/ci.yaml` corre en cada push y PR a `main`, con Node 24: `npm ci`, oxlint y ESLint **sin `--fix`**

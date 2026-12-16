@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   avisoSaldosIlegibles,
+  MINIMO_JUSTIFICACION_SORTEO,
+  motivoJustificacionInsuficiente,
+  resumirRegistros,
   columnasDeLaPoblacion,
   filtrarMuestra,
   sumaDeImporte,
@@ -255,5 +258,35 @@ describe('columnasProbables', () => {
     expect(columnasProbables(cab('Total factura', 'Fecha', 'Observaciones'))).toEqual({ colSaldo: 0 })
     expect(columnasProbables(cab('A', 'B', 'C'))).toEqual({})
     expect(columnasProbables(undefined)).toEqual({})
+  })
+})
+
+/** Sugerencia del tribunal (2026-12-10, V75): la justificación del tamaño antes de sortear, y el historial. */
+describe('motivoJustificacionInsuficiente', () => {
+  it('vacía o solo espacios: pide explicarla', () => {
+    expect(motivoJustificacionInsuficiente(null)).toContain('por qué elegiste ese tamaño')
+    expect(motivoJustificacionInsuficiente('   ')).toContain('por qué elegiste ese tamaño')
+  })
+
+  it('corta: dice cuántos caracteres van, sin contar los espacios de los bordes', () => {
+    expect(motivoJustificacionInsuficiente('  Porque sí.  ')).toContain('(van 10)')
+  })
+
+  it(`desde ${MINIMO_JUSTIFICACION_SORTEO} caracteres alcanza, como en el backend`, () => {
+    expect(MINIMO_JUSTIFICACION_SORTEO).toBe(20)
+    expect(motivoJustificacionInsuficiente('x'.repeat(19))).not.toBeNull()
+    expect(motivoJustificacionInsuficiente('x'.repeat(20))).toBeNull()
+  })
+})
+
+describe('resumirRegistros', () => {
+  it('pocos: todos, en el orden del sorteo', () => {
+    expect(resumirRegistros([7, 3, 3])).toBe('7, 3, 3')
+    expect(resumirRegistros([])).toBe('—')
+  })
+
+  it('muchos: los primeros y cuántos más', () => {
+    expect(resumirRegistros([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBe('1, 2, 3, 4, 5, 6, 7, 8 y 2 más')
+    expect(resumirRegistros([1, 2, 3], 2)).toBe('1, 2 y 1 más')
   })
 })

@@ -8,10 +8,12 @@
  * una vez. Usa usuarios propios con marca de tiempo: no toca los del elenco.
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 const API = 'http://localhost:8080/api/v1'
-const ARCHIVOS = 'C:\\Users\\andre\\OneDrive\\Documentos\\SAD-UCB-demo\\archivos'
+// Los archivos de ejemplo del caso de demostración, fuera del repo (en Windows estaban en OneDrive).
+const ARCHIVOS = process.env.ENSAYO_ARCHIVOS ?? path.join(os.homedir(), 'Documents', 'SAD-UCB', 'SAD-UCB-demo', 'archivos')
 const MARCA = Date.now()
 const PASS = 'Ensayo2026'
 

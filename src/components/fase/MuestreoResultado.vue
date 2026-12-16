@@ -12,6 +12,7 @@ import ErrorDeCarga from '@/components/ErrorDeCarga.vue'
 import { useMuestreo, useResultadoMuestreo } from '@/composables/useMuestreo'
 import BarrasApiladas from '@/components/graficos/BarrasApiladas.vue'
 import SorteoDePrueba from '@/components/fase/SorteoDePrueba.vue'
+import HistorialSorteos from '@/components/fase/HistorialSorteos.vue'
 import { coberturaDeLaMuestra, SERIES_COBERTURA_MUESTRA } from '@/lib/indicadores'
 import { formatearFechaHora } from '@/lib/fecha'
 import {
@@ -166,6 +167,8 @@ async function descargar() {
       </p>
       <!-- La prueba no depende de la muestra: se puede probar antes de sortear (B6). -->
       <SorteoDePrueba :muestreo-id="muestreoId" :posiciones-muestra="[]" :solo-lectura="bloqueado" />
+      <!-- Todos los sorteos, para el revisor (V75): también cuando un cambio de parámetros dejó sin efecto la muestra. -->
+      <HistorialSorteos :muestreo-id="muestreoId" />
     </template>
 
     <template v-else>
@@ -351,6 +354,8 @@ async function descargar() {
 
       <!-- El sorteo de prueba (B6): debajo de la muestra (pedido del autor), aparte, con su rótulo y su propia tabla. -->
       <SorteoDePrueba :muestreo-id="muestreoId" :posiciones-muestra="posicionesSorteadas" :solo-lectura="bloqueado" />
+      <!-- Todos los sorteos, para el revisor (V75, sugerencia del tribunal). -->
+      <HistorialSorteos :muestreo-id="muestreoId" />
     </template>
   </div>
 </template>

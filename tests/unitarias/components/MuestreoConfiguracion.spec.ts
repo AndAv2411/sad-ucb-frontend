@@ -54,7 +54,9 @@ function muestreo(campos: Partial<Muestreo> = {}): Muestreo {
   }
 }
 
-type Vm = { form: { tamanoMuestra: number | null; semilla: number | null; registroDesde: number | null } }
+type Vm = {
+  form: { tamanoMuestra: number | null; semilla: number | null; registroDesde: number | null; justificacion: string }
+}
 
 beforeEach(() => {
   datos.value = muestreo()
@@ -137,6 +139,7 @@ describe('MuestreoConfiguracion · sorteo aleatorio simple', () => {
     vm.form.tamanoMuestra = 25
     vm.form.semilla = 12345
     vm.form.registroDesde = 10
+    vm.form.justificacion = 'Tamaño acordado con el gerente del encargo'
     await w.find('[data-testid="sortear"]').trigger('click')
     await flushPromises()
 
@@ -151,6 +154,37 @@ describe('MuestreoConfiguracion · sorteo aleatorio simple', () => {
       version: 'v1',
     })
     expect(w.emitted('ejecutado')).toHaveLength(1)
+  })
+
+  /** Sugerencia del tribunal (2026-12-10, V75): antes de sortear, por qué ese tamaño. Sin eso no se guarda ni se sortea. */
+  it('"Sortear" exige la justificación del tamaño, y va junto al tamaño', async () => {
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
+    expect(w.find('[data-testid="parametros-sorteo"] [data-testid="campo-justificacion"]').exists()).toBe(true)
+    const vm = w.vm as unknown as Vm
+    vm.form.tamanoMuestra = 25
+    await w.find('[data-testid="sortear"]').trigger('click')
+    await flushPromises()
+    expect(orden).toEqual([])
+    expect(w.find('[data-testid="campo-justificacion"]').text()).toContain('por qué elegiste ese tamaño')
+
+    vm.form.justificacion = 'Porque sí.'
+    await w.find('[data-testid="sortear"]').trigger('click')
+    await flushPromises()
+    expect(orden).toEqual([])
+    expect(w.find('[data-testid="campo-justificacion"]').text()).toContain('al menos 20 caracteres')
+
+    vm.form.justificacion = 'Riesgo alto en la cuenta: se amplía la muestra.'
+    await w.find('[data-testid="sortear"]').trigger('click')
+    await flushPromises()
+    expect(orden).toEqual(['guardar', 'ejecutar'])
+  })
+
+  it('guardar sin justificación sigue permitido', async () => {
+    const w = mount(MuestreoConfiguracion, { props: { muestreoId: 7 } })
+    ;(w.vm as unknown as Vm).form.tamanoMuestra = 25
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(orden).toEqual(['guardar'])
   })
 
   it('siembra el formulario con lo guardado, semilla incluida', () => {

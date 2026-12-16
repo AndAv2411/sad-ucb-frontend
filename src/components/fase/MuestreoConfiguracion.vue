@@ -12,7 +12,7 @@ import AvisoConflicto from '@/components/fase/AvisoConflicto.vue'
 import { useEjecutarMuestreo, useGuardarMuestreo, useMuestreo } from '@/composables/useMuestreo'
 import { useCambiosSinGuardar } from '@/composables/useCambiosSinGuardar'
 import { configuracionMuestreoSchema } from '@/schemas/muestreo'
-import { nuevaSemilla, registrosQuePuedenSalir } from '@/lib/muestreo'
+import { motivoJustificacionInsuficiente, nuevaSemilla, registrosQuePuedenSalir } from '@/lib/muestreo'
 import { esConflictoDeEdicion, mensajeError } from '@/lib/errores'
 import { toastExito } from '@/lib/toast'
 import type { MuestreoGuardar } from '@/api/muestreo'
@@ -34,6 +34,10 @@ import type { MuestreoGuardar } from '@/api/muestreo'
  *
  * "Sortear" guarda primero: si no, se sortearía con lo último guardado y no con lo que está en
  * pantalla.
+ *
+ * **Justificación del tamaño** (V75, sugerencia del tribunal del 2026-12-10, respaldada por el Dr. Mendoza): va junto
+ * al tamaño y «Sortear» la exige; guardar sin ella sigue permitido. Cada sorteo queda en el historial con la
+ * justificación de ese momento, para que el revisor la vea.
  */
 const props = defineProps<{ muestreoId: number; bloqueado?: boolean }>()
 const emit = defineEmits<{ ejecutado: [] }>()
@@ -169,6 +173,8 @@ function validar(): boolean {
 function validarParaSortear(): boolean {
   if (!validar()) return false
   if (form.tamanoMuestra == null) errores.value.tamanoMuestra = 'Indica cuántos registros sortear'
+  const sinJustificar = motivoJustificacionInsuficiente(form.justificacion)
+  if (sinJustificar) errores.value.justificacion = sinJustificar
   if (form.registroHasta != null && form.registroHasta > total.value) {
     errores.value.registroHasta = `La población tiene ${total.value} registros`
   }
@@ -335,6 +341,25 @@ const claseAyuda = 'text-xs texto-secundario'
           </div>
         </div>
 
+        <div class="flex flex-col gap-1.5" data-testid="campo-justificacion">
+          <label for="justificacion" :class="claseLabel">Justificación del tamaño y de las partidas específicas</label>
+          <Textarea
+            id="justificacion"
+            v-model="form.justificacion"
+            rows="3"
+            auto-resize
+            fluid
+            :disabled="soloLectura"
+            :invalid="!!errores.justificacion"
+          />
+          <Message v-if="errores.justificacion" severity="error" size="small" variant="simple">
+            {{ errores.justificacion }}
+          </Message>
+          <p v-else :class="claseAyuda">
+            Obligatoria para sortear: por qué ese tamaño y esas partidas; queda en el historial para el revisor (NIA 230).
+          </p>
+        </div>
+
         <div class="flex items-center gap-2">
           <Checkbox
             input-id="permitirDuplicados"
@@ -383,22 +408,6 @@ const claseAyuda = 'text-xs texto-secundario'
           </div>
         </div>
 
-        <div class="flex flex-col gap-1.5">
-          <label for="justificacion" :class="claseLabel">Justificación del tamaño y de las partidas específicas</label>
-          <Textarea
-            id="justificacion"
-            v-model="form.justificacion"
-            rows="3"
-            auto-resize
-            fluid
-            :disabled="soloLectura"
-            :invalid="!!errores.justificacion"
-          />
-          <Message v-if="errores.justificacion" severity="error" size="small" variant="simple">
-            {{ errores.justificacion }}
-          </Message>
-          <p v-else :class="claseAyuda">Para el papel de trabajo (NIA 230): por qué ese tamaño y esas partidas.</p>
-        </div>
       </section>
 
       <div v-if="!soloLectura" class="flex flex-wrap items-center justify-end gap-3">

@@ -15,6 +15,9 @@ ni de rutas de una máquina en particular: solo de que los tres repositorios est
 └── sad-ucb-ia/
 ```
 
+Para montar todo desde cero en otra cuenta de Google Cloud, o para entender la arquitectura, los respaldos y los
+costos, ver el [manual de despliegue](../MANUAL-DESPLIEGUE.md).
+
 Se corren desde la raíz de `sad-ucb-frontend`:
 
 - macOS: `pwsh scripts/<script>.ps1`
@@ -150,9 +153,10 @@ clave. Queda solo en el proceso de la IA.
 4. **Dependencias:** `npm ci` en `sad-ucb-frontend` y `uv sync` en `sad-ucb-ia`. El backend las baja Maven solo.
 5. **Prueba:** `pwsh scripts/nube.ps1` tiene que mostrar el estado del servidor.
 
-**Probado solo en Windows** (02/12/2026): los cinco scripts, en su versión de Windows. La de macOS no se pudo correr.
-Si algo falla en la Mac, lo primero es revisar que `gcloud`, `npx`, `firebase`, `docker`, `mvn` y `uv` estén en el
-PATH de `pwsh`.
+**Probado** (02/12/2026): los cinco scripts en Windows. En macOS: `nube.ps1` (solo el estado), `levantar-local.ps1`,
+`bajar-local.ps1` y las simulaciones de los dos despliegues. **Sin probar en macOS:** publicar de verdad, y
+`nube.ps1 -Encender` o `-Apagar`. Si algo falla en la Mac, lo primero es revisar que `gcloud`, `npx`, `firebase`,
+`docker`, `mvn` y `uv` estén en el PATH de `pwsh`.
 
 ## Lo que NO está en git (y cómo recuperarlo)
 

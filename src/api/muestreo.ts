@@ -428,3 +428,31 @@ export function getPrueba(muestreoId: number) {
 export function ejecutarPrueba(muestreoId: number, semilla: number | null) {
   return http.post<PruebaMuestreo>(`/muestreos/${muestreoId}/prueba`, { semilla }).then((r) => r.data)
 }
+
+/**
+ * Un sorteo del historial (V75, sugerencia del tribunal, 2026-12-10): cada «Sortear» (`MUESTRA`) y cada sorteo de
+ * prueba (`PRUEBA`), con quién, cuándo y los parámetros tal como estaban. No se borran al volver a sortear: el revisor
+ * ve cuántas veces se sorteó y con qué semillas. `vigente`: el que dio la muestra que está en pie.
+ */
+export interface SorteoHistorial {
+  id: number
+  tipo: 'MUESTRA' | 'PRUEBA'
+  vigente: boolean
+  ejecutadoEn: string
+  usuarioNombre: string | null
+  semilla: number
+  tamanoMuestra: number
+  registroDesde: number
+  registroHasta: number
+  permitirDuplicados: boolean
+  partidasEspecificas: number
+  registrosPoblacion: number
+  /** Los números de registro sorteados, en el orden del resultado. */
+  posiciones: number[]
+  justificacion: string | null
+}
+
+/** Del más reciente al más antiguo. */
+export function getHistorialSorteos(muestreoId: number) {
+  return http.get<SorteoHistorial[]>(`/muestreos/${muestreoId}/sorteos`).then((r) => r.data)
+}

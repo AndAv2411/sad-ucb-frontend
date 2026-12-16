@@ -5,6 +5,7 @@ import {
   crearMuestreo,
   ejecutarMuestreo,
   ejecutarPrueba,
+  getHistorialSorteos,
   getMuestreo,
   getObservaciones,
   getPoblacion,
@@ -153,11 +154,24 @@ export function useEjecutarPrueba(muestreoId: MaybeRefOrGetter<number>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (semilla: number | null) => ejecutarPrueba(toValue(muestreoId), semilla),
-    onSuccess: (prueba) => qc.setQueryData([...CLAVE_MUESTREO, toValue(muestreoId), 'prueba'], prueba),
+    onSuccess: (prueba) => {
+      qc.setQueryData([...CLAVE_MUESTREO, toValue(muestreoId), 'prueba'], prueba)
+      // La prueba también queda en el historial (V75).
+      return qc.invalidateQueries({ queryKey: [...CLAVE_MUESTREO, toValue(muestreoId), 'sorteos'] })
+    },
   })
 }
 
 export function useEjecutarMuestreo(muestreoId: MaybeRefOrGetter<number>) {
   const invalidar = useInvalidar()
   return useMutation({ mutationFn: () => ejecutarMuestreo(toValue(muestreoId)), onSuccess: invalidar })
+}
+
+/** El historial de sorteos (V75). Cuelga de la clave del muestreo: «Sortear» lo invalida con lo demás. */
+export function useHistorialSorteos(muestreoId: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => [...CLAVE_MUESTREO, toValue(muestreoId), 'sorteos']),
+    queryFn: () => getHistorialSorteos(toValue(muestreoId)),
+    enabled: valido(muestreoId),
+  })
 }
